@@ -62,10 +62,12 @@ AfkController.start()
 PromptController.start()
 MineVisuals.start()
 
--- Falls der erste Sync vor dem Verbinden kam: Zustand neu anfordern
+-- Einmal den kompletten Stand (inkl. Manager- und Ebenen-Listen) anfordern,
+-- falls der erste Sync vor dem Verbinden kam
+ClientState.NeedsFullSync:Connect(function()
+	Remote.send("RequestSync")
+end)
 task.spawn(function()
 	task.wait(1)
-	if not ClientState.Snapshot then
-		Remote.request("RequestSync")
-	end
+	Remote.request("RequestSync")
 end)

@@ -22,7 +22,7 @@ type ManagerData = Types.ManagerData
 
 local DataTemplate = {}
 
-DataTemplate.CurrentVersion = 1
+DataTemplate.CurrentVersion = 2
 
 local function newStation(area: string): StationData
 	local levels = {}
@@ -62,7 +62,7 @@ function DataTemplate.new(): PlayerData
 		NextPetId = 1,
 		PetSlotsBought = 0,
 		PetSlotsRobux = 0,
-		TradeTickets = 0,
+		TradeTickets = Config.Trading.StartTickets,
 		EggsOpened = 0,
 		Items = {},
 		Stats = {
@@ -277,6 +277,10 @@ function DataTemplate.sanitize(raw: any): PlayerData
 	data.PetSlotsBought = math.floor(num(raw.PetSlotsBought, 0, 0, #Config.Pets.CashSlotCosts))
 	data.PetSlotsRobux = math.floor(num(raw.PetSlotsRobux, 0, 0, Config.Pets.RobuxSlots))
 	data.TradeTickets = math.floor(num(raw.TradeTickets, 0, 0, Config.Trading.MaxTickets))
+	-- Version 2: alle bestehenden Spieler bekommen die Start-Tickets nachträglich
+	if type(raw.Version) ~= "number" or raw.Version < 2 then
+		data.TradeTickets = math.max(data.TradeTickets, Config.Trading.StartTickets)
+	end
 	data.EggsOpened = math.floor(num(raw.EggsOpened, 0, 0))
 	if type(raw.Items) == "table" then
 		for _, def in Config.Combat.Items do

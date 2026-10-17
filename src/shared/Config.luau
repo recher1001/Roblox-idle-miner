@@ -472,7 +472,7 @@ Config.Rebirth = {
 	MinRunCash = 1e6, -- so viel muss in diesem Durchlauf verdient worden sein
 	PointsScale = 10,
 	PointsPower = 2.6,
-	MultiplierPerPoint = 0.05,
+	MultiplierPerPoint = 0.2,
 	GemsBase = 10,
 	GemsPerTenPoints = 1,
 }
@@ -1109,6 +1109,7 @@ Config.Eggs = {
 ----------------------------------------------------------------------
 Config.Trading = {
 	TicketCost = 250, -- Geld pro Ticket (bewusst günstig)
+	StartTickets = 5, -- so viele Tickets hat jeder neue Spieler
 	MaxTickets = 99,
 	MaxPetsPerSide = 8,
 	InviteTimeout = 30, -- Sekunden, bis eine Anfrage verfällt
@@ -1189,6 +1190,7 @@ Config.Data = {
 	StoreName = "IdleMiner_PlayerData_v1",
 	KeyPrefix = "Player_",
 	AutosaveInterval = 60,
+	SaveSoonDelay = 7, -- nach wichtigen Aktionen so schnell speichern (Sekunden)
 	MaxRetries = 5,
 	RetryBaseDelay = 1, -- exponentielles Backoff: 1, 2, 4, 8 ...
 	SessionLockTimeout = 600, -- ein fremder Lock gilt nach X Sekunden als verwaist

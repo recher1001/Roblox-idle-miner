@@ -369,7 +369,7 @@ function TradeService.start()
 	NetService.register("TradeRespond", { From = "integer", Accept = "boolean" }, function(session, payload)
 		return TradeService.respond(session, payload.From, payload.Accept)
 	end)
-	NetService.register("TradeOffer", { Pets = "string" }, function(session, payload)
+	NetService.register("TradeOffer", { Pets = "text" }, function(session, payload)
 		if #payload.Pets > 400 then
 			return false, "Ungültiges Angebot"
 		end

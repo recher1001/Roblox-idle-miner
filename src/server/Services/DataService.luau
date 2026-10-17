@@ -271,6 +271,23 @@ function DataService.save(profile: Profile, release: boolean): boolean
 	return true
 end
 
+--- Bald speichern (nach wichtigen Aktionen wie Manager einstellen, Rebirth,
+--- Ei öffnen). Mehrere Aufrufe kurz hintereinander ergeben nur EIN Save,
+--- damit das DataStore-Limit (1 Schreibzugriff / 6 s pro Key) nicht reißt.
+local saveScheduled: { [Profile]: boolean } = {}
+function DataService.saveSoon(profile: Profile)
+	if not profile.Persistent or profile.Released or saveScheduled[profile] then
+		return
+	end
+	saveScheduled[profile] = true
+	task.delay(CFG.SaveSoonDelay, function()
+		saveScheduled[profile] = nil
+		if not profile.Released and profiles[profile.Player] == profile then
+			DataService.save(profile, false)
+		end
+	end)
+end
+
 function DataService.getProfile(player: Player): Profile?
 	return profiles[player]
 end

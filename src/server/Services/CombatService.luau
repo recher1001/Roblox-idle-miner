@@ -26,6 +26,7 @@ local Clock = require(Shared.Clock)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 
+local DataService = require(script.Parent.DataService)
 local NetService = require(script.Parent.NetService)
 local SessionService = require(script.Parent.SessionService)
 local StealService = require(script.Parent.StealService)
@@ -572,6 +573,7 @@ function CombatService.buy(session: Session, itemId: string): (boolean, string?)
 			end
 			data.Items[itemId] = true
 			session.Dirty = true
+			DataService.saveSoon(session.Profile)
 			CombatService.syncTools(session)
 			SessionService.notify(session.Player, def.Icon .. " " .. def.Name .. " ist in deinem Inventar!", "success")
 			return true, nil
@@ -587,6 +589,7 @@ function CombatService.buy(session: Session, itemId: string): (boolean, string?)
 			end
 			data.Items[itemId] = true
 			session.Dirty = true
+			DataService.saveSoon(session.Profile)
 			CombatService.syncTools(session)
 			SessionService.notify(session.Player, def.Icon .. " " .. def.Name .. " ist in deinem Inventar!", "success")
 			return true, nil

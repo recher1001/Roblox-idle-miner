@@ -20,6 +20,7 @@ local ClientState = {}
 
 ClientState.Snapshot = nil :: Types.Snapshot?
 ClientState.Changed = Signal.new() :: Signal.Signal<Types.Snapshot>
+ClientState.NeedsFullSync = Signal.new() :: Signal.Signal<>
 
 function ClientState.get(): Types.Snapshot?
 	return ClientState.Snapshot
@@ -59,6 +60,10 @@ function ClientState.start()
 		-- große Listen kommen nur bei Änderungen: sonst die alten übernehmen
 		local previous = ClientState.Snapshot
 		local data = snapshot.Data :: any
+		if (data.Shafts == nil or data.Managers == nil) and not previous then
+			-- erster empfangener Stand ohne Listen: vollständigen Stand anfordern
+			ClientState.NeedsFullSync:Fire()
+		end
 		if data.Shafts == nil then
 			data.Shafts = if previous then previous.Data.Shafts else {}
 		end

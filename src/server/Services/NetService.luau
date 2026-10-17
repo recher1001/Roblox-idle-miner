@@ -25,7 +25,8 @@ local RateLimiter = require(script.Parent.Parent.Modules.RateLimiter)
 
 type Session = SessionService.Session
 
--- Feldtypen: "string", "number", "boolean", "integer"; mit "?" am Ende optional
+-- Feldtypen: "string" (max. 64 Zeichen), "text" (max. 512), "number", "boolean",
+-- "integer"; mit "?" am Ende optional
 export type Schema = { [string]: string }
 export type Handler = (session: Session, payload: { [string]: any }) -> (boolean, string?, any?)
 
@@ -36,6 +37,7 @@ local NetService = {}
 local actions: { [string]: Entry } = {}
 
 local MAX_STRING = 64
+local MAX_TEXT = 512 -- Feldtyp "text" (z. B. Pet-Liste im Handel)
 
 function NetService.register(action: string, schema: Schema, handler: Handler)
 	assert(actions[action] == nil, "Aktion doppelt registriert: " .. action)
@@ -70,6 +72,10 @@ local function validate(schema: Schema, payload: any): (boolean, { [string]: any
 			end
 		elseif base == "string" then
 			if type(v) ~= "string" or #v > MAX_STRING then
+				return false, clean
+			end
+		elseif base == "text" then
+			if type(v) ~= "string" or #v > MAX_TEXT then
 				return false, clean
 			end
 		elseif base == "number" then

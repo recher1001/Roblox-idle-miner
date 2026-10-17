@@ -29,6 +29,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Types = require(Shared.Types)
 
+local DataService = require(script.Parent.DataService)
 local ManagerService = require(script.Parent.ManagerService)
 local NetService = require(script.Parent.NetService)
 local PlotService = require(script.Parent.PlotService)
@@ -306,6 +307,8 @@ local function deliver(carry: Carry)
 	SessionService.managersChanged(thief)
 	PlotService.updateVisuals(victim)
 	PlotService.updateVisuals(thief)
+	DataService.saveSoon(victim.Profile)
+	DataService.saveSoon(thief.Profile)
 	local rarity = Formulas.rarityDef(stolen.Rarity)
 	SessionService.effect(thief.Player, "ManagerStolen", { Name = stolen.Name, Rarity = rarity.Name })
 	SessionService.notify(
@@ -513,6 +516,14 @@ end
 function StealService.start()
 	PlotService.setDepotPromptHandler(onPrompt)
 	PlotService.setManagerPromptHandler(onManagerPrompt)
+	ManagerService.isBusy = function(session, managerId)
+		for _, c in carries do
+			if c.Victim == session and c.ManagerId == managerId then
+				return true
+			end
+		end
+		return false
+	end
 	PlotService.setLockPromptHandler(function(player, session)
 		if player ~= session.Player then
 			SessionService.notify(player, "Das ist nicht deine Basis!", "warn")

@@ -15,6 +15,8 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 
 local DataTemplate = require(script.Parent.Parent.Modules.DataTemplate)
+local DataService = require(script.Parent.DataService)
+local ManagerService = require(script.Parent.ManagerService)
 local MineService = require(script.Parent.MineService)
 local NetService = require(script.Parent.NetService)
 local PlotService = require(script.Parent.PlotService)
@@ -73,6 +75,8 @@ function UpgradeService.unlockShaft(session: Session): (boolean, string?)
 	session.ViewSection = 0 -- automatisch zum neuen tiefsten Abschnitt
 	MineService.ensureCycles(session)
 	PlotService.refreshLevels(session)
+	ManagerService.autoFill(session) -- Reserve-Manager übernehmen die neue Ebene
+	DataService.saveSoon(session.Profile)
 	SessionService.effect(session.Player, "Unlock", { Index = nextIndex, Name = def.Name })
 	SessionService.notify(session.Player, string.format("⛏️ Neue Ebene: %s!", def.Name), "success")
 	return true, nil

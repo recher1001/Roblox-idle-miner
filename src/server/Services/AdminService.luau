@@ -32,6 +32,7 @@ local ManagerService = require(script.Parent.ManagerService)
 local MineService = require(script.Parent.MineService)
 local NetService = require(script.Parent.NetService)
 local CombatService = require(script.Parent.CombatService)
+local DataService = require(script.Parent.DataService)
 local OfflineService = require(script.Parent.OfflineService)
 local PetService = require(script.Parent.PetService)
 local PlotService = require(script.Parent.PlotService)
@@ -469,9 +470,10 @@ local function apply(target: Session, action: string, value: string): string?
 			if not Formulas.managerFor(data, key) and #data.Managers < Config.Managers.MaxOwned then
 				local area = Formulas.parseKey(key) or "Shaft"
 				SessionService.addCash(target, Formulas.managerHireCost(data, area))
-				ManagerService.hire(target, area)
+				ManagerService.hire(target, area, true) -- ohne Reveal-Animation
 			end
 		end
+		DataService.saveSoon(target.Profile)
 		return "Manager überall"
 	elseif action == "cooldowns" then
 		for _, m in data.Managers do

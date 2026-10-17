@@ -203,6 +203,59 @@ function Popups.offline(amount: BigNum.BigNum, seconds: number, capped: boolean)
 end
 
 ----------------------------------------------------------------------
+-- Überspringen: Tippen = Animation abkürzen, "Alle überspringen" = alle
+-- wartenden Enthüllungen (Manager / Eier) sofort beenden
+----------------------------------------------------------------------
+type SkipState = { Tap: boolean, SkipAll: boolean }
+
+local function skipControls(dim: Frame, onSkipAll: () -> ()): SkipState
+	local state: SkipState = { Tap = false, SkipAll = false }
+	local tapper: TextButton = Util.new("TextButton", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 50,
+		Parent = dim,
+	})
+	tapper.Activated:Connect(function()
+		state.Tap = true
+	end)
+	Components.button({
+		Text = "⏩ Alle überspringen",
+		Color = Theme.Colors.Orange,
+		Size = UDim2.fromOffset(250, 58),
+		Position = UDim2.new(1, -24, 0, 24),
+		AnchorPoint = Vector2.new(1, 0),
+		TextSize = 20,
+		ZIndex = 60,
+		Parent = dim,
+		OnClick = function()
+			state.SkipAll = true
+			onSkipAll()
+		end,
+	})
+	return state
+end
+
+--- Wartet bis zu `seconds`, endet früher bei Tippen/Überspringen
+local function waitOrSkip(seconds: number, skip: SkipState)
+	local started = os.clock()
+	while os.clock() - started < seconds and not skip.Tap and not skip.SkipAll do
+		task.wait()
+	end
+end
+
+--- Nach der Enthüllung: warten, bis getippt wird (max. `maxSeconds`)
+local function waitForContinue(skip: SkipState, maxSeconds: number)
+	task.wait(0.3) -- kein versehentliches Doppel-Tippen
+	skip.Tap = false
+	local waited = 0
+	while not skip.Tap and not skip.SkipAll and waited < maxSeconds do
+		waited += task.wait(0.05)
+	end
+end
+
+----------------------------------------------------------------------
 -- Manager-Reveal (Spannung -> Enthüllung)
 ----------------------------------------------------------------------
 local revealQueue: { Types.ManagerData } = {}
@@ -221,6 +274,9 @@ local function playReveal(m: Types.ManagerData)
 		Parent = Root.layer("Popup"),
 	})
 	Util.tween(dim, 0.25, { BackgroundTransparency = 0.4 })
+	local skip = skipControls(dim, function()
+		table.clear(revealQueue)
+	end)
 
 	-- Strahlen hinter der Karte
 	local rays: Frame = Util.new("Frame", {
@@ -275,12 +331,12 @@ local function playReveal(m: Types.ManagerData)
 		Parent = card,
 	})
 	Util.tween(cardScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
-	task.wait(0.4)
+	waitOrSkip(0.4, skip)
 
-	-- Schütteln mit steigender Intensität
+	-- Schütteln mit steigender Intensität (Tippen = sofort aufdecken)
 	local shakeTime = 1.2 + rarityIndex * 0.15
 	local start = os.clock()
-	while os.clock() - start < shakeTime do
+	while os.clock() - start < shakeTime and not skip.Tap and not skip.SkipAll do
 		local t = (os.clock() - start) / shakeTime
 		card.Rotation = math.sin(os.clock() * 40) * (4 + t * 10)
 		card.Position = UDim2.new(0.5, math.random(-1, 1) * t * 6, 0.5, math.random(-1, 1) * t * 6)
@@ -288,6 +344,10 @@ local function playReveal(m: Types.ManagerData)
 	end
 	card.Rotation = 0
 	card.Position = UDim2.fromScale(0.5, 0.5)
+	if skip.SkipAll then
+		dim:Destroy()
+		return
+	end
 
 	-- Umdrehen
 	Util.tween(card, 0.15, { Size = UDim2.fromOffset(0, 380) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed
@@ -383,9 +443,8 @@ local function playReveal(m: Types.ManagerData)
 		)
 	end
 
-	-- Tippen zum Schließen (nach kurzer Zeit)
-	task.wait(0.8)
-	local hint = Util.label({
+	-- Tippen zum Schließen
+	Util.label({
 		Size = UDim2.fromOffset(400, 30),
 		Position = UDim2.new(0.5, 0, 0.5, 220),
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -394,22 +453,7 @@ local function playReveal(m: Types.ManagerData)
 		TextColor3 = Theme.Colors.SubText,
 		Parent = dim,
 	})
-	local _ = hint
-	local done = false
-	local button: TextButton = Util.new("TextButton", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Text = "",
-		ZIndex = 50,
-		Parent = dim,
-	})
-	button.Activated:Connect(function()
-		done = true
-	end)
-	local waited = 0
-	while not done and waited < 6 do
-		waited += task.wait(0.1)
-	end
+	waitForContinue(skip, 6)
 	Util.tween(cardScale, 0.2, { Scale = 0.4 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	Util.tween(dim, 0.2, { BackgroundTransparency = 1 })
 	task.wait(0.22)
@@ -468,6 +512,9 @@ local function playHatch(info: HatchInfo)
 		Parent = Root.layer("Popup"),
 	})
 	Util.tween(dim, 0.25, { BackgroundTransparency = 0.35 })
+	local skip = skipControls(dim, function()
+		table.clear(hatchQueue)
+	end)
 
 	local spacing = 300
 	local slots: { { Holder: Frame, Scale: UIScale, Egg: Frame } } = {}
@@ -490,13 +537,13 @@ local function playHatch(info: HatchInfo)
 		table.insert(slots, { Holder = holder, Scale = scale, Egg = eggFrame })
 	end
 	Sounds.play("Click", 0.8)
-	task.wait(0.45)
+	waitOrSkip(0.45, skip)
 
 	-- Wackeln, immer stärker (länger bei seltenen Pets)
 	local shakeTime = 1.4 + (if rarest <= 1 then 0.9 elseif rarest <= 5 then 0.4 else 0)
 	local start = os.clock()
 	local nextTick = 0
-	while os.clock() - start < shakeTime do
+	while os.clock() - start < shakeTime and not skip.Tap and not skip.SkipAll do
 		local t = (os.clock() - start) / shakeTime
 		for i, s in slots do
 			s.Egg.Rotation = math.sin(os.clock() * (10 + t * 30) + i) * (6 + t * 22)
@@ -506,6 +553,11 @@ local function playHatch(info: HatchInfo)
 			Sounds.play("Click", 1 + t * 0.6)
 		end
 		RunService.RenderStepped:Wait()
+	end
+
+	if skip.SkipAll then
+		dim:Destroy()
+		return
 	end
 
 	-- Weißer Blitz
@@ -642,7 +694,6 @@ local function playHatch(info: HatchInfo)
 		)
 	end
 
-	task.wait(0.7)
 	Util.label({
 		Size = UDim2.fromOffset(400, 30),
 		Position = UDim2.new(0.5, 0, 1, -60),
@@ -652,21 +703,7 @@ local function playHatch(info: HatchInfo)
 		TextColor3 = Theme.Colors.SubText,
 		Parent = dim,
 	})
-	local done = false
-	local button: TextButton = Util.new("TextButton", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Text = "",
-		ZIndex = 50,
-		Parent = dim,
-	})
-	button.Activated:Connect(function()
-		done = true
-	end)
-	local waited = 0
-	while not done and waited < 5 do
-		waited += task.wait(0.1)
-	end
+	waitForContinue(skip, 5)
 	for _, s in slots do
 		Util.tween(s.Scale, 0.2, { Scale = 0.3 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	end

@@ -552,8 +552,8 @@ function ManagersPanel.start()
 		tabButtons[tab] = Components.button({
 			Text = if info then info.Icon .. " " .. info.Plural else "📦 Reserve",
 			Color = Theme.Colors.CardLight,
-			Size = UDim2.fromOffset(200, 54),
-			TextSize = 20,
+			Size = UDim2.fromOffset(165, 54),
+			TextSize = 19,
 			LayoutOrder = i,
 			Parent = tabBar,
 			OnClick = function()
@@ -563,6 +563,20 @@ function ManagersPanel.start()
 			end,
 		})
 	end
+
+	-- Beste Manager automatisch auf die wichtigsten Stationen setzen
+	Components.button({
+		Text = "⭐ Beste Manager",
+		Color = Theme.Colors.Gold,
+		Size = UDim2.fromOffset(176, 54),
+		TextSize = 18,
+		LayoutOrder = #TABS + 1,
+		Parent = tabBar,
+		Shine = true,
+		OnClick = function()
+			Remote.send("AssignBestManagers")
+		end,
+	})
 
 	list = Components.scrollList({
 		Size = UDim2.new(1, 0, 1, -68),

@@ -21,6 +21,7 @@ local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 
 local AvatarService = require(script.Parent.AvatarService)
+local DataService = require(script.Parent.DataService)
 local NetService = require(script.Parent.NetService)
 local PlotService = require(script.Parent.PlotService)
 local SessionService = require(script.Parent.SessionService)
@@ -33,6 +34,7 @@ local ManagerService = {}
 local rng = Random.new()
 
 local AREAS = { Shaft = true, Elevator = true, Warehouse = true }
+local AREA_LIST = { "Shaft", "Elevator", "Warehouse" }
 
 local function rollRarity(lucky: boolean): Config.RarityDef
 	local rarities = Config.Managers.Rarities
@@ -70,7 +72,13 @@ function ManagerService.firstFreeStation(data: Types.PlayerData, area: string): 
 	return if Formulas.managerFor(data, area) then nil else area
 end
 
-function ManagerService.hire(session: Session, area: string): (boolean, string?, any?)
+-- Vom StealService gesetzt: Manager, die gerade geklaut/getragen werden, nicht umsetzen
+ManagerService.isBusy = function(_session: Session, _managerId: string): boolean
+	return false
+end
+
+--- silent = keine Reveal-Animation (z. B. Admin "Manager überall")
+function ManagerService.hire(session: Session, area: string, silent: boolean?): (boolean, string?, any?)
 	if not AREAS[area] then
 		return false, "Ungültiger Bereich"
 	end
@@ -102,8 +110,11 @@ function ManagerService.hire(session: Session, area: string): (boolean, string?,
 	data.ManagersHired[area] = (data.ManagersHired[area] or 0) + 1
 	table.insert(data.Managers, manager)
 	SessionService.managersChanged(session)
-	PlotService.updateVisuals(session)
-	Net.event("ManagerReveal"):FireClient(session.Player, manager)
+	if not silent then
+		PlotService.updateVisuals(session)
+		Net.event("ManagerReveal"):FireClient(session.Player, manager)
+		DataService.saveSoon(session.Profile)
+	end
 	return true, nil, manager
 end
 
@@ -197,7 +208,104 @@ function ManagerService.activateAll(session: Session): (boolean, string?, any?)
 	return true, string.format("%d Fähigkeiten aktiviert!", count), count
 end
 
+----------------------------------------------------------------------
+-- Automatisch / beste Manager einsetzen
+----------------------------------------------------------------------
+local function byRarity(list: { ManagerData })
+	table.sort(list, function(a, b)
+		local ra, rb = Formulas.rarityIndex(a.Rarity), Formulas.rarityIndex(b.Rarity)
+		if ra ~= rb then
+			return ra > rb
+		end
+		return a.Id < b.Id
+	end)
+end
+
+--- Stationen eines Bereichs, wichtigste zuerst (tiefe Ebenen bringen am meisten)
+local function stationsFor(data: Types.PlayerData, area: string): { string }
+	if area ~= "Shaft" then
+		return { area }
+	end
+	local keys = {}
+	for i = #data.Shafts, 1, -1 do
+		table.insert(keys, Formulas.shaftKey(i))
+	end
+	return keys
+end
+
+--- Freie Stationen mit Managern aus der Reserve besetzen (beste zuerst).
+--- Bestehende Zuweisungen bleiben. Gibt die Anzahl neu besetzter Stationen zurück.
+function ManagerService.autoFill(session: Session): number
+	local data = session.Data
+	local filled = 0
+	for _, area in AREA_LIST do
+		local reserve: { ManagerData } = {}
+		for _, m in data.Managers do
+			if m.Area == area and not m.AssignedTo and not ManagerService.isBusy(session, m.Id) then
+				table.insert(reserve, m)
+			end
+		end
+		byRarity(reserve)
+		local nextIndex = 1
+		for _, key in stationsFor(data, area) do
+			if nextIndex > #reserve then
+				break
+			end
+			if not Formulas.managerFor(data, key) then
+				reserve[nextIndex].AssignedTo = key
+				nextIndex += 1
+				filled += 1
+				Formulas.invalidateManagers(data)
+			end
+		end
+	end
+	if filled > 0 then
+		SessionService.managersChanged(session)
+		PlotService.updateVisuals(session)
+	end
+	return filled
+end
+
+--- "Beste Manager einsetzen": die seltensten Manager kommen an die
+--- wichtigsten Stationen, der Rest geht in die Reserve.
+function ManagerService.assignBest(session: Session): (boolean, string?)
+	local data = session.Data
+	local count = 0
+	for _, area in AREA_LIST do
+		local list: { ManagerData } = {}
+		for _, m in data.Managers do
+			if m.Area == area and not ManagerService.isBusy(session, m.Id) then
+				m.AssignedTo = nil
+				table.insert(list, m)
+			end
+		end
+		byRarity(list)
+		for i, key in stationsFor(data, area) do
+			local m = list[i]
+			if not m then
+				break
+			end
+			m.AssignedTo = key
+			count += 1
+		end
+	end
+	SessionService.managersChanged(session)
+	PlotService.updateVisuals(session)
+	if count == 0 then
+		return false, "Du hast noch keine Manager"
+	end
+	SessionService.notify(session.Player, string.format("⭐ %d beste Manager eingesetzt!", count), "success")
+	return true, nil
+end
+
 function ManagerService.start()
+	-- beim Beitreten: freie Stationen mit Reserve-Managern besetzen
+	SessionService.onStart(22, function(session)
+		ManagerService.autoFill(session)
+	end)
+	NetService.register("AssignBestManagers", {}, function(session)
+		return ManagerService.assignBest(session)
+	end)
 	NetService.register("HireManager", { Area = "string" }, function(session, payload)
 		return ManagerService.hire(session, payload.Area)
 	end)

@@ -15,6 +15,8 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 
 local DataTemplate = require(script.Parent.Parent.Modules.DataTemplate)
+local DataService = require(script.Parent.DataService)
+local ManagerService = require(script.Parent.ManagerService)
 local MineService = require(script.Parent.MineService)
 local NetService = require(script.Parent.NetService)
 local PlotService = require(script.Parent.PlotService)
@@ -48,6 +50,7 @@ function RebirthService.rebirth(session: Session): (boolean, string?)
 		end
 	end
 	SessionService.addGems(session, gems)
+	ManagerService.autoFill(session)
 
 	session.ViewSection = 0
 	SessionService.shaftsChanged(session)
@@ -55,6 +58,7 @@ function RebirthService.rebirth(session: Session): (boolean, string?)
 	MineService.resetCycles(session)
 	PlotService.refreshLevels(session)
 	session.Dirty = true
+	DataService.saveSoon(session.Profile)
 
 	local mult = Formulas.rebirthMultiplier(data.RebirthPoints)
 	SessionService.effect(session.Player, "Rebirth", { Multiplier = BigNum.format(BigNum.new(mult)) })

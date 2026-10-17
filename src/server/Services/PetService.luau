@@ -23,6 +23,7 @@ local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 
+local DataService = require(script.Parent.DataService)
 local NetService = require(script.Parent.NetService)
 local SessionService = require(script.Parent.SessionService)
 
@@ -149,6 +150,7 @@ function PetService.openEgg(session: Session, eggId: string, count: number): (bo
 	end
 	data.EggsOpened += count
 	PetService.refresh(session)
+	DataService.saveSoon(session.Profile)
 	Net.event("EggHatch"):FireClient(session.Player, { EggId = egg.Id, Pets = results })
 	return true, nil
 end
