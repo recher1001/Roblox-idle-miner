@@ -464,14 +464,17 @@ Config.Avatars = {
 
 ----------------------------------------------------------------------
 -- Rebirth / Prestige
---   Punkte = floor(PointsScale * (1 + log10(RunCash / MinRunCash)) ^ PointsPower)
+--   Punkte richten sich nach dem INSGESAMT verdienten Geld (Lebenszeit):
+--     Gesamtpunkte = floor(PointsScale * (1 + log10(TotalCash / MinRunCash)) ^ PointsPower)
+--   Ein Rebirth bringt nur die noch nicht eingelösten Punkte. So kann man nicht
+--   direkt nach einem Rebirth gleich wieder rebirthen.
 --   (logarithmisch: lohnt sich immer, explodiert aber nicht)
 --   Multiplikator = 1 + Punkte * MultiplierPerPoint
 ----------------------------------------------------------------------
 Config.Rebirth = {
 	MinRunCash = 1e6, -- so viel muss in diesem Durchlauf verdient worden sein
 	PointsScale = 10,
-	PointsPower = 2.6,
+	PointsPower = 3.2,
 	MultiplierPerPoint = 0.2,
 	-- Gems pro Rebirth = GemsBase + Wurzel(Punkte) * GemsPerSqrtPoint, höchstens GemsMax
 	-- (bewusst knapp: Gems sollen auch für Robux interessant bleiben)

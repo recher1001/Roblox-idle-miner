@@ -28,12 +28,20 @@ local RebirthService = {}
 
 function RebirthService.rebirth(session: Session): (boolean, string?)
 	local data = session.Data
-	local points = Formulas.rebirthPointsFor(data.RunCash)
+	local points = Formulas.rebirthPointsGain(data)
 	if points <= 0 then
+		if BigNum.lt(data.RunCash, BigNum.new(Config.Rebirth.MinRunCash)) then
+			return false,
+				"Verdiene in diesem Durchlauf erst " .. BigNum.formatMoney(
+					BigNum.new(Config.Rebirth.MinRunCash),
+					Config.CurrencySymbol
+				) .. "!"
+		end
 		return false,
-			"Du musst erst "
-				.. BigNum.formatMoney(BigNum.new(Config.Rebirth.MinRunCash), Config.CurrencySymbol)
-				.. " verdienen!"
+			"Verdiene insgesamt erst " .. BigNum.formatMoney(
+				Formulas.rebirthCashFor(data.RebirthPoints + 1),
+				Config.CurrencySymbol
+			) .. " für neue Prestige-Punkte!"
 	end
 	local gems = Formulas.rebirthGems(points)
 
