@@ -366,7 +366,7 @@ local function refreshActions(snap: Types.Snapshot)
 	lockButton.Instance.Visible = Config.Steal.Enabled
 
 	menuDots.Daily.Visible = snap.DailyAvailable
-	menuDots.Rebirth.Visible = Formulas.rebirthPointsFor(data.RunCash) > 0
+	menuDots.Rebirth.Visible = Formulas.rebirthPointsAvailable(data) > 0
 end
 
 ----------------------------------------------------------------------

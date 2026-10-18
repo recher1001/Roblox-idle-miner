@@ -785,6 +785,20 @@ function Formulas.rebirthPointsFor(runCash: BigNum): number
 	return math.floor(cfg.PointsScale * (1 + BigNum.log10(ratio)) ^ cfg.PointsPower)
 end
 
+--- So viel muss in diesem Durchlauf verdient werden, bevor ein Rebirth möglich ist
+function Formulas.rebirthRequirement(data: PlayerData): BigNum
+	local cfg = Config.Rebirth
+	return BigNum.max(BigNum.new(cfg.MinRunCash), BigNum.mulNum(data.LastRunCash, cfg.RequirementOfLastRun))
+end
+
+--- Punkte, die ein Rebirth JETZT bringt (0 = Rebirth noch nicht möglich)
+function Formulas.rebirthPointsAvailable(data: PlayerData): number
+	if BigNum.lt(data.RunCash, Formulas.rebirthRequirement(data)) then
+		return 0
+	end
+	return Formulas.rebirthPointsFor(data.RunCash)
+end
+
 --- Wie viel muss in einem Durchlauf verdient werden, um diese Punktzahl zu bekommen?
 function Formulas.rebirthCashFor(points: number): BigNum
 	local cfg = Config.Rebirth

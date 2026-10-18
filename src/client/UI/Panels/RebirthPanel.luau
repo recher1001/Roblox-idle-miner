@@ -39,8 +39,7 @@ local function update()
 		return
 	end
 	local data = snap.Data
-	local cfg = Config.Rebirth
-	local points = Formulas.rebirthPointsFor(data.RunCash)
+	local points = Formulas.rebirthPointsAvailable(data)
 	local current = Formulas.rebirthMultiplier(data.RebirthPoints)
 	local after = Formulas.rebirthMultiplier(data.RebirthPoints + points)
 	multLabel.Text = string.format(
@@ -65,10 +64,16 @@ local function update()
 		progress.SetText("Nächster Punkt bei " .. money(nextNeeded))
 		rebirthButton.SetEnabled(true)
 	else
-		gainLabel.Text = "Verdiene mehr, um Prestige-Punkte zu bekommen!"
-		local ratio = BigNum.toNumber(BigNum.divNum(data.RunCash, cfg.MinRunCash))
+		local needed = Formulas.rebirthRequirement(data)
+		gainLabel.Text = if data.Rebirths > 0
+			then "Verdiene in diesem Durchlauf 10 % vom letzten Mal!"
+			else "Verdiene mehr, um Prestige-Punkte zu bekommen!"
+		-- Fortschritt im Log-Raum, damit der Balken auch bei riesigen Zahlen sinnvoll ist
+		local ratio = if BigNum.isZero(data.RunCash)
+			then 0
+			else math.clamp((BigNum.log10(data.RunCash) + 1) / (BigNum.log10(needed) + 1), 0, 1)
 		progress.Set(ratio, true)
-		progress.SetText(string.format("%s / %s verdient", money(data.RunCash), money(BigNum.new(cfg.MinRunCash))))
+		progress.SetText(string.format("%s / %s verdient", money(data.RunCash), money(needed)))
 		rebirthButton.SetEnabled(false)
 	end
 	statsLabel.Text = string.format(
