@@ -40,7 +40,7 @@ local function update()
 	end
 	local data = snap.Data
 	local cfg = Config.Rebirth
-	local points = Formulas.rebirthPointsGain(data)
+	local points = Formulas.rebirthPointsFor(data.RunCash)
 	local current = Formulas.rebirthMultiplier(data.RebirthPoints)
 	local after = Formulas.rebirthMultiplier(data.RebirthPoints + points)
 	multLabel.Text = string.format(
@@ -54,32 +54,21 @@ local function update()
 			BigNum.format(BigNum.new(points)),
 			Formulas.rebirthGems(points)
 		)
-		-- Fortschritt zum nächsten Punkt (insgesamt verdient, im Log-Raum)
-		local total = data.RebirthPoints + points
-		local nextNeeded = Formulas.rebirthCashFor(total + 1)
-		local prevNeeded = Formulas.rebirthCashFor(total)
+		-- Fortschritt zum nächsten Punkt
+		local nextNeeded = Formulas.rebirthCashFor(points + 1)
+		local prevNeeded = Formulas.rebirthCashFor(points)
+		-- Fortschritt im Log-Raum (funktioniert auch bei riesigen Zahlen)
 		local lo = BigNum.log10(prevNeeded)
 		local hi = BigNum.log10(nextNeeded)
-		local ratio = (BigNum.log10(data.TotalCash) - lo) / math.max(hi - lo, 1e-9)
+		local ratio = (BigNum.log10(data.RunCash) - lo) / math.max(hi - lo, 1e-9)
 		progress.Set(ratio, true)
-		progress.SetText("Nächster Punkt bei " .. money(nextNeeded) .. " insgesamt")
+		progress.SetText("Nächster Punkt bei " .. money(nextNeeded))
 		rebirthButton.SetEnabled(true)
-	elseif BigNum.lt(data.RunCash, BigNum.new(cfg.MinRunCash)) then
-		gainLabel.Text = "Verdiene in diesem Durchlauf mehr, um wieder rebirthen zu können!"
+	else
+		gainLabel.Text = "Verdiene mehr, um Prestige-Punkte zu bekommen!"
 		local ratio = BigNum.toNumber(BigNum.divNum(data.RunCash, cfg.MinRunCash))
 		progress.Set(ratio, true)
 		progress.SetText(string.format("%s / %s verdient", money(data.RunCash), money(BigNum.new(cfg.MinRunCash))))
-		rebirthButton.SetEnabled(false)
-	else
-		-- genug in diesem Durchlauf, aber insgesamt noch nicht mehr als beim letzten Rebirth
-		local nextNeeded = Formulas.rebirthCashFor(data.RebirthPoints + 1)
-		local prevNeeded = Formulas.rebirthCashFor(data.RebirthPoints)
-		gainLabel.Text = "Verdiene insgesamt mehr als beim letzten Rebirth!"
-		local lo = BigNum.log10(prevNeeded)
-		local hi = BigNum.log10(nextNeeded)
-		local ratio = (BigNum.log10(data.TotalCash) - lo) / math.max(hi - lo, 1e-9)
-		progress.Set(ratio, true)
-		progress.SetText(string.format("%s / %s insgesamt", money(data.TotalCash), money(nextNeeded)))
 		rebirthButton.SetEnabled(false)
 	end
 	statsLabel.Text = string.format(

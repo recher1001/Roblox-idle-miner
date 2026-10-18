@@ -774,28 +774,16 @@ end
 ----------------------------------------------------------------------
 -- Rebirth
 ----------------------------------------------------------------------
---- Prestige-Punkte, die so viel INSGESAMT verdientes Geld wert ist (Lebenszeit)
-function Formulas.lifetimeRebirthPoints(totalCash: BigNum): number
+function Formulas.rebirthPointsFor(runCash: BigNum): number
 	local cfg = Config.Rebirth
-	local ratio = BigNum.divNum(totalCash, cfg.MinRunCash)
+	local ratio = BigNum.divNum(runCash, cfg.MinRunCash)
 	if BigNum.lt(ratio, BigNum.one()) then
 		return 0
 	end
 	return math.floor(cfg.PointsScale * (1 + BigNum.log10(ratio)) ^ cfg.PointsPower)
 end
 
---- Neue Punkte, die ein Rebirth JETZT bringt. Es zählen nur Punkte, die noch
---- nicht eingelöst wurden -> direkt nach einem Rebirth gibt es 0 Punkte, bis
---- man insgesamt deutlich mehr verdient hat als beim letzten Rebirth.
-function Formulas.rebirthPointsGain(data: PlayerData): number
-	local cfg = Config.Rebirth
-	if BigNum.lt(data.RunCash, BigNum.new(cfg.MinRunCash)) then
-		return 0
-	end
-	return math.max(0, Formulas.lifetimeRebirthPoints(data.TotalCash) - data.RebirthPoints)
-end
-
---- Wie viel muss INSGESAMT verdient sein, um auf diese Gesamt-Punktzahl zu kommen?
+--- Wie viel muss in einem Durchlauf verdient werden, um diese Punktzahl zu bekommen?
 function Formulas.rebirthCashFor(points: number): BigNum
 	local cfg = Config.Rebirth
 	local l = (math.max(points, 0) / cfg.PointsScale) ^ (1 / cfg.PointsPower) - 1
