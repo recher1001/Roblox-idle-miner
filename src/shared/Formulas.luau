@@ -792,7 +792,8 @@ end
 
 function Formulas.rebirthGems(points: number): number
 	local cfg = Config.Rebirth
-	return cfg.GemsBase + math.floor(points / 10) * cfg.GemsPerTenPoints
+	local gems = cfg.GemsBase + math.floor(math.sqrt(math.max(points, 0)) * cfg.GemsPerSqrtPoint)
+	return math.min(gems, cfg.GemsMax)
 end
 
 ----------------------------------------------------------------------

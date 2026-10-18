@@ -432,6 +432,7 @@ local ACTIONS: { [string]: ActionDef } = {
 	event = { Perm = "Events", Global = true },
 	kick = { Perm = "Kick", Negative = true },
 	reset = { Perm = "Reset", Negative = true },
+	zerorebirth = { Perm = "Progress", Negative = true },
 }
 
 local function apply(target: Session, action: string, value: string): string?
@@ -439,11 +440,11 @@ local function apply(target: Session, action: string, value: string): string?
 	local n = tonumber(value)
 	if action == "cash" then
 		local amount = BigNum.new(math.max(0, n or 1e6))
-		SessionService.addCash(target, amount)
+		SessionService.addCash(target, amount, false) -- zählt nicht für Rebirth
 		return "+" .. BigNum.formatMoney(amount, Config.CurrencySymbol)
 	elseif action == "multcash" then
 		local factor = math.clamp(n or 1000, 1, 1e6)
-		SessionService.addCash(target, BigNum.mulNum(data.Cash, factor - 1))
+		SessionService.addCash(target, BigNum.mulNum(data.Cash, factor - 1), false)
 		return "Geld x" .. tostring(factor)
 	elseif action == "halfcash" then
 		data.Cash = BigNum.mulNum(data.Cash, 0.5)
@@ -469,7 +470,7 @@ local function apply(target: Session, action: string, value: string): string?
 		for _, key in Formulas.allStationKeys(data) do
 			if not Formulas.managerFor(data, key) and #data.Managers < Config.Managers.MaxOwned then
 				local area = Formulas.parseKey(key) or "Shaft"
-				SessionService.addCash(target, Formulas.managerHireCost(data, area))
+				SessionService.addCash(target, Formulas.managerHireCost(data, area), false)
 				ManagerService.hire(target, area, true) -- ohne Reveal-Animation
 			end
 		end
@@ -485,6 +486,10 @@ local function apply(target: Session, action: string, value: string): string?
 		target.LastStealAt = 0
 		target.JoinTime = 0
 		return "Cooldowns zurückgesetzt"
+	elseif action == "zerorebirth" then
+		data.RebirthPoints = 0
+		data.RunCash = BigNum.zero()
+		return "Rebirth-Bonus zurückgesetzt (x1)"
 	elseif action == "daily" then
 		data.LastDailyClaim = 0
 		return "Tägliche Belohnung wieder verfügbar"

@@ -473,8 +473,11 @@ Config.Rebirth = {
 	PointsScale = 10,
 	PointsPower = 2.6,
 	MultiplierPerPoint = 0.2,
-	GemsBase = 10,
-	GemsPerTenPoints = 1,
+	-- Gems pro Rebirth = GemsBase + Wurzel(Punkte) * GemsPerSqrtPoint, höchstens GemsMax
+	-- (bewusst knapp: Gems sollen auch für Robux interessant bleiben)
+	GemsBase = 5,
+	GemsPerSqrtPoint = 0.5,
+	GemsMax = 40,
 }
 
 ----------------------------------------------------------------------
