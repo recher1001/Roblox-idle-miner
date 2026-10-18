@@ -464,25 +464,24 @@ Config.Avatars = {
 
 ----------------------------------------------------------------------
 -- Rebirth / Prestige
+--   Prestige-Punkte (nur für die Gems pro Rebirth):
 --   Punkte = floor(PointsScale * (1 + log10(RunCash / MinRunCash)) ^ PointsPower)
 --   (logarithmisch: lohnt sich immer, explodiert aber nicht)
---   Multiplikator = 1 + Punkte * MultiplierPerPoint
+--   Einkommen x IncomeFactor pro Rebirth (siehe unten)
 ----------------------------------------------------------------------
 Config.Rebirth = {
 	MinRunCash = 1e6, -- Preis des ersten Rebirths
 	PointsScale = 10,
 	PointsPower = 2.6,
-	MultiplierPerPoint = 0.2,
-	-- Nach jedem Rebirth: mehr Geld (Bonus), aber neue Ebenen kosten mehr:
-	-- Preis x (1 + Rebirths)^UnlockCostPower, ab UnlockCostMaxRebirths
-	-- steigt der Faktor nicht weiter (sonst ginge es irgendwann rückwärts).
-	-- 1. Rebirth: x4, 2.: x9, 3.: x16 ... ab 10.: x121
-	UnlockCostPower = 2,
-	UnlockCostMaxRebirths = 10,
-	-- Der Rebirth kostet Geld und wird jedes Mal teurer, damit man ihn sich
-	-- nicht gleich wieder leisten kann: MinRunCash x CostGrowth^Rebirths
-	-- (1 Mio -> 1 Mrd -> 1 Billion ...)
-	CostGrowth = 1000,
+	-- Jeder Rebirth: Einkommen x IncomeFactor (dauerhaft, 1. Rebirth x10,
+	-- 2. x100 ...), dafür kosten Ebenen und Upgrades x PriceFactor mehr
+	-- (etwas weniger als das Einkommen -> der Rebirth lohnt sich trotzdem).
+	IncomeFactor = 10,
+	PriceFactor = 8,
+	-- Der Rebirth selbst kostet Geld und wird jedes Mal teurer, damit man ihn
+	-- sich nicht gleich wieder leisten kann: MinRunCash x CostGrowth^Rebirths
+	CostGrowth = 25,
+	MaxScaledRebirths = 250, -- Schutz vor zu großen Zahlen (10^250)
 	-- Gems pro Rebirth = GemsBase + Wurzel(Punkte) * GemsPerSqrtPoint, höchstens GemsMax
 	-- (bewusst knapp: Gems sollen auch für Robux interessant bleiben)
 	GemsBase = 5,

@@ -238,8 +238,8 @@ local function buildPlayerTab()
 			nil,
 			"Für diesen Spieler sofort einen Rebirth ausführen?"
 		)
-		actionButton(g, "+100 Punkte", Theme.Colors.Purple, "rebirthpoints", "100")
-		actionButton(g, "+10K Punkte", Theme.Colors.Purple, "rebirthpoints", "10000")
+		actionButton(g, "+1 Rebirth-Stufe", Theme.Colors.Purple, "rebirthadd", "1")
+		actionButton(g, "+5 Rebirth-Stufen", Theme.Colors.Purple, "rebirthadd", "5")
 		actionButton(g, "Rebirths = 10", Theme.Colors.Purple, "rebirthcount", "10")
 		actionButton(
 			g,

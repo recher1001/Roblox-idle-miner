@@ -43,7 +43,7 @@ es werden **keine externen Assets** benötigt.
 | **Waffen** | 🏏 Schläger gratis beim Spawnen, im Shop 👋 Klatscher, 🧊 Freeze-Slap (3 s einfrieren), 💥 Mega-Slap, 🌌 Galaxie-Slap. Jeder Treffer lässt geklaute Manager fallen |
 | **Stehl-Gadgets** | Ab X Rebirths im Shop: 🧥 Unsichtbarkeitsmantel (1), 👟 Turbo-Schuhe (3), 🕸️ Netzwerfer (5), 🔓 Laser-Brecher (10) |
 | **Admin-Hammer** | 🔨 Admin-Kraft: friert alle Gegner im Umkreis von 45 Studs 15 s ein (der Owner ist geschützt) |
-| **Rebirth** | Kostet Geld (1 Mio. → 1 Mrd. → 1 Billion … jedes Mal x1000), setzt Ebenen und Upgrades zurück → Prestige-Punkte → dauerhafter Einkommens-Multiplikator + Gems. Neue Ebenen werden danach teurer |
+| **Rebirth** | Kostet Geld (1 Mio., danach jedes Mal x25), setzt Geld, Ebenen und Upgrades zurück. Danach verdient man **x10** (dauerhaft, stapelt sich: x10, x100, x1000 …), dafür kosten Ebenen und Upgrades **x8**. Plus Gems |
 | **Offline-Einnahmen** | Beim Beitreten: Popup mit dem Verdienst seit dem letzten Besuch (max. 8 h, mit Gamepass 24 h), x2 für Gems |
 | **Shop** | Gem-Boosts (2x Geld, 2x Tempo, Schild, Geldkoffer), Robux-Produkte & Gamepasses (IDs in der Config) |
 | **Retention** | Tägliche Login-Serie (7 Tage), Gems für Spielzeit, Server-Events „Goldrausch“ / „Arbeitsfieber“, Bestenliste (leaderstats) |
@@ -164,7 +164,7 @@ Weitere Befehle (auch als Knöpfe im Admin-Menü, Reiter 🎯 Spieler):
 
 | Bereich | Befehle |
 |---|---|
-| Rebirth | `/rebirth` (sofort), `/rebirthpoints 100`, `/rebirthcount 10`, `/zerorebirth` |
+| Rebirth | `/rebirth` (sofort), `/rebirthadd 1`, `/rebirthcount 10`, `/zerorebirth` |
 | Upgrades & Ebenen | `/maxupgrades`, `/resetupgrades`, `/addlevels 10`, `/lockbase` |
 | Manager | `/managergive Mythic` (je 1 pro Bereich), `/bestmanagers`, `/firemanagers` |
 | Waffen & Gadgets | `/itemsall`, `/itemgive FreezeSlap`, `/itemtake Cloak` |

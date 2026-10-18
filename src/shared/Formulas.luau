@@ -457,13 +457,21 @@ function Formulas.eggCost(data: PlayerData, egg: Config.EggDef): BigNum
 	return BigNum.max(base, depthCost)
 end
 
-function Formulas.rebirthMultiplier(points: number): number
-	return 1 + points * Config.Rebirth.MultiplierPerPoint
+--- Einkommens-Multiplikator durch Rebirths (x10 pro Rebirth)
+function Formulas.rebirthMultiplier(rebirths: number): number
+	local cfg = Config.Rebirth
+	return cfg.IncomeFactor ^ math.clamp(rebirths, 0, cfg.MaxScaledRebirths)
+end
+
+--- Preis-Faktor für Ebenen und Upgrades durch Rebirths
+function Formulas.priceFactor(data: PlayerData): BigNum
+	local cfg = Config.Rebirth
+	return BigNum.powNum(cfg.PriceFactor, math.clamp(data.Rebirths, 0, cfg.MaxScaledRebirths))
 end
 
 --- Alles, was den Verkaufserlös multipliziert (ohne Lager-Verkaufspreis)
 function Formulas.cashMultiplier(data: PlayerData, ctx: CalcContext): number
-	local mult = Formulas.rebirthMultiplier(data.RebirthPoints)
+	local mult = Formulas.rebirthMultiplier(data.Rebirths)
 	if Formulas.isBoostActive(data, "Cash", ctx.Now) then
 		mult *= 2
 	end
@@ -694,7 +702,7 @@ function Formulas.upgradeQuote(
 	if remaining <= 0 then
 		return { Levels = 0, Cost = BigNum.zero(), Affordable = false, Maxed = true }
 	end
-	local base = trackBaseCost(area, index, def)
+	local base = BigNum.mul(trackBaseCost(area, index, def), Formulas.priceFactor(data))
 	local discount = Formulas.discountFor(data, key, now)
 	local n: number
 	if amount == -1 then
@@ -768,9 +776,7 @@ function Formulas.nextShaftCost(data: PlayerData): BigNum?
 	if nextIndex > Config.ShaftCount then
 		return nil
 	end
-	local cfg = Config.Rebirth
-	local factor = (1 + math.min(data.Rebirths, cfg.UnlockCostMaxRebirths)) ^ cfg.UnlockCostPower
-	return BigNum.mulNum(Formulas.shaftDef(nextIndex).UnlockCost, factor)
+	return BigNum.mul(Formulas.shaftDef(nextIndex).UnlockCost, Formulas.priceFactor(data))
 end
 
 ----------------------------------------------------------------------

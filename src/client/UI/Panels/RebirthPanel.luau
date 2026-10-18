@@ -41,8 +41,8 @@ local function update()
 	local data = snap.Data
 	local points = Formulas.rebirthPointsAvailable(data)
 	local cost = Formulas.rebirthCost(data)
-	local current = Formulas.rebirthMultiplier(data.RebirthPoints)
-	local after = Formulas.rebirthMultiplier(data.RebirthPoints + points)
+	local current = Formulas.rebirthMultiplier(data.Rebirths)
+	local after = Formulas.rebirthMultiplier(data.Rebirths + 1)
 	multLabel.Text = string.format(
 		'x%s  ➡️  <font color="#78FF8C">x%s</font>',
 		BigNum.format(BigNum.new(current)),
@@ -50,20 +50,13 @@ local function update()
 	)
 	if points > 0 then
 		gainLabel.Text = string.format(
-			"+%s Prestige-Punkte  •  +%d 💎  •  Kostet %s",
-			BigNum.format(BigNum.new(points)),
+			"Einkommen x%s dauerhaft  •  +%d 💎  •  Kostet %s",
+			BigNum.format(BigNum.new(Config.Rebirth.IncomeFactor)),
 			Formulas.rebirthGems(points),
 			money(cost)
 		)
-		-- Fortschritt zum nächsten Punkt
-		local nextNeeded = Formulas.rebirthCashFor(points + 1)
-		local prevNeeded = Formulas.rebirthCashFor(points)
-		-- Fortschritt im Log-Raum (funktioniert auch bei riesigen Zahlen)
-		local lo = BigNum.log10(prevNeeded)
-		local hi = BigNum.log10(nextNeeded)
-		local ratio = (BigNum.log10(data.RunCash) - lo) / math.max(hi - lo, 1e-9)
-		progress.Set(ratio, true)
-		progress.SetText("Nächster Punkt bei " .. money(nextNeeded))
+		progress.Set(1, true)
+		progress.SetText("✅ Bereit für den Rebirth!")
 		rebirthButton.SetEnabled(true)
 	else
 		gainLabel.Text = "💰 Der Rebirth kostet " .. money(cost) .. " – spare dafür!"
@@ -137,8 +130,10 @@ function RebirthPanel.start()
 	Util.label({
 		Size = UDim2.new(1, -40, 0, 54),
 		Position = UDim2.fromOffset(20, 278),
-		Text = '<font color="#FF8C8C">Zurückgesetzt:</font> Geld, Ebenen, Upgrades, Lager  •  neue Ebenen werden teurer\n'
-			.. '<font color="#78FF8C">Du behältst:</font> Manager, Gems, Pets, Prestige, Gamepasses',
+		Text = '<font color="#FF8C8C">Zurückgesetzt:</font> Geld, Ebenen, Upgrades, Lager  •  Preise x'
+			.. Config.Rebirth.PriceFactor
+			.. "\n"
+			.. '<font color="#78FF8C">Du behältst:</font> Manager, Gems, Pets, Gamepasses',
 		TextSize = 16,
 		TextWrapped = true,
 		Parent = c,

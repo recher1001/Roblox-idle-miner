@@ -61,7 +61,7 @@ function RebirthService.rebirth(session: Session, force: boolean?): (boolean, st
 	session.Dirty = true
 	DataService.saveSoon(session.Profile)
 
-	local mult = Formulas.rebirthMultiplier(data.RebirthPoints)
+	local mult = Formulas.rebirthMultiplier(data.Rebirths)
 	SessionService.effect(session.Player, "Rebirth", { Multiplier = BigNum.format(BigNum.new(mult)) })
 	SessionService.effect(session.Player, "Gems", { Amount = gems })
 	return true, nil

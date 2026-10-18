@@ -382,8 +382,7 @@ local function onSnapshot(snap: Types.Snapshot)
 		lastGems = data.Gems
 		gemsLabel.Text = "💎 " .. BigNum.format(BigNum.new(data.Gems))
 	end
-	rebirthLabel.Text =
-		string.format("⭐ x%s", BigNum.format(BigNum.new(Formulas.rebirthMultiplier(data.RebirthPoints))))
+	rebirthLabel.Text = string.format("⭐ x%s", BigNum.format(BigNum.new(Formulas.rebirthMultiplier(data.Rebirths))))
 	local income = Formulas.incomePerSecond(data, ClientState.context(), false)
 	incomeLabel.Text = "+" .. BigNum.formatMoney(income, Config.CurrencySymbol) .. "/s"
 	refreshChips(snap)

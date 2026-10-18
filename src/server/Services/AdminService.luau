@@ -438,6 +438,7 @@ local ACTIONS: { [string]: ActionDef } = {
 	rebirth = { Perm = "Progress" },
 	rebirthpoints = { Perm = "Progress" },
 	rebirthcount = { Perm = "Progress" },
+	rebirthadd = { Perm = "Progress" },
 	zerorebirth = { Perm = "Progress", Negative = true },
 	-- Upgrades & Ebenen
 	maxupgrades = { Perm = "Progress" },
@@ -640,10 +641,14 @@ local function applyExtra(actor: Session, target: Session, action: string, value
 	elseif action == "rebirthpoints" then
 		local amount = math.floor(math.clamp(n or 100, 1, 1e12))
 		data.RebirthPoints += amount
+		return string.format("+%d Prestige-Punkte", amount)
+	elseif action == "rebirthadd" then
+		local amount = math.floor(math.clamp(n or 1, 1, 100))
+		data.Rebirths += amount
 		return string.format(
-			"+%d Prestige-Punkte (x%s)",
+			"+%d Rebirth-Stufe (Einkommen x%s)",
 			amount,
-			BigNum.format(BigNum.new(Formulas.rebirthMultiplier(data.RebirthPoints)))
+			BigNum.format(BigNum.new(Formulas.rebirthMultiplier(data.Rebirths)))
 		)
 	elseif action == "rebirthcount" then
 		data.Rebirths = math.floor(math.clamp(n or 0, 0, 1e6))
