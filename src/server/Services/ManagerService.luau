@@ -78,7 +78,14 @@ ManagerService.isBusy = function(_session: Session, _managerId: string): boolean
 end
 
 --- silent = keine Reveal-Animation (z. B. Admin "Manager überall")
-function ManagerService.hire(session: Session, area: string, silent: boolean?): (boolean, string?, any?)
+--- rarityId / free: nur für Admin (bestimmte Seltenheit, kostenlos)
+function ManagerService.hire(
+	session: Session,
+	area: string,
+	silent: boolean?,
+	rarityId: string?,
+	free: boolean?
+): (boolean, string?, any?)
 	if not AREAS[area] then
 		return false, "Ungültiger Bereich"
 	end
@@ -86,11 +93,13 @@ function ManagerService.hire(session: Session, area: string, silent: boolean?): 
 	if #data.Managers >= Config.Managers.MaxOwned then
 		return false, string.format("Maximal %d Manager! Entlasse einen.", Config.Managers.MaxOwned)
 	end
-	local cost = Formulas.managerHireCost(data, area)
-	if not SessionService.spendCash(session, cost) then
-		return false, "Nicht genug Geld"
+	if not free then
+		local cost = Formulas.managerHireCost(data, area)
+		if not SessionService.spendCash(session, cost) then
+			return false, "Nicht genug Geld"
+		end
 	end
-	local rarity = rollRarity(session.Passes.LuckyManagers == true)
+	local rarity = if rarityId then Formulas.rarityDef(rarityId) else rollRarity(session.Passes.LuckyManagers == true)
 	local abilities = Config.Managers.AbilitiesByArea[area]
 	local names = Config.Managers.Names
 	-- Manager bekommen den Avatar + Namen eines Freundes des Spielers

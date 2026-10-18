@@ -39,7 +39,6 @@ function DataTemplate.new(): PlayerData
 		Version = DataTemplate.CurrentVersion,
 		Cash = BigNum.new(Config.StartingCash),
 		RunCash = BigNum.zero(),
-		LastRunCash = BigNum.zero(),
 		TotalCash = BigNum.zero(),
 		Gems = 0,
 		RebirthPoints = 0,
@@ -211,7 +210,6 @@ function DataTemplate.sanitize(raw: any): PlayerData
 
 	data.Cash = positiveBig(raw.Cash)
 	data.RunCash = positiveBig(raw.RunCash)
-	data.LastRunCash = positiveBig(raw.LastRunCash)
 	data.TotalCash = positiveBig(raw.TotalCash)
 	data.Gems = math.floor(num(raw.Gems, 0, 0))
 	data.RebirthPoints = math.floor(num(raw.RebirthPoints, 0, 0))

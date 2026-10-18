@@ -26,22 +26,21 @@ type Session = SessionService.Session
 
 local RebirthService = {}
 
-function RebirthService.rebirth(session: Session): (boolean, string?)
+--- force = Admin: Rebirth sofort, auch ohne die nötige Summe
+function RebirthService.rebirth(session: Session, force: boolean?): (boolean, string?)
 	local data = session.Data
-	local points = Formulas.rebirthPointsAvailable(data)
-	if points <= 0 then
+	local points = if force then Formulas.rebirthPointsFor(data.RunCash) else Formulas.rebirthPointsAvailable(data)
+	if points <= 0 and not force then
 		return false,
-			"Du musst in diesem Durchlauf erst " .. BigNum.formatMoney(
-				Formulas.rebirthRequirement(data),
-				Config.CurrencySymbol
-			) .. " verdienen!"
+			"Der Rebirth kostet "
+				.. BigNum.formatMoney(Formulas.rebirthCost(data), Config.CurrencySymbol)
+				.. " – spare noch etwas!"
 	end
 	local gems = Formulas.rebirthGems(points)
 
 	data.RebirthPoints += points
 	data.Rebirths += 1
 	data.Cash = BigNum.new(Config.StartingCash)
-	data.LastRunCash = data.RunCash
 	data.RunCash = BigNum.zero()
 	data.Shafts = { DataTemplate.newStation("Shaft") }
 	data.Elevator = DataTemplate.newStation("Elevator")

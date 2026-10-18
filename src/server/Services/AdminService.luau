@@ -22,6 +22,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BigNum = require(Shared.BigNum)
+local Clock = require(Shared.Clock)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Types = require(Shared.Types)
@@ -36,6 +37,7 @@ local DataService = require(script.Parent.DataService)
 local OfflineService = require(script.Parent.OfflineService)
 local PetService = require(script.Parent.PetService)
 local PlotService = require(script.Parent.PlotService)
+local RebirthService = require(script.Parent.RebirthService)
 local SessionService = require(script.Parent.SessionService)
 
 type Session = SessionService.Session
@@ -432,6 +434,32 @@ local ACTIONS: { [string]: ActionDef } = {
 	event = { Perm = "Events", Global = true },
 	kick = { Perm = "Kick", Negative = true },
 	reset = { Perm = "Reset", Negative = true },
+	-- Rebirth
+	rebirth = { Perm = "Progress" },
+	rebirthpoints = { Perm = "Progress" },
+	rebirthcount = { Perm = "Progress" },
+	zerorebirth = { Perm = "Progress", Negative = true },
+	-- Upgrades & Ebenen
+	maxupgrades = { Perm = "Progress" },
+	resetupgrades = { Perm = "Progress", Negative = true },
+	addlevels = { Perm = "Progress" },
+	-- Manager
+	managergive = { Perm = "Progress" },
+	bestmanagers = { Perm = "Progress" },
+	firemanagers = { Perm = "Progress", Negative = true },
+	-- Waffen, Gadgets, Boosts, Pets, Gamepasses
+	itemgive = { Perm = "Powers" },
+	itemtake = { Perm = "Powers", Negative = true },
+	itemsall = { Perm = "Powers" },
+	boost = { Perm = "Powers" },
+	allpets = { Perm = "Pets" },
+	passgive = { Perm = "Powers" },
+	-- Spieler
+	lockbase = { Perm = "Progress" },
+	freeze = { Perm = "Powers", Negative = true },
+	unfreeze = { Perm = "Powers" },
+	tp = { Perm = "Powers" },
+	bring = { Perm = "Powers", Negative = true },
 }
 
 local function apply(target: Session, action: string, value: string): string?
@@ -568,6 +596,189 @@ local function apply(target: Session, action: string, value: string): string?
 	return nil
 end
 
+----------------------------------------------------------------------
+-- Weitere Admin-Befehle (Rebirth, Upgrades, Manager, Items, Boosts,
+-- Spieler einfrieren/teleportieren ...). Gibt nil zurück, wenn die
+-- Aktion unbekannt oder der Wert ungültig ist.
+----------------------------------------------------------------------
+local function allStations(data: Types.PlayerData): { { Area: string, Station: Types.StationData } }
+	local list = {}
+	for _, shaft in data.Shafts do
+		table.insert(list, { Area = "Shaft", Station = shaft })
+	end
+	table.insert(list, { Area = "Elevator", Station = data.Elevator })
+	table.insert(list, { Area = "Warehouse", Station = data.Warehouse })
+	return list
+end
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function combatItemName(id: string): string?
+	for _, def in Config.Combat.Items do
+		if def.Id == id then
+			return def.Icon .. " " .. def.Name
+		end
+	end
+	for _, def in Config.Gadgets do
+		if def.Id == id then
+			return def.Icon .. " " .. def.Name
+		end
+	end
+	return nil
+end
+
+local function applyExtra(actor: Session, target: Session, action: string, value: string): string?
+	local data = target.Data
+	local n = tonumber(value)
+	if action == "rebirth" then
+		RebirthService.rebirth(target, true)
+		return "Rebirth ausgeführt"
+	elseif action == "rebirthpoints" then
+		local amount = math.floor(math.clamp(n or 100, 1, 1e12))
+		data.RebirthPoints += amount
+		return string.format(
+			"+%d Prestige-Punkte (x%s)",
+			amount,
+			BigNum.format(BigNum.new(Formulas.rebirthMultiplier(data.RebirthPoints)))
+		)
+	elseif action == "rebirthcount" then
+		data.Rebirths = math.floor(math.clamp(n or 0, 0, 1e6))
+		return "Rebirths auf " .. data.Rebirths .. " gesetzt"
+	elseif action == "zerorebirth" then
+		data.RebirthPoints = 0
+		data.Rebirths = 0
+		return "Rebirth-Bonus und -Anzahl zurückgesetzt"
+	elseif action == "maxupgrades" then
+		for _, entry in allStations(data) do
+			for _, def in Formulas.tracksFor(entry.Area) do
+				entry.Station.Levels[def.Id] = def.MaxLevel
+			end
+		end
+		return "Alle Upgrades auf Max"
+	elseif action == "resetupgrades" then
+		for _, entry in allStations(data) do
+			for _, def in Formulas.tracksFor(entry.Area) do
+				entry.Station.Levels[def.Id] = 1
+			end
+		end
+		return "Alle Upgrades auf Level 1"
+	elseif action == "addlevels" then
+		local count = math.floor(math.clamp(n or 10, 1, Formulas.shaftCount()))
+		local added = 0
+		while added < count and #data.Shafts < Formulas.shaftCount() do
+			table.insert(data.Shafts, DataTemplate.newStation("Shaft"))
+			added += 1
+		end
+		MineService.ensureCycles(target)
+		PlotService.refreshLevels(target)
+		ManagerService.autoFill(target)
+		return string.format("+%d Ebenen (jetzt %d)", added, #data.Shafts)
+	elseif action == "managergive" then
+		local rarity: Config.RarityDef? = nil
+		for _, r in Config.Managers.Rarities do
+			if string.lower(r.Id) == string.lower(value) then
+				rarity = r
+			end
+		end
+		if not rarity then
+			return nil
+		end
+		for _, area in { "Shaft", "Elevator", "Warehouse" } do
+			if #data.Managers < Config.Managers.MaxOwned then
+				ManagerService.hire(target, area, true, rarity.Id, true)
+			end
+		end
+		ManagerService.autoFill(target)
+		return "3 " .. rarity.Name .. "e Manager erhalten"
+	elseif action == "bestmanagers" then
+		ManagerService.assignBest(target)
+		return "Beste Manager eingesetzt"
+	elseif action == "firemanagers" then
+		data.Managers = {}
+		return "Alle Manager entlassen"
+	elseif action == "itemgive" or action == "itemtake" then
+		local name = combatItemName(value)
+		if not name then
+			return nil
+		end
+		if action == "itemgive" then
+			data.Items[value] = true
+		else
+			data.Items[value] = nil
+		end
+		CombatService.syncTools(target)
+		return (if action == "itemgive" then "Item erhalten: " else "Item entfernt: ") .. name
+	elseif action == "itemsall" then
+		for _, def in Config.Combat.Items do
+			data.Items[def.Id] = true
+		end
+		for _, def in Config.Gadgets do
+			data.Items[def.Id] = true
+		end
+		CombatService.syncTools(target)
+		return "Alle Waffen und Gadgets erhalten"
+	elseif action == "boost" then
+		if value ~= "Cash" and value ~= "Speed" and value ~= "Shield" then
+			return nil
+		end
+		local now = Clock.now()
+		data.Boosts[value] = math.max(now, data.Boosts[value] or 0) + 1800
+		PlotService.updateVisuals(target)
+		return "Boost " .. value .. " für 30 Minuten"
+	elseif action == "allpets" then
+		local given = 0
+		for _, def in Config.Pets.List do
+			if PetService.add(target, def.Id, false) then
+				given += 1
+			end
+		end
+		PetService.refresh(target)
+		return string.format("%d Pets erhalten", given)
+	elseif action == "passgive" then
+		for _, pass in Config.Shop.Passes do
+			if pass.Id == value then
+				target.Passes[value] = true
+				return pass.Icon .. " " .. pass.Name .. " (für diese Sitzung)"
+			end
+		end
+		return nil
+	elseif action == "lockbase" then
+		target.LockedUntil = Clock.now() + Config.Steal.LockDuration
+		PlotService.updateVisuals(target)
+		return string.format("Basis %ds geschützt", Config.Steal.LockDuration)
+	elseif action == "freeze" then
+		CombatService.freeze(target.Player, math.clamp(n or 15, 1, 600))
+		return "Eingefroren"
+	elseif action == "unfreeze" then
+		local character = target.Player.Character
+		local root = rootOf(target.Player)
+		if character and root then
+			character:SetAttribute("FrozenUntil", nil)
+			root.Anchored = false
+			local ice = character:FindFirstChild("IceBlock")
+			if ice then
+				ice:Destroy()
+			end
+		end
+		return "Aufgetaut"
+	elseif action == "tp" or action == "bring" then
+		local from = if action == "tp" then actor.Player else target.Player
+		local to = if action == "tp" then target.Player else actor.Player
+		local destination = rootOf(to)
+		local character = from.Character
+		if from == to or not destination or not character then
+			return nil
+		end
+		character:PivotTo(destination.CFrame * CFrame.new(3, 0, 3))
+		return if action == "tp" then "Teleportiert" else "Hergeholt"
+	end
+	return nil
+end
+
 function AdminService.action(actor: Session, action: string, targetUserId: number?, value: string): (boolean, string?)
 	local def = ACTIONS[action]
 	if not def then
@@ -595,7 +806,7 @@ function AdminService.action(actor: Session, action: string, targetUserId: numbe
 	then
 		return false, "Der Owner ist geschützt 👑"
 	end
-	local result = apply(target, action, value)
+	local result = apply(target, action, value) or applyExtra(actor, target, action, value)
 	if not result then
 		return false, "Ungültiger Wert"
 	end

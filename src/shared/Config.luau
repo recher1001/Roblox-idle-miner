@@ -469,7 +469,7 @@ Config.Avatars = {
 --   Multiplikator = 1 + Punkte * MultiplierPerPoint
 ----------------------------------------------------------------------
 Config.Rebirth = {
-	MinRunCash = 1e6, -- so viel muss im ersten Durchlauf mindestens verdient werden
+	MinRunCash = 1e6, -- Preis des ersten Rebirths
 	PointsScale = 10,
 	PointsPower = 2.6,
 	MultiplierPerPoint = 0.2,
@@ -479,9 +479,10 @@ Config.Rebirth = {
 	-- 1. Rebirth: x4, 2.: x9, 3.: x16 ... ab 10.: x121
 	UnlockCostPower = 2,
 	UnlockCostMaxRebirths = 10,
-	-- Kein Rebirth nach 2 Sekunden: in einem Durchlauf muss man mindestens
-	-- diesen Anteil vom Verdienst des vorigen Durchlaufs erreichen
-	RequirementOfLastRun = 0.1,
+	-- Der Rebirth kostet Geld und wird jedes Mal teurer, damit man ihn sich
+	-- nicht gleich wieder leisten kann: MinRunCash x CostGrowth^Rebirths
+	-- (1 Mio -> 1 Mrd -> 1 Billion ...)
+	CostGrowth = 1000,
 	-- Gems pro Rebirth = GemsBase + Wurzel(Punkte) * GemsPerSqrtPoint, höchstens GemsMax
 	-- (bewusst knapp: Gems sollen auch für Robux interessant bleiben)
 	GemsBase = 5,

@@ -39,7 +39,6 @@ export type PlayerData = {
 	Version: number,
 	Cash: BigNum,
 	RunCash: BigNum, -- seit dem letzten Rebirth verdient
-	LastRunCash: BigNum, -- im vorigen Durchlauf verdient (für die Rebirth-Grenze)
 	TotalCash: BigNum, -- insgesamt verdient
 	Gems: number,
 	RebirthPoints: number,

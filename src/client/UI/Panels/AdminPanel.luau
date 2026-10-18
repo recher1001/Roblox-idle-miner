@@ -225,6 +225,88 @@ local function buildPlayerTab()
 		actionButton(g, "⏱️ Cooldowns weg", Theme.Colors.Blue, "cooldowns")
 		actionButton(g, "🎁 Daily neu", Theme.Colors.Pink, "daily")
 		actionButton(g, "🌙 Offline 2h", Theme.Colors.Pink, "offline", "7200")
+		actionButton(g, "⛏️ +10 Ebenen", Theme.Colors.Blue, "addlevels", "10")
+		actionButton(g, "🔒 Basis schützen", Theme.Colors.Blue, "lockbase")
+
+		section("⭐ Rebirth")
+		g = buttonGrid()
+		actionButton(
+			g,
+			"⭐ Rebirth sofort",
+			Theme.Colors.Purple,
+			"rebirth",
+			nil,
+			"Für diesen Spieler sofort einen Rebirth ausführen?"
+		)
+		actionButton(g, "+100 Punkte", Theme.Colors.Purple, "rebirthpoints", "100")
+		actionButton(g, "+10K Punkte", Theme.Colors.Purple, "rebirthpoints", "10000")
+		actionButton(g, "Rebirths = 10", Theme.Colors.Purple, "rebirthcount", "10")
+		actionButton(
+			g,
+			"Rebirth auf 0",
+			Theme.Colors.Red,
+			"zerorebirth",
+			nil,
+			"Rebirth-Bonus und -Anzahl wirklich zurücksetzen?"
+		)
+
+		section("⬆️ Upgrades")
+		g = buttonGrid()
+		actionButton(g, "⬆️ Alles auf Max", Theme.Colors.Gold, "maxupgrades")
+		actionButton(
+			g,
+			"Alles auf Level 1",
+			Theme.Colors.Red,
+			"resetupgrades",
+			nil,
+			"Alle Upgrades wirklich auf Level 1 setzen?"
+		)
+
+		section("👔 Manager")
+		g = buttonGrid()
+		for _, rarity in Config.Managers.Rarities do
+			actionButton(g, "3x " .. rarity.Name, Theme.Colors.Blue, "managergive", rarity.Id)
+		end
+		actionButton(g, "⭐ Beste einsetzen", Theme.Colors.Gold, "bestmanagers")
+		actionButton(g, "Alle entlassen", Theme.Colors.Red, "firemanagers", nil, "Wirklich ALLE Manager entlassen?")
+	end
+	if can("Powers") then
+		any = true
+		section("⚔️ Waffen & Gadgets")
+		local g = buttonGrid()
+		actionButton(g, "🎒 Alle Items", Theme.Colors.Orange, "itemsall")
+		for _, item in Config.Combat.Items do
+			if item.Currency ~= nil then
+				actionButton(g, item.Icon .. " " .. item.Name, Theme.Colors.Orange, "itemgive", item.Id)
+			end
+		end
+		for _, gadget in Config.Gadgets do
+			actionButton(g, gadget.Icon .. " " .. gadget.Name, Theme.Colors.Cyan, "itemgive", gadget.Id)
+		end
+
+		section("🚀 Boosts & Gamepasses")
+		g = buttonGrid()
+		actionButton(g, "💰 2x Geld 30 Min", Theme.Colors.Gold, "boost", "Cash")
+		actionButton(g, "⚡ 2x Tempo 30 Min", Theme.Colors.Blue, "boost", "Speed")
+		actionButton(g, "🛡️ Schild 30 Min", Theme.Colors.Green, "boost", "Shield")
+		for _, pass in Config.Shop.Passes do
+			actionButton(g, pass.Icon .. " " .. pass.Name, Theme.Colors.Pink, "passgive", pass.Id)
+		end
+
+		section("🧊 Spieler")
+		g = buttonGrid()
+		actionButton(g, "🧊 Einfrieren 15s", Theme.Colors.Cyan, "freeze", "15")
+		actionButton(g, "🔥 Auftauen", Theme.Colors.Orange, "unfreeze")
+		actionButton(g, "📍 Zu ihm teleportieren", Theme.Colors.Purple, "tp")
+		actionButton(g, "🧲 Zu mir holen", Theme.Colors.Purple, "bring")
+	end
+	if can("Pets") then
+		any = true
+		section("🐾 Pets")
+		local g = buttonGrid()
+		actionButton(g, "🐾 Jedes Pet 1x", Theme.Colors.Green, "allpets")
+		actionButton(g, "🎟️ +5 Tickets", Theme.Colors.Gold, "tickets", "5")
+		actionButton(g, "🐾 Alle Pet-Slots", Theme.Colors.Green, "petslots")
 	end
 	if can("Kick") or can("Reset") then
 		any = true

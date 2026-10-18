@@ -43,7 +43,7 @@ es werden **keine externen Assets** benötigt.
 | **Waffen** | 🏏 Schläger gratis beim Spawnen, im Shop 👋 Klatscher, 🧊 Freeze-Slap (3 s einfrieren), 💥 Mega-Slap, 🌌 Galaxie-Slap. Jeder Treffer lässt geklaute Manager fallen |
 | **Stehl-Gadgets** | Ab X Rebirths im Shop: 🧥 Unsichtbarkeitsmantel (1), 👟 Turbo-Schuhe (3), 🕸️ Netzwerfer (5), 🔓 Laser-Brecher (10) |
 | **Admin-Hammer** | 🔨 Admin-Kraft: friert alle Gegner im Umkreis von 45 Studs 15 s ein (der Owner ist geschützt) |
-| **Rebirth** | Fortschritt zurücksetzen → Prestige-Punkte → dauerhafter Einkommens-Multiplikator + Gems |
+| **Rebirth** | Kostet Geld (1 Mio. → 1 Mrd. → 1 Billion … jedes Mal x1000), setzt Ebenen und Upgrades zurück → Prestige-Punkte → dauerhafter Einkommens-Multiplikator + Gems. Neue Ebenen werden danach teurer |
 | **Offline-Einnahmen** | Beim Beitreten: Popup mit dem Verdienst seit dem letzten Besuch (max. 8 h, mit Gamepass 24 h), x2 für Gems |
 | **Shop** | Gem-Boosts (2x Geld, 2x Tempo, Schild, Geldkoffer), Robux-Produkte & Gamepasses (IDs in der Config) |
 | **Retention** | Tägliche Login-Serie (7 Tage), Gems für Spielzeit, Server-Events „Goldrausch“ / „Arbeitsfieber“, Bestenliste (leaderstats) |
@@ -159,6 +159,18 @@ Trading-Tickets geben und alle Pet-Slots freischalten. Dafür gibt es das neue R
 
 Chat-Befehle für Admins (wenn der Chat sie durchlässt): `/cash 1e9`, `/gems 100`, `/unlockall`,
 `/managers`, `/cooldowns`, `/event`, `/petgive Hamster`, `/tickets 10`, `/petslots`.
+
+Weitere Befehle (auch als Knöpfe im Admin-Menü, Reiter 🎯 Spieler):
+
+| Bereich | Befehle |
+|---|---|
+| Rebirth | `/rebirth` (sofort), `/rebirthpoints 100`, `/rebirthcount 10`, `/zerorebirth` |
+| Upgrades & Ebenen | `/maxupgrades`, `/resetupgrades`, `/addlevels 10`, `/lockbase` |
+| Manager | `/managergive Mythic` (je 1 pro Bereich), `/bestmanagers`, `/firemanagers` |
+| Waffen & Gadgets | `/itemsall`, `/itemgive FreezeSlap`, `/itemtake Cloak` |
+| Boosts & Gamepasses | `/boost Cash` (`Speed`, `Shield`), `/passgive DoubleCash` (nur diese Sitzung) |
+| Pets | `/allpets` (jedes Pet 1x) |
+| Spieler | `/freeze 15`, `/unfreeze`, `/tp`, `/bring` (im Menü auf den gewählten Spieler) |
 
 ### Manager klauen & Kämpfen testen
 
