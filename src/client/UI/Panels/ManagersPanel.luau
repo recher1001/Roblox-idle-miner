@@ -4,7 +4,8 @@
 	=============
 	Übersichtlich in Reitern:
 	  ⛏️ Schächte | 🛗 Aufzug | 🏪 Händler | 📦 Reserve
-	Jeder Stations-Reiter zeigt oben "Einstellen" (Preis + Chancen) und darunter
+	Jeder Stations-Reiter zeigt oben den Hinweis aufs 👔 Manager-Laufband
+	(Startpreis + Chancen - gekauft wird nur dort!) und darunter
 	jede Station: Manager mit Seltenheit, Fähigkeit (aktivieren) oder "Zuweisen".
 	Die Reserve listet alle nicht zugewiesenen Manager (entlassen möglich).
 ]]
@@ -41,7 +42,7 @@ local window: Components.Window
 local list: ScrollingFrame
 local tabButtons: { [string]: Components.Button } = {}
 local abilityButtons: { [string]: Components.Button } = {} -- ManagerId -> Button
-local hireButton: Components.Button? = nil
+local hireInfo: TextLabel? = nil
 local currentTab = "Shaft"
 local shaftSection = 1 -- Seite der Schacht-Liste (je SectionSize Ebenen)
 local expandedKey: string? = nil
@@ -154,7 +155,7 @@ local function hireCard(area: string, order: number)
 	local title = Util.label({
 		Size = UDim2.new(1, -300, 0, 32),
 		Position = UDim2.fromOffset(18, 12),
-		Text = info.Icon .. " " .. info.Name .. "-Manager einstellen",
+		Text = "👔 " .. info.Name .. "-Manager am Laufband kaufen",
 		Font = Theme.Fonts.Title,
 		TextSize = 23,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -187,19 +188,17 @@ local function hireCard(area: string, order: number)
 		Parent = card,
 	})
 	Util.textStroke(1).Parent = chanceLabel
-	hireButton = Components.button({
+	local hireLabel = Util.label({
 		Text = "",
-		Color = Theme.Colors.Green,
-		Size = UDim2.fromOffset(250, 72),
+		Size = UDim2.fromOffset(270, 80),
 		Position = UDim2.new(1, -14, 0.5, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
-		TextSize = 22,
-		Sound = "Purchase",
+		TextSize = 18,
+		TextWrapped = true,
 		Parent = card,
-		OnClick = function()
-			Remote.send("HireManager", { Area = area })
-		end,
 	})
+	Util.textStroke(1.2).Parent = hireLabel
+	hireInfo = hireLabel
 end
 
 local function stationRow(data: Types.PlayerData, key: string, order: number)
@@ -284,21 +283,16 @@ local function stationRow(data: Types.PlayerData, key: string, order: number)
 			end,
 		})
 	else
-		local cost = Formulas.managerHireCost(data, area)
-		local hire = Components.button({
-			Text = "Einstellen\n" .. money(cost),
-			Color = Theme.Colors.Green,
-			Size = UDim2.fromOffset(210, 66),
+		local tip = Util.label({
+			Size = UDim2.fromOffset(220, 80),
 			Position = UDim2.new(1, -14, 0.5, 0),
 			AnchorPoint = Vector2.new(1, 0.5),
-			TextSize = 19,
+			Text = '👔 Manager kaufen\n<font size="14">am Laufband vor den Minen</font>',
+			TextSize = 18,
+			TextWrapped = true,
 			Parent = card,
-			Sound = "Purchase",
-			OnClick = function()
-				Remote.send("HireManager", { Area = area })
-			end,
 		})
-		hire.SetEnabled(BigNum.gte(data.Cash, cost))
+		Util.textStroke(1).Parent = tip
 	end
 	if expandedKey == key then
 		table.sort(candidates, function(a, b)
@@ -395,8 +389,6 @@ local function signature(data: Types.PlayerData): string
 	for _, m in data.Managers do
 		table.insert(parts, m.Id .. ":" .. tostring(m.AssignedTo))
 	end
-	-- Einstell-Buttons in freien Zeilen hängen vom Geld ab: grob mitnehmen
-	table.insert(parts, tostring(math.floor(BigNum.log10(BigNum.add(data.Cash, BigNum.one())) * 4)))
 	return table.concat(parts, "|")
 end
 
@@ -423,11 +415,12 @@ local function updateDynamic()
 			end
 		end
 	end
-	if hireButton and AREA_INFO[currentTab] then
+	if hireInfo and AREA_INFO[currentTab] then
 		local cost = Formulas.managerHireCost(data, currentTab)
 		local full = #data.Managers >= Config.Managers.MaxOwned
-		hireButton.SetText(if full then "Reserve voll" else "Einstellen\n" .. money(cost))
-		hireButton.SetEnabled(not full and BigNum.gte(data.Cash, cost))
+		hireInfo.Text = if full
+			then "📦 Reserve voll!\nEntlasse erst einen Manager."
+			else string.format('Verlass deine Basis 🏃\n<font size="15">Gewöhnlich ab %s</font>', money(cost))
 	end
 	for tab, b in tabButtons do
 		b.SetColor(if tab == currentTab then Theme.Colors.Selected else Theme.Colors.CardLight)
@@ -456,7 +449,7 @@ function ManagersPanel.rebuild(force: boolean?)
 		end
 	end
 	table.clear(abilityButtons)
-	hireButton = nil
+	hireInfo = nil
 
 	if currentTab == "Reserve" then
 		local reserve = {}

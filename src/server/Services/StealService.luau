@@ -461,28 +461,72 @@ local function carryTick()
 	end
 end
 
---- Abgeschlossene Basen: fremde Spieler werden hinausgeschoben
+--- Gesperrte Basen (Laserwand) in BEIDE Richtungen:
+---   * wer beim Sperren schon drin war, bleibt eingesperrt, bis sie aufgeht
+---   * wer draußen war, kommt nicht hinein (wird hinausgeschoben)
+--- Der Laser-Brecher (Gadget) erlaubt beides.
 local pushNotified: { [Player]: number } = {}
+local trapped: { [Session]: { [Player]: Model } } = {} -- Gefangene + ihr Charakter beim Einsperren
+local lastInside: { [Player]: CFrame } = {}
+
+local function warnOnce(player: Player, text: string, now: number)
+	if (pushNotified[player] or 0) + 3 < now then
+		pushNotified[player] = now
+		SessionService.notify(player, text, "warn")
+	end
+end
+
 local function pushOutTick()
 	local now = Clock.now()
 	for _, session in SessionService.all() do
 		if session.LockedUntil > now then
-			for _, other in Players:GetPlayers() do
-				if other ~= session.Player and not breaksLasers(other, now) then
+			local set = trapped[session]
+			if not set then
+				-- Sperre hat gerade begonnen: wer jetzt drin ist, bleibt drin
+				local newSet: { [Player]: Model } = {}
+				for _, other in Players:GetPlayers() do
 					local pos = rootPosition(other)
-					if pos and PlotService.plotIndexAt(pos) == session.PlotIndex then
+					local character = other.Character
+					if
+						other ~= session.Player
+						and pos
+						and character
+						and PlotService.plotIndexAt(pos) == session.PlotIndex
+					then
+						newSet[other] = character
+						lastInside[other] = character:GetPivot()
+						SessionService.notify(other, "🔒 Die Basis wurde gesperrt – du bist eingesperrt!", "warn")
+					end
+				end
+				trapped[session] = newSet
+				set = newSet
+			end
+			for _, other in Players:GetPlayers() do
+				local character = other.Character
+				local pos = rootPosition(other)
+				if other ~= session.Player and character and pos and not breaksLasers(other, now) then
+					local inside = PlotService.plotIndexAt(pos) == session.PlotIndex
+					if set[other] and set[other] ~= character then
+						set[other] = nil -- neu gespawnt: nicht mehr eingesperrt
+					end
+					if set[other] then
+						if inside then
+							lastInside[other] = character:GetPivot()
+						elseif lastInside[other] then
+							character:PivotTo(lastInside[other])
+							warnOnce(other, "🔒 Eingesperrt, bis die Laserwand aus ist!", now)
+						end
+					elseif inside then
 						local cf = PlotService.outsideCFrame(session.PlotIndex, pos)
-						local character = other.Character
-						if cf and character then
+						if cf then
 							character:PivotTo(cf)
-							if (pushNotified[other] or 0) + 3 < now then
-								pushNotified[other] = now
-								SessionService.notify(other, "🔒 Diese Basis ist geschützt!", "warn")
-							end
+							warnOnce(other, "🔒 Diese Basis ist geschützt!", now)
 						end
 					end
 				end
 			end
+		elseif trapped[session] then
+			trapped[session] = nil
 		end
 	end
 end
@@ -494,6 +538,10 @@ function StealService.lock(session: Session): (boolean, string?)
 	end
 	if session.Data.LockCooldownUntil > now then
 		return false, "Schloss lädt noch: " .. Formulas.formatDuration(session.Data.LockCooldownUntil - now)
+	end
+	local ownerPos = rootPosition(session.Player)
+	if not ownerPos or PlotService.plotIndexAt(ownerPos) ~= session.PlotIndex then
+		return false, "Du kannst deine Basis nur von drinnen sperren!"
 	end
 	session.LockedUntil = now + CFG.LockDuration
 	session.Data.LockCooldownUntil = now + CFG.LockDuration + CFG.LockCooldown
@@ -514,6 +562,20 @@ function StealService.lock(session: Session): (boolean, string?)
 end
 
 function StealService.start()
+	-- Neulingsschutz nur beim allerersten Beitreten, sonst 60 s gesperrte Basis
+	SessionService.onStart(2, function(session)
+		if session.Data.LastOnline > 0 then
+			session.JoinTime = 0 -- kein Neulingsschutz mehr
+			session.LockedUntil = Clock.now() + CFG.JoinLockSeconds
+			session.Dirty = true
+			task.delay(CFG.JoinLockSeconds + 0.1, function()
+				if session.Player.Parent then
+					PlotService.updateVisuals(session)
+					session.Dirty = true
+				end
+			end)
+		end
+	end)
 	PlotService.setDepotPromptHandler(onPrompt)
 	PlotService.setManagerPromptHandler(onManagerPrompt)
 	ManagerService.isBusy = function(session, managerId)
@@ -549,6 +611,8 @@ function StealService.start()
 		lastManagerSteal[session] = nil
 		lastManagerRobbed[session] = nil
 		pushNotified[session.Player] = nil
+		trapped[session] = nil
+		lastInside[session.Player] = nil
 	end)
 	task.spawn(function()
 		while true do

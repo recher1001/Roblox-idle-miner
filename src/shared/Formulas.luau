@@ -302,6 +302,12 @@ function Formulas.abilityDescription(manager: ManagerData): string
 	return string.format(def.Description, Formulas.abilityValueText(manager))
 end
 
+--- Preis eines Managers auf dem Laufband (Seltenere kosten mehr)
+function Formulas.marketPrice(data: PlayerData, area: string, rarityId: string): BigNum
+	local mult = Config.ManagerMarket.RarityPrice[rarityId] or 1
+	return BigNum.mulNum(Formulas.managerHireCost(data, area), mult)
+end
+
 function Formulas.managerHireCost(data: PlayerData, area: string): BigNum
 	local base = Config.Managers.HireBaseCost[area] or 100
 	local hired = data.ManagersHired[area] or 0

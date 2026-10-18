@@ -697,6 +697,63 @@ end
 WorldSetup.ShopStallOffset = Vector3.new(-44, 0, 112)
 WorldSetup.EggStallOffset = Vector3.new(44, 0, 112)
 WorldSetup.AfkZoneOffset = Vector3.new(0, 0, 208)
+-- Manager-Laufband: roter Teppich auf dem Gehweg vor allen Minen
+WorldSetup.Conveyor = nil :: { From: Vector3, To: Vector3 }?
+
+local function buildConveyor(parent: Instance, centerX: number, width: number)
+	local model = Instance.new("Model")
+	model.Name = "ManagerConveyor"
+	model.Parent = parent
+	local z = 80
+	local length = width - 20
+	MineBuilder.Part({
+		Name = "Carpet",
+		Size = Vector3.new(length, 0.3, 9),
+		CFrame = CFrame.new(centerX, 0.15, z),
+		Color = Color3.fromRGB(200, 20, 50),
+		Material = Enum.Material.Fabric,
+		Parent = model,
+	})
+	for _, side in { -1, 1 } do
+		MineBuilder.Part({
+			Name = "Border",
+			Size = Vector3.new(length, 0.4, 0.8),
+			CFrame = CFrame.new(centerX, 0.2, z + side * 4.9),
+			Color = Color3.fromRGB(255, 200, 40),
+			Material = Enum.Material.Neon,
+			Parent = model,
+		})
+	end
+	for _, x in { centerX - length / 2 + 4, centerX + length / 2 - 4 } do
+		local post = MineBuilder.Part({
+			Name = "SignPost",
+			Size = Vector3.new(1, 10, 1),
+			CFrame = CFrame.new(x, 5, z + 7),
+			Color = Color3.fromRGB(60, 40, 120),
+			Parent = model,
+		})
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromScale(16, 4)
+		gui.StudsOffset = Vector3.new(0, 7, 0)
+		gui.MaxDistance = 200
+		gui.LightInfluence = 0
+		gui.Parent = post
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.Text = "👔 MANAGER-LAUFBAND – hier Manager kaufen!"
+		label.TextColor3 = Color3.fromRGB(255, 220, 60)
+		label.TextStrokeTransparency = 0
+		label.Parent = gui
+	end
+	WorldSetup.Conveyor = {
+		From = Vector3.new(centerX - length / 2 + 2, 0.3, z),
+		To = Vector3.new(centerX + length / 2 - 2, 0.3, z),
+	}
+end
+
 -- Tafeln der Bestenlisten (der LeaderboardService beschriftet sie)
 WorldSetup.LeaderboardBoards = {} :: { [string]: BasePart }
 
@@ -829,6 +886,7 @@ function WorldSetup.decorate(world: Instance, centerX: number, width: number)
 	buildShopStall(deco, CFrame.new(eggStallPos), EGG_STYLE)
 	local afkPos = Vector3.new(centerX, 0, 0) + WorldSetup.AfkZoneOffset
 	buildAfkZone(deco, afkPos)
+	buildConveyor(deco, centerX, width)
 	local moneyBoardPos = Vector3.new(centerX, 0, 0) + Config.Leaderboards.MoneyOffset
 	local incomeBoardPos = Vector3.new(centerX, 0, 0) + Config.Leaderboards.IncomeOffset
 	buildLeaderboard(deco, "Money", moneyBoardPos, Color3.fromRGB(255, 200, 0))

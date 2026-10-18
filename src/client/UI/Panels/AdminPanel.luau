@@ -703,7 +703,8 @@ local function onSnapshot()
 		for perm in info.Permissions do
 			table.insert(parts, perm)
 		end
-		for group, on in info.OwnerAllow or {} do
+		local allow: { [string]: boolean } = info.OwnerAllow or {}
+		for group, on in allow do
 			if on then
 				table.insert(parts, "allow:" .. group)
 			end

@@ -321,6 +321,8 @@ local function buildFigure(name: string, cf: CFrame, shirt: Color3, hat: Color3,
 	return m
 end
 
+MineBuilder.buildFigure = buildFigure
+
 ----------------------------------------------------------------------
 -- Plot-Grundstruktur (einmal pro Plot, unabhängig vom Besitzer)
 ----------------------------------------------------------------------

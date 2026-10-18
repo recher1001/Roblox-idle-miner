@@ -449,6 +449,26 @@ Config.Managers = {
 }
 
 ----------------------------------------------------------------------
+-- Manager-Laufband (wie bei Steal a Brainrot): Manager laufen auf einem
+-- roten Teppich vor allen Minen entlang. Kaufen geht NUR dort (E drücken),
+-- man muss also seine Basis verlassen. Wer zuerst kauft, bekommt ihn.
+--   Preis = normale Einstell-Kosten x RarityPrice der Seltenheit
+----------------------------------------------------------------------
+Config.ManagerMarket = {
+	SpawnInterval = 5, -- alle X Sekunden kommt ein neuer Manager
+	Speed = 8, -- Studs pro Sekunde
+	MaxActive = 24,
+	RarityPrice = {
+		Common = 1,
+		Rare = 2.5,
+		Epic = 6,
+		Legendary = 15,
+		Mythic = 50,
+	} :: { [string]: number },
+	AreaWeights = { Shaft = 6, Elevator = 2, Warehouse = 2 } :: { [string]: number },
+}
+
+----------------------------------------------------------------------
 -- Avatare: Kumpel und Manager tragen die Roblox-Avatare der Freunde
 -- des Spielers (mit Bauarbeiterhelm). Ohne Freunde: eigener Avatar,
 -- sonst die Block-Figur.
@@ -512,7 +532,8 @@ Config.Steal = {
 	MinCap = 250, -- ... aber mindestens so viel
 	ThiefCooldown = 60, -- Dieb kann so oft stehlen
 	VictimCooldown = 120, -- Opfer kann so oft bestohlen werden
-	NewPlayerProtection = 600, -- Schutz nach dem Beitreten
+	NewPlayerProtection = 600, -- Schutz nur beim ALLERERSTEN Beitreten
+	JoinLockSeconds = 60, -- bei jedem weiteren Beitreten: Basis so lange gesperrt
 	GuardRadius = 18, -- steht der Besitzer so nah an seinem Aufzug, scheitert der Diebstahl
 	-- Basis abschließen (Steal-a-Brainrot-Stil): gratis, mit Abklingzeit
 	LockDuration = 60,
