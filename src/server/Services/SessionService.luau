@@ -134,18 +134,15 @@ function SessionService.context(session: Session): CalcContext
 	}
 end
 
---- Geld gutschreiben. Verdientes Geld zählt auch für Rebirth-Punkte und
---- Bestenliste; geschenktes Geld (Admin) mit earned = false nur für den Kontostand.
-function SessionService.addCash(session: Session, amount: BigNum.BigNum, earned: boolean?)
+--- Geld gutschreiben (zählt auch für Rebirth- und Gesamt-Statistik)
+function SessionService.addCash(session: Session, amount: BigNum.BigNum)
 	if BigNum.isNegative(amount) or BigNum.isZero(amount) then
 		return
 	end
 	local data = session.Data
 	data.Cash = BigNum.add(data.Cash, amount)
-	if earned ~= false then
-		data.RunCash = BigNum.add(data.RunCash, amount)
-		data.TotalCash = BigNum.add(data.TotalCash, amount)
-	end
+	data.RunCash = BigNum.add(data.RunCash, amount)
+	data.TotalCash = BigNum.add(data.TotalCash, amount)
 	session.Dirty = true
 end
 

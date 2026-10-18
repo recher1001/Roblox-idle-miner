@@ -225,14 +225,6 @@ local function buildPlayerTab()
 		actionButton(g, "⏱️ Cooldowns weg", Theme.Colors.Blue, "cooldowns")
 		actionButton(g, "🎁 Daily neu", Theme.Colors.Pink, "daily")
 		actionButton(g, "🌙 Offline 2h", Theme.Colors.Pink, "offline", "7200")
-		actionButton(
-			g,
-			"⭐ Rebirth-Bonus 0",
-			Theme.Colors.Red,
-			"zerorebirth",
-			nil,
-			"Rebirth-Multiplikator wirklich auf x1 zurücksetzen?"
-		)
 	end
 	if can("Kick") or can("Reset") then
 		any = true
