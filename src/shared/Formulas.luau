@@ -768,7 +768,9 @@ function Formulas.nextShaftCost(data: PlayerData): BigNum?
 	if nextIndex > Config.ShaftCount then
 		return nil
 	end
-	return Formulas.shaftDef(nextIndex).UnlockCost
+	local cfg = Config.Rebirth
+	local factor = (1 + math.min(data.Rebirths, cfg.UnlockCostMaxRebirths)) ^ cfg.UnlockCostPower
+	return BigNum.mulNum(Formulas.shaftDef(nextIndex).UnlockCost, factor)
 end
 
 ----------------------------------------------------------------------

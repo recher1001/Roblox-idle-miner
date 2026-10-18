@@ -133,8 +133,8 @@ function RebirthPanel.start()
 	Util.label({
 		Size = UDim2.new(1, -40, 0, 54),
 		Position = UDim2.fromOffset(20, 278),
-		Text = '<font color="#FF8C8C">Zurückgesetzt:</font> Geld, Ebenen, Upgrades, Lager\n'
-			.. '<font color="#78FF8C">Du behältst:</font> Manager, Gems, Prestige, Gamepasses',
+		Text = '<font color="#FF8C8C">Zurückgesetzt:</font> Geld, Ebenen, Upgrades, Lager  •  neue Ebenen werden teurer\n'
+			.. '<font color="#78FF8C">Du behältst:</font> Manager, Gems, Pets, Prestige, Gamepasses',
 		TextSize = 16,
 		TextWrapped = true,
 		Parent = c,

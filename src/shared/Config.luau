@@ -472,7 +472,13 @@ Config.Rebirth = {
 	MinRunCash = 1e6, -- so viel muss in diesem Durchlauf verdient worden sein
 	PointsScale = 10,
 	PointsPower = 2.6,
-	MultiplierPerPoint = 0.2,
+	MultiplierPerPoint = 0.05,
+	-- Neue Ebenen kosten nach jedem Rebirth mehr, damit man sie wieder
+	-- mühsam aufbauen muss: Preis x (1 + Rebirths)^UnlockCostPower,
+	-- ab UnlockCostMaxRebirths steigt der Faktor nicht weiter (sonst ginge
+	-- es irgendwann rückwärts). 1. Rebirth: x8, 2.: x27 ... ab 10.: x1331
+	UnlockCostPower = 3,
+	UnlockCostMaxRebirths = 10,
 	-- Gems pro Rebirth = GemsBase + Wurzel(Punkte) * GemsPerSqrtPoint, höchstens GemsMax
 	-- (bewusst knapp: Gems sollen auch für Robux interessant bleiben)
 	GemsBase = 5,
