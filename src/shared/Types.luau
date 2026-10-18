@@ -85,6 +85,7 @@ export type AdminInfo = {
 	IsOwner: boolean,
 	Permissions: { [string]: boolean },
 	Admins: { AdminEntry }?, -- nur für den Owner
+	OwnerAllow: { [string]: boolean }?, -- nur für den Owner: was andere Admins ihm antun dürfen
 }
 
 -- Laufender Pet-Handel aus Sicht eines Spielers

@@ -531,12 +531,38 @@ local function permissionToggles(parent: Frame, userId: number, perms: { [string
 	end
 end
 
+local function ownerProtectionSection(info: Types.AdminInfo)
+	section("🛡️ Was andere Admins dir antun dürfen")
+	infoLine("✅ = erlaubt, ⬜ = du bist geschützt. Manager klauen geht immer (das ist normales Spiel).")
+	local allow = info.OwnerAllow or {}
+	local grid = buttonGrid()
+	local layout = grid:FindFirstChildOfClass("UIGridLayout")
+	if layout then
+		layout.CellSize = UDim2.fromOffset(268, 52)
+	end
+	for i, group in Config.Admin.OwnerProtection do
+		local on = allow[group.Id] == true
+		Components.button({
+			Text = string.format("%s %s %s", if on then "✅" else "⬜", group.Icon, group.Name),
+			Color = if on then Theme.Colors.Orange else Theme.Colors.CardLight,
+			Size = UDim2.fromOffset(268, 52),
+			TextSize = 16,
+			LayoutOrder = i,
+			Parent = grid,
+			OnClick = function()
+				Remote.send("AdminSetOwnerAllow", { Group = group.Id, On = not on })
+			end,
+		})
+	end
+end
+
 local function buildAdminsTab()
 	local info = admin()
 	if not info or not info.IsOwner then
 		infoLine("Nur der Owner kann Admins verwalten. 👑")
 		return
 	end
+	ownerProtectionSection(info)
 	local adminList: { Types.AdminEntry } = info.Admins or {}
 	local byId: { [number]: Types.AdminEntry } = {}
 	for _, entry in adminList do
@@ -676,6 +702,11 @@ local function onSnapshot()
 	if info then
 		for perm in info.Permissions do
 			table.insert(parts, perm)
+		end
+		for group, on in info.OwnerAllow or {} do
+			if on then
+				table.insert(parts, "allow:" .. group)
+			end
 		end
 		local entries: { Types.AdminEntry } = info.Admins or {}
 		for _, e in entries do

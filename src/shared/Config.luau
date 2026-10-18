@@ -1188,6 +1188,23 @@ Config.Admin = {
 	HammerRadius = 45,
 	HammerFreeze = 15,
 	HammerCooldown = 4,
+	-- Was andere Admins dem Owner antun dürfen (stellt der Owner im
+	-- Admin-Menü ein, Standard: alles verboten). Actions = Admin-Befehle.
+	OwnerProtection = {
+		{ Id = "Cash", Name = "Geld wegnehmen", Icon = "💰", Actions = { "halfcash", "zerocash" } },
+		{ Id = "Gems", Name = "Gems wegnehmen", Icon = "💎", Actions = { "zerogems" } },
+		{
+			Id = "Progress",
+			Name = "Rebirth, Upgrades, Manager",
+			Icon = "⬆️",
+			Actions = { "zerorebirth", "resetupgrades", "firemanagers" },
+		},
+		{ Id = "Items", Name = "Kräfte & Items", Icon = "⚔️", Actions = { "powertake", "itemtake" } },
+		{ Id = "Pets", Name = "Pets wegnehmen", Icon = "🐾", Actions = { "pettake" } },
+		{ Id = "Player", Name = "Einfrieren & Herholen", Icon = "🧊", Actions = { "freeze", "bring" } },
+		{ Id = "Kick", Name = "Mich kicken", Icon = "👢", Actions = { "kick" } },
+		{ Id = "Reset", Name = "Spielstand zurücksetzen", Icon = "♻️", Actions = { "reset" } },
+	} :: { { Id: string, Name: string, Icon: string, Actions: { string } } },
 	WalkSpeed = 64,
 	JumpPower = 125,
 	MineTurboMultiplier = 3,

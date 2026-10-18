@@ -50,6 +50,10 @@ local ADMIN_KEY = "Admins"
 
 local ownerUserId: number = CFG.OwnerUserId
 local admins: { [number]: AdminRecord } = {}
+-- Owner-Einstellung: welche Gruppen (Config.Admin.OwnerProtection) andere
+-- Admins beim Owner benutzen dürfen
+local ownerAllow: { [string]: boolean } = {}
+
 local store: DataStore? = nil
 local syncTools: (Session) -> () -- weiter unten definiert
 
@@ -141,6 +145,7 @@ local function refreshInfo(session: Session)
 		IsOwner = isOwner,
 		Permissions = AdminService.permissions(player),
 		Admins = list,
+		OwnerAllow = if isOwner then table.clone(ownerAllow) else nil,
 	}
 	session.Dirty = true
 end
@@ -159,13 +164,22 @@ local function encode(): { [string]: any }
 	for userId, record in admins do
 		out[tostring(userId)] = { Name = record.Name, Permissions = record.Permissions }
 	end
+	out._OwnerAllow = table.clone(ownerAllow)
 	return out
 end
 
 local function decode(raw: any)
 	table.clear(admins)
+	table.clear(ownerAllow)
 	if type(raw) ~= "table" then
 		return
+	end
+	if type(raw._OwnerAllow) == "table" then
+		for _, group in CFG.OwnerProtection do
+			if raw._OwnerAllow[group.Id] == true then
+				ownerAllow[group.Id] = true
+			end
+		end
 	end
 	for key, record in raw do
 		local userId = tonumber(key)
@@ -802,12 +816,13 @@ function AdminService.action(actor: Session, action: string, targetUserId: numbe
 		end
 		target = targetSession
 	end
-	-- Der Owner ist geschützt: Admins können ihm nichts wegnehmen
+	-- Der Owner ist geschützt: Admins können ihm nur das antun, was er erlaubt hat
 	if
 		def.Negative
 		and target.Player ~= player
 		and AdminService.isRealOwner(target.Player)
 		and not AdminService.isRealOwner(player)
+		and not AdminService.ownerAllows(action)
 	then
 		return false, "Der Owner ist geschützt 👑"
 	end
@@ -872,6 +887,40 @@ function AdminService.setAdmin(actor: Session, userId: number, name: string?, on
 	return true, nil
 end
 
+--- Erlaubt der Owner anderen Admins diese (negative) Aktion bei ihm?
+function AdminService.ownerAllows(action: string): boolean
+	for _, group in CFG.OwnerProtection do
+		if table.find(group.Actions, action) then
+			return ownerAllow[group.Id] == true
+		end
+	end
+	return false
+end
+
+--- Owner stellt ein, was andere Admins ihm antun dürfen
+function AdminService.setOwnerAllow(actor: Session, groupId: string, on: boolean): (boolean, string?)
+	if not AdminService.isRealOwner(actor.Player) then
+		return false, "Nur der Owner kann das einstellen"
+	end
+	local valid = false
+	for _, group in CFG.OwnerProtection do
+		if group.Id == groupId then
+			valid = true
+		end
+	end
+	if not valid then
+		return false, "Unbekannte Einstellung"
+	end
+	if on then
+		ownerAllow[groupId] = true
+	else
+		ownerAllow[groupId] = nil
+	end
+	saveAdmins()
+	refreshAll()
+	return true, nil
+end
+
 function AdminService.setPermission(actor: Session, userId: number, perm: string, on: boolean): (boolean, string?)
 	if not AdminService.isOwner(actor.Player) then
 		return false, "Nur der Owner kann Rechte vergeben"
@@ -933,7 +982,7 @@ end
 function AdminService.start()
 	-- Der echte Owner kann vom Admin-Hammer nicht eingefroren werden
 	CombatService.isProtected = function(player: Player): boolean
-		return AdminService.isRealOwner(player)
+		return AdminService.isRealOwner(player) and not AdminService.ownerAllows("freeze")
 	end
 	CombatService.onSpeedChanged = function(player: Player)
 		local session = SessionService.get(player)
@@ -1019,6 +1068,9 @@ function AdminService.start()
 			return AdminService.setPermission(session, payload.UserId, payload.Perm, payload.On)
 		end
 	)
+	NetService.register("AdminSetOwnerAllow", { Group = "string", On = "boolean" }, function(session, payload)
+		return AdminService.setOwnerAllow(session, payload.Group, payload.On)
+	end)
 	NetService.register("ToggleCarpet", {}, function(session)
 		if not Formulas.hasPower(session.Data, "Carpet") then
 			return false, "Du hast keinen fliegenden Teppich"
