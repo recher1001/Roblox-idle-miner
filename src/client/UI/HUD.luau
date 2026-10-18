@@ -189,6 +189,24 @@ local function refreshChips(snap: Types.Snapshot)
 			end
 		end
 	end
+	-- 🍀 Glück auf dem Manager-Laufband (Admin, Server oder global)
+	for _, scope in { "Global", "Server" } do
+		local mult = tonumber(workspace:GetAttribute("Luck" .. scope)) or 1
+		local untilTime = tonumber(workspace:GetAttribute("Luck" .. scope .. "Until")) or 0
+		if mult > 1 and untilTime > now then
+			order += 1
+			chip(
+				string.format(
+					"🍀 x%d Glück%s %s",
+					mult,
+					if scope == "Global" then " (global)" else "",
+					Formulas.formatDuration(untilTime - now)
+				),
+				Theme.Colors.Lime,
+				order
+			)
+		end
+	end
 	local boostNames: { [string]: { string } } = {
 		Cash = { "💰 2x Geld", "Gold" },
 		Speed = { "⚡ 2x Tempo", "Blue" },

@@ -24,6 +24,7 @@ local Types = require(Shared.Types)
 
 local AvatarService = require(script.Parent.AvatarService)
 local SessionService = require(script.Parent.SessionService)
+local BrainrotLook = require(script.Parent.Parent.World.BrainrotLook)
 local MineBuilder = require(script.Parent.Parent.World.MineBuilder)
 local WorldSetup = require(script.Parent.Parent.World.WorldSetup)
 
@@ -407,10 +408,13 @@ local function managerVisual(session: Session, station: Model, key: string, now:
 	stealSpot(session, station, key, manager)
 	local color = if manager then Formulas.rarityDef(manager.Rarity).Color else nil
 	local signature = if manager
-		then string.format("%s:%s:%d", manager.Id, manager.Rarity, manager.FriendUserId or 0)
+		then string.format("%s:%s:%d:%s", manager.Id, manager.Rarity, manager.FriendUserId or 0, manager.Brainrot or "")
 		else ""
 	local created = MineBuilder.setManagerFigure(station, color, Formulas.isAbilityActive(manager, now), signature)
-	if created and manager and manager.FriendUserId and color then
+	local brainrot = if manager then Formulas.brainrotDef(manager.Brainrot) else nil
+	if created and brainrot then
+		BrainrotLook.apply(created, brainrot)
+	elseif created and manager and manager.FriendUserId and color then
 		AvatarService.dress(created, manager.FriendUserId, color, false)
 	end
 	station:SetAttribute("HasManager", manager ~= nil)

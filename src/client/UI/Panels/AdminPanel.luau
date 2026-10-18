@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BigNum = require(Shared.BigNum)
+local Clock = require(Shared.Clock)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Types = require(Shared.Types)
@@ -38,6 +39,7 @@ local TABS = {
 	{ Id = "Player", Text = "🎯 Spieler" },
 	{ Id = "Powers", Text = "⚡ Kräfte" },
 	{ Id = "Pets", Text = "🐾 Pets" },
+	{ Id = "Brainrots", Text = "🧠 Brainrots" },
 	{ Id = "Server", Text = "🌍 Server" },
 	{ Id = "Admins", Text = "👑 Admins" },
 }
@@ -52,6 +54,11 @@ local list: ScrollingFrame
 local currentTab = "Player"
 local targetUserId: number = localPlayer.UserId
 local targetInfo: { [string]: any }? = nil
+-- Brainrot-Reiter: Einstellungen
+local rebuild: () -> () -- weiter unten definiert
+local brainrotGlobal = false
+local brainrotArea = "Shaft"
+local luckDuration = 15 * 60
 
 local function admin(): Types.AdminInfo?
 	local snap = ClientState.Snapshot
@@ -265,7 +272,9 @@ local function buildPlayerTab()
 		section("👔 Manager")
 		g = buttonGrid()
 		for _, rarity in Config.Managers.Rarities do
-			actionButton(g, "3x " .. rarity.Name, Theme.Colors.Blue, "managergive", rarity.Id)
+			if rarity.Weight > 0 then
+				actionButton(g, "3x " .. rarity.Name, Theme.Colors.Blue, "managergive", rarity.Id)
+			end
 		end
 		actionButton(g, "⭐ Beste einsetzen", Theme.Colors.Gold, "bestmanagers")
 		actionButton(g, "Alle entlassen", Theme.Colors.Red, "firemanagers", nil, "Wirklich ALLE Manager entlassen?")
@@ -489,6 +498,182 @@ local function buildPetsTab()
 	end
 end
 
+--- Umschalt-Knopf (gelb = ausgewählt)
+local function toggleButton(grid: Frame, text: string, selected: boolean, onClick: () -> ())
+	Components.button({
+		Text = text,
+		Color = if selected then Theme.Colors.Selected else Theme.Colors.CardLight,
+		Size = UDim2.fromOffset(196, 60),
+		TextSize = 18,
+		Parent = grid,
+		OnClick = onClick,
+	})
+end
+
+local function luckText(): string
+	local now = Clock.now()
+	local parts = {}
+	local server = tonumber(workspace:GetAttribute("LuckServer")) or 1
+	local serverUntil = tonumber(workspace:GetAttribute("LuckServerUntil")) or 0
+	local global = tonumber(workspace:GetAttribute("LuckGlobal")) or 1
+	local globalUntil = tonumber(workspace:GetAttribute("LuckGlobalUntil")) or 0
+	if server > 1 and serverUntil > now then
+		table.insert(parts, string.format("Server x%d (%s)", server, Formulas.formatDuration(serverUntil - now)))
+	end
+	if global > 1 and globalUntil > now then
+		table.insert(parts, string.format("Global x%d (%s)", global, Formulas.formatDuration(globalUntil - now)))
+	end
+	return if #parts > 0 then "Jetzt: " .. table.concat(parts, "  •  ") else "Jetzt: kein Glück aktiv"
+end
+
+local function brainrotRow(def: Config.BrainrotDef, owned: number)
+	local rarity = Formulas.rarityDef(def.Rarity)
+	local card =
+		Components.card({ Size = UDim2.new(1, -8, 0, 84), LayoutOrder = nextOrder(), Parent = list }, rarity.Color)
+	Util.label({
+		Size = UDim2.fromOffset(64, 84),
+		Position = UDim2.fromOffset(8, 0),
+		Text = def.Icon,
+		TextSize = 44,
+		Parent = card,
+	})
+	local name = Util.label({
+		Size = UDim2.fromOffset(300, 30),
+		Position = UDim2.fromOffset(76, 10),
+		Text = def.Name,
+		Font = Theme.Fonts.Title,
+		TextSize = 21,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = card,
+	})
+	Util.textStroke(1.2).Parent = name
+	local sub = Util.label({
+		Size = UDim2.fromOffset(300, 34),
+		Position = UDim2.fromOffset(76, 42),
+		Text = string.format(
+			'<font color="#%s">%s</font>  +%d%% Einkommen  •  hat %d',
+			rarity.Color:ToHex(),
+			rarity.Name,
+			math.floor(def.Income * 100 + 0.5),
+			owned
+		),
+		TextSize = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = card,
+	})
+	Util.textStroke(1).Parent = sub
+	local buttons = {
+		{
+			Text = if brainrotGlobal then "🌍 Laufband" else "🎢 Laufband",
+			Color = Theme.Colors.Purple,
+			Action = "brainrotspawn",
+			Value = def.Id .. "|" .. brainrotArea .. "|" .. (if brainrotGlobal then "global" else "server"),
+		},
+		{
+			Text = "🏠 Basis",
+			Color = Theme.Colors.Green,
+			Action = "brainrotgive",
+			Value = def.Id .. "|" .. brainrotArea .. "|base",
+		},
+		{
+			Text = "📦 Aufbew.",
+			Color = Theme.Colors.Blue,
+			Action = "brainrotgive",
+			Value = def.Id .. "|" .. brainrotArea .. "|reserve",
+		},
+		{ Text = "🗑️", Color = Theme.Colors.Red, Action = "brainrottake", Value = def.Id },
+	}
+	local x = -8
+	for i = #buttons, 1, -1 do
+		local b = buttons[i]
+		local width = if b.Action == "brainrottake" then 60 else 118
+		Components.button({
+			Text = b.Text,
+			Color = b.Color,
+			Size = UDim2.fromOffset(width, 56),
+			Position = UDim2.new(1, x, 0.5, 0),
+			AnchorPoint = Vector2.new(1, 0.5),
+			TextSize = 16,
+			Parent = card,
+			OnClick = function()
+				Remote.send("AdminAction", { Action = b.Action, Target = targetUserId, Value = b.Value }, function(r)
+					if r.ok then
+						AdminPanel.refreshTarget()
+					end
+				end)
+			end,
+		})
+		x -= width + 8
+	end
+end
+
+local function buildBrainrotsTab()
+	if not can("Brainrots") then
+		infoLine("Du hast keine Berechtigung für Brainrots & Glück.")
+		return
+	end
+	local scope = if brainrotGlobal then "global" else "server"
+	section("🍀 Glück auf dem Manager-Laufband")
+	infoLine(luckText())
+	local g = buttonGrid()
+	toggleButton(g, "🏠 Dieser Server", not brainrotGlobal, function()
+		brainrotGlobal = false
+		rebuild()
+	end)
+	toggleButton(g, "🌍 Global (alle Server)", brainrotGlobal, function()
+		brainrotGlobal = true
+		rebuild()
+	end)
+	for _, seconds in Config.Brainrots.LuckDurations do
+		toggleButton(g, "⏱️ " .. Formulas.formatDuration(seconds), luckDuration == seconds, function()
+			luckDuration = seconds
+			rebuild()
+		end)
+	end
+	g = buttonGrid()
+	for _, mult in Config.Brainrots.LuckLevels do
+		actionButton(
+			g,
+			string.format("🍀 x%d Glück", mult),
+			if mult >= 32 then Theme.Colors.Pink elseif mult >= 8 then Theme.Colors.Purple else Theme.Colors.Green,
+			"luck",
+			string.format("%d|%d|%s", mult, luckDuration, scope)
+		)
+	end
+	actionButton(g, "❌ Glück aus", Theme.Colors.Red, "luck", "1|0|" .. scope)
+
+	section("🧠 Brainrot-Manager" .. (if targetInfo then " für " .. tostring(targetInfo.Name) else ""))
+	infoLine(
+		"🎢 = aufs Laufband ("
+			.. (if brainrotGlobal then "GLOBAL" else "dieser Server")
+			.. ")  •  🏠/📦 = an den Spieler oben"
+	)
+	g = buttonGrid()
+	for _, area in { "Shaft", "Elevator", "Warehouse" } do
+		local label = if area == "Shaft"
+			then "⛏️ Schacht"
+			elseif area == "Elevator" then "🛗 Aufzug"
+			else "🏪 Händler"
+		toggleButton(g, label, brainrotArea == area, function()
+			brainrotArea = area
+			rebuild()
+		end)
+	end
+	actionButton(
+		g,
+		"🗑️ Alle Brainrots",
+		Theme.Colors.Red,
+		"brainrottake",
+		"all",
+		"Wirklich ALLE Brainrots dieses Spielers löschen?"
+	)
+	local counts = if targetInfo and type(targetInfo.BrainrotCounts) == "table" then targetInfo.BrainrotCounts else {}
+	for _, def in Config.Brainrots.List do
+		brainrotRow(def, tonumber(counts[def.Id]) or 0)
+	end
+end
+
 local function buildServerTab()
 	if not can("Events") then
 		infoLine("Du hast keine Berechtigung, Events zu starten.")
@@ -653,13 +838,16 @@ end
 ----------------------------------------------------------------------
 -- Aufbau
 ----------------------------------------------------------------------
-local function rebuild()
+function rebuild()
 	if not PanelManager.isOpen("Admin") then
 		return
 	end
 	order = 0
 	clearList()
-	targetBar.Visible = currentTab == "Player" or currentTab == "Powers" or currentTab == "Pets"
+	targetBar.Visible = currentTab == "Player"
+		or currentTab == "Powers"
+		or currentTab == "Pets"
+		or currentTab == "Brainrots"
 	list.Position = UDim2.fromOffset(0, if targetBar.Visible then 128 else 68)
 	list.Size = UDim2.new(1, 0, 1, if targetBar.Visible then -128 else -68)
 	local info = admin()
@@ -675,6 +863,8 @@ local function rebuild()
 		buildPowersTab()
 	elseif currentTab == "Pets" then
 		buildPetsTab()
+	elseif currentTab == "Brainrots" then
+		buildBrainrotsTab()
 	elseif currentTab == "Server" then
 		buildServerTab()
 	elseif currentTab == "Admins" then
@@ -739,8 +929,8 @@ function AdminPanel.start()
 		tabButtons[tab.Id] = Components.button({
 			Text = tab.Text,
 			Color = Theme.Colors.CardLight,
-			Size = UDim2.fromOffset(172, 54),
-			TextSize = 19,
+			Size = UDim2.fromOffset(140, 54),
+			TextSize = 18,
 			LayoutOrder = i,
 			Parent = tabBar,
 			OnClick = function()

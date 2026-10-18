@@ -291,6 +291,7 @@ local function deliver(carry: Carry)
 		Id = "M" .. tostring(thief.Data.NextManagerId),
 		Name = manager.Name,
 		FriendUserId = manager.FriendUserId,
+		Brainrot = manager.Brainrot,
 		Area = manager.Area,
 		Rarity = manager.Rarity,
 		Ability = manager.Ability,

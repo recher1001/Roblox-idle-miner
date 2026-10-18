@@ -31,6 +31,8 @@ es werden **keine externen Assets** benötigt.
 | **Selbst arbeiten** | Ohne Manager startet jede Station nur, wenn du sie antippst („👆 TIPPEN!“-Hinweis) |
 | **Upgrades** | Pro Station eigene Tracks (Tempo, Erzwert, Kapazität, Verkaufspreis) – x1 / x10 / MAX, exponentielle Kosten, Meilenstein-Boni |
 | **Manager** | Kauf nur am **👔 Manager-Laufband** (roter Teppich vor den Minen, wie in Steal a Brainrot – man muss die Basis verlassen, wer zuerst kauft, bekommt ihn; Preis = Einstell-Kosten × Seltenheit, für jeden Spieler eigener Preis), 5 Seltenheiten (Gewöhnlich → Mythisch) mit Reveal-Animation, automatisieren die Station, passiver Tempo-Bonus + aktive Fähigkeit (Turbo, Goldader, Schwerlast, Sparfuchs), „Alle boosten“ |
+| **🧠 Brainrot-Manager** | Extrem seltene Manager auf dem Laufband (wie in Steal a Brainrot): 8 **Brainrot-Götter** (1 zu 3.000, etwa alle 4 h pro Server – z. B. Tralalero Tralala, Tung Tung Sahur) 6 **Geheime** (1 zu 60.000, z. B. La Vacca Saturno Saturnita, **Dragon Cannelloni** – der ist noch 5x seltener) und 1 **OG**: der **🍓 Strawberry Elephant** (1 zu 1.000.000, etwa alle 2 Monate pro Server – der beste Brainrot, +2500 % Einkommen). Nicht aus normalen Würfen. Sehr stark: Tempo x2,5/x4/x6, Fähigkeit x10/x20/x40 und **+50 % bis +2500 % Einkommen**, solange sie in der Basis arbeiten. Spawnt einer, sieht es der ganze Server. Liste in `Config.Brainrots` |
+| **🍀 Glück** | Admin-Abuse: x2 bis x64 Glück auf dem Laufband (Brainrots + Episch/Legendär/Mythisch häufiger), für diesen Server oder **global** (alle Server, gilt auch für neue Server). Chip „🍀 x8 Glück“ oben im HUD |
 | **Freunde-Avatare** | Manager und Kumpel tragen die echten Roblox-Avatare deiner **Freunde** mit Bauarbeiterhelm (Manager-Helm in Seltenheitsfarbe) |
 | **Stehlen** | Halte **E** am Aufzugslager eines anderen Spielers, um einen Teil zu klauen. Schutz: Cooldowns, Neulingsschutz (nur beim allerersten Beitreten – danach ist die Basis beim Joinen 60 s gesperrt), Schild, Bewachen, **Basis abschließen** |
 | **Pets & Eier** | 6 Eier (3 für Geld, 3 für Gems) mit 38 Pets von Gewöhnlich bis **Geheim**. Jede Chance steht im Menü (z. B. 1 %, 0,5 %, 0,012 %). 1x oder 3x öffnen mit Schlüpf-Animation, seltene Pets werden dem ganzen Server verkündet. Ausgerüstete Pets boosten das Einkommen (Boni addieren sich) und fliegen hinter dir her |
@@ -38,7 +40,7 @@ es werden **keine externen Assets** benötigt.
 | **Handeln** | Pets gegen Pets tauschen (nie Geld): Anfrage → beide legen Pets rein → beide „Bereit“ → 3-s-Countdown. Kostet beide 1 🎟️ Trading-Ticket (günstig im Shop) |
 | **Bestenlisten** | Zwei große Tafeln auf dem Platz (Top 10 mit Avatar, alle Server): **💰 Meistes Geld** und **💸 Geld pro Sekunde**. Dazu die Spalte „Pro Sek.“ in der Spielerliste |
 | **AFK-Zone** | Lila Plattform hinter dem Brunnen: pro Minute **+1 💎** und das Offline-Einkommen deiner Minen |
-| **Manager klauen** | **F halten** am Manager einer fremden Station (tiefere Ebenen = länger halten, max. 12 s; über die **Leiter** vorne rechts in die Grube klettern) → Manager tragen → in die eigene Basis bringen (90 s). Getroffen, gestorben oder zu spät = Manager geht zurück |
+| **Manager klauen** | **F halten** am Manager einer fremden Station (tiefere Ebenen = länger halten, max. 12 s; über die breite **Leiter** vorne rechts in die Grube klettern – vom Steg nach vorne an die Leiter laufen, zum Absteigen springen) → Manager tragen → in die eigene Basis bringen (90 s). Getroffen, gestorben oder zu spät = Manager geht zurück |
 | **Basis schützen** | 🔒-Knopf neben dem Spawn oder rechts im HUD: 60 s **Laserwand** um den ganzen Plot (nur **von drinnen** sperrbar): Draußen kommt keiner rein, wer schon drin ist, bleibt **eingesperrt** bis sie aus ist; nichts kann geklaut werden |
 | **Waffen** | 🏏 Schläger gratis beim Spawnen, im Shop 👋 Klatscher, 🧊 Freeze-Slap (3 s einfrieren), 💥 Mega-Slap, 🌌 Galaxie-Slap. Jeder Treffer lässt geklaute Manager fallen |
 | **Stehl-Gadgets** | Ab X Rebirths im Shop: 🧥 Unsichtbarkeitsmantel (1), 👟 Turbo-Schuhe (3), 🕸️ Netzwerfer (5), 🔓 Laser-Brecher (10) |
@@ -140,6 +142,7 @@ In Studio ist jeder Test-Spieler Owner (`Config.Admin.StudioEveryoneOwner`).
 |---|---|
 | 🎯 Spieler | Ziel wählen (dich oder andere Spieler), Geld geben / x1000 / halbieren / auf 0, Gems geben / auf 0, alle Ebenen, Manager überall, Cooldowns weg, Daily neu, Offline-Test, Kicken, Spielstand zurücksetzen |
 | ⚡ Kräfte | OP-Kräfte geben oder wegnehmen: 🧞 Fliegender Teppich, ⚡ Super-Speed, 🦘 Mega-Sprung, 🛡️ Unbestehlbar, 🚀 Turbo-Mine (3x), 💰 Goldener Händler (3x Geld) |
+| 🧠 Brainrots | 🍀 Glück x2–x64 (5/15/30/60 Min, dieser Server oder global, ❌ aus). Jeden Brainrot 🎢 aufs Laufband spawnen (Server oder global), dem gewählten Spieler 🏠 in die Basis (ersetzt bei voller Basis den schwächsten Manager) oder 📦 in die Aufbewahrung geben, 🗑️ löschen. Bereich (⛏️/🛗/🏪) wählbar. Recht: „Brainrots & Glück“ |
 | 🌍 Server | Events (Goldrausch, Arbeitsfieber) für alle starten |
 | 👑 Admins | **nur Owner:** Spieler zum Admin machen/entfernen und pro Admin einzeln einstellen, was er darf |
 
@@ -171,6 +174,8 @@ Weitere Befehle (auch als Knöpfe im Admin-Menü, Reiter 🎯 Spieler):
 | Boosts & Gamepasses | `/boost Cash` (`Speed`, `Shield`), `/passgive DoubleCash` (nur diese Sitzung) |
 | Pets | `/allpets` (jedes Pet 1x) |
 | Spieler | `/freeze 15`, `/unfreeze`, `/tp`, `/bring` (im Menü auf den gewählten Spieler) |
+| Brainrots | `/brainrotspawn DragonCannelloni\|\|global`, `/brainrotgive StrawberryElephant\|Shaft\|base` (oder `reserve`), `/brainrottake all` |
+| Glück | `/luck 64\|900\|server` (Faktor\|Sekunden\|server/global), `/luck 1\|0\|global` = aus |
 
 ### Manager klauen & Kämpfen testen
 
@@ -239,7 +244,7 @@ src/
 │     ├─ MineService        Simulation (Zyklen, Automatisierung, Verkauf)
 │     ├─ UpgradeService     Upgrades, Ebenen freischalten
 │     ├─ ManagerService     Manager einstellen/zuweisen/Fähigkeiten
-│     ├─ ManagerMarketService  Manager-Laufband (laufende Manager kaufen)
+│     ├─ ManagerMarketService  Manager-Laufband, Brainrot-Spawns, Glück (Server/global)
 │     ├─ AvatarService      Freunde-Avatare mit Bauarbeiterhelm
 │     ├─ RebirthService     Prestige
 │     ├─ OfflineService     Offline-Einnahmen

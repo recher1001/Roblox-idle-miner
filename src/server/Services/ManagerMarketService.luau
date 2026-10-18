@@ -7,32 +7,59 @@
 	Kaufen geht nur dort per Prompt (E) - man muss also seine Basis verlassen.
 	Wer zuerst kauft, bekommt ihn. Der Preis richtet sich nach dem Käufer
 	(normale Einstell-Kosten x Seltenheits-Faktor), der Client zeigt ihn an.
+
+	Brainrots: Extrem selten läuft ein Brainrot-Gott oder ein Geheimer
+	Brainrot-Manager mit (Config.Brainrots) - der ganze Server wird gewarnt.
+	Admins können Brainrots spawnen und Glück (2x - 64x) einschalten, für
+	diesen Server oder global (alle Server per MessagingService; globales
+	Glück wird gespeichert, damit auch neue Server es kennen).
 ]]
 
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local MessagingService = game:GetService("MessagingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BigNum = require(Shared.BigNum)
+local Clock = require(Shared.Clock)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 
 local ManagerService = require(script.Parent.ManagerService)
 local SessionService = require(script.Parent.SessionService)
+local BrainrotLook = require(script.Parent.Parent.World.BrainrotLook)
 local MineBuilder = require(script.Parent.Parent.World.MineBuilder)
 local WorldSetup = require(script.Parent.Parent.World.WorldSetup)
 
 local ManagerMarketService = {}
 
 local CFG = Config.ManagerMarket
+local BCFG = Config.Brainrots
 local AREA_NAMES = { Shaft = "⛏️ Schacht", Elevator = "🛗 Aufzug", Warehouse = "🏪 Händler" }
+local AREA_LIST = { "Shaft", "Elevator", "Warehouse" }
+local TOPIC = "IdleMiner_Market"
+local LUCK_KEY = "GlobalLuck"
 
-type Entry = { Model: Model, Area: string, Rarity: string, Distance: number, Sold: boolean }
+type Entry = {
+	Model: Model,
+	Area: string,
+	Rarity: string,
+	Brainrot: string?,
+	Distance: number,
+	Sold: boolean,
+	Offset: CFrame, -- Pivot relativ zum Boden-Punkt
+}
+type Luck = { Mult: number, Until: number }
 
 local entries: { Entry } = {}
 local folder: Folder
 local rng = Random.new()
+local serverLuck: Luck = { Mult = 1, Until = 0 }
+local globalLuck: Luck = { Mult = 1, Until = 0 }
+local handledMessages: { [string]: boolean } = {}
 
 local function weightedPick(weights: { [string]: number }, order: { string }): string
 	local total = 0
@@ -49,14 +76,78 @@ local function weightedPick(weights: { [string]: number }, order: { string }): s
 	return order[1]
 end
 
+----------------------------------------------------------------------
+-- Glück
+----------------------------------------------------------------------
+--- Aktuelles Glück (das höhere von Server- und globalem Glück)
+function ManagerMarketService.luck(): number
+	local now = Clock.now()
+	local mult = 1
+	if serverLuck.Until > now then
+		mult = math.max(mult, serverLuck.Mult)
+	end
+	if globalLuck.Until > now then
+		mult = math.max(mult, globalLuck.Mult)
+	end
+	return mult
+end
+
+--- Für die Clients (Glücks-Anzeige im HUD)
+local function publishLuck()
+	local now = Clock.now()
+	local s = serverLuck.Until > now
+	local g = globalLuck.Until > now
+	workspace:SetAttribute("LuckServer", if s then serverLuck.Mult else 1)
+	workspace:SetAttribute("LuckServerUntil", if s then serverLuck.Until else 0)
+	workspace:SetAttribute("LuckGlobal", if g then globalLuck.Mult else 1)
+	workspace:SetAttribute("LuckGlobalUntil", if g then globalLuck.Until else 0)
+end
+
+local function notifyAll(text: string, kind: string)
+	for _, player in Players:GetPlayers() do
+		SessionService.notify(player, text, kind)
+	end
+end
+
 local function rollRarity(): Config.RarityDef
+	local luck = ManagerMarketService.luck()
 	local weights: { [string]: number } = {}
 	local order: { string } = {}
-	for _, r in Config.Managers.Rarities do
-		weights[r.Id] = r.Weight
+	for i, r in Config.Managers.Rarities do
+		-- Glück macht Episch und besser häufiger
+		weights[r.Id] = if i >= 3 then r.Weight * luck else r.Weight
 		table.insert(order, r.Id)
 	end
 	return Formulas.rarityDef(weightedPick(weights, order))
+end
+
+local function pickBrainrot(tier: string): Config.BrainrotDef?
+	local weights: { [string]: number } = {}
+	local order: { string } = {}
+	for _, def in BCFG.List do
+		if def.Rarity == tier then
+			weights[def.Id] = def.Weight
+			table.insert(order, def.Id)
+		end
+	end
+	if #order == 0 then
+		return nil
+	end
+	return Formulas.brainrotDef(weightedPick(weights, order))
+end
+
+--- Würfelt, ob ein Brainrot kommt (sehr selten, Glück erhöht die Chance)
+local function rollBrainrot(): Config.BrainrotDef?
+	local luck = ManagerMarketService.luck()
+	local roll = rng:NextNumber()
+	local acc = 0
+	for _, tier in { "OG", "Secret", "BrainrotGod" } do
+		acc += math.min((BCFG.TierChance[tier] or 0) * luck, 0.5)
+		if roll < acc then
+			return pickBrainrot(tier)
+		end
+	end
+	return nil
 end
 
 local function remove(entry: Entry)
@@ -90,9 +181,21 @@ local function buy(player: Player, entry: Entry)
 	end
 	entry.Sold = true
 	remove(entry)
-	ManagerService.hire(session, entry.Area, false, entry.Rarity, true)
+	ManagerService.hire(session, entry.Area, false, entry.Rarity, true, entry.Brainrot)
 	local rarity = Formulas.rarityDef(entry.Rarity)
-	if Formulas.rarityIndex(entry.Rarity) >= 4 then
+	local brainrot = Formulas.brainrotDef(entry.Brainrot)
+	if brainrot then
+		notifyAll(
+			string.format(
+				"🧠 %s hat %s %s (%s) gekauft!",
+				player.DisplayName,
+				brainrot.Icon,
+				brainrot.Name,
+				rarity.Name
+			),
+			"gold"
+		)
+	elseif Formulas.rarityIndex(entry.Rarity) >= 4 then
 		for _, other in Players:GetPlayers() do
 			if other ~= player then
 				SessionService.notify(
@@ -109,13 +212,21 @@ local function buy(player: Player, entry: Entry)
 	end
 end
 
-local function spawnManager()
+type SpawnOptions = { Brainrot: string?, Area: string?, Silent: boolean? }
+
+local function spawnManager(options: SpawnOptions?): Entry?
 	local path = WorldSetup.Conveyor
-	if not path or #entries >= CFG.MaxActive then
-		return
+	local forced = options ~= nil and options.Brainrot ~= nil
+	if not path or (#entries >= CFG.MaxActive and not forced) then
+		return nil
 	end
-	local rarity = rollRarity()
-	local area = weightedPick(CFG.AreaWeights, { "Shaft", "Elevator", "Warehouse" })
+	local brainrot = if options and options.Brainrot then Formulas.brainrotDef(options.Brainrot) else rollBrainrot()
+	local rarity = if brainrot then Formulas.rarityDef(brainrot.Rarity) else rollRarity()
+	local area = if options
+			and options.Area
+			and table.find(AREA_LIST, options.Area)
+		then options.Area
+		else weightedPick(CFG.AreaWeights, AREA_LIST)
 	local direction = (path.To - path.From).Unit
 	local start = CFrame.lookAt(path.From, path.From + direction)
 	local figure = MineBuilder.buildFigure("MarketManager", start, rarity.Color, rarity.Color, false)
@@ -128,47 +239,83 @@ local function spawnManager()
 			end
 		end
 	end
+	if brainrot then
+		BrainrotLook.apply(figure, brainrot, 1.5)
+	end
 	figure:SetAttribute("Area", area)
 	figure:SetAttribute("Rarity", rarity.Id)
+	figure:SetAttribute("Brainrot", if brainrot then brainrot.Id else nil)
 
 	local anchor = figure.PrimaryPart
-	if anchor then
-		local gui = Instance.new("BillboardGui")
-		gui.Name = "Tag"
-		gui.Size = UDim2.fromScale(7, 2.2)
-		gui.StudsOffset = Vector3.new(0, 6.4, 0)
-		gui.MaxDistance = 90
-		gui.LightInfluence = 0
-		gui.Parent = anchor
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.FredokaOne
-		label.TextScaled = true
-		label.RichText = true
-		label.Text = string.format('%s\n<font size="14">%s-Manager</font>', rarity.Name, AREA_NAMES[area] or area)
-		label.TextColor3 = rarity.Color
-		label.TextStrokeTransparency = 0
-		label.Parent = gui
-		if Formulas.rarityIndex(rarity.Id) >= 4 then
-			local sparkle = Instance.new("Sparkles")
-			sparkle.SparkleColor = rarity.Color
-			sparkle.Parent = anchor
-		end
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Kaufen"
-		prompt.ObjectText = rarity.Name .. " " .. (AREA_NAMES[area] or area)
-		prompt.HoldDuration = 0.25
-		prompt.MaxActivationDistance = 10
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = anchor
-		local entry: Entry = { Model = figure, Area = area, Rarity = rarity.Id, Distance = 0, Sold = false }
-		prompt.Triggered:Connect(function(player)
-			buy(player, entry)
-		end)
-		table.insert(entries, entry)
+	if not anchor then
+		figure:Destroy()
+		return nil
 	end
+	local height = if brainrot then 12 else 6.4
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Tag"
+	gui.Size = if brainrot then UDim2.fromScale(11, 3.6) else UDim2.fromScale(7, 2.2)
+	gui.StudsOffset = Vector3.new(0, height, 0)
+	gui.MaxDistance = if brainrot then 250 else 90
+	gui.LightInfluence = 0
+	gui.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.RichText = true
+	label.Text = if brainrot
+		then string.format(
+			'%s\n%s %s\n<font size="14">+%d%% Einkommen • %s</font>',
+			string.upper(rarity.Name),
+			brainrot.Icon,
+			brainrot.Name,
+			math.floor(brainrot.Income * 100 + 0.5),
+			AREA_NAMES[area] or area
+		)
+		else string.format('%s\n<font size="14">%s-Manager</font>', rarity.Name, AREA_NAMES[area] or area)
+	label.TextColor3 = rarity.Color
+	label.TextStrokeTransparency = 0
+	label.Parent = gui
+	if Formulas.rarityIndex(rarity.Id) >= 4 and not brainrot then
+		local sparkle = Instance.new("Sparkles")
+		sparkle.SparkleColor = rarity.Color
+		sparkle.Parent = anchor
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Kaufen"
+	prompt.ObjectText = (if brainrot then brainrot.Name else rarity.Name) .. " " .. (AREA_NAMES[area] or area)
+	prompt.HoldDuration = if brainrot then 0.6 else 0.25
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = anchor
+	local entry: Entry = {
+		Model = figure,
+		Area = area,
+		Rarity = rarity.Id,
+		Brainrot = if brainrot then brainrot.Id else nil,
+		Distance = 0,
+		Sold = false,
+		Offset = start:ToObjectSpace(figure:GetPivot()),
+	}
+	prompt.Triggered:Connect(function(player)
+		buy(player, entry)
+	end)
+	table.insert(entries, entry)
 	figure.Parent = folder
+	if brainrot and not (options and options.Silent) then
+		notifyAll(
+			string.format(
+				"🧠 %s auf dem Laufband: %s %s! Schnell hin! 🏃",
+				string.upper(rarity.Name),
+				brainrot.Icon,
+				brainrot.Name
+			),
+			"gold"
+		)
+	end
+	return entry
 end
 
 local function step(dt: number)
@@ -192,10 +339,153 @@ local function step(dt: number)
 	end
 end
 
+----------------------------------------------------------------------
+-- Admin: Brainrots spawnen & Glück (Server oder global)
+----------------------------------------------------------------------
+local function handleMessage(msg: any)
+	if type(msg) ~= "table" or type(msg.Id) ~= "string" or handledMessages[msg.Id] then
+		return
+	end
+	handledMessages[msg.Id] = true
+	if msg.Kind == "Spawn" and type(msg.Brainrot) == "string" then
+		spawnManager({ Brainrot = msg.Brainrot, Area = if type(msg.Area) == "string" then msg.Area else nil })
+	elseif msg.Kind == "Luck" and type(msg.Mult) == "number" and type(msg.Until) == "number" then
+		local was = globalLuck.Until > Clock.now()
+		globalLuck = { Mult = msg.Mult, Until = msg.Until }
+		publishLuck()
+		if msg.Mult > 1 and msg.Until > Clock.now() then
+			notifyAll(
+				string.format(
+					"🍀 GLOBAL x%d GLÜCK auf dem Manager-Laufband für %s!",
+					msg.Mult,
+					Formulas.formatDuration(msg.Until - Clock.now())
+				),
+				"gold"
+			)
+		elseif was then
+			notifyAll("🍀 Das globale Glück ist vorbei.", "info")
+		end
+	end
+end
+
+--- Schickt eine Nachricht an alle Server (auch an diesen - sofort lokal ausgeführt)
+local function broadcast(msg: { [string]: any })
+	msg.Id = HttpService:GenerateGUID(false)
+	handleMessage(msg)
+	task.spawn(function()
+		local ok, err = pcall(function()
+			MessagingService:PublishAsync(TOPIC, msg)
+		end)
+		if not ok then
+			warn("[ManagerMarket] Global senden fehlgeschlagen:", err)
+		end
+	end)
+end
+
+local function luckStore(): DataStore?
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.Admin.StoreName)
+	end)
+	return if ok then result else nil
+end
+
+local function saveGlobalLuck()
+	local luck = { Mult = globalLuck.Mult, Until = globalLuck.Until }
+	task.spawn(function()
+		local store = luckStore()
+		if store then
+			pcall(function()
+				store:SetAsync(LUCK_KEY, luck)
+			end)
+		end
+	end)
+end
+
+--- Spawnt einen Brainrot aufs Laufband (dieser Server oder alle Server)
+function ManagerMarketService.spawnBrainrot(brainrotId: string, area: string?, global: boolean): (boolean, string)
+	local def = Formulas.brainrotDef(brainrotId)
+	if not def then
+		return false, "Unbekannter Brainrot"
+	end
+	if global then
+		broadcast({ Kind = "Spawn", Brainrot = def.Id, Area = area })
+		return true, string.format("%s %s spawnt GLOBAL auf allen Laufbändern", def.Icon, def.Name)
+	end
+	if not spawnManager({ Brainrot = def.Id, Area = area }) then
+		return false, "Laufband noch nicht bereit"
+	end
+	return true, string.format("%s %s auf das Laufband gespawnt", def.Icon, def.Name)
+end
+
+--- Glück einschalten (mult 1 = ausschalten)
+function ManagerMarketService.setLuck(mult: number, seconds: number, global: boolean): (boolean, string)
+	mult = math.clamp(math.floor(mult), 1, 64)
+	seconds = math.clamp(seconds, 0, 24 * 3600)
+	local untilTime = if mult > 1 then Clock.now() + seconds else 0
+	if global then
+		broadcast({ Kind = "Luck", Mult = mult, Until = untilTime })
+		saveGlobalLuck()
+	else
+		local was = serverLuck.Until > Clock.now()
+		serverLuck = { Mult = mult, Until = untilTime }
+		publishLuck()
+		if mult > 1 then
+			notifyAll(
+				string.format(
+					"🍀 x%d GLÜCK auf dem Manager-Laufband für %s! (Admin-Abuse 👑)",
+					mult,
+					Formulas.formatDuration(seconds)
+				),
+				"gold"
+			)
+		elseif was then
+			notifyAll("🍀 Das Glück auf diesem Server ist vorbei.", "info")
+		end
+	end
+	if mult <= 1 then
+		return true, if global then "Globales Glück beendet" else "Server-Glück beendet"
+	end
+	return true,
+		string.format(
+			"x%d Glück %s für %s",
+			mult,
+			if global then "GLOBAL" else "auf diesem Server",
+			Formulas.formatDuration(seconds)
+		)
+end
+
 function ManagerMarketService.start()
 	folder = Instance.new("Folder")
 	folder.Name = "ManagerMarket"
 	folder.Parent = workspace
+	publishLuck()
+	task.spawn(function()
+		local ok, err = pcall(function()
+			MessagingService:SubscribeAsync(TOPIC, function(message)
+				handleMessage(message.Data)
+			end)
+		end)
+		if not ok then
+			warn("[ManagerMarket] Global empfangen nicht möglich:", err)
+		end
+		-- Läuft gerade globales Glück? (für Server, die später starten)
+		local store = luckStore()
+		if store then
+			local okGet, saved = pcall(function()
+				return store:GetAsync(LUCK_KEY)
+			end)
+			if okGet and type(saved) == "table" and type(saved.Mult) == "number" and type(saved.Until) == "number" then
+				if saved.Until > Clock.now() and globalLuck.Until < saved.Until then
+					globalLuck = { Mult = saved.Mult, Until = saved.Until }
+				end
+			end
+		end
+		-- abgelaufenes Glück auch für die Clients zurücksetzen
+		while true do
+			publishLuck()
+			task.wait(1)
+		end
+	end)
 	RunService.Heartbeat:Connect(function(dt)
 		local ok, err = pcall(function()
 			step(dt)
@@ -214,7 +504,7 @@ function ManagerMarketService.start()
 			local gap = CFG.Speed * CFG.SpawnInterval
 			local count = math.floor((path.To - path.From).Magnitude / gap)
 			for k = 1, math.min(count, CFG.MaxActive) do
-				spawnManager()
+				spawnManager({ Silent = true })
 				local entry = entries[#entries]
 				if entry then
 					entry.Distance = (count - k) * gap

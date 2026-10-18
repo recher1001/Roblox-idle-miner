@@ -24,6 +24,7 @@ export type ManagerData = {
 	Rarity: string,
 	Ability: string,
 	FriendUserId: number?, -- Avatar eines Freundes (nil = Standardfigur)
+	Brainrot: string?, -- BrainrotDef.Id (seltener Laufband-Manager) oder nil
 	AssignedTo: string?, -- StationKey ("Shaft:2", "Elevator", "Warehouse") oder nil
 	ActiveUntil: number, -- Server-Zeit (Epoch-Sekunden)
 	CooldownUntil: number,

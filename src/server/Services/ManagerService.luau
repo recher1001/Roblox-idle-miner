@@ -84,7 +84,8 @@ function ManagerService.hire(
 	area: string,
 	silent: boolean?,
 	rarityId: string?,
-	free: boolean?
+	free: boolean?,
+	brainrotId: string?
 ): (boolean, string?, any?)
 	if not AREAS[area] then
 		return false, "Ungültiger Bereich"
@@ -99,15 +100,23 @@ function ManagerService.hire(
 			return false, "Nicht genug Geld"
 		end
 	end
-	local rarity = if rarityId then Formulas.rarityDef(rarityId) else rollRarity(session.Passes.LuckyManagers == true)
+	local brainrot = Formulas.brainrotDef(brainrotId)
+	local rarity = if brainrot
+		then Formulas.rarityDef(brainrot.Rarity)
+		elseif rarityId then Formulas.rarityDef(rarityId)
+		else rollRarity(session.Passes.LuckyManagers == true)
 	local abilities = Config.Managers.AbilitiesByArea[area]
 	local names = Config.Managers.Names
 	-- Manager bekommen den Avatar + Namen eines Freundes des Spielers
-	local friend = if Config.Avatars.Enabled then AvatarService.pickFriend(session) else nil
+	local friend = if Config.Avatars.Enabled and not brainrot then AvatarService.pickFriend(session) else nil
 	local manager: ManagerData = {
 		Id = "M" .. tostring(data.NextManagerId),
-		Name = if friend then string.sub(friend.Name, 1, 24) else names[rng:NextInteger(1, #names)],
+		Name = if brainrot
+			then brainrot.Name
+			elseif friend then string.sub(friend.Name, 1, 24)
+			else names[rng:NextInteger(1, #names)],
 		FriendUserId = if friend then friend.UserId else nil,
+		Brainrot = if brainrot then brainrot.Id else nil,
 		Area = area,
 		Rarity = rarity.Id,
 		Ability = abilities[rng:NextInteger(1, #abilities)],

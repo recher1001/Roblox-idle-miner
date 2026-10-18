@@ -107,13 +107,19 @@ local function avatarBadge(parent: Instance, m: ManagerData, position: UDim2, si
 			Parent = badge,
 		}, { Util.round() })
 	else
-		Util.label({ Size = UDim2.fromScale(1, 1), Text = "👔", TextSize = size * 0.5, Parent = badge })
+		Util.label({
+			Size = UDim2.fromScale(1, 1),
+			Text = Formulas.managerIcon(m),
+			TextSize = size * (if m.Brainrot then 0.7 else 0.5),
+			Parent = badge,
+		})
 	end
 end
 
 --- Name + Seltenheit + Fähigkeit
 local function managerText(parent: Instance, m: ManagerData, x: number, width: number)
 	local rarity = Formulas.rarityDef(m.Rarity)
+	local brainrot = Formulas.brainrotDef(m.Brainrot)
 	local ability = Config.Managers.Abilities[m.Ability]
 	local name = Util.label({
 		Size = UDim2.fromOffset(width, 28),
@@ -131,7 +137,9 @@ local function managerText(parent: Instance, m: ManagerData, x: number, width: n
 	local abilityLabel = Util.label({
 		Size = UDim2.fromOffset(width, 22),
 		Position = UDim2.fromOffset(x, 70),
-		Text = string.format(
+		Text = (if brainrot
+			then string.format("🧠 +%d%% Einkommen • ", math.floor(brainrot.Income * 100 + 0.5))
+			else "") .. string.format(
 			"%s %s: %s",
 			ability and ability.Icon or "",
 			ability and ability.Name or "",
@@ -168,6 +176,9 @@ local function hireCard(area: string, order: number)
 		total += r.Weight
 	end
 	for _, r in Config.Managers.Rarities do
+		if r.Weight <= 0 then
+			continue -- Brainrots kommen extra (siehe unten)
+		end
 		table.insert(
 			chances,
 			string.format(
@@ -178,6 +189,8 @@ local function hireCard(area: string, order: number)
 			)
 		)
 	end
+	local godColor = Formulas.rarityDef("BrainrotGod").Color:ToHex()
+	table.insert(chances, string.format('<font color="#%s">🧠 Brainrots: extrem selten!</font>', godColor))
 	local chanceLabel = Util.label({
 		Size = UDim2.new(1, -300, 0, 40),
 		Position = UDim2.fromOffset(18, 48),

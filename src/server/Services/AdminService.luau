@@ -29,6 +29,7 @@ local Types = require(Shared.Types)
 
 local DataTemplate = require(script.Parent.Parent.Modules.DataTemplate)
 local EventService = require(script.Parent.EventService)
+local ManagerMarketService = require(script.Parent.ManagerMarketService)
 local ManagerService = require(script.Parent.ManagerService)
 local MineService = require(script.Parent.MineService)
 local NetService = require(script.Parent.NetService)
@@ -475,6 +476,11 @@ local ACTIONS: { [string]: ActionDef } = {
 	unfreeze = { Perm = "Powers" },
 	tp = { Perm = "Powers" },
 	bring = { Perm = "Powers", Negative = true },
+	-- Brainrots & Glück
+	brainrotgive = { Perm = "Brainrots" },
+	brainrottake = { Perm = "Brainrots", Negative = true },
+	brainrotspawn = { Perm = "Brainrots", Global = true },
+	luck = { Perm = "Brainrots", Global = true },
 }
 
 local function apply(target: Session, action: string, value: string): string?
@@ -699,7 +705,7 @@ local function applyExtra(actor: Session, target: Session, action: string, value
 	elseif action == "managergive" then
 		local rarity: Config.RarityDef? = nil
 		for _, r in Config.Managers.Rarities do
-			if string.lower(r.Id) == string.lower(value) then
+			if string.lower(r.Id) == string.lower(value) and r.Weight > 0 then
 				rarity = r
 			end
 		end
@@ -719,6 +725,81 @@ local function applyExtra(actor: Session, target: Session, action: string, value
 	elseif action == "firemanagers" then
 		data.Managers = {}
 		return "Alle Manager entlassen"
+	elseif action == "brainrotgive" then
+		-- Wert: "<BrainrotId>|<Bereich>|base" oder "...|reserve"
+		local parts = string.split(value, "|")
+		local def = Formulas.brainrotDef(parts[1])
+		local area = if parts[2] == "Elevator" or parts[2] == "Warehouse" then parts[2] else "Shaft"
+		if not def then
+			return nil
+		end
+		local ok, err, manager = ManagerService.hire(target, area, false, nil, true, def.Id)
+		if not ok or not manager then
+			return err or "Kein Platz"
+		end
+		if parts[3] == "reserve" then
+			manager.AssignedTo = nil
+			return string.format("%s %s in die Aufbewahrung", def.Icon, def.Name)
+		end
+		if not manager.AssignedTo then
+			-- Basis voll: ersetzt den schwächsten normalen Manager dieses Bereichs
+			local weakest: Types.ManagerData? = nil
+			for _, other in data.Managers do
+				if
+					other ~= manager
+					and other.Area == area
+					and other.AssignedTo
+					and not other.Brainrot
+					and (weakest == nil or Formulas.rarityIndex(other.Rarity) < Formulas.rarityIndex(weakest.Rarity))
+				then
+					weakest = other
+				end
+			end
+			if weakest then
+				manager.AssignedTo = weakest.AssignedTo
+				weakest.AssignedTo = nil
+			end
+		end
+		return string.format(
+			"%s %s in die Basis%s",
+			def.Icon,
+			def.Name,
+			if manager.AssignedTo then "" else " (kein Platz - in der Aufbewahrung)"
+		)
+	elseif action == "brainrottake" then
+		-- Wert: BrainrotId oder "all"
+		local kept: { Types.ManagerData } = {}
+		local removed = 0
+		for _, m in data.Managers do
+			if m.Brainrot and (value == "all" or m.Brainrot == value) then
+				removed += 1
+			else
+				table.insert(kept, m)
+			end
+		end
+		if removed == 0 then
+			return "Keine passenden Brainrots"
+		end
+		data.Managers = kept
+		ManagerService.autoFill(target)
+		DataService.saveSoon(target.Profile)
+		return string.format("%d Brainrot(s) gelöscht", removed)
+	elseif action == "brainrotspawn" then
+		-- Wert: "<BrainrotId>|<Bereich oder leer>|server/global"
+		local parts = string.split(value, "|")
+		local area = if parts[2] ~= nil and parts[2] ~= "" then parts[2] else nil
+		local ok, text = ManagerMarketService.spawnBrainrot(parts[1] or "", area, parts[3] == "global")
+		return if ok then text else nil
+	elseif action == "luck" then
+		-- Wert: "<Faktor>|<Sekunden>|server/global" (Faktor 1 = aus)
+		local parts = string.split(value, "|")
+		local mult = tonumber(parts[1])
+		local seconds = tonumber(parts[2]) or 900
+		if not mult then
+			return nil
+		end
+		local _, text = ManagerMarketService.setLuck(mult, seconds, parts[3] == "global")
+		return text
 	elseif action == "itemgive" or action == "itemtake" then
 		local name = combatItemName(value)
 		if not name then
@@ -951,6 +1032,16 @@ local function petCounts(session: Session): { [string]: number }
 	return counts
 end
 
+local function brainrotCounts(session: Session): { [string]: number }
+	local counts: { [string]: number } = {}
+	for _, m in session.Data.Managers do
+		if m.Brainrot then
+			counts[m.Brainrot] = (counts[m.Brainrot] or 0) + 1
+		end
+	end
+	return counts
+end
+
 function AdminService.info(actor: Session, userId: number): (boolean, string?, any?)
 	if not AdminService.isAdmin(actor.Player) then
 		return false, "Kein Admin"
@@ -971,6 +1062,7 @@ function AdminService.info(actor: Session, userId: number): (boolean, string?, a
 			Powers = target.Data.Powers,
 			PetCounts = petCounts(target),
 			Tickets = target.Data.TradeTickets,
+			BrainrotCounts = brainrotCounts(target),
 			IsOwner = AdminService.isRealOwner(targetPlayer),
 			IsAdmin = AdminService.isAdmin(targetPlayer),
 		}

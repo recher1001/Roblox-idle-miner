@@ -40,7 +40,7 @@ local LEVEL_MIN_X = -4
 local PIT_BOTTOM = -LH * MAX_LEVELS - 6
 local PLOT_HALF = Config.World.PlotSpacing / 2
 local PLOT_FRONT, PLOT_BACK = 60, -60
-local LADDER_X0, LADDER_X1 = 34, 38
+local LADDER_X0, LADDER_X1 = 30, 38 -- breite Leiter vorne rechts in der Grube
 
 MineBuilder.Layout = {
 	PitMinX = PIT_MIN_X,
@@ -417,17 +417,20 @@ function MineBuilder.buildBase(plot: Model, origin: CFrame)
 	local truss = Instance.new("TrussPart")
 	truss.Name = "Truss"
 	truss.Anchored = true
-	truss.Size = Vector3.new(2, ladderHeight, 2)
+	truss.Size = Vector3.new(LADDER_X1 - LADDER_X0, ladderHeight, 2)
 	truss.CFrame = origin * CFrame.new((LADDER_X0 + LADDER_X1) / 2, 2 - ladderHeight / 2, PIT_FRONT_Z - 1)
 	truss.Color = COLORS.Gold
 	truss.Material = Enum.Material.Metal
 	truss.Parent = ladder
+	-- Die Stege enden 2,5 Studs vor der Leiter: davor ist die Kletterfläche
+	-- frei (sonst stößt man beim Klettern mit dem Kopf an die Stege).
+	-- Vom Steg einfach nach vorne an die Leiter laufen, zum Absteigen springen.
 	for slot = 1, MAX_LEVELS do
 		local y = -LH * slot
 		box(
 			origin,
 			Vector3.new(LADDER_X0, y - 1, PIT_BACK_Z + 12),
-			Vector3.new(LADDER_X1, y, PIT_FRONT_Z - 2),
+			Vector3.new(LADDER_X1, y, PIT_FRONT_Z - 4.5),
 			COLORS.DarkWood,
 			Enum.Material.WoodPlanks,
 			ladder,
@@ -436,8 +439,8 @@ function MineBuilder.buildBase(plot: Model, origin: CFrame)
 	end
 	local ladderSign = P({
 		Name = "LadderSign",
-		Size = Vector3.new(4, 1.6, 0.3),
-		CFrame = origin * CFrame.new((LADDER_X0 + LADDER_X1) / 2, 5, PIT_FRONT_Z + 1.5),
+		Size = Vector3.new(6, 2, 0.3),
+		CFrame = origin * CFrame.new((LADDER_X0 + LADDER_X1) / 2, 6, PIT_FRONT_Z + 1.5),
 		Color = COLORS.Gold,
 		Material = Enum.Material.SmoothPlastic,
 		Parent = ladder,
@@ -524,8 +527,9 @@ function MineBuilder.buildBase(plot: Model, origin: CFrame)
 			})
 		end
 	end
-	rail(Vector3.new(PIT_MIN_X, 0, PIT_FRONT_Z + 0.5), Vector3.new(PIT_MAX_X, 0, PIT_FRONT_Z + 0.5))
-	rail(Vector3.new(PIT_MAX_X - 0.5, 0, PIT_BACK_Z), Vector3.new(PIT_MAX_X - 0.5, 0, PIT_FRONT_Z))
+	-- Geländer mit Lücke über der Leiter (Eingang in die Mine frei lassen)
+	rail(Vector3.new(PIT_MIN_X, 0, PIT_FRONT_Z + 0.5), Vector3.new(LADDER_X0 - 1, 0, PIT_FRONT_Z + 0.5))
+	rail(Vector3.new(PIT_MAX_X - 0.5, 0, PIT_BACK_Z), Vector3.new(PIT_MAX_X - 0.5, 0, PIT_FRONT_Z - 6))
 	rail(Vector3.new(PIT_MIN_X + 7, 0, PIT_BACK_Z + 0.5), Vector3.new(PIT_MAX_X, 0, PIT_BACK_Z + 0.5))
 
 	-- Schild mit Besitzername

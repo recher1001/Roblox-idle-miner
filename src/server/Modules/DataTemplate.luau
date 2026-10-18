@@ -155,14 +155,25 @@ local function sanitizeManagers(raw: any, data: PlayerData): { ManagerData }
 				end
 			end
 			usedIds[m.Id] = true
+			local brainrot = if type(m.Brainrot) == "string" then Formulas.brainrotDef(m.Brainrot) else nil
+			local rarity: string = m.Rarity
+			if brainrot then
+				rarity = brainrot.Rarity
+			elseif Formulas.rarityDef(rarity).Weight <= 0 then
+				rarity = "Mythic" -- Brainrot-Seltenheit ohne Brainrot gibt es nicht
+			end
 			table.insert(result, {
 				Id = m.Id,
-				Name = if type(m.Name) == "string" then string.sub(m.Name, 1, 24) else "Manager",
+				Name = if brainrot
+					then brainrot.Name
+					elseif type(m.Name) == "string" then string.sub(m.Name, 1, 24)
+					else "Manager",
+				Brainrot = if brainrot then brainrot.Id else nil,
 				FriendUserId = if type(m.FriendUserId) == "number" and m.FriendUserId > 0
 					then math.floor(m.FriendUserId)
 					else nil,
 				Area = m.Area,
-				Rarity = m.Rarity,
+				Rarity = rarity,
 				Ability = m.Ability,
 				AssignedTo = assigned,
 				ActiveUntil = num(m.ActiveUntil, 0, 0),

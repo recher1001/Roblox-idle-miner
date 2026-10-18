@@ -58,7 +58,7 @@ local function track(model: Instance)
 		Name = "Price",
 		Adornee = anchor,
 		Size = UDim2.fromScale(6, 1.2),
-		StudsOffset = Vector3.new(0, 4.6, 0),
+		StudsOffset = Vector3.new(0, if model:GetAttribute("Brainrot") then 9.4 else 4.6, 0),
 		LightInfluence = 0,
 		MaxDistance = 90,
 		ResetOnSpawn = false,

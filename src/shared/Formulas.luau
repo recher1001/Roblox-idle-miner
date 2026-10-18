@@ -224,6 +224,35 @@ function Formulas.rarityDef(id: string): Config.RarityDef
 	return Config.Managers.Rarities[1]
 end
 
+local brainrotById: { [string]: Config.BrainrotDef } = {}
+for _, def in Config.Brainrots.List do
+	brainrotById[def.Id] = def
+end
+
+function Formulas.brainrotDef(id: string?): Config.BrainrotDef?
+	return if id then brainrotById[id] else nil
+end
+
+--- Emoji für Manager-Bilder (Brainrot-Kopf oder Krawatte)
+function Formulas.managerIcon(manager: ManagerData): string
+	local def = Formulas.brainrotDef(manager.Brainrot)
+	return if def then def.Icon else "👔"
+end
+
+--- Einkommens-Bonus aller Brainrot-Manager, die in der Basis arbeiten
+function Formulas.brainrotMultiplier(data: PlayerData): number
+	local bonus = 0
+	for _, m in data.Managers do
+		if m.AssignedTo then
+			local def = Formulas.brainrotDef(m.Brainrot)
+			if def then
+				bonus += def.Income
+			end
+		end
+	end
+	return 1 + bonus
+end
+
 function Formulas.rarityIndex(id: string): number
 	for i, r in Config.Managers.Rarities do
 		if r.Id == id then
@@ -489,6 +518,7 @@ function Formulas.cashMultiplier(data: PlayerData, ctx: CalcContext): number
 		mult *= Config.Admin.GoldenTouchMultiplier
 	end
 	mult *= Formulas.petMultiplier(data)
+	mult *= Formulas.brainrotMultiplier(data)
 	return mult
 end
 

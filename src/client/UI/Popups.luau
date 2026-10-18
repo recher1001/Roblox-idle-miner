@@ -265,6 +265,7 @@ local function playReveal(m: Types.ManagerData)
 	local rarity = Formulas.rarityDef(m.Rarity)
 	local rarityIndex = Formulas.rarityIndex(m.Rarity)
 	local ability = Config.Managers.Abilities[m.Ability]
+	local brainrot = Formulas.brainrotDef(m.Brainrot)
 
 	local dim: Frame = Util.new("Frame", {
 		Size = UDim2.fromScale(1, 1),
@@ -375,8 +376,8 @@ local function playReveal(m: Types.ManagerData)
 		Util.label({
 			Size = UDim2.new(1, 0, 0, 120),
 			Position = UDim2.fromOffset(0, 24),
-			Text = "👔",
-			TextSize = 96,
+			Text = Formulas.managerIcon(m),
+			TextSize = if m.Brainrot then 110 else 96,
 			Parent = card,
 		})
 	end
@@ -395,6 +396,7 @@ local function playReveal(m: Types.ManagerData)
 		Text = m.Name,
 		Font = Theme.Fonts.Title,
 		TextSize = 28,
+		TextScaled = m.Brainrot ~= nil,
 		Parent = card,
 	})
 	Util.textStroke(2).Parent = nameLabel
@@ -402,11 +404,14 @@ local function playReveal(m: Types.ManagerData)
 		Size = UDim2.new(1, -24, 0, 80),
 		Position = UDim2.fromOffset(12, 236),
 		Text = string.format(
-			"%s %s\n%s\nTempo dauerhaft x%.2f",
+			"%s %s\n%s\nTempo dauerhaft x%.2f%s",
 			ability and ability.Icon or "",
 			ability and ability.Name or "",
 			Formulas.abilityDescription(m),
-			rarity.PassiveSpeed
+			rarity.PassiveSpeed,
+			if brainrot
+				then string.format("\n🧠 +%d%% Einkommen in der Basis", math.floor(brainrot.Income * 100 + 0.5))
+				else ""
 		),
 		TextSize = 17,
 		TextWrapped = true,
@@ -437,10 +442,12 @@ local function playReveal(m: Types.ManagerData)
 		end)
 	end
 	if rarityIndex >= 4 then
-		Popups.banner(
-			string.format("%s %s!", rarity.Name == "Mythisch" and "🌟" or "✨", string.upper(rarity.Name)),
-			rarity.Color
-		)
+		local icon = if m.Rarity == "OG"
+			then "👑"
+			elseif brainrot then "🧠"
+			elseif rarity.Name == "Mythisch" then "🌟"
+			else "✨"
+		Popups.banner(string.format("%s %s!", icon, string.upper(rarity.Name)), rarity.Color)
 	end
 
 	-- Tippen zum Schließen

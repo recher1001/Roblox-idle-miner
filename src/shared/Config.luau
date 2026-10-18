@@ -409,6 +409,41 @@ Config.Managers = {
 			AbilityCooldown = 150,
 			Discount = 0.65,
 		},
+		-- Brainrot-Seltenheiten: NIE aus normalen Würfen (Gewicht 0), nur sehr
+		-- selten auf dem Manager-Laufband oder per Admin (siehe Config.Brainrots)
+		{
+			Id = "BrainrotGod",
+			Name = "Brainrot-Gott",
+			Weight = 0,
+			Color = Color3.fromRGB(255, 215, 60),
+			PassiveSpeed = 2.5,
+			AbilityMultiplier = 10,
+			AbilityDuration = 120,
+			AbilityCooldown = 120,
+			Discount = 0.8,
+		},
+		{
+			Id = "Secret",
+			Name = "Geheim",
+			Weight = 0,
+			Color = Color3.fromRGB(0, 255, 200),
+			PassiveSpeed = 4,
+			AbilityMultiplier = 20,
+			AbilityDuration = 150,
+			AbilityCooldown = 90,
+			Discount = 0.9,
+		},
+		{
+			Id = "OG",
+			Name = "OG",
+			Weight = 0,
+			Color = Color3.fromRGB(255, 50, 80),
+			PassiveSpeed = 6,
+			AbilityMultiplier = 40,
+			AbilityDuration = 180,
+			AbilityCooldown = 60,
+			Discount = 0.95,
+		},
 	} :: { RarityDef },
 	-- Mit Glücks-Gamepass werden die Gewichte ab "Rare" damit multipliziert
 	LuckyMultiplier = 2,
@@ -464,8 +499,185 @@ Config.ManagerMarket = {
 		Epic = 6,
 		Legendary = 15,
 		Mythic = 50,
+		BrainrotGod = 400,
+		Secret = 5000,
+		OG = 50000,
 	} :: { [string]: number },
 	AreaWeights = { Shaft = 6, Elevator = 2, Warehouse = 2 } :: { [string]: number },
+}
+
+----------------------------------------------------------------------
+-- Brainrot-Manager (wie in Steal a Brainrot)
+--   Kommen NUR auf dem Manager-Laufband vor - und das extrem selten.
+--   Sie sind sehr stark: hohes Tempo/Fähigkeit (Seltenheit) und dazu ein
+--   dauerhafter Einkommens-Bonus, solange sie in der Basis arbeiten.
+--   Admins können sie auf das Laufband spawnen (Server oder global),
+--   in Basen/Aufbewahrung geben, löschen und Glück (2x - 64x) einschalten.
+----------------------------------------------------------------------
+export type BrainrotDef = {
+	Id: string,
+	Name: string,
+	Icon: string, -- Emoji als "Kopf" der Figur
+	Rarity: string, -- "BrainrotGod", "Secret" oder "OG"
+	Weight: number, -- relative Häufigkeit innerhalb der Seltenheit
+	Income: number, -- +Einkommen, solange in der Basis (1 = +100 %)
+	Color: Color3,
+}
+
+Config.Brainrots = {
+	-- Chance pro Laufband-Manager (ein Manager alle 5 s = 720 pro Stunde)
+	--   Brainrot-Gott: 1 zu 3.000      -> etwa alle 4 Stunden pro Server
+	--   Geheim:        1 zu 60.000     -> etwa alle 3-4 Tage pro Server
+	--   OG:            1 zu 1.000.000  -> etwa alle 2 Monate pro Server
+	--                  (mit 64x Glück etwa einmal am Tag)
+	TierChance = {
+		BrainrotGod = 1 / 3000,
+		Secret = 1 / 60000,
+		OG = 1 / 1000000,
+	} :: { [string]: number },
+	-- Glück (Admin-Abuse): wählbare Stufen und Dauern
+	LuckLevels = { 2, 4, 8, 16, 32, 64 },
+	LuckDurations = { 5 * 60, 15 * 60, 30 * 60, 60 * 60 },
+	List = {
+		-- 🌟 Brainrot-Götter
+		{
+			Id = "Tralalero",
+			Name = "Tralalero Tralala",
+			Icon = "🦈",
+			Rarity = "BrainrotGod",
+			Weight = 10,
+			Income = 0.5,
+			Color = Color3.fromRGB(70, 150, 255),
+		},
+		{
+			Id = "Bombardiro",
+			Name = "Bombardiro Crocodilo",
+			Icon = "🐊",
+			Rarity = "BrainrotGod",
+			Weight = 10,
+			Income = 0.5,
+			Color = Color3.fromRGB(80, 170, 60),
+		},
+		{
+			Id = "TungSahur",
+			Name = "Tung Tung Sahur",
+			Icon = "🪵",
+			Rarity = "BrainrotGod",
+			Weight = 10,
+			Income = 0.6,
+			Color = Color3.fromRGB(170, 120, 70),
+		},
+		{
+			Id = "Cappuccino",
+			Name = "Cappuccino Assassino",
+			Icon = "☕",
+			Rarity = "BrainrotGod",
+			Weight = 8,
+			Income = 0.75,
+			Color = Color3.fromRGB(140, 90, 50),
+		},
+		{
+			Id = "Patapim",
+			Name = "Brr Brr Patapim",
+			Icon = "🌳",
+			Rarity = "BrainrotGod",
+			Weight = 8,
+			Income = 0.75,
+			Color = Color3.fromRGB(60, 140, 60),
+		},
+		{
+			Id = "Bananini",
+			Name = "Chimpanzini Bananini",
+			Icon = "🐒",
+			Rarity = "BrainrotGod",
+			Weight = 6,
+			Income = 1,
+			Color = Color3.fromRGB(255, 220, 60),
+		},
+		{
+			Id = "Ballerina",
+			Name = "Ballerina Cappuccina",
+			Icon = "🩰",
+			Rarity = "BrainrotGod",
+			Weight = 6,
+			Income = 1,
+			Color = Color3.fromRGB(255, 150, 200),
+		},
+		{
+			Id = "Cocofanto",
+			Name = "Cocofanto Elefanto",
+			Icon = "🥥",
+			Rarity = "BrainrotGod",
+			Weight = 4,
+			Income = 1.5,
+			Color = Color3.fromRGB(150, 110, 80),
+		},
+		-- 🤫 Geheim
+		{
+			Id = "VaccaSaturno",
+			Name = "La Vacca Saturno Saturnita",
+			Icon = "🐄",
+			Rarity = "Secret",
+			Weight = 10,
+			Income = 3,
+			Color = Color3.fromRGB(230, 200, 140),
+		},
+		{
+			Id = "Graipuss",
+			Name = "Graipuss Medussi",
+			Icon = "🍇",
+			Rarity = "Secret",
+			Weight = 8,
+			Income = 3.5,
+			Color = Color3.fromRGB(150, 70, 200),
+		},
+		{
+			Id = "Tralaleritos",
+			Name = "Los Tralaleritos",
+			Icon = "🦈",
+			Rarity = "Secret",
+			Weight = 8,
+			Income = 4,
+			Color = Color3.fromRGB(40, 110, 230),
+		},
+		{
+			Id = "Nuclearo",
+			Name = "Nuclearo Dinossauro",
+			Icon = "🦖",
+			Rarity = "Secret",
+			Weight = 5,
+			Income = 5,
+			Color = Color3.fromRGB(120, 255, 80),
+		},
+		{
+			Id = "Combinasion",
+			Name = "La Grande Combinasion",
+			Icon = "🎰",
+			Rarity = "Secret",
+			Weight = 4,
+			Income = 6,
+			Color = Color3.fromRGB(255, 90, 90),
+		},
+		{
+			Id = "DragonCannelloni",
+			Name = "Dragon Cannelloni",
+			Icon = "🐉",
+			Rarity = "Secret",
+			Weight = 2,
+			Income = 10,
+			Color = Color3.fromRGB(255, 80, 30),
+		},
+		-- 👑 OG - der allerseltenste und beste ("And on and on we'll go!")
+		{
+			Id = "StrawberryElephant",
+			Name = "Strawberry Elephant",
+			Icon = "🍓",
+			Rarity = "OG",
+			Weight = 1,
+			Income = 25,
+			Color = Color3.fromRGB(255, 60, 110),
+		},
+	} :: { BrainrotDef },
 }
 
 ----------------------------------------------------------------------
@@ -1173,6 +1385,7 @@ Config.Admin = {
 		{ Id = "Powers", Name = "Kräfte geben/nehmen", Icon = "⚡", Default = true },
 		{ Id = "Pets", Name = "Pets & Tickets geben", Icon = "🐾", Default = true },
 		{ Id = "Events", Name = "Events starten", Icon = "🔥", Default = false },
+		{ Id = "Brainrots", Name = "Brainrots & Glück", Icon = "🧠", Default = false },
 		{ Id = "Kick", Name = "Spieler kicken", Icon = "👢", Default = false },
 		{ Id = "Reset", Name = "Spielstand zurücksetzen", Icon = "♻️", Default = false },
 	} :: { AdminPermissionDef },
@@ -1218,7 +1431,7 @@ Config.Admin = {
 			Id = "Progress",
 			Name = "Rebirth, Upgrades, Manager",
 			Icon = "⬆️",
-			Actions = { "zerorebirth", "resetupgrades", "firemanagers" },
+			Actions = { "zerorebirth", "resetupgrades", "firemanagers", "brainrottake" },
 		},
 		{ Id = "Items", Name = "Kräfte & Items", Icon = "⚔️", Actions = { "powertake", "itemtake" } },
 		{ Id = "Pets", Name = "Pets wegnehmen", Icon = "🐾", Actions = { "pettake" } },
