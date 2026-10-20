@@ -59,6 +59,7 @@ local rebuild: () -> () -- weiter unten definiert
 local brainrotGlobal = false
 local brainrotArea = "Shaft"
 local luckDuration = 15 * 60
+local brainrotMutation = "" -- "" = keine Mutation
 
 local function admin(): Types.AdminInfo?
 	local snap = ClientState.Snapshot
@@ -568,19 +569,25 @@ local function brainrotRow(def: Config.BrainrotDef, owned: number)
 			Text = if brainrotGlobal then "🌍 Laufband" else "🎢 Laufband",
 			Color = Theme.Colors.Purple,
 			Action = "brainrotspawn",
-			Value = def.Id .. "|" .. brainrotArea .. "|" .. (if brainrotGlobal then "global" else "server"),
+			Value = def.Id
+				.. "|"
+				.. brainrotArea
+				.. "|"
+				.. (if brainrotGlobal then "global" else "server")
+				.. "|"
+				.. brainrotMutation,
 		},
 		{
 			Text = "🏠 Basis",
 			Color = Theme.Colors.Green,
 			Action = "brainrotgive",
-			Value = def.Id .. "|" .. brainrotArea .. "|base",
+			Value = def.Id .. "|" .. brainrotArea .. "|base|" .. brainrotMutation,
 		},
 		{
 			Text = "📦 Aufbew.",
 			Color = Theme.Colors.Blue,
 			Action = "brainrotgive",
-			Value = def.Id .. "|" .. brainrotArea .. "|reserve",
+			Value = def.Id .. "|" .. brainrotArea .. "|reserve|" .. brainrotMutation,
 		},
 		{ Text = "🗑️", Color = Theme.Colors.Red, Action = "brainrottake", Value = def.Id },
 	}
@@ -659,6 +666,22 @@ local function buildBrainrotsTab()
 			brainrotArea = area
 			rebuild()
 		end)
+	end
+	g = buttonGrid()
+	toggleButton(g, "Keine Mutation", brainrotMutation == "", function()
+		brainrotMutation = ""
+		rebuild()
+	end)
+	for _, mutation in Config.Mutations do
+		toggleButton(
+			g,
+			string.format("%s %s x%s", mutation.Icon, mutation.Name, tostring(mutation.Mult)),
+			brainrotMutation == mutation.Id,
+			function()
+				brainrotMutation = mutation.Id
+				rebuild()
+			end
+		)
 	end
 	actionButton(
 		g,

@@ -32,6 +32,7 @@ es werden **keine externen Assets** benötigt.
 | **Upgrades** | Pro Station eigene Tracks (Tempo, Erzwert, Kapazität, Verkaufspreis) – x1 / x10 / MAX, exponentielle Kosten, Meilenstein-Boni |
 | **Manager** | Kauf nur am **👔 Manager-Laufband** (roter Teppich vor den Minen, wie in Steal a Brainrot – man muss die Basis verlassen, wer zuerst kauft, bekommt ihn; Preis = Einstell-Kosten × Seltenheit, für jeden Spieler eigener Preis), 5 Seltenheiten (Gewöhnlich → Mythisch) mit Reveal-Animation, automatisieren die Station, passiver Tempo-Bonus + aktive Fähigkeit (Turbo, Goldader, Schwerlast, Sparfuchs), „Alle boosten“ |
 | **🧠 Brainrot-Manager** | Extrem seltene Manager auf dem Laufband (wie in Steal a Brainrot): 8 **Brainrot-Götter** (1 zu 3.000, etwa alle 4 h pro Server – z. B. Tralalero Tralala, Tung Tung Sahur) 6 **Geheime** (1 zu 60.000, z. B. La Vacca Saturno Saturnita, **Dragon Cannelloni** – der ist noch 5x seltener) und 1 **OG**: der **🍓 Strawberry Elephant** (1 zu 1.000.000, etwa alle 2 Monate pro Server – der beste Brainrot, +2500 % Einkommen). Nicht aus normalen Würfen. Sehr stark: Tempo x2,5/x4/x6, Fähigkeit x10/x20/x40 und **+50 % bis +2500 % Einkommen**, solange sie in der Basis arbeiten. Spawnt einer, sieht es der ganze Server. Liste in `Config.Brainrots` |
+| **✨ Mutationen** | Jeder Laufband-Manager kann mutiert sein (insgesamt ~6 %): 🥇 **Gold** x1,25 (1 zu 25), 💎 **Diamant** x1,5 (1 zu 80), 🌋 **Lava** x3 (1 zu 250), 🌌 **Galaxie** x5 (1 zu 600), 🌈 **Regenbogen** x10 (1 zu 1.500, Farbe läuft durch). Multipliziert Tempo, bei Brainrots den Einkommens-Bonus – und den Preis. Eigene Farben/Effekte am Laufband und in der Basis, Ansage ab Galaxie. Glück erhöht auch die Mutations-Chancen. Liste in `Config.Mutations` |
 | **🍀 Glück** | Admin-Abuse: x2 bis x64 Glück auf dem Laufband (Brainrots + Episch/Legendär/Mythisch häufiger), für diesen Server oder **global** (alle Server, gilt auch für neue Server). Chip „🍀 x8 Glück“ oben im HUD |
 | **Freunde-Avatare** | Manager und Kumpel tragen die echten Roblox-Avatare deiner **Freunde** mit Bauarbeiterhelm (Manager-Helm in Seltenheitsfarbe) |
 | **Stehlen** | Halte **E** am Aufzugslager eines anderen Spielers, um einen Teil zu klauen. Schutz: Cooldowns, Neulingsschutz (nur beim allerersten Beitreten – danach ist die Basis beim Joinen 60 s gesperrt), Schild, Bewachen, **Basis abschließen** |
@@ -142,7 +143,7 @@ In Studio ist jeder Test-Spieler Owner (`Config.Admin.StudioEveryoneOwner`).
 |---|---|
 | 🎯 Spieler | Ziel wählen (dich oder andere Spieler), Geld geben / x1000 / halbieren / auf 0, Gems geben / auf 0, alle Ebenen, Manager überall, Cooldowns weg, Daily neu, Offline-Test, Kicken, Spielstand zurücksetzen |
 | ⚡ Kräfte | OP-Kräfte geben oder wegnehmen: 🧞 Fliegender Teppich, ⚡ Super-Speed, 🦘 Mega-Sprung, 🛡️ Unbestehlbar, 🚀 Turbo-Mine (3x), 💰 Goldener Händler (3x Geld) |
-| 🧠 Brainrots | 🍀 Glück x2–x64 (5/15/30/60 Min, dieser Server oder global, ❌ aus). Jeden Brainrot 🎢 aufs Laufband spawnen (Server oder global), dem gewählten Spieler 🏠 in die Basis (ersetzt bei voller Basis den schwächsten Manager) oder 📦 in die Aufbewahrung geben, 🗑️ löschen. Bereich (⛏️/🛗/🏪) wählbar. Recht: „Brainrots & Glück“ |
+| 🧠 Brainrots | 🍀 Glück x2–x64 (5/15/30/60 Min, dieser Server oder global, ❌ aus). Jeden Brainrot 🎢 aufs Laufband spawnen (Server oder global), dem gewählten Spieler 🏠 in die Basis (ersetzt bei voller Basis den schwächsten Manager) oder 📦 in die Aufbewahrung geben, 🗑️ löschen. Bereich (⛏️/🛗/🏪) und Mutation (keine, Gold … Regenbogen) wählbar. Recht: „Brainrots & Glück“ |
 | 🌍 Server | Events (Goldrausch, Arbeitsfieber) für alle starten |
 | 👑 Admins | **nur Owner:** Spieler zum Admin machen/entfernen und pro Admin einzeln einstellen, was er darf |
 
@@ -174,7 +175,7 @@ Weitere Befehle (auch als Knöpfe im Admin-Menü, Reiter 🎯 Spieler):
 | Boosts & Gamepasses | `/boost Cash` (`Speed`, `Shield`), `/passgive DoubleCash` (nur diese Sitzung) |
 | Pets | `/allpets` (jedes Pet 1x) |
 | Spieler | `/freeze 15`, `/unfreeze`, `/tp`, `/bring` (im Menü auf den gewählten Spieler) |
-| Brainrots | `/brainrotspawn DragonCannelloni\|\|global`, `/brainrotgive StrawberryElephant\|Shaft\|base` (oder `reserve`), `/brainrottake all` |
+| Brainrots | `/brainrotspawn DragonCannelloni\|\|global\|Rainbow`, `/brainrotgive StrawberryElephant\|Shaft\|base\|Gold` (oder `reserve`; Mutation optional: Gold, Diamond, Lava, Galaxy, Rainbow), `/brainrottake all` |
 | Glück | `/luck 64\|900\|server` (Faktor\|Sekunden\|server/global), `/luck 1\|0\|global` = aus |
 
 ### Manager klauen & Kämpfen testen

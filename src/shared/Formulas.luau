@@ -233,6 +233,21 @@ function Formulas.brainrotDef(id: string?): Config.BrainrotDef?
 	return if id then brainrotById[id] else nil
 end
 
+local mutationById: { [string]: Config.MutationDef } = {}
+for _, def in Config.Mutations do
+	mutationById[def.Id] = def
+end
+
+function Formulas.mutationDef(id: string?): Config.MutationDef?
+	return if id then mutationById[id] else nil
+end
+
+--- Multiplikator einer Mutation (1 = keine)
+function Formulas.mutationMult(id: string?): number
+	local def = Formulas.mutationDef(id)
+	return if def then def.Mult else 1
+end
+
 --- Emoji für Manager-Bilder (Brainrot-Kopf oder Krawatte)
 function Formulas.managerIcon(manager: ManagerData): string
 	local def = Formulas.brainrotDef(manager.Brainrot)
@@ -246,7 +261,7 @@ function Formulas.brainrotMultiplier(data: PlayerData): number
 		if m.AssignedTo then
 			local def = Formulas.brainrotDef(m.Brainrot)
 			if def then
-				bonus += def.Income
+				bonus += def.Income * Formulas.mutationMult(m.Mutation)
 			end
 		end
 	end
@@ -310,7 +325,7 @@ end
 
 local function passiveSpeed(manager: ManagerData?): number
 	if manager then
-		return Formulas.rarityDef(manager.Rarity).PassiveSpeed
+		return Formulas.rarityDef(manager.Rarity).PassiveSpeed * Formulas.mutationMult(manager.Mutation)
 	end
 	return 1
 end
@@ -332,8 +347,8 @@ function Formulas.abilityDescription(manager: ManagerData): string
 end
 
 --- Preis eines Managers auf dem Laufband (Seltenere kosten mehr)
-function Formulas.marketPrice(data: PlayerData, area: string, rarityId: string): BigNum
-	local mult = Config.ManagerMarket.RarityPrice[rarityId] or 1
+function Formulas.marketPrice(data: PlayerData, area: string, rarityId: string, mutationId: string?): BigNum
+	local mult = (Config.ManagerMarket.RarityPrice[rarityId] or 1) * Formulas.mutationMult(mutationId)
 	return BigNum.mulNum(Formulas.managerHireCost(data, area), mult)
 end
 

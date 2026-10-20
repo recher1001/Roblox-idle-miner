@@ -85,7 +85,8 @@ function ManagerService.hire(
 	silent: boolean?,
 	rarityId: string?,
 	free: boolean?,
-	brainrotId: string?
+	brainrotId: string?,
+	mutationId: string?
 ): (boolean, string?, any?)
 	if not AREAS[area] then
 		return false, "Ungültiger Bereich"
@@ -117,6 +118,7 @@ function ManagerService.hire(
 			else names[rng:NextInteger(1, #names)],
 		FriendUserId = if friend then friend.UserId else nil,
 		Brainrot = if brainrot then brainrot.Id else nil,
+		Mutation = if Formulas.mutationDef(mutationId) then mutationId else nil,
 		Area = area,
 		Rarity = rarity.Id,
 		Ability = abilities[rng:NextInteger(1, #abilities)],

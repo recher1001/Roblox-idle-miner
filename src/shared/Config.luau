@@ -507,6 +507,71 @@ Config.ManagerMarket = {
 }
 
 ----------------------------------------------------------------------
+-- Mutationen (wie in Steal a Brainrot)
+--   Jeder Manager auf dem Laufband kann eine Mutation haben. Sie
+--   multipliziert sein Tempo (und bei Brainrots den Einkommens-Bonus) -
+--   und auch den Preis. Chance pro Laufband-Manager, Glück erhöht sie.
+----------------------------------------------------------------------
+export type MutationDef = {
+	Id: string,
+	Name: string,
+	Icon: string,
+	Chance: number, -- pro Laufband-Manager
+	Mult: number, -- Tempo, Brainrot-Einkommen und Preis
+	Color: Color3,
+	Material: Enum.Material,
+}
+
+Config.Mutations = {
+	-- von selten nach häufig (so wird auch gewürfelt)
+	{
+		Id = "Rainbow",
+		Name = "Regenbogen",
+		Icon = "🌈",
+		Chance = 1 / 1500,
+		Mult = 10,
+		Color = Color3.fromRGB(255, 80, 200),
+		Material = Enum.Material.Neon,
+	},
+	{
+		Id = "Galaxy",
+		Name = "Galaxie",
+		Icon = "🌌",
+		Chance = 1 / 600,
+		Mult = 5,
+		Color = Color3.fromRGB(90, 40, 170),
+		Material = Enum.Material.Glass,
+	},
+	{
+		Id = "Lava",
+		Name = "Lava",
+		Icon = "🌋",
+		Chance = 1 / 250,
+		Mult = 3,
+		Color = Color3.fromRGB(255, 90, 20),
+		Material = Enum.Material.CrackedLava,
+	},
+	{
+		Id = "Diamond",
+		Name = "Diamant",
+		Icon = "💎",
+		Chance = 1 / 80,
+		Mult = 1.5,
+		Color = Color3.fromRGB(120, 230, 255),
+		Material = Enum.Material.Glass,
+	},
+	{
+		Id = "Gold",
+		Name = "Gold",
+		Icon = "🥇",
+		Chance = 1 / 25,
+		Mult = 1.25,
+		Color = Color3.fromRGB(255, 200, 40),
+		Material = Enum.Material.Foil,
+	},
+} :: { MutationDef }
+
+----------------------------------------------------------------------
 -- Brainrot-Manager (wie in Steal a Brainrot)
 --   Kommen NUR auf dem Manager-Laufband vor - und das extrem selten.
 --   Sie sind sehr stark: hohes Tempo/Fähigkeit (Seltenheit) und dazu ein

@@ -31,6 +31,7 @@ local Formulas = require(Shared.Formulas)
 local ManagerService = require(script.Parent.ManagerService)
 local SessionService = require(script.Parent.SessionService)
 local BrainrotLook = require(script.Parent.Parent.World.BrainrotLook)
+local MutationLook = require(script.Parent.Parent.World.MutationLook)
 local MineBuilder = require(script.Parent.Parent.World.MineBuilder)
 local WorldSetup = require(script.Parent.Parent.World.WorldSetup)
 
@@ -48,6 +49,7 @@ type Entry = {
 	Area: string,
 	Rarity: string,
 	Brainrot: string?,
+	Mutation: string?,
 	Distance: number,
 	Sold: boolean,
 	Offset: CFrame, -- Pivot relativ zum Boden-Punkt
@@ -136,6 +138,20 @@ local function pickBrainrot(tier: string): Config.BrainrotDef?
 	return Formulas.brainrotDef(weightedPick(weights, order))
 end
 
+--- Würfelt eine Mutation (Glück erhöht die Chancen)
+local function rollMutation(): Config.MutationDef?
+	local luck = ManagerMarketService.luck()
+	local roll = rng:NextNumber()
+	local acc = 0
+	for _, def in Config.Mutations do
+		acc += math.min(def.Chance * luck, 0.15)
+		if roll < acc then
+			return def
+		end
+	end
+	return nil
+end
+
 --- Würfelt, ob ein Brainrot kommt (sehr selten, Glück erhöht die Chance)
 local function rollBrainrot(): Config.BrainrotDef?
 	local luck = ManagerMarketService.luck()
@@ -170,7 +186,7 @@ local function buy(player: Player, entry: Entry)
 		SessionService.notify(player, string.format("Maximal %d Manager!", Config.Managers.MaxOwned), "warn")
 		return
 	end
-	local price = Formulas.marketPrice(data, entry.Area, entry.Rarity)
+	local price = Formulas.marketPrice(data, entry.Area, entry.Rarity, entry.Mutation)
 	if not SessionService.spendCash(session, price) then
 		SessionService.notify(
 			player,
@@ -181,16 +197,30 @@ local function buy(player: Player, entry: Entry)
 	end
 	entry.Sold = true
 	remove(entry)
-	ManagerService.hire(session, entry.Area, false, entry.Rarity, true, entry.Brainrot)
+	ManagerService.hire(session, entry.Area, false, entry.Rarity, true, entry.Brainrot, entry.Mutation)
 	local rarity = Formulas.rarityDef(entry.Rarity)
 	local brainrot = Formulas.brainrotDef(entry.Brainrot)
+	local mutation = Formulas.mutationDef(entry.Mutation)
+	local mutationText = if mutation then mutation.Icon .. " " .. mutation.Name .. " " else ""
 	if brainrot then
 		notifyAll(
 			string.format(
-				"🧠 %s hat %s %s (%s) gekauft!",
+				"🧠 %s hat %s%s %s (%s) gekauft!",
 				player.DisplayName,
+				mutationText,
 				brainrot.Icon,
 				brainrot.Name,
+				rarity.Name
+			),
+			"gold"
+		)
+	elseif mutation and mutation.Mult >= 3 then
+		notifyAll(
+			string.format(
+				"%s %s hat einen %s-%s-Manager gekauft!",
+				mutation.Icon,
+				player.DisplayName,
+				mutation.Name,
 				rarity.Name
 			),
 			"gold"
@@ -212,7 +242,8 @@ local function buy(player: Player, entry: Entry)
 	end
 end
 
-type SpawnOptions = { Brainrot: string?, Area: string?, Silent: boolean? }
+-- Mutation: nil = würfeln, "None" = keine, sonst MutationDef.Id
+type SpawnOptions = { Brainrot: string?, Area: string?, Mutation: string?, Silent: boolean? }
 
 local function spawnManager(options: SpawnOptions?): Entry?
 	local path = WorldSetup.Conveyor
@@ -222,6 +253,7 @@ local function spawnManager(options: SpawnOptions?): Entry?
 	end
 	local brainrot = if options and options.Brainrot then Formulas.brainrotDef(options.Brainrot) else rollBrainrot()
 	local rarity = if brainrot then Formulas.rarityDef(brainrot.Rarity) else rollRarity()
+	local mutation = if options and options.Mutation then Formulas.mutationDef(options.Mutation) else rollMutation()
 	local area = if options
 			and options.Area
 			and table.find(AREA_LIST, options.Area)
@@ -242,9 +274,13 @@ local function spawnManager(options: SpawnOptions?): Entry?
 	if brainrot then
 		BrainrotLook.apply(figure, brainrot, 1.5)
 	end
+	if mutation then
+		MutationLook.apply(figure, mutation, true)
+	end
 	figure:SetAttribute("Area", area)
 	figure:SetAttribute("Rarity", rarity.Id)
 	figure:SetAttribute("Brainrot", if brainrot then brainrot.Id else nil)
+	figure:SetAttribute("Mutation", if mutation then mutation.Id else nil)
 
 	local anchor = figure.PrimaryPart
 	if not anchor then
@@ -265,19 +301,27 @@ local function spawnManager(options: SpawnOptions?): Entry?
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.RichText = true
-	label.Text = if brainrot
-		then string.format(
-			'%s\n%s %s\n<font size="14">+%d%% Einkommen • %s</font>',
-			string.upper(rarity.Name),
-			brainrot.Icon,
-			brainrot.Name,
-			math.floor(brainrot.Income * 100 + 0.5),
-			AREA_NAMES[area] or area
-		)
-		else string.format('%s\n<font size="14">%s-Manager</font>', rarity.Name, AREA_NAMES[area] or area)
+	local mutationLine = if mutation
+		then string.format("%s %s x%s\n", mutation.Icon, string.upper(mutation.Name), tostring(mutation.Mult))
+		else ""
+	label.Text = mutationLine
+		.. if brainrot
+			then string.format(
+				'%s\n%s %s\n<font size="14">+%d%% Einkommen • %s</font>',
+				string.upper(rarity.Name),
+				brainrot.Icon,
+				brainrot.Name,
+				math.floor(brainrot.Income * (if mutation then mutation.Mult else 1) * 100 + 0.5),
+				AREA_NAMES[area] or area
+			)
+			else string.format('%s\n<font size="14">%s-Manager</font>', rarity.Name, AREA_NAMES[area] or area)
 	label.TextColor3 = rarity.Color
 	label.TextStrokeTransparency = 0
 	label.Parent = gui
+	if mutation then
+		gui.Size = UDim2.fromScale(gui.Size.X.Scale, gui.Size.Y.Scale * 1.35)
+		gui.StudsOffset += Vector3.new(0, 0.6, 0)
+	end
 	if Formulas.rarityIndex(rarity.Id) >= 4 and not brainrot then
 		local sparkle = Instance.new("Sparkles")
 		sparkle.SparkleColor = rarity.Color
@@ -285,7 +329,10 @@ local function spawnManager(options: SpawnOptions?): Entry?
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Kaufen"
-	prompt.ObjectText = (if brainrot then brainrot.Name else rarity.Name) .. " " .. (AREA_NAMES[area] or area)
+	prompt.ObjectText = (if mutation then mutation.Icon .. " " .. mutation.Name .. " " else "")
+		.. (if brainrot then brainrot.Name else rarity.Name)
+		.. " "
+		.. (AREA_NAMES[area] or area)
 	prompt.HoldDuration = if brainrot then 0.6 else 0.25
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
@@ -295,6 +342,7 @@ local function spawnManager(options: SpawnOptions?): Entry?
 		Area = area,
 		Rarity = rarity.Id,
 		Brainrot = if brainrot then brainrot.Id else nil,
+		Mutation = if mutation then mutation.Id else nil,
 		Distance = 0,
 		Sold = false,
 		Offset = start:ToObjectSpace(figure:GetPivot()),
@@ -304,13 +352,25 @@ local function spawnManager(options: SpawnOptions?): Entry?
 	end)
 	table.insert(entries, entry)
 	figure.Parent = folder
-	if brainrot and not (options and options.Silent) then
+	local silent = options ~= nil and options.Silent == true
+	if brainrot and not silent then
 		notifyAll(
 			string.format(
-				"🧠 %s auf dem Laufband: %s %s! Schnell hin! 🏃",
+				"🧠 %s auf dem Laufband: %s%s %s! Schnell hin! 🏃",
 				string.upper(rarity.Name),
+				if mutation then mutation.Icon .. " " .. mutation.Name .. " " else "",
 				brainrot.Icon,
 				brainrot.Name
+			),
+			"gold"
+		)
+	elseif mutation and mutation.Mult >= 5 and not silent then
+		notifyAll(
+			string.format(
+				"%s Ein %s-Manager (%s) ist auf dem Laufband!",
+				mutation.Icon,
+				string.upper(mutation.Name),
+				rarity.Name
 			),
 			"gold"
 		)
@@ -348,7 +408,11 @@ local function handleMessage(msg: any)
 	end
 	handledMessages[msg.Id] = true
 	if msg.Kind == "Spawn" and type(msg.Brainrot) == "string" then
-		spawnManager({ Brainrot = msg.Brainrot, Area = if type(msg.Area) == "string" then msg.Area else nil })
+		spawnManager({
+			Brainrot = msg.Brainrot,
+			Area = if type(msg.Area) == "string" then msg.Area else nil,
+			Mutation = if type(msg.Mutation) == "string" then msg.Mutation else "None",
+		})
 	elseif msg.Kind == "Luck" and type(msg.Mult) == "number" and type(msg.Until) == "number" then
 		local was = globalLuck.Until > Clock.now()
 		globalLuck = { Mult = msg.Mult, Until = msg.Until }
@@ -402,19 +466,26 @@ local function saveGlobalLuck()
 end
 
 --- Spawnt einen Brainrot aufs Laufband (dieser Server oder alle Server)
-function ManagerMarketService.spawnBrainrot(brainrotId: string, area: string?, global: boolean): (boolean, string)
+function ManagerMarketService.spawnBrainrot(
+	brainrotId: string,
+	area: string?,
+	global: boolean,
+	mutationId: string?
+): (boolean, string)
 	local def = Formulas.brainrotDef(brainrotId)
 	if not def then
 		return false, "Unbekannter Brainrot"
 	end
+	local mutation = Formulas.mutationDef(mutationId)
+	local name = (if mutation then mutation.Icon .. " " .. mutation.Name .. " " else "") .. def.Icon .. " " .. def.Name
 	if global then
-		broadcast({ Kind = "Spawn", Brainrot = def.Id, Area = area })
-		return true, string.format("%s %s spawnt GLOBAL auf allen Laufbändern", def.Icon, def.Name)
+		broadcast({ Kind = "Spawn", Brainrot = def.Id, Area = area, Mutation = if mutation then mutation.Id else nil })
+		return true, name .. " spawnt GLOBAL auf allen Laufbändern"
 	end
-	if not spawnManager({ Brainrot = def.Id, Area = area }) then
+	if not spawnManager({ Brainrot = def.Id, Area = area, Mutation = if mutation then mutation.Id else "None" }) then
 		return false, "Laufband noch nicht bereit"
 	end
-	return true, string.format("%s %s auf das Laufband gespawnt", def.Icon, def.Name)
+	return true, name .. " auf das Laufband gespawnt"
 end
 
 --- Glück einschalten (mult 1 = ausschalten)

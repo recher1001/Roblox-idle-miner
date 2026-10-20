@@ -120,11 +120,12 @@ end
 local function managerText(parent: Instance, m: ManagerData, x: number, width: number)
 	local rarity = Formulas.rarityDef(m.Rarity)
 	local brainrot = Formulas.brainrotDef(m.Brainrot)
+	local mutation = Formulas.mutationDef(m.Mutation)
 	local ability = Config.Managers.Abilities[m.Ability]
 	local name = Util.label({
 		Size = UDim2.fromOffset(width, 28),
 		Position = UDim2.fromOffset(x, 10),
-		Text = m.Name,
+		Text = (if mutation then mutation.Icon .. " " else "") .. m.Name,
 		Font = Theme.Fonts.Title,
 		TextSize = 22,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -137,14 +138,19 @@ local function managerText(parent: Instance, m: ManagerData, x: number, width: n
 	local abilityLabel = Util.label({
 		Size = UDim2.fromOffset(width, 22),
 		Position = UDim2.fromOffset(x, 70),
-		Text = (if brainrot
-			then string.format("🧠 +%d%% Einkommen • ", math.floor(brainrot.Income * 100 + 0.5))
-			else "") .. string.format(
-			"%s %s: %s",
-			ability and ability.Icon or "",
-			ability and ability.Name or "",
-			Formulas.abilityDescription(m)
-		),
+		Text = (if mutation then string.format("%s x%s • ", mutation.Icon, tostring(mutation.Mult)) else "")
+			.. (if brainrot
+				then string.format(
+					"🧠 +%d%% Einkommen • ",
+					math.floor(brainrot.Income * Formulas.mutationMult(m.Mutation) * 100 + 0.5)
+				)
+				else "")
+			.. string.format(
+				"%s %s: %s",
+				ability and ability.Icon or "",
+				ability and ability.Name or "",
+				Formulas.abilityDescription(m)
+			),
 		TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,

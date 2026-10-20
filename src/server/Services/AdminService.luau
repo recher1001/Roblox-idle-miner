@@ -726,20 +726,27 @@ local function applyExtra(actor: Session, target: Session, action: string, value
 		data.Managers = {}
 		return "Alle Manager entlassen"
 	elseif action == "brainrotgive" then
-		-- Wert: "<BrainrotId>|<Bereich>|base" oder "...|reserve"
+		-- Wert: "<BrainrotId>|<Bereich>|base" oder "...|reserve" (+ optional "|<Mutation>")
 		local parts = string.split(value, "|")
 		local def = Formulas.brainrotDef(parts[1])
 		local area = if parts[2] == "Elevator" or parts[2] == "Warehouse" then parts[2] else "Shaft"
 		if not def then
 			return nil
 		end
-		local ok, err, manager = ManagerService.hire(target, area, false, nil, true, def.Id)
+		local mutation = Formulas.mutationDef(parts[4])
+		local ok, err, manager =
+			ManagerService.hire(target, area, false, nil, true, def.Id, if mutation then mutation.Id else nil)
 		if not ok or not manager then
 			return err or "Kein Platz"
 		end
 		if parts[3] == "reserve" then
 			manager.AssignedTo = nil
-			return string.format("%s %s in die Aufbewahrung", def.Icon, def.Name)
+			return string.format(
+				"%s%s %s in die Aufbewahrung",
+				if mutation then mutation.Icon .. " " .. mutation.Name .. " " else "",
+				def.Icon,
+				def.Name
+			)
 		end
 		if not manager.AssignedTo then
 			-- Basis voll: ersetzt den schwächsten normalen Manager dieses Bereichs
@@ -761,7 +768,8 @@ local function applyExtra(actor: Session, target: Session, action: string, value
 			end
 		end
 		return string.format(
-			"%s %s in die Basis%s",
+			"%s%s %s in die Basis%s",
+			if mutation then mutation.Icon .. " " .. mutation.Name .. " " else "",
 			def.Icon,
 			def.Name,
 			if manager.AssignedTo then "" else " (kein Platz - in der Aufbewahrung)"
@@ -785,10 +793,10 @@ local function applyExtra(actor: Session, target: Session, action: string, value
 		DataService.saveSoon(target.Profile)
 		return string.format("%d Brainrot(s) gelöscht", removed)
 	elseif action == "brainrotspawn" then
-		-- Wert: "<BrainrotId>|<Bereich oder leer>|server/global"
+		-- Wert: "<BrainrotId>|<Bereich oder leer>|server/global" (+ optional "|<Mutation>")
 		local parts = string.split(value, "|")
 		local area = if parts[2] ~= nil and parts[2] ~= "" then parts[2] else nil
-		local ok, text = ManagerMarketService.spawnBrainrot(parts[1] or "", area, parts[3] == "global")
+		local ok, text = ManagerMarketService.spawnBrainrot(parts[1] or "", area, parts[3] == "global", parts[4])
 		return if ok then text else nil
 	elseif action == "luck" then
 		-- Wert: "<Faktor>|<Sekunden>|server/global" (Faktor 1 = aus)

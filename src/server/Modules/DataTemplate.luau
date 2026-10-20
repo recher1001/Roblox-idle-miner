@@ -169,6 +169,9 @@ local function sanitizeManagers(raw: any, data: PlayerData): { ManagerData }
 					elseif type(m.Name) == "string" then string.sub(m.Name, 1, 24)
 					else "Manager",
 				Brainrot = if brainrot then brainrot.Id else nil,
+				Mutation = if type(m.Mutation) == "string" and Formulas.mutationDef(m.Mutation)
+					then m.Mutation
+					else nil,
 				FriendUserId = if type(m.FriendUserId) == "number" and m.FriendUserId > 0
 					then math.floor(m.FriendUserId)
 					else nil,

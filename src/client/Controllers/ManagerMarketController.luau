@@ -5,8 +5,11 @@
 	Zeigt über jedem Manager auf dem 👔 Manager-Laufband den Preis FÜR DICH
 	(Einstell-Kosten x Seltenheit) - grün, wenn du ihn dir leisten kannst,
 	sonst rot. Auch der Kaufen-Prompt zeigt den Preis an.
+	Außerdem lässt er alle Teile mit dem Tag "RainbowPart" (🌈 Regenbogen-
+	Mutation) in Regenbogenfarben leuchten.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,7 +36,8 @@ local function refresh(tag: Tag)
 	if not snap or type(area) ~= "string" or type(rarity) ~= "string" then
 		return
 	end
-	local price = Formulas.marketPrice(snap.Data, area, rarity)
+	local mutation = tag.Model:GetAttribute("Mutation")
+	local price = Formulas.marketPrice(snap.Data, area, rarity, if type(mutation) == "string" then mutation else nil)
 	local affordable = BigNum.gte(snap.Data.Cash, price)
 	local text = BigNum.formatMoney(price, Config.CurrencySymbol)
 	tag.Label.Text = "💵 " .. text
@@ -102,6 +106,19 @@ function ManagerMarketController.start()
 		folder.ChildRemoved:Connect(untrack)
 		for _, child in folder:GetChildren() do
 			task.spawn(track, child)
+		end
+	end)
+
+	-- 🌈 Regenbogen-Mutation: Farbe läuft durch (10x pro Sekunde reicht)
+	task.spawn(function()
+		while true do
+			local hue = (os.clock() * 0.25) % 1
+			for i, part in CollectionService:GetTagged("RainbowPart") do
+				if part:IsA("BasePart") then
+					part.Color = Color3.fromHSV((hue + i * 0.07) % 1, 0.85, 1)
+				end
+			end
+			task.wait(0.1)
 		end
 	end)
 

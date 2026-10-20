@@ -292,6 +292,7 @@ local function deliver(carry: Carry)
 		Name = manager.Name,
 		FriendUserId = manager.FriendUserId,
 		Brainrot = manager.Brainrot,
+		Mutation = manager.Mutation,
 		Area = manager.Area,
 		Rarity = manager.Rarity,
 		Ability = manager.Ability,

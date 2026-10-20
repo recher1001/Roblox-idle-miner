@@ -266,6 +266,7 @@ local function playReveal(m: Types.ManagerData)
 	local rarityIndex = Formulas.rarityIndex(m.Rarity)
 	local ability = Config.Managers.Abilities[m.Ability]
 	local brainrot = Formulas.brainrotDef(m.Brainrot)
+	local mutation = Formulas.mutationDef(m.Mutation)
 
 	local dim: Frame = Util.new("Frame", {
 		Size = UDim2.fromScale(1, 1),
@@ -401,19 +402,23 @@ local function playReveal(m: Types.ManagerData)
 	})
 	Util.textStroke(2).Parent = nameLabel
 	local abilityLabel = Util.label({
-		Size = UDim2.new(1, -24, 0, 80),
+		Size = UDim2.new(1, -24, 0, 100),
 		Position = UDim2.fromOffset(12, 236),
 		Text = string.format(
-			"%s %s\n%s\nTempo dauerhaft x%.2f%s",
+			"%s%s %s\n%s\nTempo dauerhaft x%.2f%s",
+			if mutation then string.format("%s %s x%s\n", mutation.Icon, mutation.Name, tostring(mutation.Mult)) else "",
 			ability and ability.Icon or "",
 			ability and ability.Name or "",
 			Formulas.abilityDescription(m),
-			rarity.PassiveSpeed,
+			rarity.PassiveSpeed * Formulas.mutationMult(m.Mutation),
 			if brainrot
-				then string.format("\n🧠 +%d%% Einkommen in der Basis", math.floor(brainrot.Income * 100 + 0.5))
+				then string.format(
+					"\n🧠 +%d%% Einkommen in der Basis",
+					math.floor(brainrot.Income * Formulas.mutationMult(m.Mutation) * 100 + 0.5)
+				)
 				else ""
 		),
-		TextSize = 17,
+		TextSize = if mutation and brainrot then 14 elseif mutation or brainrot then 16 else 17,
 		TextWrapped = true,
 		Parent = card,
 	})
@@ -448,6 +453,8 @@ local function playReveal(m: Types.ManagerData)
 			elseif rarity.Name == "Mythisch" then "🌟"
 			else "✨"
 		Popups.banner(string.format("%s %s!", icon, string.upper(rarity.Name)), rarity.Color)
+	elseif mutation and mutation.Mult >= 3 then
+		Popups.banner(string.format("%s %s!", mutation.Icon, string.upper(mutation.Name)), mutation.Color)
 	end
 
 	-- Tippen zum Schließen
