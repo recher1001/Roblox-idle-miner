@@ -342,11 +342,13 @@
       sh.uniforms.uSplat = { value: splatTex };
       sh.uniforms.uNz = { value: nt };
       sh.uniforms.uT = api.time || { value: 0 };
+      sh.uniforms.uSnow = IM.Sky.uSnow;
+      sh.uniforms.uWet = IM.Sky.uWet;
       sh.uniforms.uSP = { value: new THREE.Vector4(SP.x0, SP.z0, 1 / SP.w, 1 / SP.h) };
       patchWorldPos(sh);
       sh.vertexShader = sh.vertexShader.replace("varying vec3 vWP;", "varying vec3 vWP;\nvarying vec3 vWN;").replace("vWP = (", "vWN = normal;\nvWP = (");
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nuniform float uT;\nuniform sampler2D uSplat;\nuniform vec4 uSP;\n" + NOISE_GLSL + NOISE_TEX_GLSL)
+        .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nuniform float uT;\nuniform float uSnow;\nuniform float uWet;\nuniform sampler2D uSplat;\nuniform vec4 uSP;\n" + NOISE_GLSL + NOISE_TEX_GLSL)
         .replace(
           "#include <color_fragment>",
           "#include <color_fragment>\n" +
@@ -391,17 +393,21 @@
             // Wolkenschatten ziehen über das Land
             "float cs = smoothstep(0.46, 0.74, texture2D(uNz, vWP.xz*0.0012 + vec2(uT*0.0035, uT*0.0014)).r);\n" +
             "base *= 1.0 - 0.34*cs;\n" +
+            // Nässe: dunkler, in Mulden Pfützen; Schnee legt sich nach und nach drüber
+            "float pud = uWet * smoothstep(0.60, 0.70, nzR(0.55, 0.19) + 0.25*(sp.g+sp.r)) * step(vWP.y, 3.0);\n" +
+            "base *= 1.0 - 0.3*uWet - 0.25*pud;\n" +
+            "if (uSnow > 0.0) { float sc = smoothstep(1.02-uSnow*1.1, 1.22-uSnow*1.1, nA*0.45 + nB*0.35 + nC*0.2 + 0.12 - 0.22*st) * smoothstep(0.35, 0.65, normalize(vWN).y); base = mix(base, vec3(0.50,0.56,0.66) * (0.86 + 0.2*nD + 0.1*nC), sc*0.94); pud *= 1.0 - sc; }\n" +
             "diffuseColor.rgb = base;\n"
         );
       if (Q > 0) {
         sh.fragmentShader = sh.fragmentShader.replace(
           "#include <roughnessmap_fragment>",
-          "#include <roughnessmap_fragment>\nroughnessFactor = mix(0.95, 0.7, st) - 0.1*nD;"
+          "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.95, 0.7, st) - 0.1*nD - 0.25*uWet, 0.06, pud);"
         );
       }
     };
     m.customProgramCacheKey = function () {
-      return "terrain4";
+      return "terrain5";
     };
     return m;
   }
@@ -560,6 +566,7 @@
         uGround: { value: new THREE.Color(SKY.ground) },
         uDim: { value: 1 },
       },
+      // der volle Himmel (Nacht, Sterne, Polarlicht) kommt aus sky3d.js
       vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader:
         "uniform vec3 uSun; uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uGround; uniform float uDim; varying vec3 vDir;\n" +
@@ -835,7 +842,11 @@
     var m = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = api.time;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(
+      sh.uniforms.uSnow = IM.Sky.uSnow;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;")
+        .replace("#include <color_vertex>", "#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, vec3(0.56,0.62,0.72), uSnow * 0.92 * smoothstep(0.25, 0.75, normal.y) * smoothstep(0.2, 1.4, position.y));")
+        .replace(
         "#include <begin_vertex>",
         "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);\n#else\nvec3 ip = vec3(0.0);\n#endif\n" +
           "float hw = max(0.0, position.y - 3.0) * " +
@@ -846,7 +857,7 @@
       );
     };
     m.customProgramCacheKey = function () {
-      return "plant" + key;
+      return "plantB" + key;
     };
     return m;
   }
@@ -1736,6 +1747,7 @@
     parts.forEach(function (p) {
       if (p) a.group.add(p);
     });
+    out.lamps = sc.lamp;
     out.counts = { far: sc.oakFar.length + sc.pineFar.length, oak: sc.oak.length, blossom: sc.blossom.length, pine: sc.pine.length, bush: sc.bush.length, rock: sc.rock.length, flower: sc.flower.length, crystal: sc.crystal.length, mushroom: sc.mushroom.length, log: sc.log.length, lamp: sc.lamp.length, statue: sc.statue.length };
     S.built = out;
     return out;

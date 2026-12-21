@@ -2619,6 +2619,7 @@
     vcLambert = new THREE.MeshLambertMaterial({ vertexColors: true });
     vcBasic = new THREE.MeshBasicMaterial({ vertexColors: true });
 
+    if (IM.Sky) IM.Sky.patchEnv(THREE);
     if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
     Mdl = IM.Models;
     Mdl.init(THREE, Q);
@@ -2646,7 +2647,8 @@
       buildEnvironment();
       if (envTex) Mdl.setEnv(envTex);
     } else {
-      scene.add(new THREE.AmbientLight(0x8090a0, 0.5));
+      ambLight = new THREE.AmbientLight(0x8090a0, 0.5);
+      scene.add(ambLight);
     }
 
     dynGroup = new THREE.Group();
@@ -2665,6 +2667,7 @@
     dynGroup.add(shadow);
     player.shadow = shadow;
     buildGrass();
+    if (IM.Sky) initSky();
     setupParticles();
     buildGuide();
     applyQuality();
@@ -2715,6 +2718,7 @@
   var qualityAuto = true;
   var sunLight = null;
   var hemiLight = null;
+  var ambLight = null;
   var envTex = null;
   var post = null;
   var grassMesh = null;
@@ -2762,10 +2766,16 @@
             "float nA = vn(vWP*0.35);\nfloat nB = vn(vWP*1.6);\nfloat nC = vn(vWP*6.5);\n" +
             "diffuseColor.rgb *= 0.8 + 0.22*nA + 0.16*nB + 0.08*nC;\n"
         )
-        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - 0.18*vn(vWP*2.3), 0.3, 1.0);");
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - 0.18*vn(vWP*2.3) - 0.3*uWet, 0.2, 1.0);");
+      sh.uniforms.uSnow = IM.Sky.uSnow;
+      sh.uniforms.uWet = IM.Sky.uWet;
+      sh.vertexShader = sh.vertexShader.replace("varying vec3 vWP;", "varying vec3 vWP;\nvarying float vUp;").replace("vWP = (", "vUp = normal.y;\nvWP = (");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("varying vec3 vWP;", "varying vec3 vWP;\nvarying float vUp;\nuniform float uSnow;\nuniform float uWet;")
+        .replace("diffuseColor.rgb *= 0.8 +", "diffuseColor.rgb *= 1.0 - 0.22*uWet*step(-1.0, vWP.y);\nif (uSnow > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.54,0.60,0.70), smoothstep(0.45, 0.8, vUp + (nB-0.5)*0.3) * smoothstep(1.0-uSnow, 1.25-uSnow, nA*0.6+nB*0.5) * step(-1.2, vWP.y));\ndiffuseColor.rgb *= 0.8 +");
     };
     m.customProgramCacheKey = function () {
-      return "worldNoise1";
+      return "worldNoise2";
     };
     return m;
   }
@@ -2900,7 +2910,7 @@
     var fwd = sv.z < 1 && sv.z > -1;
     var off = Math.max(Math.abs(sv.x), Math.abs(sv.y));
     var on = fwd ? clamp(1.5 - off, 0, 0.5) * 2 : 0;
-    fz.uSunOn.value = on * (1 - darkWas);
+    fz.uSunOn.value = on * (1 - darkWas) * (IM.Sky ? IM.Sky.out.sunVis : 1);
     fz.uAsp.value = camera.aspect;
     if (on > 0) {
       fz.uSun.value.set(sv.x * 0.5 + 0.5, sv.y * 0.5 + 0.5);
@@ -3078,7 +3088,8 @@
     grassMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
     grassMat.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = timeUniform;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(
+      sh.uniforms.uSnow = IM.Sky.uSnow;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;").replace("#include <color_vertex>", "#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, vec3(0.56,0.63,0.74), uSnow * (0.35 + 0.6*smoothstep(0.1, 0.8, position.y)));").replace(
         "#include <begin_vertex>",
         "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);\n#else\nvec3 ip = vec3(0.0);\n#endif\n" +
           "float hh = position.y * position.y;\n" +
@@ -3087,7 +3098,7 @@
       );
     };
     grassMat.customProgramCacheKey = function () {
-      return "grassWind2";
+      return "grassWind3";
     };
     var mesh = new THREE.InstancedMesh(blade, grassMat, MAX);
     mesh.frustumCulled = false;
@@ -3595,6 +3606,7 @@
 
   // Sonne folgt dem Spieler (scharfe Schatten in der Nähe)
   var sunOffset = null;
+  var shadowAt = 0;
   function updateSun() {
     if (!sunLight) return;
     var t = W.cine && W.cine.focus ? W.cine.focus : W.mineView ? camTarget : player.p;
@@ -3611,28 +3623,35 @@
     sunLight.position.set(cx + sunOffset.x, sunOffset.y, cz + sunOffset.z);
     sunLight.target.position.set(cx, 0, cz);
     sunLight.target.updateMatrixWorld();
+    // mittlere Stufe: Schatten nur alle paar Sekunden neu zeichnen
+    if (Q === 1 && clock - shadowAt > 6) {
+      shadowAt = clock;
+      renderer.shadowMap.needsUpdate = true;
+    }
   }
   // Himmel & Licht abdunkeln (Ultimate-Szenen, Brainrots ...)
   var darkWas = 0;
   function applyDark(dt) {
     var Vx = IM.Vfx;
-    if (!Vx || (!Vx._dark && darkWas === 0)) return;
-    var d = Vx.darkness(dt);
-    if (d === darkWas) return;
+    var S = IM.Sky;
+    if (S) S.tick(dt);
+    var d = Vx ? (Vx._dark || darkWas !== 0 ? Vx.darkness(dt) : 0) : 0;
+    var o = S ? S.out : { sun: 2.1, hemi: 0.6, exp: 0.95 };
     darkWas = d;
-    if (sunLight) sunLight.intensity = 2.1 * (1 - 0.86 * d);
-    if (hemiLight) hemiLight.intensity = 0.6 * (1 - 0.7 * d);
-    if (W.sky && W.sky.material && W.sky.material.uniforms) {
-      if (W.sky.material.uniforms.uDim) W.sky.material.uniforms.uDim.value = 1 - 0.93 * d;
-      if (!fogBase && scene.fog) fogBase = scene.fog.color.clone();
-      if (scene.fog && fogBase) scene.fog.color.copy(fogBase).multiplyScalar(1 - 0.93 * d);
+    if (sunLight) sunLight.intensity = o.sun * (1 - 0.86 * d);
+    if (hemiLight) hemiLight.intensity = o.hemi * (1 - 0.7 * d);
+    if (W.sky && W.sky.material && W.sky.material.uniforms && W.sky.material.uniforms.uDim) W.sky.material.uniforms.uDim.value = 1 - 0.93 * d;
+    if (scene.fog) {
+      if (o.fog) {
+        scene.fog.color.copy(o.fog).multiplyScalar(1 - 0.93 * d);
+        if (scene.fog.density !== undefined) scene.fog.density = o.dens;
+      }
     }
     if (W.clouds) W.clouds.visible = Q >= 1 && d < 0.4;
-    renderer.toneMappingExposure = 0.95 * (1 - 0.45 * d);
-    darkExp = 0.95 * (1 - 0.45 * d);
+    darkExp = o.exp * (1 - 0.45 * d);
+    renderer.toneMappingExposure = darkExp;
   }
   var darkExp = 0.95;
-  var fogBase = null;
 
   // Spieler-Aussehen nach dem Namen
   function syncPlayerLook() {
@@ -3771,6 +3790,36 @@
     petSig = "~";
     removeChest();
   };
+
+  // Tag & Nacht, Wetter (sky3d.js)
+  function initSky() {
+    var am = IM.Assets && IM.Assets.mats ? IM.Assets.mats(THREE, Q) : null;
+    var glows = [];
+    [Mdl.mats.glow, am && am.glow].forEach(function (m) {
+      if (m) glows.push({ m: m, r: m.color.r, g: m.color.g, b: m.color.b });
+    });
+    IM.Sky.init({
+      T: THREE,
+      scene: scene,
+      camera: camera,
+      Q: Q,
+      sun: sunLight,
+      hemi: hemiLight,
+      amb: ambLight,
+      sunOffset: sunOffset,
+      sky: W.sky,
+      clouds: W.clouds,
+      time: timeUniform,
+      player: player,
+      glows: glows,
+      lamps: W.scenery.lamps,
+      arena: IM.Scenery.ARENA,
+      pointScale: function () {
+        // Bildpunkte pro Welteinheit in Entfernung 1
+        return (renderer.domElement.height || 600) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      },
+    });
+  }
 
   var occAt = 0;
   function fightOn() {

@@ -768,6 +768,8 @@ var rebirthPop = function () {
       var shl = IM.Raid.shieldLeft();
       if (shl > 0) chip("🛡️ Schutz " + F.formatDuration(Math.ceil(shl)), "var(--blue)");
     }
+    var wc = world() && IM.Sky ? IM.Sky.chip() : null;
+    if (wc) chip(wc, "rgb(70,96,190)");
     if (IM.Boss && IM.Boss.chip && !(IM.Fight && IM.Fight.active())) chips = IM.Boss.chip() + chips;
     if (IM.Meteor && !(IM.Fight && IM.Fight.active())) {
       // immer nur ein großes Ereignis auf einmal anzeigen
@@ -1665,6 +1667,14 @@ var rebirthPop = function () {
         html += '<div class="note">Meteorit rufen (nur für dich):</div><div class="grid-actions">' + IM.Meteor.KINDS.map(function (k, i) {
           return btn("btn-orange btn-small", k.Icon + " " + k.Name, "ad", "meteor", String(i));
         }).join("") + "</div>";
+        if (IM.Sky) {
+          html += '<div class="note">🕐 Tageszeit (nur bei dir):</div><div class="grid-actions">' + [["0.02", "🌅 Morgen"], ["0.25", "☀️ Mittag"], ["0.595", "🌇 Abend"], ["0.8", "🌙 Nacht"], ["echt", "🔁 Wie bei allen"]].map(function (t) {
+            return btn("btn-blue btn-small", t[1], "ad", "skytime", t[0]);
+          }).join("") + "</div>";
+          html += '<div class="note">🌦️ Wetter (nur bei dir, ohne Bonus):</div><div class="grid-actions">' + IM.Sky.KINDS.map(function (k) {
+            return btn("btn-cyan btn-small", k.Icon + " " + k.Name, "ad", "skyweather", k.Id);
+          }).join("") + btn("btn-cyan btn-small", "🔁 Wie bei allen", "ad", "skyweather", "echt") + "</div>";
+        }
         html += '<div class="note">Teppich testen – so lang wie bei … Spielern:</div><div class="grid-actions">' + [1, 2, 4, 6, 8].map(function (n) {
           return btn("btn-red btn-small", "👥 " + n, "ad", "belttest", String(n));
         }).join("") + btn("btn-blue btn-small", "Wie echt", "ad", "belttest", "0") + "</div>";
@@ -1819,6 +1829,8 @@ var rebirthPop = function () {
         break;
       case "bossagain": r = IM.Boss.admin.again(); break;
       case "meteor": r = IM.Meteor.admin.call(arg); break;
+      case "skytime": r = IM.Sky.admin.time(arg); break;
+      case "skyweather": r = IM.Sky.admin.weather(arg); break;
       case "belttest":
         IM.Belt.test = parseInt(arg, 10) || 0;
         r = [true, IM.Belt.test ? "👥 Teppich wie bei " + IM.Belt.test + " Spielern" : "👥 Teppich wieder normal"];

@@ -244,6 +244,53 @@
       tone(b, t, "square", 1400, 900, 0.03, 0.05);
     },
   };
+  SFX.bird = function (b, t) {
+    var f = 2300 + Math.random() * 1500;
+    var n = 2 + Math.floor(Math.random() * 4);
+    for (var i = 0; i < n; i++) tone(b, t + i * 0.13, "sine", f * (1 + Math.random() * 0.12), f * (0.8 + Math.random() * 0.5), 0.09, 0.09, 0.012);
+  };
+  SFX.cricket = function (b, t) {
+    var f = 4100 + Math.random() * 500;
+    for (var i = 0; i < 4; i++) tone(b, t + i * 0.055, "sine", f, f * 1.01, 0.03, 0.05, 0.008);
+  };
+
+  // ---- Dauergeräusche (Regen, Wind) ----
+  var amb = {};
+  A.ambient = function (name, level) {
+    var a = amb[name];
+    if (!a && !(level > 0)) return;
+    if (!soundOn()) level = 0;
+    if (!a) {
+      if (!ctx || ctx.state !== "running" || !noiseBuf) return;
+      a = amb[name] = { g: ctx.createGain(), v: 0, s: ctx.createBufferSource() };
+      var f = ctx.createBiquadFilter();
+      f.type = name === "rain" ? "bandpass" : "lowpass";
+      f.frequency.value = name === "rain" ? 2600 : 420;
+      f.Q.value = name === "rain" ? 0.35 : 1.2;
+      a.g.gain.value = 0;
+      a.s.buffer = noiseBuf;
+      a.s.loop = true;
+      a.s.connect(f);
+      f.connect(a.g);
+      a.g.connect(sfxBus);
+      a.s.start();
+      if (name === "wind") {
+        // Böen
+        var lfo = ctx.createOscillator();
+        var lg = ctx.createGain();
+        lfo.frequency.value = 0.17;
+        lg.gain.value = 190;
+        lfo.connect(lg);
+        lg.connect(f.frequency);
+        lfo.start();
+      }
+    }
+    level = Math.max(0, Math.min(1, level));
+    if (Math.abs(level - a.v) < 0.02 && !(level === 0 && a.v !== 0)) return;
+    a.v = level;
+    a.g.gain.setTargetAtTime(level * (name === "rain" ? 0.16 : 0.22), ctx.currentTime, 0.6);
+  };
+
   var last = {};
   A.sfx = function (name, vol) {
     if (!SFX[name] || !soundOn() || !ready()) return;
