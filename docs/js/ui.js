@@ -102,6 +102,11 @@
     reveal: [[523, 0.1, "sine", 0.08], [659, 0.1, "sine", 0.08], [784, 0.16, "sine", 0.08]],
     rebirth: [[392, 0.12, "sine", 0.09], [523, 0.12, "sine", 0.09], [659, 0.12, "sine", 0.09], [1047, 0.3, "sine", 0.09]],
     alarm: [[880, 0.12, "square", 0.05], [660, 0.12, "square", 0.05], [880, 0.12, "square", 0.05]],
+    levelup: [[523, 0.09, "triangle", 0.09], [659, 0.09, "triangle", 0.09], [784, 0.09, "triangle", 0.09], [1047, 0.12, "triangle", 0.09], [1319, 0.28, "sine", 0.08]],
+    quest: [[784, 0.08, "sine", 0.08], [1175, 0.16, "sine", 0.08]],
+    claim: [[988, 0.06, "triangle", 0.07], [1319, 0.06, "triangle", 0.07], [1568, 0.06, "triangle", 0.07], [2093, 0.18, "sine", 0.06]],
+    chest: [[392, 0.08, "square", 0.04], [523, 0.08, "square", 0.04], [659, 0.14, "square", 0.04]],
+    lucky: [[1568, 0.05, "sine", 0.06], [2093, 0.05, "sine", 0.06], [2637, 0.12, "sine", 0.05]],
   };
   var lastSound = {};
   function play(name) {
@@ -195,6 +200,34 @@
     }, 1150);
   };
 
+  /** Konfetti-Regen (rein optisch) */
+  U.confetti = function (count, x, y) {
+    var layer = $("floaters");
+    if (!layer) return;
+    count = Math.min(count || 40, 80);
+    var w = root.innerWidth;
+    var colors = ["#ffd23f", "#ff4f8b", "#3ec1ff", "#5cff7a", "#b26bff", "#ff8a3d", "#ffffff"];
+    for (var i = 0; i < count; i++) {
+      var c = doc.createElement("i");
+      c.className = "confetti";
+      var sx = typeof x === "number" ? x : Math.random() * w;
+      var sy = typeof y === "number" ? y : -20;
+      c.style.left = sx + "px";
+      c.style.top = sy + "px";
+      c.style.background = colors[i % colors.length];
+      c.style.setProperty("--dx", (Math.random() * 2 - 1) * (typeof x === "number" ? 220 : 80) + "px");
+      c.style.setProperty("--dy", (typeof y === "number" ? 160 : 420) + Math.random() * 300 + "px");
+      c.style.setProperty("--rot", Math.random() * 900 - 450 + "deg");
+      c.style.animationDuration = 1.1 + Math.random() * 0.9 + "s";
+      layer.appendChild(c);
+      (function (el) {
+        setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 2100);
+      })(c);
+    }
+  };
+
   var bannerTimer = null;
   U.banner = function (title, sub) {
     var b = $("banner");
@@ -230,11 +263,18 @@
     layer.innerHTML = popupOpen.html;
     layer.classList.add("has");
     if (popupOpen.sound) play(popupOpen.sound);
+    if (popupOpen.onShow) {
+      try {
+        popupOpen.onShow(layer.firstElementChild, popupOpen);
+      } catch (e) {
+        if (root.console) root.console.error(e);
+      }
+    }
   }
 
   U.popup = function (html, opts) {
     opts = opts || {};
-    var item = { html: html, sound: opts.sound, kind: opts.kind || "" };
+    var item = { html: html, sound: opts.sound, kind: opts.kind || "", onShow: opts.onShow || null };
     if (opts.front) popupQueue.unshift(item);
     else popupQueue.push(item);
     showNextPopup();
@@ -268,9 +308,12 @@
     var br = F.brainrotDef(m.Brainrot);
     var mut = F.mutationDef(m.Mutation);
     var ab = C.Managers.Abilities[m.Ability];
-    var html = '<div class="popup" style="--rc:' + r.Color + '">';
+    var big = !!br || F.rarityIndex(m.Rarity) >= F.rarityIndex("Legendary");
+    var html = '<div class="popup reveal' + (big ? " big" : "") + '" style="--rc:' + r.Color + '">';
     html += "<h2>" + (br ? "🧠 BRAINROT!" : "👔 Neuer Manager!") + "</h2>";
-    html += '<div class="face">' + F.managerIcon(m) + "</div>";
+    var w = world();
+    var img = w && w.portrait ? w.portrait(m) : null;
+    html += '<div class="face rv-face"><span class="rays"></span>' + (img ? '<img class="portrait" alt="" src="' + img + '">' : '<span class="rv-icon">' + F.managerIcon(m) + "</span>") + "</div>";
     if (mut) html += '<div><span class="tag" style="--rc:' + mut.Color + '">' + mut.Icon + " " + esc(mut.Name.toUpperCase()) + " x" + mut.Mult + "</span></div>";
     html += '<h2 style="color:' + r.Color + '">' + esc(r.Name) + "</h2>";
     html += "<div>" + esc(m.Name) + " · " + areaName(m.Area) + "</div>";
@@ -303,6 +346,23 @@
   }
 
   U.onGame = function (kind, a, b) {
+    var w3 = world();
+    if (w3 && w3.onEffect) {
+      try {
+        if (kind === "effect") w3.onEffect(a, b);
+        else if (kind === "reveal" || kind === "hatch") w3.onEffect(kind, a);
+      } catch (err) {
+        if (root.console) root.console.error(err);
+      }
+    }
+    if (kind === "effect" && a === "PlayerJoin") {
+      U.toast("👋 " + esc((b && b.Name) || "Jemand") + " ist der Welt beigetreten!", "info");
+      return;
+    }
+    if (kind === "effect" && a === "PlayerChat") {
+      if (!w3) U.toast("💬 " + esc(b.Name) + ": " + esc(b.Text), "info");
+      return;
+    }
     if (kind === "notify") {
       U.toast(a, b);
     } else if (kind === "effect") {
@@ -331,11 +391,68 @@
         play("purchase");
       } else if (a === "Brainrot") {
         play("alarm");
+      } else if (a === "Lucky") {
+        var wl = world();
+        var lp = wl ? wl.screenPos(p.Key) : null;
+        var txt = "🍀 Glücksfund! +" + money(p.Amount);
+        if (lp) U.floaterAt(txt, lp.x, lp.y - 30, "lucky");
+        else U.floater(txt, $("hudCash"), "lucky");
+        play("lucky");
+      } else if (a === "LevelUp") {
+        U.banner("⬆️ LEVEL " + p.Level + "!", "Einkommen dauerhaft +" + p.Bonus + "%" + (p.Gems ? " · +" + p.Gems + " 💎" : ""));
+        U.confetti(60);
+        play("levelup");
+        var xb = $("xpBar");
+        if (xb) {
+          xb.classList.remove("pop");
+          void xb.offsetWidth;
+          xb.classList.add("pop");
+        }
+      } else if (a === "QuestDone") {
+        play("quest");
+        U.toast("✅ Aufgabe geschafft! Tippe auf sie, um die Belohnung abzuholen.", "success");
+        questSig = "";
+      } else if (a === "QuestClaim") {
+        var qb = $("quests");
+        U.floater("+" + money(p.Amount), qb || $("hudCash"));
+        var r0 = qb ? qb.getBoundingClientRect() : null;
+        U.confetti(30, r0 ? r0.left + r0.width / 2 : undefined, r0 ? r0.top + 20 : undefined);
+        play("claim");
+        questSig = "";
+      } else if (a === "TutorialDone") {
+        U.popup('<div class="popup" style="--rc:var(--gold)"><h2>🎉 Anleitung geschafft!</h2><div class="face">🏆</div><p>Super gemacht! Ab jetzt hast du immer <b>3 Aufgaben</b> gleichzeitig.</p><p class="note">Sammle XP für <b>Level-Ups</b> (jedes Level = mehr Einkommen), suche <b>Schatztruhen</b> 🎁, kaufe seltene <b>Manager</b> und finde <b>Brainrots</b>!</p><div class="btns">' + btn("btn-green btn-big", "Weiter geht's!", "popupClose") + "</div></div>", { sound: "rebirth" });
+        U.confetti(70);
+      } else if (a === "ChestSpawn") {
+        play("chest");
+        U.toast("🎁 Eine " + p.Name + " ist erschienen" + (world() ? " – folge dem Lichtstrahl!" : "! Tippe oben auf sie."), "gold");
+      } else if (a === "ChestOpen") {
+        play("claim");
+        var boostTxt = p.Boost ? (p.Boost === "Cash" ? "💰 2x Geld" : "⚡ 2x Tempo") + " für " + F.formatDuration(p.BoostSeconds) : "";
+        if (p.Kind === "Wood") {
+          U.banner("🎁 " + p.Name + "!", "+" + money(p.Amount));
+          U.confetti(25);
+        } else {
+          U.popup('<div class="popup" style="--rc:' + (p.Kind === "Diamond" ? "rgb(110,230,255)" : "var(--gold)") + '"><h2>🎁 ' + esc(p.Name) + "!</h2><div class=\"face\">" + (p.Kind === "Diamond" ? "💎" : "💰") + '</div><div class="big-number">+' + esc(money(p.Amount)) + "</div>" + (p.Gems ? "<p>+" + p.Gems + " 💎 Gems</p>" : "") + (boostTxt ? "<p>" + esc(boostTxt) + "</p>" : "") + '<div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + "</div></div>", { sound: "reveal" });
+          U.confetti(70);
+        }
+        U.floater("+" + money(p.Amount), $("hudCash"));
+      } else if (a === "ChestGone") {
+        U.toast("Die Schatztruhe ist verschwunden… die nächste kommt bald!", "info");
       }
     } else if (kind === "reveal") {
-      U.popup(managerPopup(a), { sound: "reveal" });
+      var bigR = !!a.Brainrot || F.rarityIndex(a.Rarity) >= F.rarityIndex("Legendary");
+      U.popup(managerPopup(a), {
+        sound: bigR ? "rebirth" : "reveal",
+        onShow: function (el) {
+          if (bigR) {
+            setTimeout(function () {
+              if (el && el.isConnected) U.confetti(70);
+            }, 900);
+          }
+        },
+      });
     } else if (kind === "hatch") {
-      U.popup(hatchPopup(a), { sound: "reveal" });
+      U.popup(hatchPopup(a), { onShow: hatchAnim(a) });
     } else if (kind === "offline") {
       U.popup(offlinePopup(a), { sound: "coin", front: true, kind: "offline" });
     } else if (kind === "serverEvent") {
@@ -364,21 +481,140 @@
 
   function hatchPopup(h) {
     var egg = F.eggDef(h.EggId);
-    var html = '<div class="popup"><h2>' + (egg ? egg.Icon + " " + esc(egg.Name) : "🥚") + '</h2><div class="hatch-row">';
-    h.Pets.forEach(function (r) {
+    var eggIcon = egg ? egg.Icon : "🥚";
+    var html = '<div class="popup hatch"><h2>' + (egg ? eggIcon + " " + esc(egg.Name) : "🥚") + "</h2>";
+    // Phase 1: Eier wackeln
+    html += '<div class="hatch-stage" data-action="hatchSkip">';
+    h.Pets.forEach(function (r, i) {
+      html += '<span class="egg-big" style="animation-delay:' + i * 0.08 + 's">' + eggIcon + "</span>";
+    });
+    html += '<div class="hatch-tip">' + (U.touch ? "Tippen" : "Klicken") + " zum Überspringen</div></div>";
+    // Phase 2: Ergebnis
+    html += '<div class="hatch-result" hidden><div class="hatch-row">';
+    h.Pets.forEach(function (r, i) {
       var def = F.petDef(r.Pet);
       if (!def) return;
       var rar = F.petRarity(def.Rarity);
-      html += '<div class="pet" style="--rc:' + rar.Color + ';min-width:110px"><div class="pi">' + def.Icon + "</div>" + esc(def.Name) + '<br><span style="color:' + rar.Color + '">' + esc(rar.Name) + "</span><br>" + F.formatPetMultiplier(def.Multiplier) + " · " + F.formatChance(r.Chance) + (r.Equipped ? "<br>✅ ausgerüstet" : "") + "</div>";
+      html +=
+        '<div class="pet hatch-pet" style="--rc:' + rar.Color + ";animation-delay:" + i * 0.15 + 's"><span class="rays"></span><div class="pi">' + def.Icon + "</div>" + esc(def.Name) +
+        '<br><span style="color:' + rar.Color + '">' + esc(rar.Name) + "</span><br>" + F.formatPetMultiplier(def.Multiplier) + " · " + F.formatChance(r.Chance) + (r.Equipped ? "<br>✅ ausgerüstet" : "") + "</div>";
     });
-    html += '</div><div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + "</div></div>";
+    html += '</div><div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + (egg ? btn("btn-gold btn-big", eggIcon + " Nochmal", "eggAgain", egg.Id, String(h.Pets.length || 1)) : "") + "</div></div></div>";
     return html;
+  }
+
+  /** Ablauf: wackeln -> knacken -> Pets erscheinen */
+  var hatchSkip = null;
+  function hatchAnim(h) {
+    return function (el) {
+      if (!el) return;
+      var best = 1;
+      h.Pets.forEach(function (r) {
+        if (r.Chance < best) best = r.Chance;
+      });
+      var done = false;
+      var timers = [];
+      function reveal() {
+        if (done || !el.isConnected) return;
+        done = true;
+        timers.forEach(clearTimeout);
+        hatchSkip = null;
+        var stage = el.querySelector(".hatch-stage");
+        var res = el.querySelector(".hatch-result");
+        if (stage) stage.hidden = true;
+        if (res) res.hidden = false;
+        el.classList.add("flash");
+        play(best <= 0.05 ? "rebirth" : "reveal");
+        if (best <= 0.2) U.confetti(best <= 0.05 ? 80 : 40);
+      }
+      hatchSkip = reveal;
+      [350, 800, 1200].forEach(function (t) {
+        timers.push(setTimeout(function () {
+          if (!done && el.isConnected) play("click");
+        }, t));
+      });
+      timers.push(setTimeout(function () {
+        var stage = el.querySelector(".hatch-stage");
+        if (stage && !done) stage.classList.add("crack");
+        play("chest");
+      }, 1500));
+      timers.push(setTimeout(reveal, 1850));
+    };
   }
 
   // ------------------------------------------------------------------
   // HUD
   // ------------------------------------------------------------------
   var chipCache = "";
+  function setTextIf(el, t) {
+    if (el && el.textContent !== t) el.textContent = t;
+  }
+
+  // ------------------------------------------------------------------
+  // Aufgaben & Anleitung
+  // ------------------------------------------------------------------
+  var questSig = "";
+  function renderQuests() {
+    var P = IM.Progress;
+    var box = $("quests");
+    if (!P || !box) return;
+    var d = G.data;
+    var tut = P.inTutorial();
+    var html = '<div class="q-head">' + (tut ? "📖 Anleitung " + Math.min((d.TutorialStep || 0) + 1, P.tutorialLength) + "/" + P.tutorialLength : "📋 Aufgaben") + "</div>";
+    d.Quests.forEach(function (q) {
+      var pr = P.questProgress(q);
+      var t = P.TYPES[q.Type] || { Icon: "📋" };
+      var pct = Math.round(pr.ratio * 100);
+      html +=
+        '<button class="q' + (q.Done ? " done" : "") + '" data-action="quest" data-arg="' + esc(q.Id) + '">' +
+        '<span class="q-ic">' + (q.Done ? "🎁" : t.Icon) + "</span>" +
+        '<span class="q-body"><span class="q-t">' + esc(U.touch ? P.questText(q).replace(/\bKlicke\b/g, "Tippe") : P.questText(q)) + "</span>" +
+        '<span class="q-bar"><span style="width:' + pct + '%"></span></span>' +
+        '<span class="q-p">' + (q.Done ? "Abholen!" : esc(pr.text)) + (q.Gems ? " · 💎" + q.Gems : "") + "</span></span></button>";
+    });
+    if (html !== questSig) {
+      questSig = html;
+      box.innerHTML = html;
+    }
+    // Anleitungs-Hinweis und Knopf-Hervorhebung
+    var g = P.currentGuide();
+    var gEl = $("guide");
+    var hint = g && P.inTutorial() ? g.hint : "";
+    if (hint && !U.touch) hint = hint.replace(/\bTippe\b/g, "Klicke").replace(/\bTipp\b/g, "Klick");
+    if (gEl) {
+      if (hint) setTextIf(gEl, "👉 " + hint);
+      if (gEl.hidden !== !hint) gEl.hidden = !hint;
+    }
+    var glow = g && g.kind === "button" && P.inTutorial() ? g.button : "";
+    doc.querySelectorAll(".guide-glow").forEach(function (el) {
+      if (el.getAttribute("data-guide") !== glow) {
+        el.classList.remove("guide-glow");
+        el.removeAttribute("data-guide");
+      }
+    });
+    if (glow) {
+      var target = glow === "boost" ? doc.querySelector('[data-action="boostAll"]') : doc.querySelector('.sidebar [data-action="panel"][data-arg="' + glow + '"]');
+      if (target && !target.classList.contains("guide-glow")) {
+        target.classList.add("guide-glow");
+        target.setAttribute("data-guide", glow);
+      }
+    }
+    var w = world();
+    if (w && w.setGuide) w.setGuide(g);
+  }
+  U.renderQuests = renderQuests;
+
+  // Querformat erzwingen (Handy/iPad hochkant -> Hinweis)
+  function checkOrientation() {
+    var el = $("rotate");
+    if (!el) return;
+    var portrait = root.innerHeight > root.innerWidth * 1.05;
+    var show = !!U.touch && portrait;
+    if (el.hidden === show) el.hidden = !show;
+    doc.body.classList.toggle("portrait-block", show);
+  }
+  U.checkOrientation = checkOrientation;
+
   function updateHud() {
     var d = G.data;
     var now = G.now();
@@ -386,6 +622,13 @@
     $("hudIncome").textContent = "+" + money(G.income()) + "/s";
     $("hudGems").textContent = "💎 " + fmt(B.new(d.Gems));
     $("hudRebirth").textContent = "⭐ x" + fmt(F.rebirthMultiplier(d.Rebirths));
+    var need = F.xpNeeded(d.PlayerLevel);
+    setTextIf($("xpLv"), "Lv " + d.PlayerLevel);
+    setTextIf($("xpTxt"), fmt(B.new(d.Xp)) + " / " + fmt(B.new(need)) + " XP");
+    var ob = $("onlineBtn");
+    if (ob && IM.Net && IM.Net.count) setTextIf(ob, "👥 " + (IM.Net.count() + 1));
+    var xf = $("xpFill");
+    if (xf) xf.style.width = Math.min(100, (d.Xp / need) * 100).toFixed(1) + "%";
     var chips = "";
     function chip(text, color) {
       chips += '<span class="chip" style="background:' + color + '">' + esc(text) + "</span>";
@@ -401,6 +644,10 @@
     C.Shop.Passes.forEach(function (p) {
       if (d.Passes[p.Id]) chip(p.Icon + " " + p.Name, "var(--pink)");
     });
+    if (G.chest && !world()) {
+      var ck = IM.Progress.chestKind(G.chest.Kind);
+      if (ck) chips += '<button class="chip chip-chest" data-action="chest" style="background:' + ck.Color + '">🎁 ' + esc(ck.Name) + " öffnen! " + F.formatDuration(G.chest.Until - now) + "</button>";
+    }
     if (chips !== chipCache) {
       chipCache = chips;
       $("hudChips").innerHTML = chips;
@@ -713,6 +960,7 @@
     pets: "🐾 Pets",
     menu: "⚙️ Menü",
     admin: "🛠️ Admin",
+    players: "🏆 Spieler online",
   };
   var panelHtmlCache = "";
 
@@ -824,6 +1072,17 @@
     });
   }
 
+  // Gesicht des Managers: 3D-Porträt (wenn möglich), sonst Emoji
+  function cardFace(m) {
+    var w = IM.World;
+    if (w && w.ok && w.portraitLazy) {
+      var p = w.portraitLazy(m);
+      if (p.url) return '<span class="card-icon has-portrait"><img class="card-portrait" alt="" src="' + p.url + '"></span>';
+      if (p.key) return '<span class="card-icon has-portrait" data-pk="' + p.key + '">' + F.managerIcon(m) + "</span>";
+    }
+    return '<span class="card-icon">' + F.managerIcon(m) + "</span>";
+  }
+
   function managerCard(m, stationMode) {
     var now = G.now();
     var r = F.rarityDef(m.Rarity);
@@ -831,7 +1090,7 @@
     var mut = F.mutationDef(m.Mutation);
     var ab = C.Managers.Abilities[m.Ability];
     var html = '<div class="card" style="--rc:' + r.Color + '">';
-    html += '<div class="card-head"><span class="card-icon">' + F.managerIcon(m) + "</span><div><h3>" + esc(m.Name) + "</h3>";
+    html += '<div class="card-head">' + cardFace(m) + "<div><h3>" + esc(m.Name) + "</h3>";
     html += '<span class="tag" style="--rc:' + r.Color + ";color:" + r.Color + '">' + esc(r.Name) + "</span> ";
     if (mut) html += '<span class="tag" style="--rc:' + mut.Color + '">' + mut.Icon + " " + esc(mut.Name) + " x" + mut.Mult + "</span>";
     html += "</div></div>";
@@ -1019,9 +1278,49 @@
   };
 
   // --- Menü -----------------------------------------------------------
+  PANELS.players = function () {
+    var N = IM.Net;
+    var html = "";
+    if (!N || !N.leaderboard) return '<p class="note">Mehrspieler ist nicht verfügbar.</p>';
+    var st = N.status();
+    var stTxt = st === "online" ? "🟢 Verbunden" : st === "verbinde" ? "🟡 Suche andere Spieler …" : "⚪ Nur dieses Gerät";
+    html += '<p class="note">' + stTxt + " · Alle Spieler sind in derselben Welt. Jeder hat seine eigene Mine.</p>";
+    html += "<h3>👤 Dein Name</h3>";
+    html += '<div class="field"><input id="nameBox" maxlength="16" autocomplete="off" placeholder="Dein Name" value="' + esc(N.myName()) + '" />' + btn("btn-green", "✔️ Speichern", "setName") + btn("btn-blue", "🎲", "randomName") + "</div>";
+    html += '<p class="note">3–16 Buchstaben oder Zahlen. Sei nett – keine echten Namen!</p>';
+    html += "<h3>🏆 Rangliste (Gesamtgeld)</h3><div class=\"lb\">";
+    N.leaderboard().forEach(function (r, i) {
+      var medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : "#" + (i + 1);
+      html += '<div class="lb-row' + (r.me ? " lb-me" : "") + '"><span class="lb-pos">' + medal + '</span><span class="lb-name">' + esc(r.name) + (r.me ? " (du)" : "") + '</span><span class="lb-lv">Lv ' + r.level + (r.rebirths ? " · ⭐" + r.rebirths : "") + '</span><span class="lb-cash">' + esc(money(r.cash)) + "</span></div>";
+    });
+    html += "</div>";
+    if (N.count() === 0) html += '<p class="note">Gerade ist sonst niemand online. Schick deinen Freunden den Link – dann seht ihr euch hier!</p>';
+    html += "<h3>💬 Schnell-Chat</h3><div class=\"chat-grid\">";
+    N.PHRASES.forEach(function (ph, i) {
+      html += btn("btn-small btn-cyan", esc(ph), "chatSay", String(i));
+    });
+    html += "</div>";
+    return html;
+  };
+
   PANELS.menu = function () {
     var d = G.data;
     var html = '<div class="grid-actions">' + btn("btn-blue", d.Settings.Sound ? "🔊 Sound: an" : "🔇 Sound: aus", "sound") + btn("btn-green", "💾 Jetzt speichern", "saveNow") + "</div>";
+    html += "<h3>👤 Dein Name</h3>";
+    html += '<p class="note">So sehen dich die anderen Spieler: <b>' + esc(IM.Net ? IM.Net.myName() : d.PlayerName) + "</b></p>";
+    html += '<div class="grid-actions">' + btn("btn-purple", "🏆 Spieler & Name", "players") + "</div>";
+    var w3m = world();
+    if (w3m && w3m.getQuality) {
+      var q = w3m.getQuality();
+      html += "<h3>🎨 Grafik</h3>";
+      html += '<p class="note">Jetzt: <b>' + esc(q.name) + "</b>" + (q.auto ? " (automatisch)" : "") + ". Ruckelt es? Wähle eine niedrigere Stufe.</p>";
+      html += '<div class="grid-actions q-grid">';
+      html += btn(q.auto ? "btn-gold" : "btn-blue", "🤖 Auto", "quality", "auto");
+      ["Niedrig", "Mittel", "Hoch", "Ultra"].forEach(function (n, i) {
+        html += btn(!q.auto && q.level === i ? "btn-gold" : "btn-blue", ["🟢", "🔵", "🟣", "💎"][i] + " " + n, "quality", String(i));
+      });
+      html += "</div>";
+    }
     if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
     html += '<p class="note">Dein Spielstand wird automatisch alle ' + C.Data.AutosaveInterval + " Sekunden in diesem Browser gespeichert. Mit dem Code kannst du ihn auf ein anderes Gerät mitnehmen.</p>";
     html += "<h3>📊 Statistik</h3><div class=\"kv\">";
@@ -1059,7 +1358,7 @@
       html += "</div>";
     }
     html += "<h3>♻️ Neu anfangen</h3>" + btn("btn-red", "♻️ Spielstand löschen", "resetSave");
-    html += '<p class="note">ℹ️ Browser-Version von Idle Miner (Einzelspieler). Mehrspieler-Teile des Roblox-Spiels (Stehlen, Handeln, Kämpfe, Ranglisten) gibt es hier nicht.</p>';
+    html += '<p class="note">ℹ️ Browser-Version von Idle Miner. Alle Spieler sind in derselben Welt: Ihr seht euch, könnt Schnell-Nachrichten schicken und euch in der Rangliste vergleichen. Jeder hat seine eigene Mine (kein Stehlen).</p>';
     return html;
   };
 
@@ -1236,6 +1535,55 @@
     }
   }
 
+  // Schnell-Chat (nur vorgegebene Sätze – kindersicher)
+  function chatPop() {
+    var el = $("chatPop");
+    if (el || !IM.Net) return el;
+    el = doc.createElement("div");
+    el.id = "chatPop";
+    el.className = "chat-pop";
+    el.hidden = true;
+    var html = '<div class="chat-emotes">';
+    IM.Net.EMOTES.forEach(function (e, i) {
+      html += '<button class="btn btn-small btn-gold" data-action="emote" data-arg="' + i + '">' + e + "</button>";
+    });
+    html += '</div><div class="chat-list">';
+    IM.Net.PHRASES.forEach(function (ph, i) {
+      html += '<button class="btn btn-small btn-cyan" data-action="chatSay" data-arg="' + i + '">' + esc(ph) + "</button>";
+    });
+    html += "</div>";
+    el.innerHTML = html;
+    $("app").appendChild(el);
+    return el;
+  }
+  function toggleChatPop() {
+    var el = chatPop();
+    if (!el) return;
+    el.hidden = !el.hidden;
+    if (!el.hidden) {
+      var b = $("chatBtn");
+      if (b) {
+        var r = b.getBoundingClientRect();
+        if (doc.body.classList.contains("mode3d")) {
+          el.style.top = Math.round(r.bottom + 6) + "px";
+          el.style.right = Math.round(root.innerWidth - r.right) + "px";
+          el.style.bottom = "auto";
+          el.style.left = "auto";
+        } else {
+          el.style.bottom = Math.round(root.innerHeight - r.top + 6) + "px";
+          el.style.left = Math.max(6, Math.round(r.left - 120)) + "px";
+          el.style.top = "auto";
+          el.style.right = "auto";
+        }
+      }
+    }
+  }
+  function hideChatPop() {
+    var el = $("chatPop");
+    if (el) el.hidden = true;
+  }
+  U.hideChatPop = hideChatPop;
+
   var ACTIONS = {
     panel: function (a) {
       U.openPanel(a);
@@ -1348,6 +1696,14 @@
     daily: function () {
       result(G.claimDaily(), "reveal");
     },
+    hatchSkip: function () {
+      if (hatchSkip) hatchSkip();
+    },
+    eggAgain: function (id, n) {
+      U.closePopup();
+      var r = G.openEgg(id, parseInt(n, 10));
+      if (!r[0]) U.toast(r[1], "warn");
+    },
     egg: function (id, n) {
       var r = G.openEgg(id, parseInt(n, 10));
       if (!r[0]) U.toast(r[1], "warn");
@@ -1374,6 +1730,51 @@
     },
     petSlot: function () {
       result(G.buyPetSlot(), "purchase");
+    },
+    players: function () {
+      U.openPanel("players");
+    },
+    setName: function () {
+      if (!IM.Net) return;
+      var r = IM.Net.setName(val("nameBox"));
+      if (r[0]) {
+        U.toast("👤 Dein Name ist jetzt " + r[1], "success");
+        var nb = $("nameBox");
+        if (nb) nb.value = r[1];
+        G.save();
+      } else U.toast(r[1], "warn");
+    },
+    randomName: function () {
+      if (!IM.Net) return;
+      var nb = $("nameBox");
+      if (nb) nb.value = IM.Net.randomName();
+    },
+    chatMenu: function () {
+      toggleChatPop();
+    },
+    chatSay: function (i) {
+      if (IM.Net && IM.Net.chat(parseInt(i, 10))) {
+        play("click");
+        hideChatPop();
+      }
+    },
+    emote: function (i) {
+      if (IM.Net && IM.Net.emote(parseInt(i, 10))) {
+        play("click");
+        hideChatPop();
+      }
+    },
+    quality: function (q) {
+      var w = world();
+      if (!w || !w.setQuality) return;
+      var reload = q === "auto" ? w.setQuality(0, true) : w.setQuality(parseInt(q, 10), false);
+      U.toast("🎨 Grafik: " + w.getQuality().name, "info");
+      if (reload) {
+        G.save();
+        root.setTimeout(function () {
+          root.location.reload();
+        }, 400);
+      }
     },
     sound: function () {
       G.data.Settings.Sound = !G.data.Settings.Sound;
@@ -1473,6 +1874,51 @@
       U.closePopup();
       if (fn) fn();
     },
+    quest: function (id) {
+      var P = IM.Progress;
+      var r = P.claimQuest(id);
+      if (!r[0]) {
+        var q = null;
+        G.data.Quests.forEach(function (x) {
+          if (x.Id === id) q = x;
+        });
+        var g = q ? P.guideFor(q) : null;
+        U.toast(g ? "👉 " + g.hint : r[1], "info");
+      }
+    },
+    levelInfo: function () {
+      var d = G.data;
+      U.toast("⭐ Level " + d.PlayerLevel + ": +" + Math.round((F.levelBonus(d) - 1) * 100) + "% Einkommen. Noch " + fmt(B.new(F.xpNeeded(d.PlayerLevel) - d.Xp)) + " XP bis Level " + (d.PlayerLevel + 1) + "!", "info");
+    },
+    chest: function () {
+      var r = IM.Progress.openChest();
+      if (!r[0]) U.toast(r[1], "warn");
+    },
+    fullscreen: function () {
+      var el = doc.documentElement;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      var done = function () {
+        try {
+          if (root.screen && root.screen.orientation && root.screen.orientation.lock) {
+            root.screen.orientation.lock("landscape").catch(function () {});
+          }
+        } catch (e) {
+          /* nicht unterstützt */
+        }
+      };
+      try {
+        if (req) {
+          var pr = req.call(el);
+          if (pr && pr.then) pr.then(done, done);
+          else done();
+        } else done();
+      } catch (e) {
+        done();
+      }
+      setTimeout(function () {
+        if (!$("rotate").hidden) U.toast("Bitte dreh dein Gerät einfach quer 🔄 (Bildschirm-Drehsperre aus?)", "info");
+      }, 1200);
+    },
     offlineClaim: function (dbl) {
       var r = G.claimOffline(dbl === "1");
       if (!r[0]) {
@@ -1548,21 +1994,60 @@
     var sig = [Math.round(hud.left), Math.round(hud.right), Math.round(hud.bottom), root.innerWidth, vh, U.touch ? 1 : 0, sb.querySelectorAll(".menu-btn:not([hidden])").length].join(",");
     if (sig === layoutSig) return;
     layoutSig = sig;
-    var below = Math.round(hud.bottom + 8);
     var bottomLimit = vh - 8;
     var joy = visibleRect($("joy"));
     if (joy) bottomLimit = Math.min(bottomLimit, joy.top - 10);
-    // Seitenleiste
+    var hudEl = $("hud");
+    // Seitenleiste: erst oben links versuchen, bei Platzmangel als Raster
     sb.style.top = "";
-    sb.classList.remove("sb-grid");
+    sb.classList.remove("sb-grid", "sb-grid3");
     var r = sb.getBoundingClientRect();
-    var top = r.right + 4 < hud.left ? r.top : below;
-    sb.style.top = top + "px";
-    if (top + sb.offsetHeight > bottomLimit) sb.classList.add("sb-grid");
-    // Aktionsknöpfe rechts
+    if (r.top + sb.offsetHeight > bottomLimit) {
+      sb.classList.add("sb-grid");
+      if (r.top + sb.offsetHeight > bottomLimit) sb.classList.add("sb-grid3");
+      r = sb.getBoundingClientRect();
+    }
     act.style.top = "";
     var ra = act.getBoundingClientRect();
+    // HUD so schmal machen, dass links und rechts alles daneben passt
+    var side = Math.max(r.right + 8, root.innerWidth - ra.left + 8);
+    var hudMax = Math.floor(root.innerWidth - 2 * side);
+    hudEl.style.maxWidth = hudMax >= 260 ? hudMax + "px" : "";
+    hud = visibleRect(hudEl) || hud;
+    var below = Math.round(hud.bottom + 8);
+    var top = r.right + 4 < hud.left ? r.top : below;
+    sb.style.top = top + "px";
+    if (top + sb.offsetHeight > bottomLimit && !sb.classList.contains("sb-grid")) sb.classList.add("sb-grid");
+    // Aktionsknöpfe rechts
     act.style.top = (ra.left - 4 > hud.right ? ra.top : below) + "px";
+  }
+  // Aufgaben rechts unter den Aktionsknöpfen; passt es nicht, nur die wichtigste zeigen
+  function layoutQuests() {
+    var box = $("quests");
+    var act = doc.querySelector(".actions");
+    if (!box || !act) return;
+    var ra = act.getBoundingClientRect();
+    var top = Math.round(ra.bottom + 8);
+    if (box.style.top !== top + "px") box.style.top = top + "px";
+    var limit = root.innerHeight - 8;
+    var jump = visibleRect($("jumpBtn"));
+    var sprint = visibleRect($("sprintBtn"));
+    if (jump) limit = Math.min(limit, jump.top - 8);
+    if (sprint) limit = Math.min(limit, sprint.top - 8);
+    var items = box.querySelectorAll(".q");
+    // erst alle zeigen, dann von hinten ausblenden bis es passt
+    for (var i = 0; i < items.length; i++) items[i].classList.remove("hide");
+    var order = [];
+    for (var k = items.length - 1; k >= 0; k--) order.push(items[k]);
+    // fertige Aufgaben zuletzt ausblenden
+    order.sort(function (x, y) {
+      return (x.classList.contains("done") ? 1 : 0) - (y.classList.contains("done") ? 1 : 0);
+    });
+    var n = 0;
+    while (box.getBoundingClientRect().bottom > limit && n < order.length - 1) {
+      order[n].classList.add("extra", "hide");
+      n++;
+    }
   }
   U.layout3d = function () {
     layoutSig = "";
@@ -1748,25 +2233,19 @@
   }
 
   U.welcome = function () {
-    if (world()) {
-      U.popup(
-        '<div class="popup" style="--rc:var(--gold)"><h2>⛏️ Willkommen bei Idle Miner!</h2><div class="face">👷</div>' +
-          '<p class="note" style="text-align:left">' +
-          (U.touch
-            ? "🕹️ <b>Joystick</b> links = laufen, rechts <b>wischen</b> = Kamera drehen, <b>⤒</b> = springen.<br>"
-            : "⌨️ <b>WASD</b> oder Pfeile = laufen, <b>Leertaste</b> = springen, <b>Shift</b> = sprinten, <b>Maus ziehen</b> = Kamera.<br>") +
-          "1. 👆 " + (U.touch ? "Tippe" : "Klicke") + " auf eine <b>Ebene</b> in der Mine – der Kumpel baut Erz ab.<br>" +
-          "2. 🛗 " + (U.touch ? "Tippe" : "Klicke") + " auf den <b>Aufzug</b> – er holt das Erz nach oben.<br>" +
-          "3. 🏪 " + (U.touch ? "Tippe" : "Klicke") + " auf den <b>Händler</b> – er verkauft es für Geld.<br>" +
-          "4. 👔 Lauf zum <b>roten Laufband</b> und kaufe Manager mit <b>" + (U.touch ? "dem Knopf" : "E") + "</b> – dann läuft alles von allein!<br>" +
-          "5. 🛒 Shop und 🥚 Eier gibt es an den Ständen hinter dem Laufband. 🎥 Minenansicht zeigt alle Ebenen.</p>" +
-          '<div class="btns">' + btn("btn-green btn-big", "Los geht's!", "popupClose") + "</div></div>"
-      );
-      return;
-    }
+    var tap = U.touch ? "Tippe" : "Klicke";
+    var ctrl = world()
+      ? U.touch
+        ? "🕹️ <b>Joystick</b> links = laufen · rechts <b>wischen</b> = Kamera · <b>⤒</b> = springen"
+        : "⌨️ <b>WASD</b> = laufen · <b>Leertaste</b> = springen · <b>Maus ziehen</b> = Kamera"
+      : "";
     U.popup(
-      '<div class="popup" style="--rc:var(--gold)"><h2>⛏️ Willkommen bei Idle Miner!</h2><div class="face">👷</div>' +
-        '<p class="note" style="text-align:left">1. 👆 Tippe auf die <b>Ebene</b> – der Kumpel baut Erz ab.<br>2. 🛗 Tippe auf den <b>Aufzug</b> – er holt das Erz nach oben.<br>3. 🏪 Tippe auf den <b>Händler</b> – er verkauft es für Geld.<br>4. 👔 Kaufe <b>Manager am Laufband</b> – dann läuft alles von allein, auch offline!<br>5. ⬆️ Upgrades, neue Ebenen, 🐾 Pets und ⭐ Rebirths machen dich reich.</p>' +
+      '<div class="popup welcome" style="--rc:var(--gold)"><h2>⛏️ Willkommen, Minenboss!</h2><div class="face">👷</div>' +
+        "<p>Grabe Erz, verkaufe es und werde der <b>reichste Minenboss</b>!</p>" +
+        (IM.Net ? '<p class="note">👥 Alle Spieler sind in <b>derselben Welt</b> – du heißt <b>' + esc(IM.Net.myName()) + "</b> (ändern unter ⚙️ Menü).</p>" : "") +
+        '<p class="note">📖 Folge einfach der <b>Anleitung</b> – ' + tap + " auf das, was der <b>Pfeil</b> zeigt. Für jede Aufgabe gibt es Belohnungen!" +
+        (ctrl ? "<br>" + ctrl : "") +
+        "</p>" +
         '<div class="btns">' + btn("btn-green btn-big", "Los geht's!", "popupClose") + "</div></div>"
     );
   };
@@ -1791,9 +2270,12 @@
     if (full) {
       lastText = nowMs;
       updateHud();
+      renderQuests();
+      checkOrientation();
       if (w) {
         w.texts();
         layout3d();
+        layoutQuests();
       } else updateMineTexts();
       // Zeit-Anzeigen
       var now = G.now();

@@ -1,0 +1,373 @@
+/*
+  Idle Miner – Mehrspieler (alle Spieler in EINEM gemeinsamen Raum)
+
+  Ohne eigenen Server: Die Browser verbinden sich direkt miteinander
+  (WebRTC, Vermittlung über öffentliche Nostr-Relays mit "Trystero").
+  Zusätzlich verbinden sich Tabs im selben Browser über BroadcastChannel.
+
+  Übertragen wird nur: Name, Aussehen, Level, Geld, Position und
+  vorgegebene Schnell-Chat-Sätze (kein freier Text -> kindersicher).
+  Jeder Spieler hat seine eigene Mine; man sieht sich gegenseitig
+  herumlaufen, winkt, chattet und vergleicht sich in der Rangliste.
+*/
+(function (root) {
+  "use strict";
+  var IM = (root.IM = root.IM || {});
+  var N = {};
+  IM.Net = N;
+
+  var APP_ID = "recher1001-idle-miner-browser-v1";
+  var ROOM = "welt-1";
+  var CHANNEL = "IdleMiner_MP_v1";
+  var POS_HZ = 6;
+  var STATE_EVERY = 4;
+  var TIMEOUT = 20;
+  var MAX_PEERS = 60;
+
+  N.PHRASES = [
+    "Hallo! 👋",
+    "GG! 🎉",
+    "Wow! 😮",
+    "Danke! 🙏",
+    "Komm mit! 🏃",
+    "Schau mal! 👀",
+    "Ich hab ein Brainrot! 🧠",
+    "Neue Ebene! ⛏️",
+    "Truhe gefunden! 🎁",
+    "Haha 😂",
+    "Bin gleich zurück ⏳",
+    "Tschüss! 👋",
+  ];
+  N.EMOTES = ["👋", "😄", "🔥", "💎", "🧠", "🎉"];
+
+  var G, B, F, P;
+  var selfId = "";
+  var peers = {}; // id -> Spieler
+  var bc = null;
+  var room = null;
+  var act = null;
+  var peerToId = {}; // trystero peerId -> unsere id
+  var status = "aus";
+  var posAcc = 0;
+  var stateAcc = 0;
+  var lastPosSig = "";
+  var started = false;
+
+  function now() {
+    return Date.now() / 1000;
+  }
+  function randId() {
+    var s = "";
+    var a = "abcdefghijklmnopqrstuvwxyz0123456789";
+    for (var i = 0; i < 12; i++) s += a[Math.floor(Math.random() * a.length)];
+    return s;
+  }
+  // Eine eigene ID pro Tab (sessionStorage), damit zwei Tabs zwei Spieler sind
+  function loadSelfId() {
+    var id = "";
+    try {
+      id = root.sessionStorage.getItem("IdleMiner_NetId") || "";
+    } catch (e) {
+      id = "";
+    }
+    if (!/^[a-z0-9]{12}$/.test(id)) {
+      id = randId();
+      try {
+        root.sessionStorage.setItem("IdleMiner_NetId", id);
+      } catch (e) {
+        /* egal */
+      }
+    }
+    return id;
+  }
+
+  var ADJ = ["Flinker", "Goldiger", "Mutiger", "Schlauer", "Wilder", "Lustiger", "Starker", "Glitzer", "Turbo", "Mega", "Super", "Diamant"];
+  var NOUN = ["Gräber", "Kumpel", "Bergmann", "Maulwurf", "Miner", "Boss", "Sammler", "Bohrer", "Schürfer", "Pickel", "Goldfan", "Brocken"];
+  N.randomName = function () {
+    var a = ADJ[Math.floor(Math.random() * ADJ.length)];
+    var n = NOUN[Math.floor(Math.random() * NOUN.length)];
+    return (a + n + Math.floor(Math.random() * 90 + 10)).slice(0, 16);
+  };
+  N.myName = function () {
+    var d = G && G.data;
+    if (!d) return "Spieler";
+    if (!d.PlayerName) d.PlayerName = P.cleanName(N.randomName()) || "Miner" + Math.floor(Math.random() * 900 + 100);
+    return d.PlayerName;
+  };
+
+  // ---------------- Prüfen eingehender Daten (nie vertrauen!) ----------------
+  function str(v, max) {
+    return typeof v === "string" ? v.slice(0, max) : "";
+  }
+  function fnum(v, lo, hi, def) {
+    return typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def;
+  }
+  function cleanCash(v) {
+    if (!v || typeof v !== "object") return B.zero();
+    if (typeof v.m !== "number" || typeof v.e !== "number" || !isFinite(v.m) || !isFinite(v.e)) return B.zero();
+    return B.clampPositive(B.from({ m: Math.max(0, Math.min(10, v.m)), e: Math.max(0, Math.min(1e6, Math.floor(v.e))) }));
+  }
+
+  function getPeer(id, create) {
+    if (!/^[a-z0-9]{12}$/.test(id) || id === selfId) return null;
+    var p = peers[id];
+    if (!p && create) {
+      if (Object.keys(peers).length >= MAX_PEERS) return null;
+      p = peers[id] = { id: id, name: "", level: 1, cash: B.zero(), rebirths: 0, x: 14, y: 0, z: 24, face: 0, anim: 0, seen: now(), chat: "", chatUntil: 0, rate: 0, rateT: now(), fresh: true };
+    }
+    return p;
+  }
+
+  function onMsg(m, via, peerId) {
+    if (!m || typeof m !== "object" || typeof m.id !== "string") return;
+    var p = getPeer(m.id, true);
+    if (!p) return;
+    if (peerId) peerToId[peerId] = m.id;
+    // Schutz vor Flut: max. 40 Nachrichten pro Sekunde und Spieler
+    var t = now();
+    if (t - p.rateT > 1) {
+      p.rateT = t;
+      p.rate = 0;
+    }
+    if (++p.rate > 40) return;
+    p.seen = t;
+    p.via = via;
+    if (m.t === "pos") {
+      p.x = fnum(m.x, -400, 400, p.x);
+      p.y = fnum(m.y, -400, 200, p.y);
+      p.z = fnum(m.z, -400, 400, p.z);
+      p.face = fnum(m.f, -100, 100, 0);
+      p.anim = fnum(m.a, 0, 3, 0) | 0;
+    } else if (m.t === "state" || m.t === "hello") {
+      var nm = P.cleanName(str(m.name, 24));
+      var wasNew = !p.name;
+      p.name = nm || "Spieler";
+      p.level = fnum(m.lv, 1, 9999, 1) | 0;
+      p.rebirths = fnum(m.rb, 0, 1e9, 0) | 0;
+      p.cash = cleanCash(m.cash);
+      if (m.t === "hello") sendState(true);
+      if (wasNew) {
+        N.changed = true;
+        if (G && G.emit) G.emit("effect", "PlayerJoin", { Name: p.name });
+      }
+    } else if (m.t === "chat") {
+      var i = fnum(m.i, 0, N.PHRASES.length - 1, -1);
+      var e = fnum(m.e, 0, N.EMOTES.length - 1, -1);
+      if (typeof m.i === "number" && i === m.i) {
+        p.chat = N.PHRASES[i];
+        p.chatUntil = t + 6;
+      } else if (typeof m.e === "number" && e === m.e) {
+        p.chat = N.EMOTES[e];
+        p.chatUntil = t + 4;
+      }
+      if (p.chat && p.name && G && G.emit) G.emit("effect", "PlayerChat", { Name: p.name, Text: p.chat });
+    } else if (m.t === "bye") {
+      delete peers[m.id];
+      N.changed = true;
+    }
+  }
+
+  // ---------------- Senden ----------------
+  function send(msg) {
+    msg.id = selfId;
+    if (bc) {
+      try {
+        bc.postMessage(msg);
+      } catch (e) {
+        /* egal */
+      }
+    }
+    if (act) {
+      try {
+        var r = act.send(msg);
+        if (r && r.catch) r.catch(function () {});
+      } catch (e) {
+        /* egal */
+      }
+    }
+  }
+  function sendState(force) {
+    var d = G.data;
+    if (!d) return;
+    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash) });
+  }
+  N.chat = function (idx) {
+    if (typeof idx !== "number" || idx < 0 || idx >= N.PHRASES.length) return false;
+    var t = now();
+    if (N.lastChat && t - N.lastChat < 1.5) return false;
+    N.lastChat = t;
+    N.selfChat = N.PHRASES[idx];
+    N.selfChatUntil = t + 6;
+    send({ t: "chat", i: idx });
+    return true;
+  };
+  N.emote = function (idx) {
+    if (typeof idx !== "number" || idx < 0 || idx >= N.EMOTES.length) return false;
+    var t = now();
+    if (N.lastChat && t - N.lastChat < 1) return false;
+    N.lastChat = t;
+    N.selfChat = N.EMOTES[idx];
+    N.selfChatUntil = t + 4;
+    send({ t: "chat", e: idx });
+    return true;
+  };
+
+  // ---------------- Verbinden ----------------
+  function startBroadcast() {
+    if (!root.BroadcastChannel) return;
+    try {
+      bc = new root.BroadcastChannel(CHANNEL);
+      bc.onmessage = function (ev) {
+        onMsg(ev.data, "bc", null);
+      };
+    } catch (e) {
+      bc = null;
+    }
+  }
+
+  function startP2P() {
+    if (!root.Trystero || !root.Trystero.joinRoom) {
+      status = "lokal";
+      return;
+    }
+    try {
+      var cfg = { appId: APP_ID };
+      if (root.Trystero.scale) cfg.use = [root.Trystero.scale()];
+      room = root.Trystero.joinRoom(cfg, ROOM);
+      act = room.makeAction("im");
+      act.onMessage(function (data, ctx) {
+        onMsg(data, "p2p", ctx && ctx.peerId);
+      });
+      room.onPeerJoin(function () {
+        status = "online";
+        sendState("hello");
+      });
+      room.onPeerLeave(function (ctx) {
+        var id = ctx && peerToId[ctx.peerId];
+        if (id && peers[id] && peers[id].via === "p2p") {
+          delete peers[id];
+          N.changed = true;
+        }
+        if (ctx) delete peerToId[ctx.peerId];
+      });
+      if (room.onError) {
+        room.onError(function () {
+          /* Verbindungsfehler: einfach weiter versuchen lassen */
+        });
+      }
+      status = "verbinde";
+    } catch (e) {
+      room = null;
+      act = null;
+      status = "lokal";
+    }
+  }
+
+  function loadLib(cb) {
+    if (root.Trystero) return cb();
+    var doc = root.document;
+    if (!doc) return cb();
+    var s = doc.createElement("script");
+    s.src = "js/vendor/trystero.min.js";
+    s.async = true;
+    s.onload = function () {
+      cb();
+    };
+    s.onerror = function () {
+      cb();
+    };
+    doc.head.appendChild(s);
+  }
+
+  N.start = function () {
+    if (started) return;
+    started = true;
+    G = IM.Game;
+    B = IM.BigNum;
+    F = IM.Formulas;
+    P = IM.Progress;
+    selfId = loadSelfId();
+    N.selfId = selfId;
+    N.myName();
+    startBroadcast();
+    sendState("hello");
+    // Mehrspieler über das Internet (abschaltbar mit ?offline)
+    var off = false;
+    try {
+      off = /[?&]offline\b/.test(root.location.search) || !root.isSecureContext || !root.RTCPeerConnection;
+    } catch (e) {
+      off = true;
+    }
+    if (off) status = "lokal";
+    else loadLib(startP2P);
+    if (root.addEventListener) {
+      root.addEventListener("pagehide", function () {
+        send({ t: "bye" });
+      });
+    }
+  };
+
+  /** Jedes Bild aufrufen. me = { x, y, z, face, anim } (oder null im 2D-Modus) */
+  N.tick = function (dt, me) {
+    if (!started) return;
+    posAcc += dt;
+    stateAcc += dt;
+    if (me && posAcc >= 1 / POS_HZ) {
+      posAcc = 0;
+      var sig = me.x.toFixed(1) + "," + me.y.toFixed(1) + "," + me.z.toFixed(1) + "," + me.face.toFixed(2) + "," + me.anim;
+      if (sig !== lastPosSig || stateAcc > STATE_EVERY - 0.5) {
+        lastPosSig = sig;
+        send({ t: "pos", x: +me.x.toFixed(2), y: +me.y.toFixed(2), z: +me.z.toFixed(2), f: +me.face.toFixed(3), a: me.anim });
+      }
+    }
+    if (stateAcc >= STATE_EVERY) {
+      stateAcc = 0;
+      sendState();
+      // Verschwundene Spieler entfernen
+      var t = now();
+      Object.keys(peers).forEach(function (id) {
+        if (t - peers[id].seen > TIMEOUT) {
+          delete peers[id];
+          N.changed = true;
+        }
+      });
+    }
+  };
+
+  N.peers = function () {
+    return peers;
+  };
+  N.count = function () {
+    var n = 0;
+    for (var k in peers) if (peers[k].name) n++;
+    return n;
+  };
+  N.status = function () {
+    if (N.count() > 0) return "online";
+    return status;
+  };
+  /** Rangliste: alle Spieler (inkl. dir) nach Gesamtgeld */
+  N.leaderboard = function () {
+    var d = G.data;
+    var list = [{ id: selfId, name: N.myName(), level: d.PlayerLevel || 1, rebirths: d.Rebirths || 0, cash: d.TotalCash, me: true }];
+    Object.keys(peers).forEach(function (id) {
+      var p = peers[id];
+      if (p.name) list.push({ id: id, name: p.name, level: p.level, rebirths: p.rebirths, cash: p.cash, me: false });
+    });
+    list.sort(function (a, b) {
+      if (B.gt(a.cash, b.cash)) return -1;
+      if (B.lt(a.cash, b.cash)) return 1;
+      return b.level - a.level;
+    });
+    return list;
+  };
+  N.setName = function (name) {
+    var n = P.cleanName(name);
+    if (!n) return [false, "Name: 3–16 Buchstaben oder Zahlen"];
+    G.data.PlayerName = n;
+    sendState();
+    return [true, n];
+  };
+  // Für Tests
+  N._onMsg = onMsg;
+})(typeof window !== "undefined" ? window : globalThis);

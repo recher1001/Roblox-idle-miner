@@ -245,7 +245,7 @@
     MaxSlots: 10,
     MaxOwned: 100,
     MultiOpen: [1, 3],
-    AnnounceBelow: 1.01,
+    AnnounceBelow: 0, // im Browser zeigt die Schlüpf-Animation das Pet (kein Extra-Hinweis)
     Rarities: [
       { Id: "Common", Name: "Gewöhnlich", Color: rgb(180, 190, 205) },
       { Id: "Uncommon", Name: "Ungewöhnlich", Color: rgb(60, 230, 90) },
@@ -342,6 +342,33 @@
   // ------------------------------------------------------------------
   // Speichern / Welt
   // ------------------------------------------------------------------
+  // ------------------------------------------------------------------
+  // Fortschritt: Spieler-Level, Aufgaben, Schatztruhen, Glücksfunde
+  // ------------------------------------------------------------------
+  C.Progress = {
+    QuestSlots: 3,
+    LevelIncomeBonus: 0.02, // +2 % Einkommen pro Spieler-Level
+    LevelGemsEvery: 5,
+    LevelGems: 5,
+    MaxLevel: 999,
+    Xp: { Work: 1, UpgradeLevel: 2, UpgradeMax: 40, UnlockBase: 40, UnlockPer: 10, Manager: 15, Brainrot: 60, Egg: 8, Ability: 3, Chest: 30, QuestBase: 40, QuestPerLevel: 4, Lucky: 3 },
+    LuckyChance: 0.03, // Glücksfund pro Abbau
+    LuckyMult: 2,
+    GemDropChance: 1 / 1500, // seltener Gem-Fund pro Abbau
+    Chest: {
+      FirstDelay: 35,
+      MinInterval: 110,
+      MaxInterval: 190,
+      Lifetime: 120,
+      Spots: 8,
+      Kinds: [
+        { Id: "Wood", Name: "Holztruhe", Weight: 80, Seconds: 90, Min: 150, Xp: 30, Color: rgb(176, 110, 52) },
+        { Id: "Gold", Name: "Goldtruhe", Weight: 17, Seconds: 300, Min: 600, Xp: 60, Color: rgb(255, 196, 40), Boost: "Cash", BoostSeconds: 120 },
+        { Id: "Diamond", Name: "Diamanttruhe", Weight: 3, Seconds: 600, Min: 2000, Xp: 120, Gems: 5, Color: rgb(110, 230, 255), Boost: "Speed", BoostSeconds: 180 },
+      ],
+    },
+  };
+
   C.Data = {
     StorageKey: "IdleMiner_Web_v1",
     AdminKey: "IdleMiner_Web_Admin",

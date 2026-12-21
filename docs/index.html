@@ -7,6 +7,11 @@
     <meta name="description" content="Idle Miner Tycoon im Browser: Baue deine Mine aus, kaufe Manager am Laufband, finde Brainrots und mache Rebirths." />
     <title>Idle Miner</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⛏️%3C/text%3E%3C/svg%3E" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Idle Miner" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
@@ -37,8 +42,17 @@
           </div>
           <div class="pill pill-gems" id="hudGems" data-action="panel" data-arg="shop" title="Gems">💎 0</div>
         </div>
+        <button class="xpbar" id="xpBar" data-action="levelInfo" title="Spieler-Level">
+          <span class="xp-lv" id="xpLv">Lv 1</span>
+          <span class="xp-track"><span class="xp-fill" id="xpFill"></span></span>
+          <span class="xp-txt" id="xpTxt">0 / 50 XP</span>
+        </button>
         <div class="chips" id="hudChips"></div>
       </header>
+
+      <!-- Aufgaben & Anleitung -->
+      <div class="quests" id="quests"></div>
+      <div class="guide" id="guide" hidden></div>
 
       <main class="main">
         <!-- Manager-Laufband -->
@@ -73,8 +87,12 @@
       </nav>
 
       <div class="actions" id="actions">
-        <button class="btn btn-purple btn-mv" data-action="mineView" id="mineViewBtn">🎥 Minenansicht</button>
-        <button class="btn btn-gold btn-boost" data-action="boostAll">⚡ Alle boosten</button>
+        <button class="btn btn-purple btn-mv" data-action="mineView" id="mineViewBtn">🎥<span class="bt"> Minenansicht</span></button>
+        <button class="btn btn-gold btn-boost" data-action="boostAll">⚡<span class="bt"> Alle boosten</span></button>
+        <div class="act-row">
+          <button class="btn btn-blue btn-online" data-action="players" id="onlineBtn" title="Spieler online &amp; Rangliste">👥 1</button>
+          <button class="btn btn-cyan btn-chat" data-action="chatMenu" id="chatBtn" title="Schnell-Chat" aria-label="Schnell-Chat">💬</button>
+        </div>
       </div>
 
       <!-- Minenansicht (Querschnitt durch die Grube) -->
@@ -112,12 +130,25 @@
     <div class="floaters" id="floaters"></div>
     <div class="banner" id="banner" hidden></div>
 
+    <!-- Querformat-Hinweis (Handy/iPad hochkant) -->
+    <div class="rotate" id="rotate" hidden>
+      <div class="rotate-box">
+        <div class="rotate-phone">📱</div>
+        <h2>Bitte dreh dein Gerät</h2>
+        <p>Idle Miner spielt man im <b>Querformat</b>.</p>
+        <button class="btn btn-green btn-big" data-action="fullscreen" id="rotateFs">⛶ Vollbild &amp; drehen</button>
+      </div>
+    </div>
+
     <script src="js/bignum.js"></script>
     <script src="js/config.js"></script>
     <script src="js/formulas.js"></script>
     <script src="js/game.js"></script>
+    <script src="js/progress.js"></script>
+    <script src="js/net.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/vendor/three.min.js"></script>
+    <script src="js/models3d.js"></script>
     <script src="js/world3d.js"></script>
     <script src="js/main.js"></script>
   </body>

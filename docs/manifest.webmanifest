@@ -1,0 +1,11 @@
+{
+  "name": "Idle Miner",
+  "short_name": "Idle Miner",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#2a1470",
+  "theme_color": "#2a1470",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

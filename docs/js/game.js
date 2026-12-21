@@ -110,6 +110,14 @@
       EggsOpened: 0,
       Stats: { ManagersBought: 0, BrainrotsBought: 0, CyclesWorked: 0 },
       Settings: { Sound: true },
+      PlayerLevel: 1,
+      Xp: 0,
+      Quests: [],
+      QuestsDone: 0,
+      QuestSerial: 0,
+      Counters: {},
+      ChestsOpened: 0,
+      PlayerName: "",
     };
   };
 
@@ -202,6 +210,7 @@
           AssignedTo: assigned,
           ActiveUntil: num(m.ActiveUntil, 0, 0),
           CooldownUntil: num(m.CooldownUntil, 0, 0),
+          Look: int(m.Look, 0, 0),
         };
         var idNum = parseInt(String(m.Id).replace(/^M/, ""), 10);
         if (!isNaN(idNum)) maxId = Math.max(maxId, idNum);
@@ -276,6 +285,7 @@
     if (isObj(raw.Settings)) {
       d.Settings.Sound = raw.Settings.Sound !== false;
     }
+    if (G.sanitizeExtra) G.sanitizeExtra(raw, d);
     return d;
   };
 
@@ -410,6 +420,20 @@
       if (shaft) {
         var cap = F.shaftCapacity(d, index);
         shaft.Stock = B.min(B.add(shaft.Stock, amount), cap);
+        var pc = C.Progress;
+        if (pc && !B.isZero(amount)) {
+          // Glücksfund: Extra-Geld sofort aufs Konto
+          if (rand() < pc.LuckyChance) {
+            var bonus = F.saleValue(d, B.mulNum(amount, pc.LuckyMult), G.context());
+            G.addCash(bonus);
+            effect("Lucky", { Key: key, Amount: bonus });
+          }
+          // ganz selten ein Gem
+          if (rand() < pc.GemDropChance) {
+            G.addGems(1);
+            effect("Gems", { Amount: 1, Key: key });
+          }
+        }
       }
     } else if (area === "Elevator") {
       var remaining = amount;
@@ -540,7 +564,7 @@
     var names = C.Managers.Names;
     var manager = {
       Id: "M" + d.NextManagerId,
-      Name: brainrot ? brainrot.Name : names[randInt(0, names.length - 1)],
+      Name: brainrot ? brainrot.Name : typeof opts.Name === "string" && opts.Name ? opts.Name : names[randInt(0, names.length - 1)],
       Area: area,
       Rarity: rarity.Id,
       Ability: abilities[randInt(0, abilities.length - 1)],
@@ -549,6 +573,7 @@
       AssignedTo: opts.Reserve ? null : G.firstFreeStation(area),
       ActiveUntil: 0,
       CooldownUntil: 0,
+      Look: typeof opts.Look === "number" && opts.Look > 0 ? Math.floor(opts.Look) : randInt(1, 999999999),
     };
     d.NextManagerId += 1;
     d.ManagersHired[area] = (d.ManagersHired[area] || 0) + 1;
@@ -813,6 +838,8 @@
       Rarity: rarity.Id,
       Brainrot: brainrot ? brainrot.Id : null,
       Mutation: mutation ? mutation.Id : null,
+      Look: randInt(1, 999999999),
+      Name: brainrot ? brainrot.Name : C.Managers.Names[randInt(0, C.Managers.Names.length - 1)],
       SpawnedAt: now - (options.Progress || 0) * C.ManagerMarket.TravelTime,
     };
     G.market.push(entry);
@@ -850,7 +877,7 @@
     var price = G.marketPrice(entry);
     if (!G.spendCash(price)) return [false, "Nicht genug Geld – kostet " + F.money(price)];
     G.market.splice(idx, 1);
-    var r = G.hire(entry.Area, { Rarity: entry.Rarity, Free: true, Brainrot: entry.Brainrot, Mutation: entry.Mutation });
+    var r = G.hire(entry.Area, { Rarity: entry.Rarity, Free: true, Brainrot: entry.Brainrot, Mutation: entry.Mutation, Look: entry.Look, Name: entry.Name });
     // Brainrots bringen nur in der Basis Einkommen -> sofort einsetzen
     if (entry.Brainrot && r[2]) placeInBase(r[2]);
     d.Stats.ManagersBought += 1;
@@ -1198,6 +1225,7 @@
     tickMarket(now);
     tickEvents(now);
     tickPlaytime(dt);
+    if (G.tickExtra) G.tickExtra(now, dt);
   };
 
   // ------------------------------------------------------------------

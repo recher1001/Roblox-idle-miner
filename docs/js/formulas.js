@@ -456,7 +456,20 @@
     if (F.hasPower(data, "GoldenTouch")) mult *= C.Admin.GoldenTouchMultiplier;
     mult *= F.petMultiplier(data);
     mult *= F.brainrotMultiplier(data);
+    mult *= F.levelBonus(data);
     return B.mulNum(F.rebirthMultiplier(data.Rebirths), mult);
+  };
+
+  /** Dauerhafter Bonus durch das Spieler-Level (+2 % pro Level) */
+  F.levelBonus = function (data) {
+    var lv = data.PlayerLevel > 1 ? data.PlayerLevel : 1;
+    var pc = C.Progress;
+    return pc ? 1 + pc.LevelIncomeBonus * (lv - 1) : 1;
+  };
+
+  /** XP, die man von Level lv auf lv+1 braucht */
+  F.xpNeeded = function (lv) {
+    return Math.round(25 * Math.pow(Math.max(1, lv), 1.5) + 25);
   };
 
   F.globalSpeedMultiplier = function (data, ctx) {

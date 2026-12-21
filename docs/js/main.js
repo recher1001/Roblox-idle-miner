@@ -40,6 +40,12 @@
     if (G.saveFailed) {
       U.toast("⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?)", "warn");
     }
+    // Mehrspieler: alle im selben Raum
+    try {
+      if (IM.Net) IM.Net.start();
+    } catch (err) {
+      if (root.console) root.console.warn("Mehrspieler nicht verfügbar", err);
+    }
     if (G.isNewPlayer) U.welcome();
 
     // Spiellogik
@@ -52,11 +58,23 @@
     }, C.World.TickInterval * 1000);
 
     // Anzeige
-    var loop = function () {
+    var lastNet = 0;
+    var loop = function (ts) {
       try {
         U.frame();
       } catch (err) {
         reportError(err);
+      }
+      // im 2D-Modus: nur Rangliste/Chat (keine Figuren)
+      if (!is3d && IM.Net) {
+        var t = ts || Date.now();
+        var dt = lastNet ? Math.min(0.5, (t - lastNet) / 1000) : 0.016;
+        lastNet = t;
+        try {
+          IM.Net.tick(dt, null);
+        } catch (err) {
+          reportError(err);
+        }
       }
       root.requestAnimationFrame(loop);
     };
