@@ -46,7 +46,17 @@
     } catch (err) {
       if (root.console) root.console.warn("Mehrspieler nicht verfügbar", err);
     }
-    if (G.isNewPlayer) U.welcome();
+    // Startbildschirm + Intro-Film (?skipintro überspringt beides)
+    var intro = false;
+    if (is3d && IM.Cinema && !/[?&]skipintro\b/.test(root.location.search)) {
+      try {
+        intro = IM.Cinema.title();
+      } catch (err) {
+        if (root.console) root.console.error(err);
+        if (IM.Cinema.stop) IM.Cinema.stop();
+      }
+    }
+    if (!intro && G.isNewPlayer) U.welcome();
 
     // Spiellogik
     root.setInterval(function () {

@@ -136,6 +136,7 @@
     }
   }
   U.play = play;
+  U.ensureAudio = ensureAudio;
   U.SOUNDS = SOUNDS;
 
   // ------------------------------------------------------------------
@@ -346,6 +347,31 @@
     saleAcc = null;
   }
 
+  // Kleine Szenen (cinema.js). Gibt true zurück, wenn die Szene läuft; after() kommt danach.
+  function scene(name, important, args, after) {
+    var Cn = IM.Cinema;
+    if (!Cn || !world() || doc.hidden || doc.body.classList.contains("infight")) return false;
+    if (!Cn.want(important)) return false;
+    try {
+      return !!Cn[name].apply(Cn, args.concat([after]));
+    } catch (err) {
+      if (root.console) root.console.error(err);
+      Cn.stop();
+      return false;
+    }
+  }
+  function hatchList(h) {
+    return h.Pets.slice()
+      .sort(function (x, y) {
+        return x.Chance - y.Chance;
+      })
+      .map(function (r) {
+        var def = F.petDef(r.Pet);
+        var rar = def ? F.petRarity(def.Rarity) : null;
+        return { Icon: def ? def.Icon : "🐾", Name: def ? def.Name : "Pet", Color: rar ? rar.Color : "#fff", RarityName: rar ? rar.Name : "" };
+      });
+  }
+
   U.onGame = function (kind, a, b) {
     var w3 = world();
     if (w3 && w3.onEffect) {
@@ -379,6 +405,7 @@
         play("reveal");
         U.section = null;
         U.mineSig = "";
+        if (p.Index % 5 === 0) scene("level", false, [p.Index], null);
       } else if (a === "Gems") {
         U.floater("+" + p.Amount + " 💎", $("hudGems"), "gem");
       } else if (a === "Cash") {
@@ -387,7 +414,10 @@
       } else if (a === "Rebirth") {
         U.section = null;
         U.mineSig = "";
-        U.popup('<div class="popup" style="--rc:var(--gold)"><h2>⭐ REBIRTH!</h2><div class="face">⭐</div><p>Dein Einkommen ist jetzt dauerhaft <b>x' + esc(p.Multiplier) + "</b>!</p><p class=\"note\">Manager, Pets und Gems bleiben. Ebenen und Upgrades kosten mehr.</p><div class=\"btns\">" + btn("btn-gold btn-big", "Los geht's!", "popupClose") + "</div></div>", { sound: "rebirth", front: true });
+var rebirthPop = function () {
+          U.popup('<div class="popup" style="--rc:var(--gold)"><h2>⭐ REBIRTH!</h2><div class="face">⭐</div><p>Dein Einkommen ist jetzt dauerhaft <b>x' + esc(p.Multiplier) + "</b>!</p><p class=\"note\">Manager, Pets und Gems bleiben. Ebenen und Upgrades kosten mehr.</p><div class=\"btns\">" + btn("btn-gold btn-big", "Los geht's!", "popupClose") + "</div></div>", { sound: "rebirth", front: true });
+        };
+        if (!scene("rebirth", true, [p.Multiplier], rebirthPop)) rebirthPop();
       } else if (a === "Ability") {
         play("purchase");
       } else if (a === "Brainrot") {
@@ -425,7 +455,7 @@
         U.confetti(70);
       } else if (a === "ChestSpawn") {
         play("chest");
-        U.toast("🎁 Eine " + p.Name + " ist erschienen" + (world() ? " – folge dem Lichtstrahl!" : "! Tippe oben auf sie."), "gold");
+        if (!doc.body.classList.contains("infight")) U.toast("🎁 Eine " + p.Name + " ist erschienen" + (world() ? " – folge dem Lichtstrahl!" : "! Tippe oben auf sie."), "gold");
       } else if (a === "ChestOpen") {
         play("claim");
         var boostTxt = p.Boost ? (p.Boost === "Cash" ? "💰 2x Geld" : "⚡ 2x Tempo") + " für " + F.formatDuration(p.BoostSeconds) : "";
@@ -442,7 +472,8 @@
       }
     } else if (kind === "reveal") {
       var bigR = !!a.Brainrot || F.rarityIndex(a.Rarity) >= F.rarityIndex("Legendary");
-      U.popup(managerPopup(a), {
+      var showCard = function () {
+        U.popup(managerPopup(a), {
         sound: bigR ? "rebirth" : "reveal",
         onShow: function (el) {
           if (bigR) {
@@ -451,9 +482,26 @@
             }, 900);
           }
         },
-      });
+        });
+      };
+      if (!bigR || !scene("reveal", true, [a], showCard)) showCard();
     } else if (kind === "hatch") {
-      U.popup(hatchPopup(a), { onShow: hatchAnim(a) });
+      var rare = 1;
+      a.Pets.forEach(function (r) {
+        if (r.Chance < rare) rare = r.Chance;
+      });
+      var eggD = F.eggDef(a.EggId);
+      // Die große Szene für die ersten Eier und für alles Seltene, sonst die schnelle Fassung
+      var bigEgg = rare <= 0.2 || G.data.EggsOpened <= 5;
+      var eggDone = function () {
+        U.popup(hatchPopup(a), {
+          onShow: function (el) {
+            hatchAnim(a)(el);
+            if (hatchSkip) hatchSkip();
+          },
+        });
+      };
+      if (!bigEgg || !scene("hatch", rare <= 0.05, [eggD ? eggD.Color : "#ffffff", null, hatchList(a)], eggDone)) U.popup(hatchPopup(a), { onShow: hatchAnim(a) });
     } else if (kind === "offline") {
       U.popup(offlinePopup(a), { sound: "coin", front: true, kind: "offline" });
     } else if (kind === "serverEvent") {
@@ -970,6 +1018,7 @@
     if (name === "admin" && !U.adminUnlocked) return;
     U.panel = name;
     $("panelTitle").textContent = PANEL_TITLES[name];
+    $("panel").dataset.p = name;
     $("overlay").hidden = false;
     panelHtmlCache = "";
     $("panelBody").scrollTop = 0;
@@ -1035,16 +1084,17 @@
     html += '<button class="tab' + (key === "Elevator" ? " on" : "") + '"' + attr("upgKey", "Elevator") + ">🛗 Aufzug</button>";
     html += '<button class="tab' + (key === "Warehouse" ? " on" : "") + '"' + attr("upgKey", "Warehouse") + ">🏪 Händler</button>";
     html += "</div>";
+    html += '<div class="upg-row">';
     if (area === "Shaft") {
       html += '<div class="field">' + btn("btn-small btn-blue", "◀", "upgKey", F.shaftKey(Math.max(1, p[1] - 1)), null, null, p[1] <= 1) + "<b>" + esc(F.stationDisplayName(key)) + "</b>" + btn("btn-small btn-blue", "▶", "upgKey", F.shaftKey(Math.min(d.Shafts.length, p[1] + 1)), null, null, p[1] >= d.Shafts.length) + "</div>";
     } else {
       html += "<h3>" + esc(F.stationDisplayName(key)) + "</h3>";
     }
-    html += '<div class="tabs">Menge: ';
+    html += '<div class="tabs"><span class="lbl">Menge</span>';
     C.BuyAmounts.forEach(function (a) {
       html += '<button class="tab' + (U.buyAmount === a ? " on" : "") + '"' + attr("buyAmount", String(a)) + ">" + (a === -1 ? "MAX" : "x" + a) + "</button>";
     });
-    html += "</div>";
+    html += "</div></div>";
     var disc = F.discountFor(d, key, now);
     if (disc > 0) html += '<p class="note">🏷️ Sparfuchs aktiv: ' + Math.round(disc * 100) + "% günstiger!</p>";
     html += '<div class="cards">';
@@ -1309,9 +1359,22 @@
     return html;
   };
 
+  function setTab(key, v, on, label) {
+    return '<button class="tab' + (on ? " on" : "") + '"' + attr("setOpt", key, String(v)) + ">" + label + "</button>";
+  }
   PANELS.menu = function () {
     var d = G.data;
-    var html = '<div class="grid-actions">' + btn("btn-blue", d.Settings.Sound ? "🔊 Sound: an" : "🔇 Sound: aus", "sound") + btn("btn-green", "💾 Jetzt speichern", "saveNow") + "</div>";
+    var html = "";
+    if (world() && IM.Cinema) {
+      html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in einer Minute, wie alles geht.</span></div>' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + "</div>";
+    }
+    html += '<div class="grid-actions">' + btn("btn-blue", d.Settings.Sound ? "🔊 Sound: an" : "🔇 Sound: aus", "sound") + btn("btn-green", "💾 Jetzt speichern", "saveNow") + "</div>";
+    if (IM.Audio && world()) {
+      var ao = IM.Audio.opts;
+      html += '<div class="set-row"><span>🎵 Musik</span><div class="tabs">' + setTab("music", 1, ao.music, "An") + setTab("music", 0, !ao.music, "Aus") + "</div></div>";
+      html += '<div class="set-row"><span>🎬 Szenen</span><div class="tabs">' + setTab("cuts", 2, ao.cuts === 2, "Alle") + setTab("cuts", 1, ao.cuts === 1, "Nur wichtige") + setTab("cuts", 0, ao.cuts === 0, "Aus") + "</div></div>";
+      html += '<div class="set-row"><span>🎯 Kampf-Kamera folgt dem Gegner</span><div class="tabs">' + setTab("lock", 1, ao.lock !== false, "An") + setTab("lock", 0, ao.lock === false, "Aus") + "</div></div>";
+    }
     html += "<h3>👤 Dein Name</h3>";
     html += '<p class="note">So sehen dich die anderen Spieler: <b>' + esc(IM.Net ? IM.Net.myName() : d.PlayerName) + "</b></p>";
     html += '<div class="grid-actions">' + btn("btn-purple", "🏆 Spieler & Name", "players") + "</div>";
@@ -1456,6 +1519,38 @@
       html += btn("btn-red btn-small", "Alle Brainrots löschen", "ad", "brtakeall") + "</div>";
     }
     html += "</div>";
+    // Spieler, Aufgaben, Truhen
+    html += '<div class="admin-sec"><h3>📈 Spieler-Level, Aufgaben & Truhen</h3><div class="field"><input id="adXp" value="1000" size="8" inputmode="numeric" />' + btn("btn-green btn-small", "XP geben", "ad", "xp") + btn("btn-green btn-small", "+1 Level", "ad", "plevel", "1") + btn("btn-green btn-small", "+10 Level", "ad", "plevel", "10") + '</div><div class="grid-actions">' + btn("btn-gold btn-small", "✅ Aufgaben abschließen", "ad", "quests") + btn("btn-blue btn-small", "📖 Anleitung überspringen", "ad", "tutskip");
+    C.Progress.Chest.Kinds.forEach(function (k) {
+      html += btn("btn-orange btn-small", "🎁 " + k.Name, "ad", "chest", k.Id);
+    });
+    html += "</div></div>";
+    // Kampf
+    if (IM.Combat && IM.Combat.data()) {
+      var Cb = IM.Combat;
+      var cd = Cb.data();
+      var ch = IM.Fight && IM.Fight.cheat ? IM.Fight.cheat : null;
+      html += '<div class="admin-sec"><h3>⚔️ Kampf</h3><div class="note">🏆 ' + cd.Trophies + " · 💪 Kampf-Level " + Cb.clevel().level + " · Rating " + cd.Rating + " " + Cb.tier(cd.Rating).Icon + "</div>";
+      html += '<div class="field"><input id="adTro" value="1000" size="8" inputmode="numeric" />' + btn("btn-gold btn-small", "🏆 Pokale geben", "ad", "trophies") + btn("btn-red btn-small", "Pokale auf 0", "ad", "zerotrophies") + "</div>";
+      html += '<div class="grid-actions">' + btn("btn-green btn-small", "✨ Alle Kräfte", "ad", "allpowers") + btn("btn-red btn-small", "Kräfte zurücksetzen", "ad", "nopowers") + btn("btn-gold btn-small", "Meisterschaft max", "ad", "mastery") + btn("btn-green btn-small", "Kampf-Level max", "ad", "clevel") + btn("btn-green btn-small", "Liga ganz frei", "ad", "ladderall") + btn("btn-red btn-small", "Liga zurücksetzen", "ad", "ladderreset") + "</div>";
+      html += '<div class="field"><input id="adRat" value="1500" size="6" inputmode="numeric" />' + btn("btn-purple btn-small", "Rating setzen", "ad", "rating") + "</div>";
+      if (ch) {
+        html += '<div class="note">Nur gegen Bots (im Spieler-Duell bleibt es fair):</div><div class="grid-actions">' + btn(ch.god ? "btn-red btn-small" : "btn-purple btn-small", "🛡️ Unbesiegbar" + (ch.god ? " ✕" : ""), "ad", "ftcheat", "god") + btn(ch.noCd ? "btn-red btn-small" : "btn-purple btn-small", "⏱️ Kräfte ohne Wartezeit" + (ch.noCd ? " ✕" : ""), "ad", "ftcheat", "noCd") + btn(ch.hit ? "btn-red btn-small" : "btn-purple btn-small", "💥 Ein Schlag K.O." + (ch.hit ? " ✕" : ""), "ad", "ftcheat", "hit") + "</div>";
+        if (world())
+          html += '<div class="field"><select id="adFoe">' + options(Cb.LADDER.map(function (b, i) {
+            return [String(i), (i + 1) + ". " + b.Name];
+          }), String(Cb.LADDER.length - 1)) + "</select>" + btn("btn-red btn-small", "⚔️ Kampf starten", "ad", "fightstart") + "</div>";
+      }
+      html += "</div>";
+      // Szenen
+      if (IM.Cinema && world()) {
+        html += '<div class="admin-sec"><h3>🎬 Szenen ansehen</h3><div class="grid-actions">' + btn("btn-gold btn-small", "🎬 Anleitung", "ad", "scene", "intro") + btn("btn-gold btn-small", "🏠 Startbildschirm", "ad", "scene", "title") + btn("btn-purple btn-small", "⭐ Rebirth", "ad", "scene", "rebirth") + btn("btn-orange btn-small", "🥚 Ei", "ad", "scene", "hatch") + btn("btn-blue btn-small", "👔 Legendärer Manager", "ad", "scene", "manager") + btn("btn-pink btn-small", "🧠 Brainrot", "ad", "scene", "brainrot") + btn("btn-green btn-small", "⛏️ Neue Ebene", "ad", "scene", "level") + '</div><div class="note">Kräfte und ihre Ultimates:</div><div class="grid-actions">';
+        Cb.POWERS.forEach(function (p) {
+          html += btn("btn-red btn-small", p.Icon + " " + p.Name, "ad", "scene", "power:" + p.Id);
+        });
+        html += "</div></div>";
+      }
+    }
     html += '<div class="admin-sec"><h3>♻️ Spielstand</h3>' + btn("btn-red btn-small", "Spielstand zurücksetzen", "resetSave") + "</div>";
     void now;
     return html;
@@ -1464,6 +1559,34 @@
   function val(id) {
     var el = $(id);
     return el ? el.value : "";
+  }
+
+  /** Szene nur ansehen – am Spielstand ändert sich nichts */
+  function adminScene(id) {
+    var Cn = IM.Cinema;
+    if (!Cn || !world() || (IM.Fight && IM.Fight.active())) return [false, "Szenen gehen gerade nicht"];
+    U.closePanel();
+    ensureAudio();
+    var ok = false;
+    if (id === "intro") ok = Cn.intro(null);
+    else if (id === "title") {
+      Cn.title();
+      ok = true;
+    } else if (id === "rebirth") ok = Cn.rebirth(fmt(F.rebirthMultiplier(G.data.Rebirths + 1)), null);
+    else if (id === "level") ok = Cn.level(Math.max(1, Math.min(G.data.Shafts.length, 5)), null);
+    else if (id === "hatch") {
+      var egg = C.Eggs[C.Eggs.length - 1];
+      var pets = egg.Chances.slice().sort(function (x, y) {
+        return x.Chance - y.Chance;
+      });
+      ok = Cn.hatch(egg.Color, null, hatchList({ Pets: [{ Pet: pets[0].Pet, Chance: pets[0].Chance }] }), null);
+    } else if (id === "manager") ok = Cn.reveal({ Id: "m0", Name: "Test-Manager", Rarity: "Legendary", Area: "Shaft", Ability: "", Uid: Math.floor(Math.random() * 1e6), Look: Math.floor(Math.random() * 1e6) }, null);
+    else if (id === "brainrot") {
+      var bl = C.Brainrots.List;
+      var br = bl[Math.floor(Math.random() * bl.length)];
+      ok = Cn.reveal({ Id: "m0", Name: br.Name, Rarity: br.Rarity, Brainrot: br.Id, Area: "Shaft", Uid: 1 }, null);
+    } else if (id.indexOf("power:") === 0) ok = Cn.power(id.slice(6), null);
+    return ok === false ? [false, "Die Szene kann gerade nicht laufen"] : [true, null];
   }
 
   function adminCommand(cmd, arg) {
@@ -1518,6 +1641,30 @@
       case "clearmarket": r = A.clearMarket(); break;
       case "brtake": r = A.brainrotTake(arg); break;
       case "brtakeall": r = A.brainrotTakeAll(); break;
+      case "xp": r = A.xp(parseInt(val("adXp"), 10)); break;
+      case "plevel": r = A.playerLevel(parseInt(arg, 10)); break;
+      case "quests": r = A.finishQuests(); break;
+      case "tutskip": r = A.skipTutorial(); break;
+      case "chest": r = A.chest(arg); break;
+      case "trophies": r = A.trophies(parseInt(val("adTro"), 10)); break;
+      case "zerotrophies": r = A.zeroTrophies(); break;
+      case "allpowers": r = A.allPowers(true); break;
+      case "nopowers": r = A.allPowers(false); break;
+      case "mastery": r = A.maxMastery(); break;
+      case "clevel": r = A.maxCombatLevel(); break;
+      case "ladderall": r = A.ladder(true); break;
+      case "ladderreset": r = A.ladder(false); break;
+      case "rating": r = A.rating(parseInt(val("adRat"), 10)); break;
+      case "ftcheat": {
+        var ck = IM.Fight.cheat;
+        ck[arg] = !ck[arg];
+        r = [true, (arg === "god" ? "🛡️ Unbesiegbar" : arg === "noCd" ? "⏱️ Keine Wartezeit" : "💥 Ein Schlag K.O.") + (ck[arg] ? ": an (ab dem nächsten Kampf)" : ": aus")];
+        break;
+      }
+      case "fightstart":
+        r = IM.Fight.startLadder(parseInt(val("adFoe"), 10)) === false ? [false, "Der Kampf kann gerade nicht starten"] : [true, null];
+        break;
+      case "scene": r = adminScene(arg); break;
       default: r = [false, "Unbekannter Befehl"];
     }
     // Rebirth/Brainrot-Popups etc. melden sich selbst
@@ -1739,6 +1886,16 @@
     },
     players: function () {
       U.openPanel("players");
+    },
+    introFilm: function () {
+      U.closePanel();
+      ensureAudio();
+      if (!IM.Cinema || !IM.Cinema.intro(null)) U.toast("Das Video kann gerade nicht laufen.", "warn");
+    },
+    setOpt: function (key, v) {
+      var n = parseInt(v, 10);
+      IM.Audio.setOpt(key, key === "cuts" ? n : n === 1);
+      U.refreshPanel(true);
     },
     setName: function () {
       if (!IM.Net) return;

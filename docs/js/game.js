@@ -1579,6 +1579,94 @@
     var n = before - G.data.Managers.length;
     return n > 0 ? [true, "🧠 " + n + " Brainrots gelöscht"] : [false, "Keine Brainrots vorhanden"];
   };
+  // --- Spieler-Level, Aufgaben, Truhen ---
+  A.xp = function (n) {
+    if (!(n > 0) || n > 1e9) return [false, "Ungültige Anzahl"];
+    IM.Progress.addXp(n);
+    return [true, "📈 +" + Math.floor(n) + " XP"];
+  };
+  A.playerLevel = function (n) {
+    var d = G.data;
+    var max = IM.Config.Progress.MaxLevel;
+    if (d.PlayerLevel >= max) return [false, "Schon das höchste Level"];
+    for (var i = 0; i < n && d.PlayerLevel < max; i++) IM.Progress.addXp(Math.max(1, Math.ceil(F.xpNeeded(d.PlayerLevel) - d.Xp)));
+    return [true, "📈 Level " + d.PlayerLevel];
+  };
+  A.finishQuests = function () {
+    var list = G.data.Quests.map(function (q) {
+      q.Done = true;
+      return q.Id;
+    });
+    var n = 0;
+    list.forEach(function (id) {
+      if (IM.Progress.claimQuest(id)[0]) n++;
+    });
+    return n ? [true, "✅ " + n + " Aufgabe(n) abgeschlossen"] : [false, "Keine Aufgaben da"];
+  };
+  A.skipTutorial = function () {
+    if (!IM.Progress.inTutorial()) return [false, "Die Anleitung ist schon fertig"];
+    G.data.TutorialStep = IM.Progress.tutorialLength;
+    G.data.Quests = [];
+    IM.Progress.ensureQuests();
+    return [true, "📖 Anleitung übersprungen"];
+  };
+  A.chest = function (kind) {
+    if (G.chest) G.chest = null;
+    IM.Progress.spawnChest(kind);
+    return G.chest ? [true, null] : [false, "Truhe konnte nicht erscheinen"];
+  };
+  // --- Kampf ---
+  A.trophies = function (n) {
+    if (!(n > 0) || n > 1e7) return [false, "Ungültige Anzahl"];
+    var c = IM.Combat.data();
+    c.Trophies = Math.min(1e7, c.Trophies + Math.floor(n));
+    c.Best = Math.max(c.Best, c.Trophies);
+    return [true, "🏆 +" + Math.floor(n)];
+  };
+  A.zeroTrophies = function () {
+    IM.Combat.data().Trophies = 0;
+    return [true, "Pokale auf 0"];
+  };
+  A.allPowers = function (on) {
+    var c = IM.Combat.data();
+    if (on)
+      IM.Combat.POWERS.forEach(function (p) {
+        c.Owned[p.Id] = true;
+      });
+    else {
+      c.Owned = { pick: true };
+      c.Power = "pick";
+    }
+    return [true, on ? "✨ Alle Kräfte freigeschaltet" : "Kräfte zurückgesetzt"];
+  };
+  function combatXp(max) {
+    var x = 0;
+    for (var i = 1; i < max; i++) x += IM.Combat.xpForLevel(i);
+    return x;
+  }
+  A.maxMastery = function () {
+    var c = IM.Combat.data();
+    IM.Combat.POWERS.forEach(function (p) {
+      c.Mastery[p.Id] = combatXp(50);
+    });
+    return [true, "Meisterschaft aller Kräfte auf 50"];
+  };
+  A.maxCombatLevel = function () {
+    IM.Combat.data().Xp = combatXp(50);
+    return [true, "💪 Kampf-Level 50"];
+  };
+  A.ladder = function (open) {
+    IM.Combat.data().Stage = open ? IM.Combat.LADDER.length : 0;
+    return [true, open ? "Alle Liga-Gegner frei" : "Liga zurückgesetzt"];
+  };
+  A.rating = function (n) {
+    if (!(n >= 100) || n > 4000) return [false, "Rating von 100 bis 4000"];
+    var c = IM.Combat.data();
+    c.Rating = Math.floor(n);
+    c.BestRating = Math.max(c.BestRating, c.Rating);
+    var t = IM.Combat.tier(c.Rating);
+    return [true, t.Icon + " " + t.Name + " (" + c.Rating + ")"];
+  };
   A.clearMarket = function () {
     G.market = [];
     return [true, "Laufband geleert"];

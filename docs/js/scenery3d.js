@@ -61,7 +61,7 @@
     }
     return s / n;
   }
-  function ridged(x, z, oct) {
+  function ridged(x, z, oct, near) {
     var s = 0;
     var a = 0.5;
     var n = 0;
@@ -71,7 +71,8 @@
       v *= v;
       v *= w;
       w = Math.min(1, v * 1.6);
-      s += v * a;
+      // feine Zacken nur in der Nähe (das Gitter wird außen gröber)
+      s += v * a * (i > 2 ? near : 1);
       n += a;
       x = x * 2.07 + 31.7;
       z = z * 2.07 + 11.3;
@@ -113,8 +114,8 @@
     var mm = smooth(35, 320, d) * (1 - front * 0.75);
     if (z > WALK.z1) mm *= smooth(160, 420, z - WALK.z1) * 0.85 + 0.15;
     if (z < WALK.z0) mm = Math.min(1, mm * 1.25);
-    var r = ridged(x * 0.0042 + 3.1, z * 0.0042 - 1.7, 5);
-    h += r * r * 420 * mm + r * 60 * mm;
+    var r = ridged(x * 0.0029 + 3.1, z * 0.0029 - 1.7, 5, 1 - smooth(120, 300, d));
+    h += Math.pow(r, 1.8) * 390 * mm + r * 50 * mm;
     // See vor dem großen Schild
     var lx = (x - LAKE.x) / LAKE.rx;
     var lz = (z - LAKE.z) / LAKE.rz;
@@ -319,16 +320,33 @@
 
   function terrainMaterial(splatTex) {
     var m = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-    // Niedrigste Stufe: nur Vertexfarben (schwache Geräte, halbiert sonst die Bildrate)
-    if (Q <= 0) return m;
+    // Niedrigste Stufe: Vertexfarben und nur ein einziger Texturzugriff für die Wege
+    if (Q <= 0) {
+      m.onBeforeCompile = function (sh) {
+        sh.uniforms.uSplat = { value: splatTex };
+        sh.uniforms.uSP = { value: new THREE.Vector4(SP.x0, SP.z0, 1 / SP.w, 1 / SP.h) };
+        sh.vertexShader = sh.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec2 vSU;\nuniform vec4 uSP;")
+          .replace("#include <project_vertex>", "#include <project_vertex>\nvSU = ((modelMatrix * vec4(transformed, 1.0)).xz - uSP.xy) * uSP.zw;");
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying vec2 vSU;\nuniform sampler2D uSplat;")
+          .replace("#include <color_fragment>", "#include <color_fragment>\nvec3 sp = texture2D(uSplat, vSU).rgb * step(0.0, min(min(vSU.x, vSU.y), min(1.0 - vSU.x, 1.0 - vSU.y)));\ndiffuseColor.rgb = mix(mix(mix(diffuseColor.rgb, vec3(0.25,0.16,0.09), sp.r), vec3(0.34,0.32,0.29), sp.g), vec3(0.45,0.33,0.19), sp.b);");
+      };
+      m.customProgramCacheKey = function () {
+        return "terrain0";
+      };
+      return m;
+    }
     var nt = noiseTex();
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uSplat = { value: splatTex };
       sh.uniforms.uNz = { value: nt };
+      sh.uniforms.uT = api.time || { value: 0 };
       sh.uniforms.uSP = { value: new THREE.Vector4(SP.x0, SP.z0, 1 / SP.w, 1 / SP.h) };
       patchWorldPos(sh);
+      sh.vertexShader = sh.vertexShader.replace("varying vec3 vWP;", "varying vec3 vWP;\nvarying vec3 vWN;").replace("vWP = (", "vWN = normal;\nvWP = (");
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nuniform sampler2D uSplat;\nuniform vec4 uSP;\n" + NOISE_GLSL + NOISE_TEX_GLSL)
+        .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nuniform float uT;\nuniform sampler2D uSplat;\nuniform vec4 uSP;\n" + NOISE_GLSL + NOISE_TEX_GLSL)
         .replace(
           "#include <color_fragment>",
           "#include <color_fragment>\n" +
@@ -359,6 +377,20 @@
             "base = mix(base, dirt, er);\n" +
             "base = mix(base, stone, st);\n" +
             "base = mix(base, sand, sa);\n" +
+            // Berge: geschichteter Fels und Schnee (pro Pixel)
+            "if (vWP.y > 6.0) {\n" +
+            "float wn = normalize(vWN).y;\n" +
+            "float ly = texture2D(uNz, vec2((vWP.x+vWP.z)*0.004, vWP.y*0.035)).g;\n" +
+            "float ly2 = texture2D(uNz, vec2((vWP.x-vWP.z)*0.013, vWP.y*0.012)).b;\n" +
+            "vec3 rock = mix(vec3(0.17,0.145,0.15), vec3(0.36,0.31,0.29), ly*0.65 + ly2*0.45) * (0.8 + 0.4*nB);\n" +
+            "float ra = max(smoothstep(0.84, 0.70, wn + (nB-0.5)*0.22), smoothstep(80.0, 135.0, vWP.y + nA*50.0)) * smoothstep(6.0, 22.0, vWP.y);\n" +
+            "base = mix(base, rock, ra);\n" +
+            "float sn = smoothstep(120.0, 158.0, vWP.y + nA*46.0 + nB*20.0) * smoothstep(0.42, 0.62, wn + (nC-0.5)*0.12);\n" +
+            "base = mix(base, vec3(0.82,0.87,0.95), sn);\n" +
+            "}\n" +
+            // Wolkenschatten ziehen über das Land
+            "float cs = smoothstep(0.46, 0.74, texture2D(uNz, vWP.xz*0.0012 + vec2(uT*0.0035, uT*0.0014)).r);\n" +
+            "base *= 1.0 - 0.34*cs;\n" +
             "diffuseColor.rgb = base;\n"
         );
       if (Q > 0) {
@@ -369,7 +401,7 @@
       }
     };
     m.customProgramCacheKey = function () {
-      return "terrain3";
+      return "terrain4";
     };
     return m;
   }
@@ -384,14 +416,14 @@
     x = fineLo;
     var s = fine;
     while (x > lo) {
-      s = Math.min(48, s * 1.09);
+      s = Math.min(Q <= 0 ? 44 : 27, s * 1.075);
       x -= s;
       v.push(Math.max(lo, x));
     }
     x = fineHi;
     s = fine;
     while (x < hi) {
-      s = Math.min(48, s * 1.09);
+      s = Math.min(Q <= 0 ? 44 : 27, s * 1.075);
       x += s;
       v.push(Math.min(hi, x));
     }
@@ -428,11 +460,15 @@
     // Fels an steilen Hängen und weiter oben
     var rockAmt = Math.max(smooth(0.86, 0.66, ny), smooth(95, 150, h + n * 30));
     tmpC1.setHex(0x7a7068).lerp(tmpC2.setHex(0x5a534d), fbm(x * 0.08, z * 0.08, 2));
+    if (Q > 0) return shoreColor(x, z, h, out);
     out.lerp(tmpC1, rockAmt);
     // Schnee
     var snow = smooth(175, 215, h + n * 40) * smooth(0.55, 0.75, ny + 0.15);
     out.lerp(tmpC2.setHex(0xf2f5fa), snow);
-    // Ufer und Seegrund
+    return shoreColor(x, z, h, out);
+  }
+  // Ufer und Seegrund
+  function shoreColor(x, z, h, out) {
     var lx = (x - LAKE.x) / LAKE.rx;
     var lz = (z - LAKE.z) / LAKE.rz;
     var L = lx * lx + lz * lz;
@@ -522,10 +558,11 @@
         uMid: { value: new THREE.Color(SKY.mid) },
         uHor: { value: new THREE.Color(SKY.horizon) },
         uGround: { value: new THREE.Color(SKY.ground) },
+        uDim: { value: 1 },
       },
       vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader:
-        "uniform vec3 uSun; uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uGround; varying vec3 vDir;\n" +
+        "uniform vec3 uSun; uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uGround; uniform float uDim; varying vec3 vDir;\n" +
         "void main(){ vec3 d = normalize(vDir); float h = d.y;\n" +
         "vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.22, h));\n" +
         "c = mix(c, uTop, smoothstep(0.18, 0.85, h));\n" +
@@ -535,7 +572,7 @@
         "c += vec3(1.0, 0.92, 0.75) * pow(s, 90.0) * 0.9;\n" +
         "c += vec3(9.0, 8.2, 7.0) * smoothstep(0.99935, 0.99965, s);\n" +
         "c = mix(c, uHor * 1.04, (1.0 - smoothstep(0.0, 0.06, abs(h))) * 0.35);\n" +
-        "gl_FragColor = vec4(c, 1.0);\n" +
+        "gl_FragColor = vec4(c * uDim, 1.0);\n" +
         "#include <tonemapping_fragment>\n#include <encodings_fragment>\n}",
       side: THREE.BackSide,
       depthWrite: false,
@@ -987,7 +1024,8 @@
       var dq = outside(qx, qz);
       if (dq < 25) continue;
       var hq = height(qx, qz);
-      if (hq < -1) continue;
+      if (hq < -1 || hq > 130) continue;
+      if (Math.abs(height(qx + 3, qz) - height(qx - 3, qz)) + Math.abs(height(qx, qz + 3) - height(qx, qz - 3)) > 5) continue;
       var qs = r(1.5, 7) * (1 + smooth(60, 200, hq));
       out.rock.push({ x: qx, y: hq - qs * 0.3, z: qz, s: qs, ry: r(0, 6.3), c: 0xffffff, k: r(0.8, 1.1) });
       m++;
@@ -1069,6 +1107,94 @@
   // ------------------------------------------------------------------
   // Arena (Kolosseum)
   // ------------------------------------------------------------------
+  // Bodenwappen der Arena: Strahlenkranz, Zierringe und gekreuzte Spitzhacken
+  function emblemTexture() {
+    var N = Q <= 0 ? 512 : 1024;
+    var c = document.createElement("canvas");
+    c.width = c.height = N;
+    var g = c.getContext("2d");
+    if (g) {
+      g.scale(N / 1024, N / 1024);
+      g.translate(512, 512);
+      var i;
+      var ring = function (r, w, col) {
+        g.lineWidth = w;
+        g.strokeStyle = col;
+        g.beginPath();
+        g.arc(0, 0, r, 0, Math.PI * 2);
+        g.stroke();
+      };
+      // dunkler Rand, damit die Mitte leuchtet
+      var gr = g.createRadialGradient(0, 0, 240, 0, 0, 512);
+      gr.addColorStop(0, "rgba(70,36,18,0)");
+      gr.addColorStop(1, "rgba(70,36,18,.5)");
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(0, 0, 512, 0, Math.PI * 2);
+      g.fill();
+      // Zackenkranz
+      for (i = 0; i < 48; i++) {
+        g.save();
+        g.rotate((i / 48) * Math.PI * 2);
+        g.fillStyle = i % 2 ? "rgba(168,44,34,.75)" : "rgba(226,172,70,.75)";
+        g.beginPath();
+        g.moveTo(-28, -478);
+        g.lineTo(28, -478);
+        g.lineTo(0, -430);
+        g.fill();
+        g.restore();
+      }
+      ring(484, 10, "rgba(84,42,22,.85)");
+      ring(424, 6, "rgba(84,42,22,.6)");
+      // Sonne in der Mitte
+      for (i = 0; i < 16; i++) {
+        g.save();
+        g.rotate((i / 16) * Math.PI * 2);
+        g.fillStyle = i % 2 ? "rgba(150,52,34,.42)" : "rgba(222,164,66,.5)";
+        g.beginPath();
+        g.moveTo(-26, -140);
+        g.lineTo(26, -140);
+        g.lineTo(0, i % 2 ? -300 : -372);
+        g.fill();
+        g.restore();
+      }
+      g.fillStyle = "rgba(150,42,32,.8)";
+      g.beginPath();
+      g.arc(0, 0, 140, 0, Math.PI * 2);
+      g.fill();
+      ring(140, 12, "rgba(236,184,80,.95)");
+      ring(118, 4, "rgba(236,184,80,.7)");
+      // Spitzhacken
+      [-1, 1].forEach(function (s) {
+        g.save();
+        g.scale(s, 1);
+        g.rotate(0.75);
+        g.fillStyle = "rgba(98,56,28,1)";
+        g.fillRect(-8, -78, 16, 172);
+        g.fillStyle = "rgba(244,226,190,1)";
+        g.beginPath();
+        g.moveTo(-86, -44);
+        g.quadraticCurveTo(0, -118, 86, -44);
+        g.quadraticCurveTo(0, -82, -86, -44);
+        g.fill();
+        g.restore();
+      });
+      // Gebrauchsspuren
+      g.globalCompositeOperation = "destination-out";
+      var rr = rng(99);
+      for (i = 0; i < 900; i++) {
+        g.fillStyle = "rgba(0,0,0," + rr(0.1, 0.5) + ")";
+        g.beginPath();
+        g.arc(rr(-512, 512), rr(-512, 512), rr(1, 9), 0, 7);
+        g.fill();
+      }
+    }
+    var t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = Math.min(8, api.renderer.capabilities.getMaxAnisotropy());
+    return t;
+  }
+
   function buildArena(group, worldMerger) {
     var A = ARENA;
     var mg = worldMerger;
@@ -1157,6 +1283,12 @@
     inner.rotation.x = -Math.PI / 2;
     inner.position.set(A.x, 0.03, A.z);
     group.add(inner);
+    // Großes Wappen im Sand
+    var emblem = new THREE.Mesh(new THREE.CircleGeometry(A.r - 0.6, 72), new THREE.MeshStandardMaterial({ map: emblemTexture(), transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    emblem.rotation.x = -Math.PI / 2;
+    emblem.position.set(A.x, 0.025, A.z);
+    emblem.receiveShadow = true;
+    group.add(emblem);
     // Startpunkte
     [-1, 1].forEach(function (s) {
       var m = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24), new THREE.MeshBasicMaterial({ color: s < 0 ? 0x2a8cff : 0xff3a4a, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));

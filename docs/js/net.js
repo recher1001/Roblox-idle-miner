@@ -123,13 +123,13 @@
     var p = getPeer(m.id, true);
     if (!p) return;
     if (peerId) peerToId[peerId] = m.id;
-    // Schutz vor Flut: max. 40 Nachrichten pro Sekunde und Spieler
+    // Schutz vor Flut: max. 60 Nachrichten pro Sekunde und Spieler
     var t = now();
     if (t - p.rateT > 1) {
       p.rateT = t;
       p.rate = 0;
     }
-    if (++p.rate > 40) return;
+    if (++p.rate > 60) return;
     p.seen = t;
     p.via = via;
     if (m.t === "pos") {
@@ -161,6 +161,10 @@
         p.chatUntil = t + 4;
       }
       if (p.chat && p.name && G && G.emit) G.emit("effect", "PlayerChat", { Name: p.name, Text: p.chat });
+    } else if (m.t === "lf") {
+      // sucht gerade ein Schnelles Duell
+      p.lf = m.on ? t + 5 : 0;
+      p.rating = fnum(m.rt, 100, 4000, 1000) | 0;
     } else if (m.t === "duel") {
       if (m.to !== selfId || !p.name) return;
       var dm = cleanDuel(m);
@@ -184,13 +188,17 @@
     var k = str(m.k, 6);
     var n = str(m.n, 12);
     if (!/^[a-z0-9]{4,12}$/.test(n)) return null;
-    var o = { k: k, n: n };
+    var o = { k: k, n: n, r: fnum(m.r, 0, 9, 0) | 0 };
     if (k === "inv" || k === "acc") {
       o.pw = POWER_IDS.indexOf(m.pw) >= 0 ? m.pw : "pick";
       o.hp = fnum(m.hp, 50, 400, 100);
+      o.rt = fnum(m.rt, 100, 4000, 1000) | 0;
+      o.auto = m.auto ? 1 : 0;
+      o.rm = m.rm ? 1 : 0;
     } else if (k === "dec") {
       o.busy = m.busy ? 1 : 0;
     } else if (k === "st") {
+      o.ts = fnum(m.ts, 0, 1e9, 0);
       o.x = fnum(m.x, -400, 400, 0);
       o.z = fnum(m.z, -400, 400, 0);
       o.y = fnum(m.y, 0, 40, 0);
@@ -230,6 +238,12 @@
       o.ub = !!m.ub;
     } else if (k === "to") {
       o.w = m.w === 1 ? 1 : 0;
+    } else if (k === "pi" || k === "po") {
+      o.ts = fnum(m.ts, 0, 1e9, 0);
+    } else if (k === "par") {
+      o.near = m.near ? 1 : 0;
+    } else if (k === "em") {
+      o.e = fnum(m.e, 0, N.EMOTES.length - 1, 0) | 0;
     } else if (k !== "ko" && k !== "quit") {
       return null;
     }
@@ -243,6 +257,18 @@
     send(msg);
   };
   N._cleanDuel = cleanDuel;
+  /** „Ich suche ein Schnelles Duell“ an alle melden */
+  N.sendLooking = function (on, rating) {
+    if (!started) return;
+    send({ t: "lf", on: on ? 1 : 0, rt: rating || 1000 });
+  };
+  /** Spieler, die gerade auch suchen */
+  N.looking = function () {
+    var t = now();
+    return Object.keys(peers).filter(function (id) {
+      return peers[id].name && (peers[id].lf || 0) > t;
+    });
+  };
 
   // ---------------- Senden ----------------
   function send(msg) {

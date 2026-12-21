@@ -183,6 +183,9 @@
       Losses: int(c.Losses, 0, 0, 1e9),
       PvpWins: int(c.PvpWins, 0, 0, 1e9),
       PvpLosses: int(c.PvpLosses, 0, 0, 1e9),
+      Rating: int(c.Rating, 1000, 100, 4000),
+      BestRating: int(c.BestRating, 1000, 100, 4000),
+      Parries: int(c.Parries, 0, 0, 1e9),
       Stage: int(c.Stage, 0, 0, 100),
       Streak: int(c.Streak, 0, 0, 1e6),
       BestStreak: int(c.BestStreak, 0, 0, 1e6),
@@ -203,6 +206,7 @@
       out.Mastery[p.Id] = int(c.Mastery && typeof c.Mastery === "object" ? c.Mastery[p.Id] : 0, 0, 0, 1e9);
     });
     if (out.Trophies > out.Best) out.Best = out.Trophies;
+    if (out.Rating > out.BestRating) out.BestRating = out.Rating;
     d.Combat = out;
   };
 
@@ -263,6 +267,33 @@
     c.Power = id;
     G().save();
     return [true, null];
+  };
+
+  // PvP-Rang aus dem Rating (wie im Schach: Elo)
+  var TIERS = [
+    { Min: 0, Name: "Holz", Icon: "🪵", Color: "#c08a5a" },
+    { Min: 900, Name: "Bronze", Icon: "🥉", Color: "#e0935a" },
+    { Min: 1050, Name: "Silber", Icon: "🥈", Color: "#d6e2f2" },
+    { Min: 1200, Name: "Gold", Icon: "🥇", Color: "#ffd23a" },
+    { Min: 1350, Name: "Platin", Icon: "💠", Color: "#6af0e0" },
+    { Min: 1500, Name: "Diamant", Icon: "💎", Color: "#6ac8ff" },
+    { Min: 1700, Name: "Meister", Icon: "👑", Color: "#d88aff" },
+    { Min: 1900, Name: "Legende", Icon: "🔱", Color: "#ff5a7a" },
+  ];
+  Cb.TIERS = TIERS;
+  Cb.tier = function (rating) {
+    var i = 0;
+    for (var k = 0; k < TIERS.length; k++) if (rating >= TIERS[k].Min) i = k;
+    var t = TIERS[i];
+    var next = TIERS[i + 1] || null;
+    return { index: i, Name: t.Name, Icon: t.Icon, Color: t.Color, Min: t.Min, next: next, frac: next ? Math.max(0, Math.min(1, (rating - t.Min) / (next.Min - t.Min))) : 1 };
+  };
+  /** Änderung des Ratings nach einem Duell */
+  Cb.eloDelta = function (mine, other, won) {
+    var e = 1 / (1 + Math.pow(10, (other - mine) / 400));
+    var d = Math.round(32 * ((won ? 1 : 0) - e));
+    if (won) return Math.max(1, d);
+    return Math.min(-1, d);
   };
 
   // Manager-Liga (Bots)
@@ -342,6 +373,12 @@
       r.Xp = won ? 80 : 15;
       r.Cxp = won ? 80 : 25;
       r.Seconds = won ? 90 : 0;
+    } else if (kind === "quick") {
+      // Übungs-Bot aus dem Schnellen Duell
+      r.Trophies = won ? 5 : 0;
+      r.Xp = won ? 35 : 8;
+      r.Cxp = won ? 50 : 18;
+      r.Seconds = won ? 45 : 0;
     } else {
       // Training
       r.Cxp = won ? 20 : 0;
@@ -373,6 +410,14 @@
       if (info.kind === "pvp") {
         if (info.won) c.PvpWins += 1;
         else c.PvpLosses += 1;
+        var opp = typeof info.oppRating === "number" && isFinite(info.oppRating) ? clamp(info.oppRating, 100, 4000) : 1000;
+        var tb = Cb.tier(c.Rating);
+        r.Rating = Cb.eloDelta(c.Rating, opp, !!info.won);
+        c.Rating = clamp(c.Rating + r.Rating, 100, 4000);
+        if (c.Rating > c.BestRating) c.BestRating = c.Rating;
+        r.RatingNow = c.Rating;
+        var ta = Cb.tier(c.Rating);
+        r.TierUp = ta.index > tb.index ? ta : null;
       }
     }
     if (first) c.Stage = Math.max(c.Stage, (info.stage || 0) + 1);
@@ -393,6 +438,7 @@
       return before < Cb.SKILL_UNLOCK[k] && Cb.mastery(pid, c).level >= Cb.SKILL_UNLOCK[k];
     });
     c.Kos += info.won ? 1 : 0;
+    c.Parries = Math.min(1e9, (c.Parries || 0) + Math.max(0, Math.floor(info.parries || 0)));
     r.First = first;
     if (g) {
       if (r.Cash) g.addCash(r.Cash);
@@ -473,6 +519,10 @@
       shieldT: 0,
       blocking: false,
       guard: GUARD_MAX,
+      blockAt: -9,
+      parryCd: 0,
+      god: !!spec.god,
+      noCd: !!spec.noCd,
       combo: 0,
       comboT: 0,
       m1Cd: 0,
@@ -485,7 +535,7 @@
       hitsTakenT: 0,
       chain: 0,
       chainT: 0,
-      stats: { dmg: 0, hits: 0, taken: 0, skills: 0, best: 0 },
+      stats: { dmg: 0, hits: 0, taken: 0, skills: 0, best: 0, parries: 0 },
       inp: { mx: 0, mz: 0, m1: false, skill: null, dash: false, block: false, jump: false },
       remote: !!spec.remote,
       bot: spec.bot || null,
@@ -498,6 +548,43 @@
     };
     this.fighters.push(f);
     return f;
+  };
+
+  /** Neue Runde: alles auf Anfang, Statistik bleibt. spots: { id: {x, z, face} } */
+  Sim.prototype.resetRound = function (spots) {
+    this.projs = [];
+    this.zones = [];
+    this.events = [];
+    this.over = false;
+    this.winner = null;
+    this.fighters.forEach(function (f) {
+      var s = spots[f.id];
+      if (s) {
+        f.x = s.x;
+        f.z = s.z;
+        f.face = s.face;
+      }
+      f.y = f.vy = f.kx = f.kz = f.mx = f.mz = 0;
+      f.hp = f.maxHp;
+      f.act = null;
+      f.stunT = f.freezeT = f.iT = f.slowT = f.slow = f.shield = f.shieldT = 0;
+      f.blocking = false;
+      f.guard = GUARD_MAX;
+      f.blockAt = -9;
+      f.parryCd = 0;
+      f.combo = f.comboT = f.m1Cd = f.dashCd = f.dashT = 0;
+      f.bufM1 = false;
+      f.bufSkill = null;
+      for (var k in f.cds) f.cds[k] = 0;
+      f.hitsTaken = f.hitsTakenT = f.chain = f.chainT = 0;
+      f.inp = { mx: 0, mz: 0, m1: false, skill: null, dash: false, block: false, jump: false };
+      if (f.ai) f.ai = { think: 0, next: 0.6, strafe: 1, mode: "approach", dodgeSeen: null, m1Hold: 0, plan: null };
+      f.ko = false;
+      f.anim = "idle";
+      f.animT = 0;
+      f.speedMove = 0;
+      f.airborne = false;
+    });
   };
 
   Sim.prototype.emit = function (type, o) {
@@ -589,6 +676,7 @@
       var fx = Math.sin(tgt.face);
       var fz = Math.cos(tgt.face);
       if (fx * -dx + fz * -dz > 0.15) {
+        if (this.tryParry(att, tgt, h)) return true;
         var raw = dmg;
         dmg *= h.skill ? 0.35 : 0.1;
         tgt.guard -= raw;
@@ -617,7 +705,7 @@
         this.emit("shieldBreak", { id: tgt.id });
       }
     }
-    dmg *= tgt.defMul || 1;
+    dmg *= tgt.god ? 0 : tgt.defMul || 1;
     dmg = Math.max(0, Math.round(dmg * 10) / 10);
     tgt.hp = Math.max(0, tgt.hp - dmg);
     tgt.stats.taken += dmg;
@@ -672,6 +760,42 @@
     this.emit("hit", { id: tgt.id, att: att ? att.id : null, dmg: dmg, x: tgt.x, y: tgt.y + 3.2, z: tgt.z, big: knock > 15 || dmg >= 15, color: att ? att.power.Color : 0xffffff, chain: att ? att.chain : 0 });
     if (tgt.hp <= 0) this.knockOut(tgt, att);
     return true;
+  };
+
+  /**
+   * Perfekter Block: wer den Block genau im richtigen Moment beginnt, wehrt
+   * alles ab. Bei Nahkampf ist der Angreifer danach kurz betäubt.
+   */
+  var PARRY = 0.2;
+  Cb.PARRY = PARRY;
+  Sim.prototype.tryParry = function (att, tgt, h) {
+    if (this.t - tgt.blockAt > PARRY || tgt.parryCd > 0) return false;
+    if (tgt.bot && this.rand() > (tgt.bot.Block || 0) * 0.35) return false;
+    tgt.parryCd = 0.9;
+    tgt.guard = Math.min(GUARD_MAX, tgt.guard + 15);
+    tgt.iT = Math.max(tgt.iT, 0.25);
+    tgt.dashCd = 0;
+    tgt.stats.parries++;
+    var near = !!att && Math.hypot(att.x - tgt.x, att.z - tgt.z) < 8;
+    if (near && !att.remote) this.parried(att, tgt);
+    this.emit("parry", { id: tgt.id, att: att ? att.id : null, near: near, x: tgt.x, y: tgt.y + 3, z: tgt.z, color: tgt.power.Color, skill: !!h.skill });
+    return true;
+  };
+  /** Mein Angriff wurde perfekt geblockt */
+  Sim.prototype.parried = function (f, by) {
+    if (f.ko || this.over) return;
+    f.act = null;
+    f.dashT = 0;
+    f.stunT = Math.max(f.stunT, 1.0);
+    f.combo = 3;
+    f.comboT = 0;
+    if (by) {
+      var dx = f.x - by.x;
+      var dz = f.z - by.z;
+      var l = Math.hypot(dx, dz) || 1;
+      f.kx = (dx / l) * 9;
+      f.kz = (dz / l) * 9;
+    }
   };
 
   Sim.prototype.knockOut = function (tgt, att) {
@@ -1216,8 +1340,9 @@
     f.iT = Math.max(0, f.iT - dt);
     f.m1Cd = Math.max(0, f.m1Cd - dt);
     f.dashCd = Math.max(0, f.dashCd - dt);
+    f.parryCd = Math.max(0, f.parryCd - dt);
     f.comboT = Math.max(0, f.comboT - dt);
-    for (var k in f.cds) if (f.cds[k] > 0) f.cds[k] = Math.max(0, f.cds[k] - dt);
+    for (var k in f.cds) if (f.cds[k] > 0) f.cds[k] = f.noCd ? 0 : Math.max(0, f.cds[k] - dt);
     if (f.slowT > 0) {
       f.slowT -= dt;
       if (f.slowT <= 0) f.slow = 0;
@@ -1318,7 +1443,9 @@
     f.bufM1 = false;
     inp.skill = null;
     inp.m1 = false;
+    var wasB = f.blocking;
     f.blocking = !!inp.block && f.guard > 0;
+    if (f.blocking && !wasB) f.blockAt = this.t;
     if (skill && !f.blocking && this.startSkill(f, skill)) {
       this.setAnim(f, "cast", dt);
       return;

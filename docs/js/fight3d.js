@@ -15,7 +15,7 @@
   IM.Fight = Ft;
   var doc = root.document;
 
-  var W, U, G, Cb, Mdl, S, F;
+  var W, U, G, Cb, Mdl, S, F, Au;
   var THREE = null;
   var X = null; // Innenleben der 3D-Welt (world3d.js)
   var A = null; // Arena
@@ -27,7 +27,6 @@
   var ready = false;
 
   var ANIMS = ["idle", "walk", "m1", "cast", "block", "air", "dash", "stun", "frozen", "ko"];
-  var M1_MODES = ["punchR", "punchL", "punchR", "upper"];
   var TIME_BOT = 90;
   var TIME_PVP = 120;
 
@@ -57,12 +56,19 @@
     Mdl = IM.Models;
     S = IM.Scenery;
     F = IM.Formulas;
+    Au = IM.Audio;
   }
   function hexCss(c) {
     return "#" + ("000000" + (c >>> 0).toString(16)).slice(-6);
   }
+  // alte Ton-Namen -> neue Klänge (audio.js)
+  var SND = { fHit: ["punch", 0.8], fHitBig: ["heavy", 1], fWhoosh: ["whoosh", 0.6], fCast: ["charge", 0.35], fBoom: ["boom", 1], fZap: ["thunder", 0.55], fBlock: ["block", 0.8], fBreak: ["shatter", 0.9], fDash: ["whoosh", 0.8], fCount: ["count", 1], fGo: ["go", 1], fKo: ["gong", 1], fIce: ["ice", 0.7] };
+  function sfx(name, vol) {
+    if (Au) Au.sfx(name, vol);
+  }
   function play(name) {
-    if (U && U.play) U.play(name);
+    if (Au && SND[name]) Au.sfx(SND[name][0], SND[name][1]);
+    else if (U && U.play) U.play(name);
   }
 
   // ------------------------------------------------------------------
@@ -280,75 +286,6 @@
     shake(big ? 0.75 : 0.45, x, z);
     play(big ? "fBoom" : "fHitBig");
   }
-  function lightning(x, z, color) {
-    var g = geos();
-    var grp = new THREE.Group();
-    var y = 42;
-    var px = x + (Math.random() - 0.5) * 6;
-    var pz = z + (Math.random() - 0.5) * 6;
-    var segs = 9;
-    var matOuter = glowMat(color, 0.95, 2.2);
-    var matCore = glowMat(0xffffff, 1, 1.2);
-    var v1 = new THREE.Vector3();
-    var v2 = new THREE.Vector3();
-    for (var i = 0; i < segs; i++) {
-      var ny = y - 42 / segs;
-      var nx = i === segs - 1 ? x : x + (Math.random() - 0.5) * 4.5 * (1 - i / segs) + (px - x) * (1 - (i + 1) / segs);
-      var nz = i === segs - 1 ? z : z + (Math.random() - 0.5) * 4.5 * (1 - i / segs) + (pz - z) * (1 - (i + 1) / segs);
-      v1.set(px, y, pz);
-      v2.set(nx, ny, nz);
-      var len = v1.distanceTo(v2);
-      var seg = new THREE.Mesh(g.box, matOuter);
-      seg.userData.fxMat = true;
-      seg.position.copy(v1).add(v2).multiplyScalar(0.5);
-      seg.scale.set(0.55, 0.55, len);
-      seg.lookAt(v2);
-      grp.add(seg);
-      var core = new THREE.Mesh(g.box, matCore);
-      core.userData.fxMat = true;
-      core.position.copy(seg.position);
-      core.quaternion.copy(seg.quaternion);
-      core.scale.set(0.2, 0.2, len);
-      grp.add(core);
-      px = nx;
-      pz = nz;
-      y = ny;
-    }
-    addFx(grp, 0.32, function (e, k) {
-      var on = k < 0.15 || (k > 0.3 && k < 0.45) || (k > 0.6 && k < 0.7);
-      grp.visible = on;
-      matOuter.opacity = 0.95 * (1 - k * 0.5);
-    });
-    flash(x, 2, z, 5, color, 0.22);
-    groundRing(x, z, 5, color, 0.4);
-    sparks(x, 0.6, z, 26, [color, 0xffffff], { speed: 16, up: 10, life: 0.45 });
-    shake(0.35, x, z);
-    play("fZap");
-  }
-  function pillar(x, z, r, color, h) {
-    var g = geos();
-    var grp = new THREE.Group();
-    var outer = mesh(g.cyl, glowMat(color, 0.8, 1.7));
-    var inner = mesh(g.cyl, glowMat(0xfff0b0, 0.9, 1.2));
-    inner.scale.set(0.55, 1, 0.55);
-    grp.add(outer);
-    grp.add(inner);
-    grp.position.set(x, 0, z);
-    var H = h || 20;
-    addFx(grp, 0.7, function (e, k) {
-      var up = Math.min(1, k * 6);
-      var w = r * (k < 0.2 ? 0.5 + k * 2.5 : 1 - (k - 0.2) * 0.7);
-      grp.scale.set(w, H * up, w);
-      grp.position.y = (H * up) / 2;
-      outer.material.opacity = 0.8 * (1 - k);
-      inner.material.opacity = 0.9 * (1 - k);
-      grp.rotation.y += 0.2;
-    });
-    groundRing(x, z, r * 1.6, color, 0.5);
-    sparks(x, 1, z, 30, [color, 0xffd24a, 0xffffff], { speed: 8, up: 26, life: 0.7, gravity: 8 });
-    shake(0.45, x, z);
-    play("fBoom");
-  }
   function telegraph(x, z, r, t, color) {
     var g = geos();
     var grp = new THREE.Group();
@@ -368,31 +305,6 @@
     addFx(grp, Math.max(0.1, t), function (e, k) {
       fill.scale.setScalar(Math.max(0.01, k));
       edge.material.opacity = 0.6 + 0.4 * Math.sin(k * 30);
-    });
-  }
-  function slashArc(f, idx, color) {
-    var g = geos();
-    var grp = new THREE.Group();
-    var arc = mesh(g.arc, glowMat(color, 0.85, 1.8));
-    var core = mesh(g.arcCore, glowMat(0xffffff, 0.9, 1));
-    arc.rotation.x = Math.PI / 2;
-    core.rotation.x = Math.PI / 2;
-    var tilt = new THREE.Group();
-    tilt.add(arc);
-    tilt.add(core);
-    tilt.rotation.z = [0.55, -0.55, 0.2, 1.45][idx] || 0;
-    grp.add(tilt);
-    grp.position.set(f.x, f.y + 2.9, f.z);
-    grp.rotation.y = f.face;
-    var dir = idx === 1 ? -1 : 1;
-    var big = idx === 3;
-    if (big) tilt.scale.setScalar(1.25);
-    addFx(grp, big ? 0.24 : 0.17, function (e, k) {
-      arc.rotation.z = dir * (-0.9 + 1.6 * k) - 0.5 * Math.PI * 0.95 + Math.PI * 0.5;
-      core.rotation.z = arc.rotation.z;
-      arc.material.opacity = 0.85 * (1 - k * k);
-      core.material.opacity = 0.9 * (1 - k);
-      grp.position.set(f.x, f.y + 2.9, f.z);
     });
   }
   function textAt(x, y, z, html, cls, life) {
@@ -705,14 +617,28 @@
     } else if (v.kind === "brainrot") {
       Mdl.animBrainrot(g, clockT, (f.speedMove || 0) > 0.1 || f.anim === "dash");
       g.rotation.x = -fall * 1.4;
-      if (f.anim === "m1" || f.anim === "cast") g.rotation.x = -0.25 * Math.sin(clamp(f.act ? f.act.t / f.act.dur : 0, 0, 1) * Math.PI);
+      if (f.anim === "m1" || f.anim === "cast") g.rotation.x = 0.3 * Math.sin(clamp(f.act ? f.act.t / f.act.dur : 0, 0, 1) * Math.PI);
+      var bp = st && st.pose[f.id];
+      if (bp) {
+        bp.t += dt;
+        var bk = bp.dur ? Math.min(1, bp.t / bp.dur) : 0;
+        g.rotation.x = -0.28 * Math.sin(bk * Math.PI);
+        g.position.y += bp.mode === "victory" ? Math.abs(Math.sin(bp.t * 5)) * 1.2 : bk > 0.74 ? 0 : Math.sin(bp.t * 70) * 0.05;
+      }
     } else {
       var mode = "guard";
       var t = clockT;
       var amt = 1;
       var act = f.act;
-      if (st && st.victor === f.id && st.phase !== "fight") {
-        mode = "victory";
+      var ps = st && st.pose[f.id];
+      var rate = 15;
+      if (ps) {
+        ps.t += dt;
+        mode = ps.mode;
+        t = ps.dur ? Math.min(1, ps.t / ps.dur) : ps.t;
+        rate = 22;
+      } else if (st && st.victor === f.id && st.phase !== "fight") {
+        mode = "guard";
       } else {
         switch (f.anim) {
           case "walk":
@@ -721,15 +647,18 @@
             amt = clamp(f.speedMove, 0.3, 1);
             break;
           case "m1":
-            mode = M1_MODES[act && act.idx !== undefined ? act.idx : 0];
+            mode = (v.weapon ? M1_WEAPON : M1_FIST)[act && act.idx !== undefined ? act.idx : 0];
+            rate = 42;
             t = act ? act.t / act.dur : 1;
             break;
           case "cast":
             var cm = castMode(act);
             mode = cm.mode;
             t = cm.t;
+            rate = mode === "spin" ? 60 : 30;
             break;
           case "block":
+            rate = 30;
             mode = "block";
             t = f.animT;
             break;
@@ -739,6 +668,7 @@
             break;
           case "dash":
             mode = "dash";
+            rate = 30;
             break;
           case "stun":
             mode = "stun";
@@ -753,8 +683,26 @@
         }
       }
       Mdl.animHuman(g, t, mode, amt);
-      g.rotation.x = -fall * 1.4;
-      if (f.anim === "dash" && !f.ko) g.rotation.x = 0.35;
+      Mdl.blendHuman(g, dt, rate);
+      // Körperneigung weich nachziehen
+      var lean = f.ko ? -fall * 1.45 : f.anim === "dash" ? 0.4 : f.anim === "stun" && f.y > 0.6 ? -0.8 : 0;
+      v.lean = (v.lean || 0) + (lean - (v.lean || 0)) * (1 - Math.exp(-dt * 14));
+      g.rotation.x = v.lean;
+      // Staub beim Laufen
+      if (f.anim === "walk" && f.y < 0.1) {
+        v.dust = (v.dust || 0) + dt;
+        if (v.dust > 0.13) {
+          v.dust = 0;
+          if (hiQ()) sparks(f.x, 0.3, f.z, 1, 0xd8c8a0, { speed: 1.2, up: 1.6, life: 0.45, size: 0.55, gravity: 0, spread: 0.6 });
+        }
+      }
+    }
+    if (v.glows) {
+      var hot = f.act ? 1 : 0.45;
+      v.glows.forEach(function (m, i) {
+        m.material.opacity = (0.35 + 0.15 * Math.sin(clockT * 11 + i * 2)) * (0.6 + hot);
+        m.scale.setScalar(0.72 + 0.3 * hot + Math.sin(clockT * 17 + i) * 0.06);
+      });
     }
     // Treffer: kurz zusammendrücken
     var base = v.base;
@@ -792,6 +740,703 @@
   }
 
   // ------------------------------------------------------------------
+  // Regie: Kamera-Szenen im Kampf (Auftritt, Ultimate, K.O., Sieg)
+  // ------------------------------------------------------------------
+  var fcui = null;
+  var cutPos = null;
+  var cutLook = null;
+  var cutFocus = null;
+  function cutsOpt() {
+    var o = Au && Au.opts ? Au.opts.cuts : 2;
+    return o === undefined ? 2 : o;
+  }
+  function buildFc() {
+    if (fcui) return fcui;
+    var el = doc.createElement("div");
+    el.className = "fcroot";
+    el.hidden = true;
+    el.innerHTML = '<div class="cn-lines"></div><div class="cn-bar top"></div><div class="cn-bar bot"></div><div class="fc-ban"></div><div class="cn-slam"></div><div class="fc-skip"></div><div class="cn-flash"></div>';
+    doc.body.appendChild(el);
+    fcui = { root: el, lines: el.querySelector(".cn-lines"), ban: el.querySelector(".fc-ban"), slam: el.querySelector(".cn-slam"), skip: el.querySelector(".fc-skip"), flash: el.querySelector(".cn-flash") };
+    return fcui;
+  }
+  function fcFlash(color, ms) {
+    var f = buildFc().flash;
+    f.style.transition = "none";
+    f.style.background = color || "#fff";
+    f.style.opacity = "1";
+    void f.offsetWidth;
+    f.style.transition = "opacity " + (ms || 300) + "ms ease-out";
+    f.style.opacity = "0";
+  }
+  function fcSlam(html, cls, ms) {
+    var el = buildFc().slam;
+    clearTimeout(fcui.slamT);
+    el.innerHTML = html ? '<div class="sl ' + (cls || "") + '">' + html + "</div>" : "";
+    if (html && ms)
+      fcui.slamT = setTimeout(function () {
+        if (el.firstChild) el.firstChild.classList.add("out");
+      }, ms);
+  }
+  function fcLines(on, color) {
+    var l = buildFc().lines;
+    l.classList.toggle("on", !!on);
+    if (color) l.style.setProperty("--lc", color);
+  }
+  function fcBanner(o) {
+    var b = buildFc().ban;
+    if (!o) {
+      b.innerHTML = "";
+      return;
+    }
+    b.innerHTML =
+      '<div class="fb ' + (o.right ? "r" : "l") + (o.cls ? " " + o.cls : "") + '" style="--bc:' + (o.color || "#ffd23a") + '"><div class="fb-in">' +
+      (o.icon ? '<span class="fb-ic">' + o.icon + "</span>" : "") +
+      '<div class="fb-tx"><b>' + o.title + "</b>" + (o.sub ? "<span>" + o.sub + "</span>" : "") + "</div></div></div>";
+  }
+  function fcClear() {
+    if (!fcui) return;
+    fcBanner(null);
+    fcSlam("");
+    fcLines(false);
+    fcui.skip.textContent = "";
+  }
+  /** Kamera übernehmen. cam(t, k, pos, look, out) – out.fov, out.roll */
+  function startCut(dur, cam, o) {
+    o = o || {};
+    if (!cutPos) {
+      cutPos = new THREE.Vector3();
+      cutLook = new THREE.Vector3();
+      cutFocus = new THREE.Vector3();
+    }
+    st.cut = { t: 0, dur: dur, cam: cam, o: o, freeze: !!o.freeze, shake: 0 };
+    W.cine = { cam: cutCam, focus: cutFocus, block: false };
+    buildFc().root.hidden = false;
+    fcui.root.classList.toggle("bars", o.letter !== false);
+    doc.body.classList.toggle("fcine", o.hud !== true);
+  }
+  function endCut(silent) {
+    if (!st || !st.cut) return;
+    var c = st.cut;
+    st.cut = null;
+    W.cine = null;
+    X.cam.ab = 0;
+    doc.body.classList.remove("fcine");
+    fcui.root.classList.remove("bars");
+    if (!silent && c.o.end) c.o.end();
+  }
+  function cutCam(camera, dt, setFov) {
+    if (!st || !st.cut) return false;
+    var c = st.cut;
+    var out = { fov: 50, roll: 0 };
+    c.cam(c.t, clamp(c.t / c.dur, 0, 1), cutPos, cutLook, out);
+    // nicht durch die Arena-Mauer
+    var dx = cutPos.x - A.x;
+    var dz = cutPos.z - A.z;
+    var R = A.wall - 2.2;
+    var d = Math.hypot(dx, dz);
+    if (cutPos.y < 15 && d > R) {
+      cutPos.x = A.x + (dx / d) * R;
+      cutPos.z = A.z + (dz / d) * R;
+    }
+    if (cutPos.y < 0.5) cutPos.y = 0.5;
+    c.shake = Math.max(c.shake, X.cam.shake || 0);
+    X.cam.shake = 0;
+    c.shake = Math.max(0, c.shake - dt * 1.9);
+    X.cam.ab = c.shake * c.shake * 0.02;
+    var sh = c.shake * c.shake * 1.5;
+    cutPos.x += Math.sin(c.t * 1.7) * 0.05 + (Math.random() - 0.5) * sh;
+    cutPos.y += Math.sin(c.t * 2.1) * 0.05 + (Math.random() - 0.5) * sh;
+    camera.position.copy(cutPos);
+    camera.lookAt(cutLook);
+    if (out.roll || sh) camera.rotateZ(out.roll + (Math.random() - 0.5) * sh * 0.03);
+    setFov(camera.aspect < 1.5 ? out.fov * 1.15 : out.fov);
+    cutFocus.copy(cutLook);
+    return true;
+  }
+  /** Mehrere Einstellungen nacheinander: [{ dur, cam, enter, exit }] */
+  function playSeq(list, o) {
+    st.seq = { list: list, i: -1, o: o || {}, t: 0 };
+    seqNext();
+  }
+  function seqNext() {
+    var q = st && st.seq;
+    if (!q) return;
+    var c = q.list[q.i];
+    if (c && c.exit) c.exit();
+    q.i++;
+    if (q.i >= q.list.length) {
+      st.seq = null;
+      fcClear();
+      if (q.o.end) q.o.end();
+      return;
+    }
+    var s = q.list[q.i];
+    startCut(s.dur, s.cam, { letter: s.letter, freeze: s.freeze, end: seqNext });
+    if (s.enter) s.enter();
+    fcui.skip.textContent = q.o.skip ? (U.touch ? "Tippen zum Überspringen" : "Klick / Leertaste: Überspringen") : "";
+  }
+  function trySkip() {
+    var q = st && st.seq;
+    if (!q || !q.o.skip || q.t < (q.o.skipAfter || 0.35)) return false;
+    var c = q.list[q.i];
+    if (c && c.exit) c.exit();
+    st.seq = null;
+    endCut(true);
+    fcClear();
+    fcFlash("rgba(255,255,255,.7)", 220);
+    if (IM.Vfx) IM.Vfx.dark(0, 0.2);
+    if (q.o.end) q.o.end();
+    return true;
+  }
+  /** Heldenpose: mit Waffe hochreißen, sonst Kraft sammeln */
+  function heroPose(f, dur, up) {
+    var v = visOf(f.id);
+    if (v && v.weapon) {
+      if (up) pose(f.id, "castUp", dur * 1.35);
+      else {
+        pose(f.id, "guard");
+        IM.Vfx.later(dur * 0.6, function () {
+          if (st && st.pose[f.id] && st.pose[f.id].mode === "guard") {
+            pose(f.id, "slashR", dur * 0.5);
+            swing(f, 0);
+          }
+        });
+      }
+    } else pose(f.id, up ? "castUp" : "charge", dur * (up ? 1.35 : 0.95));
+  }
+  function pose(id, mode, dur) {
+    if (st) st.pose[id] = mode ? { mode: mode, t: 0, dur: dur || 0 } : null;
+  }
+  // Blickpunkte
+  function headY(f) {
+    var v = visOf(f.id);
+    return f.y + (v ? v.h * 0.72 : 4.4);
+  }
+  /** Punkt um eine Figur: winkel 0 = genau vor dem Gesicht */
+  function around(f, ang, dist, y, out) {
+    var a = f.face + ang;
+    return out.set(f.x + Math.sin(a) * dist, f.y + y, f.z + Math.cos(a) * dist);
+  }
+  function sizeOf(f) {
+    var v = visOf(f.id);
+    return v ? v.h / 6.2 : 1;
+  }
+
+  // ---- VS-Auftritt ----
+  function subLine(f, cfg) {
+    var bits = [f.power.Icon + " " + esc(f.power.Name)];
+    if (f.id === "en") {
+      if (cfg.boss && cfg.kind === "ladder") bits.push("👑 BOSS");
+      else if (cfg.kind === "ladder") bits.push("Liga-Gegner " + (cfg.stage + 1));
+      else if (cfg.kind === "manager") bits.push("Dein Manager");
+      else if (cfg.kind === "quick") bits.push("Übungs-Bot");
+      else if (cfg.pvp) bits.push(tierHtml(cfg.pvp.rating));
+    } else if (cfg.pvp || cfg.kind === "quick") bits.push(tierHtml(Cb.data().Rating));
+    else bits.push("Kampf-Level " + Cb.clevel().level);
+    return bits.join(" · ");
+  }
+  function tierHtml(r) {
+    var t = Cb.tier(r || 1000);
+    return t.Icon + " " + t.Name + " " + (r || 1000);
+  }
+  function auraFor(f, life, o) {
+    if (!IM.Vfx) return;
+    o = o || {};
+    var k = sizeOf(f);
+    IM.Vfx.aura(
+      function () {
+        return st ? { x: f.x, y: f.y, z: f.z } : null;
+      },
+      f.power.Color,
+      { life: life, h: (o.h || 9) * k, r: (o.r || 2.5) * k, color2: o.color2, op: o.op || 0.55 }
+    );
+  }
+  function portrait(f, right, dur) {
+    var k = sizeOf(f);
+    var side = right ? -1 : 1;
+    return {
+      dur: dur,
+      enter: function () {
+        fcFlash("rgba(255,255,255,.85)", 240);
+        heroPose(f, dur, false);
+        auraFor(f, dur, { op: 0.42 });
+        fcLines(true, hexCss(f.power.Color));
+        fcBanner({ right: right, title: esc(f.id === "me" ? st.myName : st.cfg.name), sub: subLine(f, st.cfg), icon: f.power.Icon, color: right ? "#ff4a5e" : "#3aa8ff" });
+        sfx("bigwhoosh", 0.7);
+        if (IM.Vfx) {
+          IM.Vfx.later(dur * 0.74, function () {
+            if (!st) return;
+            IM.Vfx.shock(f.x, f.z, 9 * k, f.power.Color, 0.5);
+            IM.Vfx.crack(f.x, f.z, 5 * k, f.power.Color, 1.6);
+            IM.Vfx.flare(f.x, f.y + 3 * k, f.z, 22 * k, { color: f.power.Color, life: 0.3 });
+            shake(0.55);
+            sfx("heavy", 0.8);
+          });
+        }
+      },
+      exit: function () {
+        fcBanner(null);
+        fcLines(false);
+        pose(f.id, null);
+      },
+      cam: function (t, kk, pos, look, out) {
+        var e = 1 - Math.pow(1 - kk, 2.4);
+        around(f, side * (0.85 - 0.5 * e), (9.5 - 2.2 * e) * k, (1.5 + 0.9 * e) * k, pos);
+        around(f, side * 1.57, 1.7 * k, 3.9 * k, look);
+        out.fov = 50 - 7 * e;
+        out.roll = side * (0.1 - 0.05 * e);
+      },
+    };
+  }
+  function introSeq(short) {
+    var s = st;
+    var me = s.me;
+    var en = s.en;
+    var cfg = s.cfg;
+    var mx = A.x;
+    var mz = A.z;
+    var list = [];
+    if (!short) {
+      list.push({
+        dur: 1.7,
+        enter: function () {
+          fcSlam(cfg.boss && cfg.kind === "ladder" ? "👑 BOSS-KAMPF" : cfg.pvp ? "⚔️ SPIELER-DUELL" : cfg.kind === "ladder" ? "🏟️ LIGA-KAMPF" : cfg.kind === "quick" ? "⚡ SCHNELLES DUELL" : cfg.kind === "training" ? "🥊 TRAINING" : "⚔️ ARENA-DUELL", "arena", 1250);
+          sfx("bigwhoosh");
+          sfx("crowd", 0.8);
+        },
+        cam: function (t, k, pos, look, out) {
+          var e = k * k * (3 - 2 * k);
+          var a = 2.2 - 1.5 * e;
+          var r = 66 - 40 * e;
+          pos.set(mx + Math.sin(a) * r, 46 - 39 * e, mz + Math.cos(a) * r);
+          look.set(mx, 3 + 2 * e, mz);
+          out.fov = 62 - 10 * e;
+          out.roll = 0.09 * (1 - e);
+        },
+      });
+      if (!cfg.dummy) list.push(portrait(en, true, 1.55));
+      list.push(portrait(me, false, 1.45));
+    }
+    list.push({
+      dur: short ? 1.3 : 1.35,
+      enter: function () {
+        fcFlash("#fff", 300);
+        if (short && s.need > 1) fcSlam("RUNDE " + s.round, "gold big", 900);
+        else fcSlam('<span class="vsl">' + esc(s.myName) + '</span><i class="vsx">VS</i><span class="vsr">' + esc(cfg.name) + "</span>", "vs mid", 1000);
+        auraFor(me, 1.3, { op: 0.7 });
+        if (!cfg.dummy) auraFor(en, 1.3, { op: 0.7 });
+        sfx("gong");
+        shake(0.5);
+      },
+      exit: function () {
+        fcSlam("");
+      },
+      cam: function (t, k, pos, look, out) {
+        var dx = en.x - me.x;
+        var dz = en.z - me.z;
+        var l = Math.hypot(dx, dz) || 1;
+        var px = -dz / l;
+        var pz = dx / l;
+        var sg = me.x < en.x ? 1 : -1;
+        var r = 27 - 3 * k;
+        pos.set(mx + px * r * sg + (dx / l) * (k - 0.5) * 5, 4.6, mz + pz * r * sg);
+        look.set(mx, 4.6, mz);
+        out.fov = 60;
+      },
+    });
+    playSeq(list, {
+      skip: !s.pvp,
+      end: function () {
+        if (!st) return;
+        st.introDone = st.t;
+        placeCam();
+      },
+    });
+  }
+  function placeCam() {
+    var me = st.me;
+    var en = st.en;
+    X.cam.yaw = Math.atan2(me.x - en.x, me.z - en.z) + 0.3;
+    X.cam.pitch = 0.3;
+    X.cam.dist = st.cfg.boss ? 18 : 15;
+    X.cam.d = X.cam.dist;
+    st.lastYaw = X.cam.yaw;
+  }
+
+  // ---- Fähigkeiten in Szene setzen ----
+  function ultScene(f, def) {
+    var s = st;
+    var big = def.Key === "V";
+    var mine = f.id === "me";
+    var opt = cutsOpt();
+    var go = function () {
+      launchUlt(f, def);
+    };
+    if (big ? !s.pvp && opt < 1 : s.pvp || !mine || opt < 2 || s.cfg.kind === "training") {
+      if (big) go();
+      return;
+    }
+    if (s.cut || s.seq) {
+      s.cutQ.push(function () {
+        ultScene(f, def);
+      });
+      return;
+    }
+    var dur = s.pvp ? 0.95 : big ? 1.3 : 0.5;
+    var k = sizeOf(f);
+    var col = f.power.Color;
+    var css = hexCss(col);
+    var side = Math.random() < 0.5 ? 1 : -1;
+    if (big) {
+      IM.Vfx.dark(0.85, 0.12);
+      fcFlash(css, 260);
+      fcLines(true, css);
+      auraFor(f, dur + 0.25, { h: 13, r: 3.6, op: 0.34 });
+      fcBanner({ right: !mine, title: esc(def.Name) + "!", sub: esc(mine ? s.myName : s.cfg.name) + " · " + f.power.Icon + " " + esc(f.power.Name), icon: def.Icon, color: css, cls: "ult" });
+      sfx("ult");
+      if (Au) Au.duck(0.45, dur);
+      IM.Vfx.flare(f.x, f.y + 3.4 * k, f.z, 18 * k, { color: col, life: dur, hold: true, spin: 2.4, op: 0.28 });
+      IM.Vfx.debris(f.x, 0.4, f.z, 9, { speed: 6, up: 20, size: 0.45, life: 1.3 });
+      IM.Vfx.crack(f.x, f.z, 6 * k, col, 2.6);
+      IM.Vfx.later(dur * 0.74, function () {
+        if (!st) return;
+        IM.Vfx.shock(f.x, f.z, 14 * k, col, 0.55);
+        shake(0.7);
+      });
+    } else {
+      fcFlash("rgba(255,255,255,.55)", 160);
+      auraFor(f, dur + 0.2, { op: 0.5 });
+      fcBanner({ right: !mine, title: esc(def.Name), sub: "", icon: def.Icon, color: css, cls: "mini" });
+      sfx("charge", 0.6);
+    }
+    heroPose(f, dur, true);
+    startCut(
+      dur,
+      function (t, kk, pos, look, out) {
+        var e = 1 - Math.pow(1 - kk, 2.2);
+        if (big) {
+          // Halbkreis: vom Gesicht zur Schulter
+          around(f, side * (0.95 - 0.6 * e), (9.6 - 2.6 * e) * k, (1 + 1.5 * e) * k, pos);
+          look.set(f.x, f.y + (4.5 - 0.2 * e) * k, f.z);
+          out.fov = 42 + 14 * e;
+          out.roll = side * (0.16 - 0.2 * e);
+        } else {
+          around(f, side * (0.6 + 0.3 * e), (7 + e) * k, 2.2 * k, pos);
+          look.set(f.x, f.y + 3.8 * k, f.z);
+          out.fov = 44 + 6 * e;
+          out.roll = side * 0.07;
+        }
+      },
+      {
+        freeze: true,
+        letter: big,
+        end: function () {
+          if (!st) return;
+          pose(f.id, null);
+          fcClear();
+          if (big) {
+            IM.Vfx.dark(0, 0.9);
+            fcFlash("rgba(255,255,255,.8)", 200);
+            go();
+            if (mine && !s.pvp && opt >= 2 && s.phase === "fight") wideCut(f, def);
+          }
+          runCutQ();
+        },
+      }
+    );
+  }
+  function runCutQ() {
+    if (st && !st.cut && st.cutQ.length) st.cutQ.shift()();
+  }
+  /** Weite Einstellung, während das Ultimate einschlägt */
+  function wideCut(f, def) {
+    var o = st.sim.get(f.id === "me" ? "en" : "me");
+    var a0 = Math.atan2(o.x - f.x, o.z - f.z);
+    var side = Math.random() < 0.5 ? 1 : -1;
+    var late = def.Kind === "strike" ? (def.Delay || 0) + 0.3 : 0;
+    var dur = clamp((def.Windup || 0) + Math.max(def.Dur, late) + 0.35, 1.1, 2.1);
+    var mx = (f.x + o.x) / 2;
+    var mz = (f.z + o.z) / 2;
+    startCut(
+      dur,
+      function (t, k, pos, look, out) {
+        var kk = 1 - Math.exp(-0.06);
+        mx += ((f.x + o.x) / 2 - mx) * kk;
+        mz += ((f.z + o.z) / 2 - mz) * kk;
+        var sep = Math.hypot(o.x - f.x, o.z - f.z);
+        var a = a0 + side * (2.1 - 0.5 * k);
+        var r = clamp(13 + sep * 0.7, 16, 30);
+        pos.set(mx + Math.sin(a) * r, 5 + 4 * k, mz + Math.cos(a) * r);
+        look.set(mx, 4.5, mz);
+        out.fov = 60 - 4 * k;
+      },
+      {
+        end: runCutQ,
+      }
+    );
+  }
+  function launchUlt(f, def) {
+    if (!st || !IM.Vfx || f.ko) return;
+    var o = st.sim.get(f.id === "me" ? "en" : "me");
+    var act = f.act;
+    var tx = act && act.tx !== null && act.tx !== undefined ? act.tx : o.x;
+    var tz = act && act.tz !== null && act.tz !== undefined ? act.tz : o.z;
+    var id = f.power.Id;
+    var p = {
+      x: f.x,
+      z: f.z,
+      face: f.face,
+      tx: tx,
+      tz: tz,
+      color: f.power.Color,
+      len: def.Len,
+      get: function () {
+        return { x: f.x, y: f.y, z: f.z, face: f.face };
+      },
+    };
+    if (id === "pick" || id === "shadow" || id === "bolt")
+      p.target = function () {
+        return { x: o.x, y: o.y, z: o.z };
+      };
+    var delay = id === "dyn" ? 0.3 : id === "bolt" ? 0.42 : 0;
+    if (delay)
+      IM.Vfx.later(delay, function () {
+        if (st) IM.Vfx.ultimate(id, p);
+      });
+    else IM.Vfx.ultimate(id, p);
+    X.cam.kick = 12;
+  }
+
+  // ---- K.O. und Sieg ----
+  function koScene(vic, win) {
+    var s = st;
+    var a0 = Math.atan2(X.camera.position.x - vic.x, X.camera.position.z - vic.z);
+    var k = sizeOf(vic);
+    fcFlash("#fff", 420);
+    fcLines(true, "#fff");
+    fcSlam(s.why === "time" ? "⏱️ ZEIT!" : s.why === "quit" || s.why === "left" ? "AUFGEGEBEN" : "K.O.!", "ko" + (vic.id === "me" ? " lose" : ""), 1700);
+    var dur = 2.1;
+    startCut(
+      dur,
+      function (t, kk, pos, look, out) {
+        var e = 1 - Math.pow(1 - kk, 2);
+        var a = a0 + e * 1.9;
+        var r = (9 + 5 * e) * k;
+        pos.set(vic.x + Math.sin(a) * r, 1.6 + 3.2 * e, vic.z + Math.cos(a) * r);
+        look.set(vic.x, Math.max(2, vic.y + 2.4 * k), vic.z);
+        out.fov = 44 + 12 * e;
+        out.roll = 0.14 * (1 - e);
+      },
+      {
+        end: function () {
+          if (!st) return;
+          fcLines(false);
+          fcSlam("");
+          afterKo();
+        },
+      }
+    );
+    void win;
+  }
+  /** nach dem K.O.: Runde werten, weiter oder Schluss */
+  function afterKo() {
+    var s = st;
+    var won = s.sim.winner === 0;
+    if (s.why === "quit" || s.why === "left") {
+      if (won) s.wins[0] = s.need;
+      else s.wins[1] = s.need;
+    } else if (!s.draw) s.wins[won ? 0 : 1]++;
+    updatePips();
+    if (s.wins[0] >= s.need || s.wins[1] >= s.need) {
+      victoryScene(s.wins[0] >= s.need);
+      return;
+    }
+    // nächste Runde
+    s.round++;
+    s.draw = false;
+    s.why = null;
+    s.victor = null;
+    s.slow = 1;
+    s.stop = 0;
+    s.sim.resetRound(s.spots);
+    s.vis.me.koT = s.vis.en.koT = 0;
+    s.snaps = [];
+    s.remoteTarget = null;
+    s.fightT = 0;
+    s.t = 0;
+    s.cdShown = 0;
+    s.introDone = 0;
+    s.phase = "intro";
+    clearProjs();
+    clearFx();
+    if (IM.Vfx) IM.Vfx.clear();
+    s.zoneVis = {};
+    hud.ghostMe = hud.ghostEn = 1;
+    introSeq(true);
+  }
+  function victoryScene(won) {
+    var s = st;
+    s.phase = "end";
+    s.slow = 1;
+    var f = won ? s.me : s.en;
+    var k = sizeOf(f);
+    s.victor = f.id;
+    if (S && S.cheer) S.cheer(won ? 1 : 0.4);
+    if (Au) Au.music(null);
+    var dur = won ? 3.4 : 2.6;
+    playSeq(
+      [
+        {
+          dur: dur,
+          enter: function () {
+            fcFlash("rgba(255,255,255,.9)", 350);
+            f.face = Math.atan2(A.x - f.x, A.z - f.z);
+            if (Math.hypot(f.x - A.x, f.z - A.z) < 3) f.face = 0.6;
+            pose(f.id, "victory");
+            auraFor(f, dur, { op: 0.13, color2: 0xffe08a });
+            if (IM.Vfx) IM.Vfx.column(f.x - Math.sin(f.face) * 9, 0, f.z - Math.cos(f.face) * 9, 3 * k, 44, { color: f.power.Color, core: 0xffe08a, life: 0.9, op: 0.22 });
+            fcBanner({ right: !won, title: won ? "SIEG!" : "NIEDERLAGE", sub: esc(won ? s.myName : s.cfg.name) + (s.need > 1 ? " gewinnt " + Math.max(s.wins[0], s.wins[1]) + ":" + Math.min(s.wins[0], s.wins[1]) : won ? " gewinnt!" : " gewinnt"), icon: won ? "🏆" : "💥", color: won ? "#ffc21a" : "#ff4a5e", cls: "win" });
+            sfx(won ? "fanfare" : "sad");
+            sfx("crowd", won ? 1 : 0.4);
+            if (won && IM.Vfx)
+              for (var i = 0; i < 8; i++)
+                (function (i) {
+                  IM.Vfx.later(0.25 + i * 0.32, function () {
+                    if (!st) return;
+                    var a = f.face + Math.PI + (i % 2 ? 1 : -1) * (0.15 + Math.random() * 0.7);
+                    IM.Vfx.firework(f.x + Math.sin(a) * 22, 13 + Math.random() * 8, f.z + Math.cos(a) * 22);
+                  });
+                })(i);
+          },
+          exit: function () {
+            pose(f.id, null);
+          },
+          cam: function (t, kk, pos, look, out) {
+            var e = 1 - Math.pow(1 - kk, 2);
+            around(f, -0.75 + 1.1 * e, (8.5 + 3 * e) * k, (1.2 + 1.2 * e) * k, pos);
+            look.set(f.x, f.y + (4.2 + 0.7 * e) * k, f.z);
+            out.fov = 50 + 6 * e;
+            out.roll = -0.07 + 0.07 * e;
+          },
+        },
+      ],
+      {
+        skip: true,
+        skipAfter: 0.7,
+        end: function () {
+          if (st) finish(won, s.why);
+        },
+      }
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Waffen in der Hand (je Kraft)
+  // ------------------------------------------------------------------
+  var WEAPON = { pick: 1, ice: 1, crystal: 1, shadow: 1 };
+  var M1_WEAPON = ["slashR", "slashL", "slashR", "slam"];
+  var M1_FIST = ["punchR", "punchL", "kick", "upper"];
+  function weaponModel(id) {
+    var Vx = IM.Vfx;
+    if (!Vx || !Vx.init || !Vx.init()) return null;
+    var g = geos();
+    if (id === "pick") return Vx.pickaxe(1);
+    var grp = new THREE.Group();
+    function part(gm, mat, x, y, z, sx, sy, sz, rz) {
+      var m = new THREE.Mesh(gm, mat);
+      m.userData.fxMat = true;
+      m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz);
+      if (rz) m.rotation.z = rz;
+      m.castShadow = true;
+      grp.add(m);
+      return m;
+    }
+    if (id === "ice" || id === "crystal") {
+      var ice = id === "ice";
+      var blade = Vx.solid(ice ? 0xc8f6ff : 0xf0a0ff, { rough: 0.05, metal: 0.15, em: ice ? 0x2a9ad8 : 0xb030ff, ei: 0.9, op: 0.94, flat: true });
+      var hilt = Vx.solid(ice ? 0x2a4a7a : 0x4a1a6a, { rough: 0.4, metal: 0.6 });
+      part(g.octa, blade, 0, 2.7, 0, 0.62, 3.1, 0.2);
+      part(g.octa, blade, 0.62, 1.1, 0, 0.3, 0.9, 0.18, -0.7);
+      part(g.octa, blade, -0.62, 1.1, 0, 0.3, 0.9, 0.18, 0.7);
+      part(g.cylSolid, hilt, 0, -0.4, 0, 0.17, 1.5, 0.17);
+      return grp;
+    }
+    // Sense
+    var dark = Vx.solid(0x1a0a2a, { rough: 0.5, metal: 0.5 });
+    var edge = Vx.solid(0xb06aff, { rough: 0.15, metal: 0.4, em: 0x8a2aff, ei: 1.4 });
+    part(g.cylSolid, dark, 0, 0.6, 0, 0.15, 6, 0.15);
+    for (var i = 0; i < 6; i++) {
+      var a = i * 0.24;
+      part(g.box, edge, 0.35 + i * 0.52, 3.5 - i * i * 0.07, 0, 0.66, 0.85 - i * 0.12, 0.12, -a);
+    }
+    part(g.octa, edge, -0.25, 3.5, 0, 0.35, 0.5, 0.3);
+    return grp;
+  }
+  function armFighter(v, f) {
+    if (v.kind !== "human" || !v.g.userData.limbs) return;
+    var id = f.power.Id;
+    v.fist = !WEAPON[id];
+    if (!v.fist) {
+      var w = weaponModel(id);
+      if (w && IM.Cinema && IM.Cinema.hold) v.weapon = IM.Cinema.hold(v.g, w, id === "shadow" ? 0.62 : id === "pick" ? 0.62 : 0.7);
+      return;
+    }
+    // glühende Fäuste
+    v.glows = [];
+    ["shR", "shL"].forEach(function (k) {
+      var m = mesh(geos().sphere, glowMat(f.power.Color, 0.5, 1.8));
+      m.userData.noGhost = true;
+      m.position.set(0, -1.8, 0);
+      m.scale.setScalar(0.85);
+      v.g.userData.limbs[k].add(m);
+      v.glows.push(m);
+      if (id === "dyn" && k === "shR") {
+        var red = new THREE.Mesh(geos().cylSolid, solidMat(0xd42a2a, { rough: 0.5 }));
+        red.userData.fxMat = true;
+        red.scale.set(0.34, 1.7, 0.34);
+        red.position.set(0, -1.95, 0.35);
+        red.rotation.x = Math.PI / 2;
+        v.g.userData.limbs[k].add(red);
+      }
+    });
+  }
+  /** Schlag mit Bogen, Blitz und Nachbild */
+  function swing(f, idx) {
+    var Vx = IM.Vfx;
+    var v = visOf(f.id);
+    if (!Vx || !v) return;
+    var col = f.power.Color;
+    var k = sizeOf(f);
+    var big = idx === 3;
+    var follow = function (g) {
+      g.position.set(f.x, f.y + 3.1 * k, f.z);
+    };
+    if (v.fist || v.kind !== "human") {
+      var tilt = [0.25, -0.25, 1.1, 1.57][idx];
+      Vx.slash(f.x, f.y + 3.1 * k, f.z, { yaw: f.face, tilt: tilt, dir: idx === 1 ? -1 : 1, r: (big ? 5.6 : 4.3) * k, color: col, dur: big ? 0.32 : 0.2, width: big ? 0.36 : 0.2, follow: follow });
+      if (Vx.flare) Vx.flare(f.x + Math.sin(f.face) * 2.8 * k, f.y + 3.3 * k, f.z + Math.cos(f.face) * 2.8 * k, 5 * k, { color: col, life: 0.14 });
+    } else {
+      var tl = [0.38, -0.38, 0.05, 1.5][idx];
+      Vx.slash(f.x, f.y + 3.2 * k, f.z, { yaw: f.face, tilt: tl, dir: idx === 1 ? -1 : 1, r: (big ? 7 : 5.6) * k, color: col, dur: big ? 0.36 : 0.25, width: big ? 0.46 : 0.34, follow: follow });
+      if (idx === 2) Vx.slash(f.x, f.y + 3.2 * k, f.z, { yaw: f.face, tilt: 0.7, dir: -1, r: 5 * k, color: 0xffffff, dur: 0.2, width: 0.14, follow: follow });
+    }
+    if (big) Vx.ghost(v.g, col, 0.28, 0.4);
+    sfx(v.fist ? "whoosh" : "slash", big ? 0.9 : 0.55);
+  }
+  function ghostTrail(f, dur, every, color) {
+    var acc = 1;
+    addFx(null, dur, function (e, k, dt) {
+      acc += dt;
+      if (acc < every || !st) return;
+      acc = 0;
+      var v = visOf(f.id);
+      if (v && IM.Vfx) IM.Vfx.ghost(v.g, color === undefined ? f.power.Color : color, 0.32, 0.45);
+    });
+  }
+
+  // ------------------------------------------------------------------
   // Anzeige (HUD)
   // ------------------------------------------------------------------
   function buildHud() {
@@ -802,25 +1447,42 @@
     el.hidden = true;
     var skills = "";
     ["Z", "X", "C", "V"].forEach(function (k, i) {
-      skills += '<button class="ft-sk" id="ftSk' + k + '" data-k="' + k + '" aria-label="Kraft ' + k + '"><span class="ft-ic"></span><span class="ft-key">' + (i + 1) + "·" + k + '</span><i class="ft-cd"></i><span class="ft-cdt"></span><span class="ft-lock"></span></button>';
+      skills += '<button class="ft-sk' + (k === "V" ? " ult" : "") + '" id="ftSk' + k + '" data-k="' + k + '" aria-label="Kraft ' + k + '"><span class="ft-ic"></span><span class="ft-key">' + k + '</span><i class="ft-cd"></i><span class="ft-cdt"></span><span class="ft-lock"></span></button>';
     });
     el.innerHTML =
       '<div class="ft-layer" id="ftLayer"></div>' +
       '<div class="ft-top">' +
-      '<div class="ft-side ft-me"><div class="ft-name"><span id="ftMeIcon"></span> <span id="ftMeName"></span></div><div class="ft-bar"><i class="ft-ghost" id="ftMeGhost"></i><i class="ft-fill" id="ftMeFill"></i><span class="ft-hp" id="ftMeHp"></span></div><div class="ft-guard"><i id="ftMeGuard"></i></div></div>' +
-      '<div class="ft-mid"><div class="ft-timer" id="ftTimer">1:30</div><div class="ft-vs">VS</div></div>' +
-      '<div class="ft-side ft-en"><div class="ft-name"><span id="ftEnName"></span> <span id="ftEnIcon"></span></div><div class="ft-bar"><i class="ft-ghost" id="ftEnGhost"></i><i class="ft-fill" id="ftEnFill"></i><span class="ft-hp" id="ftEnHp"></span></div><div class="ft-guard"><i id="ftEnGuard"></i></div></div>' +
+      '<div class="ft-side ft-me"><span class="ft-pic" id="ftMeIcon"></span><div class="ft-name"><span id="ftMeName"></span></div><div class="ft-bar"><i class="ft-ghost" id="ftMeGhost"></i><i class="ft-fill" id="ftMeFill"></i><span class="ft-hp" id="ftMeHp"></span></div><div class="ft-guard"><i id="ftMeGuard"></i></div></div>' +
+      '<div class="ft-mid"><div class="ft-timer" id="ftTimer">1:30</div><div class="ft-pips" id="ftPips"></div><div class="ft-ping" id="ftPing" hidden></div></div>' +
+      '<div class="ft-side ft-en"><span class="ft-pic" id="ftEnIcon"></span><div class="ft-name"><span id="ftEnName"></span></div><div class="ft-bar"><i class="ft-ghost" id="ftEnGhost"></i><i class="ft-fill" id="ftEnFill"></i><span class="ft-hp" id="ftEnHp"></span></div><div class="ft-guard"><i id="ftEnGuard"></i></div></div>' +
       "</div>" +
       '<div class="ft-combo" id="ftCombo" hidden><b id="ftComboN">0</b><span>TREFFER</span></div>' +
       '<div class="ft-msg" id="ftMsg" hidden></div>' +
       '<div class="ft-skills" id="ftSkills">' + skills + "</div>" +
-      '<div class="ft-help" id="ftHelp">🖱️ Klick / F: Schlag-Kombo · <b>Z X C V</b>: Kräfte · <b>Q</b>: Ausweichen · <b>R</b> halten: Blocken · <b>Leertaste</b>: Springen</div>' +
-      '<button class="btn btn-red ft-quit" id="ftQuit">🏳️ Aufgeben</button>' +
+      '<div class="ft-help" id="ftHelp"><span><b>Klick</b> Schlagen</span><span><b>Z X C V</b> Kräfte</span><span><b>Q</b> Ausweichen</span><span><b>R</b> Blocken</span><span><b>⎵</b> Springen</span></div>' +
+      '<button class="btn btn-red ft-quit" id="ftQuit" aria-label="Aufgeben">🏳️</button>' +
       '<button class="ft-tb ft-atk" id="ftAtk" aria-label="Schlagen">👊</button>' +
       '<button class="ft-tb ft-dash" id="ftDash" aria-label="Ausweichen">💨<i class="ft-cd"></i></button>' +
       '<button class="ft-tb ft-block" id="ftBlock" aria-label="Blocken">🛡️</button>';
     var host = $("app") || doc.body;
+    var emo = '<div class="ft-emo" id="ftEmo"><button class="ft-emb" id="ftEmb" aria-label="Emotes">😄</button><div class="ft-emr" id="ftEmr" hidden>';
+    ((IM.Net && IM.Net.EMOTES) || []).forEach(function (x, i) {
+      emo += '<button data-e="' + i + '">' + x + "</button>";
+    });
+    el.insertAdjacentHTML("beforeend", emo + "</div></div>");
     host.appendChild(el);
+    $("ftEmb").addEventListener("click", function (e) {
+      e.preventDefault();
+      $("ftEmr").hidden = !$("ftEmr").hidden;
+      e.currentTarget.blur();
+    });
+    $("ftEmr").addEventListener("click", function (e) {
+      var i = e.target && e.target.dataset ? e.target.dataset.e : undefined;
+      if (i === undefined) return;
+      e.target.blur();
+      $("ftEmr").hidden = true;
+      Ft.emote(+i);
+    });
     hud = {
       root: el,
       layer: $("ftLayer"),
@@ -924,8 +1586,14 @@
     hud.combo.hidden = true;
     hud.msg.hidden = true;
     hud.root.classList.toggle("pvp", !!st.pvp);
+    hud.root.classList.toggle("bigboss", !!st.cfg.boss);
+    $("ftPing").hidden = !st.pvp;
+    setText($("ftPing"), "📶 …");
+    $("ftEmr").hidden = true;
+    updatePips();
     hud.root.classList.toggle("train", st.cfg.kind === "training");
-    $("ftQuit").textContent = st.cfg.kind === "training" ? "🚪 Training beenden" : "🏳️ Aufgeben";
+    $("ftQuit").textContent = st.cfg.kind === "training" ? "🚪" : "🏳️";
+    $("ftQuit").title = st.cfg.kind === "training" ? "Training beenden" : "Aufgeben";
     ["Z", "X", "C", "V"].forEach(function (k) {
       var def = null;
       me.power.Skills.forEach(function (s) {
@@ -939,6 +1607,19 @@
       h.lock.textContent = locked ? "🔒 M" + Cb.SKILL_UNLOCK[k] : "";
       h.el.style.setProperty("--pc", hexCss(me.power.Color));
     });
+  }
+  function updatePips() {
+    var p = $("ftPips");
+    if (!p || !st) return;
+    if (st.need < 2) {
+      p.innerHTML = '<span class="ft-vs">VS</span>';
+      return;
+    }
+    var h = "";
+    for (var i = st.need - 1; i >= 0; i--) h += '<i class="me' + (st.wins[0] > i ? " on" : "") + '"></i>';
+    h += "<b>R" + st.round + "</b>";
+    for (var j = 0; j < st.need; j++) h += '<i class="en' + (st.wins[1] > j ? " on" : "") + '"></i>';
+    p.innerHTML = h;
   }
   function updateHud(dt) {
     var me = st.me;
@@ -1037,6 +1718,7 @@
       if (!st) return false;
       var code = e.code;
       if (U.popupIsOpen && U.popupIsOpen()) return false;
+      if (down && !e.repeat && (code === "Space" || code === "Enter" || code === "KeyE" || code === "Escape") && trySkip()) return true;
       if (SKILL_CODES[code]) {
         if (down && !e.repeat) queueSkill(SKILL_CODES[code]);
         return true;
@@ -1059,11 +1741,12 @@
     },
     pointer: function (down) {
       if (!st) return;
+      if (down && trySkip()) return;
       if (down) st.queue.m1 = true;
       st.m1Held = down;
     },
     tap: function () {
-      if (st) st.queue.m1 = true;
+      if (st && !trySkip()) st.queue.m1 = true;
     },
   };
 
@@ -1116,9 +1799,11 @@
     var stats = Cb.playerStats(data);
     var Ar = { x: A.x, z: A.z, r: A.r - 1.5 };
     var sim = new Cb.Sim({ arena: Ar });
+    var ch = cfg.pvp ? {} : Ft.cheat;
+    Ft.cancelQuick(true);
     var side = cfg.pvp && !cfg.pvp.host ? 1 : -1;
     var myName = IM.Net && IM.Net.myName ? IM.Net.myName() : "Du";
-    var me = sim.addFighter({ id: "me", name: myName, team: 0, x: A.x + side * 16, z: A.z, face: side < 0 ? Math.PI / 2 : -Math.PI / 2, hp: stats.hp, mult: stats.mult, power: stats.power, unlocked: stats.unlocked });
+    var me = sim.addFighter({ id: "me", name: myName, team: 0, x: A.x + side * 16, z: A.z, face: side < 0 ? Math.PI / 2 : -Math.PI / 2, hp: stats.hp, mult: stats.mult * (ch.hit ? 60 : 1), power: stats.power, unlocked: ch.noCd ? Cb.KEYS.slice() : stats.unlocked, god: !!ch.god, noCd: !!ch.noCd });
     var en;
     if (cfg.pvp) {
       en = sim.addFighter({ id: "en", name: cfg.name, team: 1, x: A.x - side * 16, z: A.z, face: side < 0 ? -Math.PI / 2 : Math.PI / 2, hp: cfg.pvp.hp, power: cfg.pvp.power, unlocked: ["Z", "X", "C", "V"], remote: true });
@@ -1134,6 +1819,22 @@
       myName: myName,
       pvp: cfg.pvp || null,
       phase: "intro",
+      round: 1,
+      wins: [0, 0],
+      need: cfg.pvp || cfg.kind === "quick" ? 2 : 1,
+      draw: false,
+      spots: { me: { x: me.x, z: me.z, face: me.face }, en: { x: en.x, z: en.z, face: en.face } },
+      cut: null,
+      cutQ: [],
+      seq: null,
+      pose: {},
+      introDone: 0,
+      snaps: [],
+      toff: null,
+      ping: 0,
+      pingT: 0,
+      yawFree: 0,
+      lastYaw: null,
       t: 0,
       fightT: 0,
       limit: cfg.kind === "training" ? 0 : cfg.pvp ? TIME_PVP : TIME_BOT,
@@ -1160,18 +1861,28 @@
       saved: { yaw: X.cam.yaw, pitch: X.cam.pitch, dist: X.cam.dist },
     };
     // Figuren
-    var pm = X.player.model;
+    var myLook = Mdl.lookFor(Mdl.hash((G.data && G.data.PlayerName) || "player"), null, { player: true });
+    myLook.pickaxe = false;
+    var pm = Mdl.human(myLook);
+    pm.traverse(function (c) {
+      if (c.isMesh) c.castShadow = true;
+    });
     pm.rotation.order = "YXZ";
+    X.dynGroup.add(pm);
+    X.player.model.visible = false;
     st.vis = {};
     st.vis.me = { g: pm, kind: "human", base: pm.scale.x || 1, h: 6.2, phase: 0, hitT: 0, koT: 0, ex: fighterExtras(me, 0) };
+    armFighter(st.vis.me, me);
     var eg = enemyModel(cfg);
     eg.rotation.order = "YXZ";
     var ebase = cfg.boss ? 1.75 : 1;
     eg.scale.setScalar(ebase);
     X.dynGroup.add(eg);
     st.vis.en = { g: eg, kind: eg.userData.kind || "human", base: ebase, h: cfg.boss ? 10 : 6.2, phase: 0, hitT: 0, koT: 0, ex: cfg.dummy ? null : fighterExtras(en, 1), own: true };
+    if (!cfg.dummy) armFighter(st.vis.en, en);
     st.enLabel = X.addLabel("wl-fighter", '<div class="wf-name">' + esc(cfg.name) + '</div><div class="wf-bar"><i></i></div>', en.x, 8, en.z, 999);
     st.enLabel.always = true;
+    st.enLabel.el.classList.toggle("train", cfg.kind === "training");
     st.enBar = st.enLabel.el.querySelector(".wf-bar i");
     // Spieler an den Start
     X.player.p.set(me.x, 0.05, me.z);
@@ -1192,13 +1903,20 @@
       npc.label.hideFight = true;
     }
     if (S && S.cheer) S.cheer(0.6);
-    showMsg('<div class="ft-vsline"><span class="me">' + esc(myName) + '</span><b>VS</b><span class="en">' + esc(cfg.name) + "</span></div>", "intro", 1.2);
+    if (Au) Au.music("battle", 1);
+    // Bei Revanche und Training nur der kurze Auftritt (im PvP immer gleich lang)
+    introSeq(cfg.pvp ? !!cfg.pvp.rematch : !!cfg.again || cutsOpt() < 1 || cfg.kind === "training");
     return true;
   };
 
   function cleanup() {
     if (!st) return;
     var s0 = st;
+    if (st.cut || W.cine) endCut(true);
+    fcClear();
+    if (fcui) fcui.root.hidden = true;
+    if (IM.Vfx) IM.Vfx.clear();
+    if (Au) Au.music(null);
     st = null;
     Object.keys(s0.projVis).forEach(function (id) {
       X.scene.remove(s0.projVis[id].o);
@@ -1216,11 +1934,9 @@
     if (s0.vis.en.ex) removeExtras(s0.vis.en.ex);
     X.dynGroup.remove(s0.vis.en.g);
     X.disposeTree(s0.vis.en.g);
-    // Spielerfigur zurücksetzen
-    var pm = X.player.model;
-    pm.rotation.x = 0;
-    pm.rotation.z = 0;
-    pm.scale.setScalar(s0.vis.me.base);
+    X.dynGroup.remove(s0.vis.me.g);
+    X.disposeTree(s0.vis.me.g);
+    X.player.model.visible = true;
     X.player.p.set(A.x + A.wall + 18, 0.05, A.z + (Math.random() - 0.5) * 4);
     X.player.v.set(0, 0, 0);
     X.player.face = -Math.PI / 2;
@@ -1244,12 +1960,12 @@
     st.done = true;
     var s0 = st;
     var cfg = s0.cfg;
-    var stats = { hits: s0.me.stats.hits, dmg: Math.round(s0.me.stats.dmg), best: s0.me.stats.best, time: Math.round(s0.fightT) };
+    var stats = { hits: s0.me.stats.hits, dmg: Math.round(s0.me.stats.dmg), best: s0.me.stats.best, time: Math.round(s0.fightT), parries: s0.me.stats.parries, wins: s0.wins.slice(), need: s0.need };
     var r = null;
     if (!(cfg.kind === "training" && !won)) {
-      r = Cb.finishDuel({ kind: cfg.kind, stage: cfg.stage || 0, won: won, power: s0.me.power.Id, hits: s0.me.stats.hits });
+      r = Cb.finishDuel({ kind: cfg.kind, stage: cfg.stage || 0, won: won, power: s0.me.power.Id, hits: s0.me.stats.hits, parries: s0.me.stats.parries, oppRating: cfg.pvp ? cfg.pvp.rating : null });
     }
-    if (s0.pvp && why === "quit" && !won) sendDuel(s0.pvp.id, { k: "quit", n: s0.pvp.n });
+    if (s0.pvp && why === "quit" && !won && s0.phase !== "end") sendDuel(s0.pvp.id, { k: "quit", n: s0.pvp.n });
     cleanup();
     if (cfg.kind === "training" && !won) {
       U.toast("🥊 Training beendet. Treffer: " + stats.hits + " · Schaden: " + stats.dmg, "info");
@@ -1258,6 +1974,8 @@
     showResult(cfg, won, r, stats, why);
   }
 
+  /** Nur für den Admin: gegen Bots (nie im PvP) */
+  Ft.cheat = { god: false, noCd: false, hit: false };
   Ft.askQuit = function () {
     if (!st || st.done) return;
     if (st.cfg.kind === "training") {
@@ -1277,15 +1995,21 @@
     var html = '<div class="popup duel-res ' + (won ? "win" : "lose") + '">';
     html += "<h2>" + (won ? "🏆 SIEG!" : "💥 NIEDERLAGE") + "</h2>";
     html += '<div class="face">' + (won ? (cfg.boss ? "👑" : "🥇") : "😵") + "</div>";
-    html += '<p class="dr-vs">gegen <b>' + esc(cfg.name) + "</b>" + (why === "time" ? " · ⏱️ Zeit abgelaufen" : why === "left" ? " · Gegner hat das Spiel verlassen" : why === "quit" && won ? " · Gegner hat aufgegeben" : "") + "</p>";
+    html += '<p class="dr-vs">gegen <b>' + esc(cfg.name) + "</b>" + (why === "time" ? " · ⏱️ Zeit abgelaufen" : why === "left" ? " · Gegner hat das Spiel verlassen" : why === "quit" && won ? " · Gegner hat aufgegeben" : "") + (stats.need > 1 ? " · " + stats.wins[0] + ":" + stats.wins[1] + " Runden" : "") + "</p>";
     if (r) {
       html += '<div class="dr-rew">';
+      if (r.Rating) html += '<span class="dr-pill ' + (r.Rating < 0 ? "neg" : "") + '">📈 ' + (r.Rating > 0 ? "+" : "") + r.Rating + " Rating</span>";
       if (r.Trophies) html += '<span class="dr-pill ' + (r.Trophies < 0 ? "neg" : "") + '">🏆 ' + (r.Trophies > 0 ? "+" : "") + r.Trophies + "</span>";
       if (r.Cash) html += '<span class="dr-pill">💵 +' + esc(U.h.money(r.Cash)) + "</span>";
       if (r.Gems) html += '<span class="dr-pill gem">💎 +' + r.Gems + "</span>";
       if (r.Xp) html += '<span class="dr-pill">⭐ +' + r.Xp + " XP</span>";
       if (r.Cxp) html += '<span class="dr-pill">✨ +' + r.Cxp + " Meisterschaft</span>";
       html += "</div>";
+      if (r.RatingNow) {
+        var ti = Cb.tier(r.RatingNow);
+        html += '<div class="dr-tier" style="--tc:' + ti.Color + '"><span>' + ti.Icon + "</span><div><b>" + ti.Name + " · " + r.RatingNow + '</b><div class="bar"><i style="width:' + Math.round(ti.frac * 100) + '%"></i></div></div></div>';
+        if (r.TierUp) html += '<p class="dr-new big">🎉 Aufstieg: ' + r.TierUp.Icon + " " + r.TierUp.Name + "!</p>";
+      }
       if (r.First && cfg.kind === "ladder") html += '<p class="dr-new">🎉 Erster Sieg gegen ' + esc(cfg.name) + "! Doppelte Pokale" + (r.Gems ? " und Gems" : "") + ".</p>";
       if (r.MasteryUp) html += '<p class="dr-new">✨ ' + esc(Cb.power(c.Power).Icon + " " + Cb.power(c.Power).Name) + "-Meisterschaft Stufe " + r.MasteryUp + "!</p>";
       if (r.NewSkills && r.NewSkills.length) {
@@ -1297,14 +2021,16 @@
       if (r.CLevelUp) html += '<p class="dr-new">💪 Kampf-Level ' + r.CLevelUp + " – mehr Leben!</p>";
       if (c.Streak >= 2 && won) html += '<p class="dr-new">🔥 Siegesserie: ' + c.Streak + "</p>";
     }
-    html += '<div class="dr-stats"><span>👊 ' + stats.hits + " Treffer</span><span>💥 " + stats.dmg + " Schaden</span><span>🔗 beste Kombo " + stats.best + "</span></div>";
+    html += '<div class="dr-stats"><span>👊 ' + stats.hits + " Treffer</span><span>💥 " + stats.dmg + " Schaden</span><span>🔗 beste Kombo " + stats.best + "</span>" + (stats.parries ? "<span>✨ " + stats.parries + "× perfekt geblockt</span>" : "") + "</div>";
     html += '<div class="btns">';
     if (cfg.kind === "ladder" && won && cfg.stage + 1 < Cb.LADDER.length) html += U.h.btn("btn-gold btn-big", "➡️ Nächster Gegner", "duelNext");
+    if (cfg.kind === "pvp") html += U.h.btn("btn-green btn-big", "🔁 Revanche", "duelRematch", cfg.pvp.id);
+    if (cfg.kind === "pvp" || cfg.kind === "quick") html += U.h.btn("btn-gold btn-big", "⚡ Nächster Gegner", "duelQuick");
     if (cfg.kind !== "pvp") html += U.h.btn(won ? "btn-blue btn-big" : "btn-green btn-big", "🔁 " + (won ? "Nochmal" : "Revanche"), "duelAgain");
     html += U.h.btn("btn-purple btn-big", "⚔️ Arena-Menü", "duelMenu");
     html += U.h.btn("btn-blue btn-big", "✔️ Weiter", "popupClose");
     html += "</div></div>";
-    U.popup(html, { front: true, sound: won ? "fWin" : "fLose" });
+    U.popup(html, { front: true, sound: won ? "coins" : "none" });
     if (won && U.confetti) U.confetti(won && cfg.boss ? 140 : 70);
   }
 
@@ -1324,6 +2050,7 @@
     }
     // Einladungen verfallen
     var t = now();
+    tickQuick(t);
     if (pendingOut && t - pendingOut.t > 20) {
       U.toast("⌛ " + pendingOut.name + " hat nicht geantwortet.", "info");
       pendingOut = null;
@@ -1349,9 +2076,17 @@
     }
     sdt *= s.slow;
     if (paused) sdt = 0;
+    // Szenen laufen in echter Zeit; bei "freeze" steht der Kampf
+    if (s.seq) s.seq.t += dt;
+    if (s.cut) {
+      if (s.cut.freeze) sdt = 0;
+      s.cut.t += dt;
+      if (s.cut.t >= s.cut.dur) endCut();
+      if (!st) return;
+    }
     // Eingaben -> Kämpfer
     var inp = me.inp;
-    if (s.phase === "fight" && !paused) {
+    if (s.phase === "fight" && !paused && !(s.cut && s.cut.freeze)) {
       var mv = readMove();
       inp.mx = mv.x;
       inp.mz = mv.z;
@@ -1367,18 +2102,22 @@
       inp.mz = 0;
       inp.block = false;
     }
-    s.queue.m1 = false;
-    s.queue.skill = null;
-    s.queue.dash = false;
+    if (!(s.cut && s.cut.freeze)) {
+      s.queue.m1 = false;
+      s.queue.skill = null;
+      s.queue.dash = false;
+    }
+    if (s.phase === "fight" && !s.cut) followCam(dt);
     // Phasen
     if (s.phase === "intro") {
-      var cd = 3 - Math.floor(s.t / 0.8 - 0.5);
-      if (s.t > 1.2 && cd !== s.cdShown && cd >= 1 && cd <= 3) {
+      var it = s.introDone ? s.t - s.introDone : -1;
+      var cd = 3 - Math.floor(it / 0.55);
+      if (it >= 0 && cd !== s.cdShown && cd >= 1 && cd <= 3) {
         s.cdShown = cd;
-        showMsg(String(cd), "count", 0.75);
+        showMsg(String(cd), "count", 0.52);
         play("fCount");
       }
-      if (s.t >= 3.6) {
+      if (it >= 1.65) {
         s.phase = "fight";
         showMsg("KÄMPFT!", "go", 0.8);
         play("fGo");
@@ -1388,10 +2127,13 @@
       en.inp.mx = 0;
       en.inp.mz = 0;
     }
-    if (s.phase === "fight" || s.phase === "ko") {
-      if (s.phase === "fight" && !paused) s.fightT += dt;
-      // Netz: Gegner-Position
-      if (s.pvp) pvpUpdateRemote(dt);
+    if (s.pvp) {
+      pvpUpdateRemote(dt);
+      if (!st) return;
+      pvpSend(dt);
+    }
+    if (s.phase === "fight" || s.phase === "ko" || s.phase === "end") {
+      if (s.phase === "fight" && !paused && !(s.cut && s.cut.freeze)) s.fightT += dt;
       if (s.phase === "fight" && en.bot && en.bot.Dummy) {
         // Puppe heilt sich langsam (Training ohne Ende)
         en.hp = Math.min(en.maxHp, en.hp + dt * 6);
@@ -1402,16 +2144,19 @@
       }
       handleEvents(s.sim.drain());
       if (!st) return; // beendet (z. B. Netz)
-      if (s.pvp) pvpSend(dt);
       // Zeit abgelaufen
       if (s.phase === "fight" && s.limit > 0 && s.fightT >= s.limit) timeUp();
     }
     if (s.phase === "ko") {
       s.koT += dt;
-      s.slow = s.koT < 1.1 ? 0.3 : 1;
-      if (s.koT > 2.6) {
-        finish(s.sim.winner === 0, s.why);
-        return;
+      s.slow = s.koT < 0.16 ? 0.02 : s.koT < 1.35 ? 0.2 : 0.9;
+    }
+    if (s.phase === "fight" && Au) {
+      var low = Math.min(me.hp / me.maxHp, en.hp / en.maxHp);
+      var lv = low < 0.3 ? 3 : low < 0.65 ? 2 : 1;
+      if (lv !== s.mus) {
+        s.mus = lv;
+        Au.level(lv);
       }
     }
     // Figuren
@@ -1440,6 +2185,23 @@
     updateHud(dt);
   }
 
+  /** Kamera dreht sich von selbst mit, bis man sie selbst bewegt */
+  function followCam(dt) {
+    var s = st;
+    var c = X.cam;
+    if (s.lastYaw === null) s.lastYaw = c.yaw;
+    if (Math.abs(angDiff(c.yaw, s.lastYaw)) > 0.004) s.yawFree = 1.6;
+    s.yawFree = Math.max(0, s.yawFree - dt);
+    if (s.yawFree <= 0 && !(Au && Au.opts && Au.opts.lock === false)) {
+      var sep = Math.hypot(s.en.x - s.me.x, s.en.z - s.me.z);
+      if (sep > 2.5) {
+        var want = Math.atan2(s.me.x - s.en.x, s.me.z - s.en.z) + 0.28;
+        c.yaw += angDiff(want, c.yaw) * (1 - Math.exp(-dt * 2.6));
+      }
+    }
+    s.lastYaw = c.yaw;
+  }
+
   function timeUp() {
     var s = st;
     var mf = s.me.hp / s.me.maxHp;
@@ -1449,13 +2211,12 @@
       if (s.fightT < s.limit + 4) return;
     }
     var won = mf > ef;
-    if (s.pvp && s.pvp.host) sendDuel(s.pvp.id, { k: "to", n: s.pvp.n, w: won ? 0 : 1 });
+    if (s.pvp && s.pvp.host) sendDuel(s.pvp.id, { k: "to", n: s.pvp.n, r: s.round, w: won ? 0 : 1 });
     endByTime(won);
   }
   function endByTime(won) {
     var s = st;
     if (!s || s.phase !== "fight") return;
-    showMsg("⏱️ ZEIT!", "ko", 1.6);
     s.why = "time";
     if (won) s.sim.knockOut(s.en, s.me);
     else s.sim.knockOut(s.me, s.en);
@@ -1508,8 +2269,7 @@
     switch (e.type) {
       case "m1":
         f = fighter(e.id);
-        if (f) slashArc(f, e.idx, e.color);
-        play("fWhoosh");
+        if (f) swing(f, e.idx);
         if (e.id === "me" && s.pvp) pvpAtk("m1", e.idx);
         break;
       case "cast":
@@ -1530,22 +2290,16 @@
         sparks(f.x, f.y + 3, f.z, 8, e.color, { speed: 4, up: 4, life: 0.4 });
         play("fCast");
         if (e.id === "me" && s.pvp) pvpAtk("sk", e.key);
+        if (def && (e.key === "V" || e.key === "C")) ultScene(f, def);
         break;
       case "dash":
         f = fighter(e.id);
         sparks(e.x, 0.6, e.z, 10, 0xffffff, { speed: 6, up: 3, life: 0.35, size: 0.4 });
         if (f) {
-          (function (ff) {
-            var acc = 0;
-            addFx(null, 0.22, function (ee, k, dt) {
-              acc += dt;
-              if (acc > 0.025) {
-                acc = 0;
-                sparks(ff.x, ff.y + 2.5, ff.z, 3, ff.power.Color, { speed: 1, up: 0.5, life: 0.3, size: 0.6, gravity: 0, spread: 2.5 });
-              }
-            });
-          })(f);
+          ghostTrail(f, 0.24, 0.05);
+          if (IM.Vfx) IM.Vfx.shock(e.x, e.z, 3.4, 0xffffff, 0.3);
         }
+        if (e.id === "me") X.cam.kick = Math.max(X.cam.kick || 0, 5);
         play("fDash");
         if (e.id === "me" && s.pvp) pvpAtk("dash", null);
         break;
@@ -1554,13 +2308,15 @@
         break;
       case "netHit":
         // Mein Treffer auf den anderen Spieler: Bild sofort, Schaden schickt das Netz
-        flash(e.x, e.y, e.z, 1.6, e.color, 0.12);
-        sparks(e.x, e.y, e.z, 14, [e.color, 0xffffff], { speed: 14, up: 6 });
+        hitFx(e, e.dmg >= 9 && !e.skill ? true : e.dmg >= 15);
         textAt(e.x, e.y + 1.2, e.z, String(Math.round(e.dmg)), e.dmg >= 15 ? "big" : "", 0.9);
         visOf("en").hitT = 0.16;
         s.stop = Math.max(s.stop, 0.035);
         play(e.dmg >= 15 ? "fHitBig" : "fHit");
         pvpHit(e);
+        break;
+      case "parry":
+        onParry(e);
         break;
       case "miss":
         textAt(e.x, e.y + 1, e.z, "AUSGEWICHEN", "miss", 0.7);
@@ -1602,14 +2358,16 @@
       case "proj":
         break;
       case "projHit":
-        flash(e.x, e.y, e.z, 1.8, e.color, 0.14);
+        IM.Vfx.flare(e.x, e.y, e.z, 9, { color: e.color, life: 0.18 });
         sparks(e.x, e.y, e.z, 12, [e.color, 0xffffff], { speed: 12, up: 5 });
+        if (e.vfx === "ice" || e.vfx === "icebig" || e.vfx === "crystal") IM.Vfx.spikes(e.x, e.z, e.vfx === "icebig" ? 2.6 : 1.4, e.vfx === "icebig" ? 9 : 5, { ice: true, color: e.vfx === "crystal" ? 0xf0a0ff : 0xc8f4ff, rough: 0.06, em: e.color, ei: 0.4, size: e.vfx === "icebig" ? 0.8 : 0.45, life: 0.7, op: 0.9 });
+        if (e.vfx === "chain") for (var ci = 0; ci < 4; ci++) IM.Vfx.bolt(e.x, e.y, e.z, e.x + (Math.random() - 0.5) * 9, 0.2, e.z + (Math.random() - 0.5) * 9, { color: 0xffe24a, w: 0.22, life: 0.3 });
         if (e.vfx === "ice" || e.vfx === "icebig") play("fIce");
         break;
       case "projEnd":
         break;
       case "explode":
-        explosion(e.x, e.y, e.z, e.r, e.color, e.r >= 4.5);
+        IM.Vfx.explosion(e.x, Math.max(1.2, e.y), e.z, e.r * 0.95, e.vfx === "tnt" ? 0xff8a2a : e.color);
         break;
       case "aoe":
         onAoe(e);
@@ -1638,7 +2396,10 @@
       case "shield":
         f = fighter(e.id);
         if (f) {
-          groundRing(f.x, f.z, 6, e.color, 0.5);
+          IM.Vfx.shock(f.x, f.z, 7, e.color, 0.5);
+          IM.Vfx.flare(f.x, f.y + 3, f.z, 16, { color: e.color, life: 0.35 });
+          IM.Vfx.spikes(f.x, f.z, 3.4, 9, { ice: true, color: 0xf0a0ff, rough: 0.05, em: 0xb030ff, ei: 0.8, size: 0.8, life: 0.9, op: 0.9 });
+          sfx("shatter", 0.5);
           sparks(f.x, f.y + 3, f.z, 18, [e.color, 0xffffff], { speed: 6, up: 6 });
         }
         break;
@@ -1648,6 +2409,9 @@
           (function (ff, col) {
             var acc = 0;
             var dur = ff.act && ff.act.def ? ff.act.def.Dur : 0.5;
+            ghostTrail(ff, Math.min(0.45, dur), 0.045);
+            IM.Vfx.slash(ff.x, ff.y + 3, ff.z, { yaw: ff.face, tilt: e.vfx === "shadow" ? 0.5 : 0, r: 6.5, color: col, dur: 0.34, width: 0.4, follow: function (g) { g.position.set(ff.x, ff.y + 3, ff.z); } });
+            if (e.vfx === "spark") IM.Vfx.bolt(e.x, 3, e.z, e.x + Math.sin(e.face) * 18, 3, e.z + Math.cos(e.face) * 18, { color: 0xffe24a, w: 0.35, life: 0.3, jit: 1.6 });
             addFx(null, dur, function (ee, k, dt) {
               acc += dt;
               if (acc > 0.02) {
@@ -1680,8 +2444,34 @@
 
   function puff(x, z, color) {
     sparks(x, 2.5, z, 22, [color, 0x220033], { speed: 7, up: 4, life: 0.5, size: 0.7, gravity: 0, spread: 2 });
-    flash(x, 2.6, z, 3.4, color, 0.2);
-    groundRing(x, z, 4, color, 0.35);
+    IM.Vfx.fireball(x, 2.8, z, 2.2, { color: color, hot: color, dark: 0x0a0014, life: 0.42 });
+    IM.Vfx.flare(x, 2.8, z, 12, { color: color, life: 0.25 });
+    IM.Vfx.shock(x, z, 5, color, 0.4);
+  }
+  function hitFx(e, big) {
+    var Vx = IM.Vfx;
+    Vx.flare(e.x, e.y, e.z, big ? 15 : 7.5, { color: e.color, life: big ? 0.24 : 0.15 });
+    sparks(e.x, e.y, e.z, big ? 28 : 12, [e.color, 0xffffff, 0xffe08a], { speed: big ? 20 : 12, up: 6, life: 0.4 });
+    if (big) {
+      Vx.shock(e.x, e.z, 7, e.color, 0.42);
+      Vx.slash(e.x, e.y, e.z, { yaw: Math.random() * 6, tilt: Math.random() * 3, r: 4.4, color: 0xffffff, dur: 0.18, width: 0.12 });
+    }
+  }
+  function onParry(e) {
+    var s = st;
+    var Vx = IM.Vfx;
+    var mine = e.id === "me";
+    Vx.flare(e.x, e.y, e.z, 26, { color: 0xffffff, core: 0xfff0a0, life: 0.34 });
+    Vx.shock(e.x, e.z, 11, 0xffe08a, 0.5);
+    sparks(e.x, e.y, e.z, 30, [0xffffff, 0xffd24a], { speed: 22, up: 8, life: 0.45 });
+    textAt(e.x, e.y + 2.4, e.z, mine ? "✨ PERFEKT GEBLOCKT!" : "✨ PARIERT!", "crit", 1.2);
+    s.stop = Math.max(s.stop, 0.16);
+    shake(0.45);
+    X.cam.kick = -7;
+    sfx("block", 1.2);
+    sfx("gong", 0.5);
+    if (mine && S && S.cheer) S.cheer(1);
+    if (mine && s.pvp) sendDuel(s.pvp.id, { k: "par", n: s.pvp.n, r: s.round, near: e.near ? 1 : 0 });
   }
 
   function onHit(e) {
@@ -1691,13 +2481,13 @@
     if (v) v.hitT = 0.16;
     if (v && v.kind === "dummy") v.wob = 1;
     var col = e.color;
-    flash(e.x, e.y, e.z, e.big ? 2.6 : 1.6, col, e.big ? 0.18 : 0.12);
-    sparks(e.x, e.y, e.z, e.big ? 26 : 12, [col, 0xffffff, 0xffe08a], { speed: e.big ? 18 : 12, up: 6, life: 0.4 });
-    if (e.big) groundRing(e.x, e.z, 5, col, 0.35, { y: Math.max(0.12, e.y - 3) });
+    hitFx(e, e.big);
     var mine = e.id === "me";
     var cls = mine ? "hurt" : e.big ? "big" : "";
     if (e.dmg > 0) textAt(e.x, e.y + 1.2, e.z, String(Math.round(e.dmg)), cls, e.big ? 1.1 : 0.85);
-    s.stop = Math.max(s.stop, e.big ? 0.09 : 0.04);
+    s.stop = Math.max(s.stop, e.big ? 0.11 : 0.045);
+    if (e.big) X.cam.kick = mine ? -5 : 6;
+    if (e.big && !mine && v && v.g) IM.Vfx.ghost(v.g, 0xffffff, 0.2, 0.5);
     if (mine) shake(e.big ? 0.65 : 0.32);
     else if (e.big) shake(0.3);
     play(e.big ? "fHitBig" : "fHit");
@@ -1715,15 +2505,26 @@
     s.koT = 0;
     s.victor = e.id === "me" ? "en" : "me";
     if (!s.why) s.why = "ko";
-    flash(e.x, e.y + 1, e.z, 6, 0xffffff, 0.35);
-    groundRing(e.x, e.z, 14, 0xffffff, 0.7);
+    // laufende Szenen abbrechen, der K.O. hat Vorrang
+    s.cutQ = [];
+    if (s.cut) {
+      endCut(true);
+      fcClear();
+      s.pose = {};
+    }
+    s.seq = null;
+    IM.Vfx.dark(0, 0.3);
+    IM.Vfx.flare(e.x, e.y + 1, e.z, 40, { color: 0xffffff, life: 0.4 });
+    IM.Vfx.shock(e.x, e.z, 18, 0xffffff, 0.8);
+    IM.Vfx.crack(e.x, e.z, 7, 0xffd24a, 3);
     sparks(e.x, e.y + 1, e.z, 50, [0xffffff, 0xffd24a, 0xff6a3a], { speed: 22, up: 14, life: 0.8 });
-    shake(0.8);
-    showMsg(e.id === "me" ? "K.O." : "K.O.!", e.id === "me" ? "ko lose" : "ko", 2.4);
+    shake(1);
+    sfx("mega", 0.9);
     play("fKo");
     if (S && S.cheer) S.cheer(1);
+    koScene(fighter(e.id), fighter(s.victor));
     // PvP: mein K.O. sofort melden
-    if (s.pvp && e.id === "me") sendDuel(s.pvp.id, { k: "ko", n: s.pvp.n });
+    if (s.pvp && e.id === "me") sendDuel(s.pvp.id, { k: "ko", n: s.pvp.n, r: s.round });
   }
 
   function onAoe(e) {
@@ -1731,67 +2532,51 @@
     switch (e.vfx) {
       case "spin":
         (function (ff, col, r) {
-          var g = geos();
-          var grp = new THREE.Group();
-          for (var i = 0; i < 2; i++) {
-            var a = mesh(g.arc, glowMat(col, 0.8, 1.8));
-            a.rotation.x = Math.PI / 2;
-            a.rotation.z = i * Math.PI;
-            a.scale.setScalar(r / 2.7);
-            grp.add(a);
+          for (var i = 0; i < 6; i++) {
+            (function (i) {
+              IM.Vfx.later(i * 0.07, function () {
+                if (!st) return;
+                IM.Vfx.slash(ff.x, ff.y + 2.4 + (i % 3) * 0.7, ff.z, {
+                  yaw: ff.face + i * 2.1,
+                  tilt: i % 2 ? 0.16 : -0.16,
+                  r: r + 1.4,
+                  color: i % 2 ? col : 0xffffff,
+                  dur: 0.3,
+                  width: 0.4,
+                  follow: function (g) {
+                    g.position.x = ff.x;
+                    g.position.z = ff.z;
+                  },
+                });
+                sfx("whoosh", 0.6);
+              });
+            })(i);
           }
-          var dur = ff.act && ff.act.def ? ff.act.def.Dur : 0.5;
-          addFx(grp, dur, function (ee, k) {
-            grp.position.set(ff.x, ff.y + 2.4, ff.z);
-            grp.rotation.y = k * Math.PI * 6;
-            fade(ee, k * k);
-          });
-          groundRing(ff.x, ff.z, r, col, dur);
-        })(f || { x: e.x, z: e.z, y: 0 }, e.color, e.r);
+          IM.Vfx.shock(ff.x, ff.z, r + 1, col, 0.5);
+        })(f || { x: e.x, z: e.z, y: 0, face: 0 }, e.color, e.r);
         play("fWhoosh");
         break;
       case "quake":
-        groundRing(e.x, e.z, e.r * 1.2, 0xd8b070, 0.5);
-        groundRing(e.x, e.z, e.r * 0.8, e.color, 0.4);
-        chips(e.x, 0.6, e.z, hiQ() ? 30 : 12, [0x8a7a60, 0x6a5440, 0xffc21a], { speed: 14, up: 18 });
-        rocks(e.x, e.z, e.r);
-        shake(0.6, e.x, e.z);
-        play("fBoom");
+        IM.Vfx.shock(e.x, e.z, e.r * 1.4, 0xffc83a, 0.6);
+        IM.Vfx.crack(e.x, e.z, e.r * 1.25, 0xffb020, 3);
+        IM.Vfx.spikes(e.x, e.z, e.r * 0.85, hiQ() ? 14 : 8, { color: 0x9a8262, size: 1.15, life: 1.5 });
+        IM.Vfx.debris(e.x, 0.6, e.z, 14, { speed: 13, up: 24, color: 0x8a7a60 });
+        IM.Vfx.flare(e.x, 1.5, e.z, 22, { color: 0xffc83a, life: 0.25 });
+        shake(0.75, e.x, e.z);
+        sfx("boom", 1);
         break;
       case "nova":
-        shell(e.x, 2.5, e.z, e.r, e.color, 0.6, 1.8);
-        groundRing(e.x, e.z, e.r * 1.3, e.color, 0.6);
-        groundRing(e.x, e.z, e.r * 0.9, 0xffd24a, 0.45);
-        sparks(e.x, 2, e.z, 60, [e.color, 0xffd24a, 0xffffff], { speed: 26, up: 14, life: 0.7 });
-        if (hiQ()) smoke(e.x, 2, e.z, e.r * 0.8, 1.2);
-        shake(0.85, e.x, e.z);
-        play("fBoom");
+        // das große Bild kommt aus launchUlt()
+        IM.Vfx.shock(e.x, e.z, e.r * 1.5, 0xffd24a, 0.6);
+        shake(0.9, e.x, e.z);
+        if (cutsOpt() < 1 && !st.pvp) IM.Vfx.explosion(e.x, 2, e.z, e.r * 0.9, e.color);
         break;
       case "boom":
-        explosion(e.x, 1.5, e.z, e.r, e.color, false);
+        IM.Vfx.explosion(e.x, 1.5, e.z, e.r * 0.9, 0xff6a2a);
         break;
       default:
         groundRing(e.x, e.z, e.r, e.color, 0.4);
         sparks(e.x, 1.5, e.z, 20, e.color, { speed: 12, up: 6 });
-    }
-  }
-  function rocks(x, z, r) {
-    var g = geos();
-    var n = hiQ() ? 8 : 5;
-    for (var i = 0; i < n; i++) {
-      (function (a) {
-        var m = new THREE.Mesh(g.dodeca, solidMat(0x8a7a64, { rough: 1 }));
-        m.userData.fxMat = true;
-        var rr = r * (0.6 + Math.random() * 0.4);
-        m.position.set(x + Math.cos(a) * rr, -0.5, z + Math.sin(a) * rr);
-        var sc = 0.7 + Math.random() * 0.8;
-        m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
-        addFx(m, 0.9, function (ee, k) {
-          var up = k < 0.2 ? k / 0.2 : k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
-          m.scale.set(sc, sc * 1.8 * up, sc);
-          m.position.y = -0.3 + up * 0.9;
-        });
-      })((i / n) * Math.PI * 2 + Math.random() * 0.4);
     }
   }
   function onCone(e) {
@@ -1811,6 +2596,16 @@
     grp.add(outer);
     grp.add(inner);
     var acc = 0;
+    for (var ci = 0; ci < 9; ci++) {
+      (function (i) {
+        IM.Vfx.later(i * 0.045, function () {
+          if (!st) return;
+          var d = 2 + (i / 9) * e.range;
+          var a = f.face + (Math.random() - 0.5) * 0.7 * (i / 9);
+          IM.Vfx.fireball(f.x + Math.sin(a) * d, f.y + 2.6, f.z + Math.cos(a) * d, 1.4 + (i / 9) * 2.4, { color: e.color, life: 0.5, rise: 2.4 });
+        });
+      })(ci);
+    }
     addFx(grp, Math.max(0.3, e.dur + 0.15), function (ee, k, dt) {
       grp.position.set(f.x, f.y + 2.6, f.z);
       grp.rotation.y = f.face;
@@ -1825,20 +2620,34 @@
         sparks(f.x + Math.sin(a) * d, f.y + 2.4, f.z + Math.cos(a) * d, 2, [e.color, 0xffd24a], { speed: 3, up: 5, life: 0.4, size: 0.6, gravity: -4 });
       }
     });
-    play("fBoom");
+    sfx("fire", 0.9);
   }
   function onBlast(e) {
     switch (e.vfx) {
       case "bolt":
-        lightning(e.x, e.z, e.color);
+        IM.Vfx.bolt(e.x + 6, 62, e.z - 4, e.x, 0, e.z, { color: 0xffe24a, w: 0.75, life: 0.36 });
+        IM.Vfx.flare(e.x, 2, e.z, 20, { color: 0xffe24a, life: 0.24 });
+        IM.Vfx.shock(e.x, e.z, e.r * 1.7, 0xffe24a, 0.45);
+        IM.Vfx.crack(e.x, e.z, e.r, 0xffd23a, 2);
+        sparks(e.x, 0.6, e.z, 24, [e.color, 0xffffff], { speed: 16, up: 10, life: 0.45 });
+        shake(0.45, e.x, e.z);
+        sfx("thunder", 0.8);
         break;
       case "pillar":
-        pillar(e.x, e.z, e.r, e.color, 22);
+        IM.Vfx.column(e.x, 0, e.z, e.r * 0.95, 40, { color: 0xff5a14, core: 0xffe08a, life: 0.9 });
+        IM.Vfx.fireball(e.x, 2, e.z, e.r * 1.1, { color: 0xff5a14, life: 0.8, rise: 8 });
+        IM.Vfx.shock(e.x, e.z, e.r * 2, 0xff7a1a, 0.55);
+        IM.Vfx.crack(e.x, e.z, e.r * 1.3, 0xff6a1a, 2.8);
+        IM.Vfx.debris(e.x, 1, e.z, 9, { speed: 9, up: 26 });
+        shake(0.65, e.x, e.z);
+        sfx("fire", 1);
+        sfx("boom", 0.7);
         break;
       case "mega":
-        explosion(e.x, 2, e.z, e.r, e.color, true);
-        pillar(e.x, e.z, e.r * 0.7, 0xffd24a, 30);
+        // Atompilz kommt aus launchUlt()
+        if (cutsOpt() < 1 && !st.pvp) IM.Vfx.explosion(e.x, 2, e.z, e.r, 0xff7a1a);
         shake(1);
+        fcFlash("rgba(255,240,200,.85)", 420);
         break;
       case "shard":
         (function () {
@@ -1851,16 +2660,17 @@
             m.scale.set(0.8 * (1 - k * 0.5), 2.6 * (1 - k * 0.6), 0.8 * (1 - k * 0.5));
           });
         })();
-        flash(e.x, 1, e.z, 3, e.color, 0.18);
+        IM.Vfx.flare(e.x, 1.4, e.z, 11, { color: e.color, life: 0.2 });
+        IM.Vfx.spikes(e.x, e.z, 2, 6, { ice: true, color: 0xf0a0ff, rough: 0.05, em: 0xb030ff, ei: 0.8, size: 0.7, life: 0.9, op: 0.9 });
         sparks(e.x, 1, e.z, 16, [e.color, 0xffffff], { speed: 12, up: 8 });
         groundRing(e.x, e.z, e.r, e.color, 0.35);
         play("fIce");
         break;
       case "boom":
-        explosion(e.x, 1, e.z, e.r, 0xff6a2a, false);
+        IM.Vfx.explosion(e.x, 1.4, e.z, e.r * 1.1, 0xff7a2a);
         break;
       default:
-        explosion(e.x, 1, e.z, e.r, e.color, false);
+        IM.Vfx.explosion(e.x, 1.4, e.z, e.r, e.color);
     }
   }
   function onZone(e) {
@@ -1875,6 +2685,8 @@
     edge.userData.baseOp = 0.7;
     grp.add(disc);
     grp.add(edge);
+    IM.Vfx.shock(e.x, e.z, e.r * 1.1, 0xbff4ff, 0.6);
+    if (e.vfx !== "blizzard") IM.Vfx.spikes(e.x, e.z, e.r * 0.92, 14, { ice: true, color: 0xc8f4ff, rough: 0.06, em: 0x3a9ac8, ei: 0.5, size: 0.55, life: e.life, lean: 0.5, op: 0.88 });
     var swirl = null;
     if (e.vfx === "blizzard") {
       swirl = mesh(g.cyl, glowMat(0xffffff, 0.14, 1));
@@ -1934,44 +2746,17 @@
   function onBeam(e) {
     var f = fighter(e.id);
     if (!f) return;
-    var g = geos();
-    var grp = new THREE.Group();
-    var outer = mesh(g.cyl, glowMat(e.color, 0.6, 1.8));
-    outer.rotation.x = Math.PI / 2;
-    outer.scale.set(e.width * 0.75, e.len, e.width * 0.75);
-    outer.position.z = e.len / 2 + 1;
-    var core = mesh(g.cyl, glowMat(0xffffff, 0.9, 1.2));
-    core.rotation.x = Math.PI / 2;
-    core.scale.set(e.width * 0.3, e.len, e.width * 0.3);
-    core.position.z = e.len / 2 + 1;
-    var rainbow = [0xff4a4a, 0xffd24a, 0x4aff7a, 0x4ac8ff, 0xd86bff];
-    grp.add(outer);
-    grp.add(core);
-    var origin = mesh(g.sphere, glowMat(0xffffff, 0.9, 1.4));
-    origin.scale.setScalar(e.width * 0.9);
-    origin.position.z = 1;
-    grp.add(origin);
-    var acc = 0;
-    addFx(grp, e.dur + 0.15, function (ee, k, dt) {
-      grp.position.set(f.x, f.y + 3, f.z);
-      grp.rotation.y = f.face;
-      var pulse = 1 + Math.sin(ee.t * 40) * 0.12;
-      outer.scale.x = e.width * 0.75 * pulse;
-      outer.scale.z = e.width * 0.75 * pulse;
-      outer.material.color.setHex(rainbow[Math.floor(ee.t * 12) % rainbow.length]).multiplyScalar(1.8);
-      var a = ee.t > e.dur ? 1 - (ee.t - e.dur) / 0.15 : Math.min(1, ee.t * 10);
-      outer.material.opacity = 0.6 * a;
-      core.material.opacity = 0.9 * a;
-      origin.material.opacity = 0.9 * a;
-      acc += dt;
-      if (acc > 0.04) {
-        acc = 0;
-        var d = Math.random() * e.len;
-        sparks(f.x + Math.sin(f.face) * d, f.y + 3, f.z + Math.cos(f.face) * d, 2, rainbow[Math.floor(Math.random() * 5)], { speed: 5, up: 3, life: 0.35, size: 0.4, gravity: 0 });
-      }
-    });
-    shake(0.3);
-    play("fZap");
+    // Strahl kommt aus launchUlt(); hier nur das Beben
+    shake(0.5);
+    if (cutsOpt() < 1 && !st.pvp)
+      IM.Vfx.beam(
+        function () {
+          return { x: f.x + Math.sin(f.face) * 1.6, y: f.y + 3.4, z: f.z + Math.cos(f.face) * 1.6, yaw: f.face };
+        },
+        e.len,
+        2,
+        { color: e.color, rainbow: true, life: e.dur + 0.1 }
+      );
   }
 
   // ------------------------------------------------------------------
@@ -1990,9 +2775,9 @@
   }
   function myPvpInfo() {
     var stats = Cb.playerStats();
-    return { pw: stats.power, hp: stats.hp };
+    return { pw: stats.power, hp: stats.hp, rt: Cb.data().Rating };
   }
-  Ft.invite = function (id) {
+  Ft.invite = function (id, rematch) {
     libs();
     var N = IM.Net;
     if (!N || !N.peers) return;
@@ -2007,13 +2792,15 @@
     }
     if (st) return;
     if (pendingOut && now() - pendingOut.t < 20) {
+      if (pendingOut.id === id && rematch) return;
       U.toast("⏳ Du wartest schon auf " + pendingOut.name + ".", "info");
       return;
     }
     var info = myPvpInfo();
-    pendingOut = { id: id, n: nonce(), t: now(), name: p.name };
-    sendDuel(id, { k: "inv", n: pendingOut.n, pw: info.pw, hp: info.hp });
-    U.toast("⚔️ Herausforderung an " + p.name + " gesendet …", "info");
+    Ft.cancelQuick(true);
+    pendingOut = { id: id, n: nonce(), t: now(), name: p.name, rematch: !!rematch };
+    sendDuel(id, { k: "inv", n: pendingOut.n, pw: info.pw, hp: info.hp, rt: info.rt, rm: rematch ? 1 : 0 });
+    U.toast(rematch ? "🔁 Revanche angefragt …" : "⚔️ Herausforderung an " + p.name + " gesendet …", "info");
   };
   Ft.accept = function () {
     if (!pendingIn) return;
@@ -2021,10 +2808,13 @@
     pendingIn = null;
     U.closePopup();
     if (st) return;
-    var info = myPvpInfo();
-    sendDuel(inv.id, { k: "acc", n: inv.n, pw: info.pw, hp: info.hp });
-    Ft.start({ kind: "pvp", name: inv.name, pvp: { id: inv.id, n: inv.n, host: false, power: inv.power, hp: inv.hp } });
+    acceptFrom(inv);
   };
+  function acceptFrom(inv) {
+    var info = myPvpInfo();
+    sendDuel(inv.id, { k: "acc", n: inv.n, pw: info.pw, hp: info.hp, rt: info.rt });
+    Ft.start({ kind: "pvp", name: inv.name, pvp: { id: inv.id, n: inv.n, host: false, power: inv.power, hp: inv.hp, rating: inv.rating, rematch: inv.rematch } });
+  }
   Ft.decline = function () {
     if (!pendingIn) return;
     sendDuel(pendingIn.id, { k: "dec", n: pendingIn.n });
@@ -2040,25 +2830,45 @@
     libs();
     var name = peer && peer.name ? peer.name : "Spieler";
     if (m.k === "inv") {
-      if (st || !W || !W.ok || (pendingIn && pendingIn.id !== from)) {
+      var inv = { id: from, n: m.n, t: now(), name: name, power: m.pw, hp: m.hp, rating: m.rt, rematch: !!m.rm };
+      if (!st && W && W.ok) {
+        // Beide suchen ein Schnelles Duell: sofort los
+        if (m.auto && search) {
+          Ft.cancelQuick(true);
+          acceptFrom(inv);
+          return;
+        }
+        // Beide haben sich gleichzeitig herausgefordert: die kleinere Kennung gewinnt
+        if (pendingOut && pendingOut.id === from) {
+          if (IM.Net.selfId < from) return;
+          pendingOut = null;
+          if (U.popupIsOpen()) U.closePopup();
+          acceptFrom(inv);
+          return;
+        }
+      }
+      if (m.auto || st || !W || !W.ok || (pendingIn && pendingIn.id !== from)) {
         sendDuel(from, { k: "dec", n: m.n, busy: 1 });
         return;
       }
-      pendingIn = { id: from, n: m.n, t: now(), name: name, power: m.pw, hp: m.hp };
+      pendingIn = inv;
       var pw = Cb.power(m.pw);
-      U.popup('<div class="popup duel-inv"><h2>⚔️ Herausforderung!</h2><div class="face">' + pw.Icon + '</div><p><b>' + esc(name) + "</b> will gegen dich in der Arena kämpfen!</p><p class=\"note\">Kraft: " + esc(pw.Icon + " " + pw.Name) + " · ❤️ " + m.hp + '</p><div class="btns">' + U.h.btn("btn-green btn-big", "⚔️ Annehmen", "duelAccept") + U.h.btn("btn-red btn-big", "Ablehnen", "duelDecline") + "</div></div>", { front: true, sound: "alarm" });
+      U.popup('<div class="popup duel-inv"><h2>' + (m.rm ? "🔁 Revanche!" : "⚔️ Herausforderung!") + '</h2><div class="face">' + pw.Icon + '</div><p><b>' + esc(name) + "</b> will gegen dich in der Arena kämpfen!</p><p class=\"note\">Kraft: " + esc(pw.Icon + " " + pw.Name) + " · ❤️ " + m.hp + " · " + tierHtml(m.rt) + '</p><div class="btns">' + U.h.btn("btn-green btn-big", "⚔️ Annehmen", "duelAccept") + U.h.btn("btn-red btn-big", "Ablehnen", "duelDecline") + "</div></div>", { front: true, sound: "alarm" });
       return;
     }
     if (m.k === "acc") {
       if (!pendingOut || pendingOut.id !== from || pendingOut.n !== m.n || st) return;
+      var wasRm = pendingOut.rematch;
       pendingOut = null;
       if (U.popupIsOpen()) U.closePopup();
-      Ft.start({ kind: "pvp", name: name, pvp: { id: from, n: m.n, host: true, power: m.pw, hp: m.hp } });
+      Ft.start({ kind: "pvp", name: name, pvp: { id: from, n: m.n, host: true, power: m.pw, hp: m.hp, rating: m.rt, rematch: wasRm } });
       return;
     }
     if (m.k === "dec") {
       if (!pendingOut || pendingOut.id !== from || pendingOut.n !== m.n) return;
+      var quiet = pendingOut.auto;
       pendingOut = null;
+      if (quiet) return;
       U.toast(m.busy ? "⚔️ " + name + " ist gerade beschäftigt." : "⚔️ " + name + " hat abgelehnt.", "info");
       return;
     }
@@ -2066,10 +2876,26 @@
     if (!st || !st.pvp || st.pvp.id !== from || st.pvp.n !== m.n) return;
     st.lastRecv = now();
     var en = st.en;
+    if (m.k === "pi") {
+      sendDuel(from, { k: "po", n: m.n, ts: m.ts });
+      return;
+    }
+    if (m.k === "po") {
+      var rtt = (clockMs() - m.ts) * 1000;
+      if (rtt >= 0 && rtt < 5000) st.ping = st.ping ? st.ping * 0.6 + rtt * 0.4 : rtt;
+      setText($("ftPing"), "📶 " + Math.round(st.ping) + " ms");
+      return;
+    }
+    if (m.k === "em") {
+      showEmote(en, m.e);
+      return;
+    }
+    // Nachrichten aus einer anderen Runde gelten nicht mehr
+    if (m.k !== "quit" && m.r !== st.round) return;
     switch (m.k) {
       case "st":
-        st.remoteTarget = m;
-        if (!en.ko) {
+        pushSnap(m);
+        if (!en.ko && st.phase !== "end") {
           en.hp = Math.min(en.maxHp, m.hp);
           en.blocking = !!m.b;
           en.shield = m.sh;
@@ -2077,15 +2903,24 @@
           en.freezeT = m.fz ? Math.max(en.freezeT, 0.15) : en.freezeT;
           en.guard = m.g;
           en.slow = m.sl ? 0.5 : 0;
-          if (!en.act) en.anim = ANIMS[m.a] || "idle";
-          en.speedMove = m.a === 1 ? 1 : 0;
         }
+        break;
+      case "par":
+        // Der andere hat meinen Schlag perfekt geblockt
+        if (st.phase !== "fight") break;
+        if (m.near) st.sim.parried(st.me, en);
+        st.sim.emit("parry", { id: "en", att: "me", near: !!m.near, x: en.x, y: en.y + 3, z: en.z, color: en.power.Color });
         break;
       case "atk":
         if (st.phase !== "fight") break;
         if (m.kind === "dash") {
           st.sim.emit("dash", { id: "en", x: en.x, z: en.z, dx: 0, dz: 0 });
           break;
+        }
+        // Position genau übernehmen, damit der Angriff dort startet, wo er herkommt
+        if (Math.hypot(m.x - en.x, m.z - en.z) < 8) {
+          en.x += (m.x - en.x) * 0.5;
+          en.z += (m.z - en.z) * 0.5;
         }
         st.sim.replay(en, m.kind === "m1" ? "m1" : "skill", m.kind === "m1" ? m.key : m.key, m.x, m.z, m.f, m.tx, m.tz);
         break;
@@ -2100,16 +2935,15 @@
         st.sim.applyHit(en, st.me, m.dmg, { stun: m.stun, knock: m.knock, up: m.up, dx: m.dx, dz: m.dz, slow: m.slow, slowT: m.slowT, freeze: m.freeze, pull: m.pull, skill: m.skill, unblockable: m.ub });
         break;
       case "ko":
-        if (!en.ko && st.phase === "fight") {
-          st.sim.knockOut(en, st.me);
+        if (!en.ko && st.phase === "fight") st.sim.knockOut(en, st.me);
+        // Beide gleichzeitig K.O.: Unentschieden, Runde wird wiederholt
+        else if (st.phase === "ko" && st.me.ko && !st.draw) {
+          st.draw = true;
+          fcSlam("DOPPEL-K.O.!", "ko", 1400);
         }
         break;
       case "quit":
-        if (st.phase === "fight" || st.phase === "intro") {
-          st.why = "quit";
-          st.phase = "fight";
-          st.sim.knockOut(en, st.me);
-        }
+        leaveWin("quit");
         break;
       case "to":
         if (!st.pvp.host && st.phase === "fight" && st.fightT > st.limit - 6) endByTime(m.w === 1);
@@ -2121,40 +2955,110 @@
   Ft._state = function () {
     return st;
   };
+  Ft._skip = function () {
+    if (st && st.seq) st.seq.t = 9;
+    return trySkip();
+  };
 
+  /** Gegner ist weg oder hat aufgegeben: Sieg */
+  function leaveWin(why) {
+    var s = st;
+    if (!s || s.phase === "end" || s.done) return;
+    s.draw = false;
+    s.why = why;
+    if (s.phase === "ko") {
+      s.sim.winner = 0;
+      return;
+    }
+    if (s.cut) {
+      endCut(true);
+      fcClear();
+    }
+    s.seq = null;
+    s.pose = {};
+    s.phase = "fight";
+    s.sim.knockOut(s.en, s.me);
+    handleEvents(s.sim.drain());
+  }
+  function clockMs() {
+    return Math.round((Date.now() / 1000) % 100000 * 1000) / 1000;
+  }
+  /*
+    Flüssige Bewegungen: Der andere schickt 15x pro Sekunde seine Position mit
+    Zeitstempel. Wir zeigen ihn ~0,1 s später und gleiten genau zwischen zwei
+    bekannten Punkten. Fehlt einer, wird kurz weitergerechnet.
+  */
+  var DELAY = 0.1;
+  function pushSnap(m) {
+    var s = st;
+    var off = clockMs() - m.ts;
+    if (s.toff === null || Math.abs(off - s.toff) > 3) {
+      s.toff = off;
+      s.snaps = [];
+    } else s.toff = Math.min(off, s.toff + 0.0015);
+    var L = s.snaps;
+    if (L.length && m.ts <= L[L.length - 1].t) return;
+    L.push({ t: m.ts, x: m.x, y: m.y, z: m.z, f: m.f, a: m.a });
+    if (L.length > 14) L.shift();
+  }
   function pvpUpdateRemote(dt) {
     var s = st;
     var en = s.en;
-    var r = s.remoteTarget;
-    if (r && !en.ko) {
-      var k = 1 - Math.exp(-dt * 14);
-      var dx = r.x - en.x;
-      var dz = r.z - en.z;
-      if (Math.abs(dx) + Math.abs(dz) > 12) {
-        en.x = r.x;
-        en.z = r.z;
+    s.pingT -= dt;
+    if (s.pingT <= 0) {
+      s.pingT = 2;
+      sendDuel(s.pvp.id, { k: "pi", n: s.pvp.n, ts: clockMs() });
+    }
+    var L = s.snaps;
+    if (L.length && !en.ko && s.phase === "fight" && !(s.cut && s.cut.freeze)) {
+      var rt = clockMs() - s.toff - DELAY;
+      var i = L.length - 1;
+      while (i > 0 && L[i].t > rt) i--;
+      var a = L[i];
+      var b = L[Math.min(i + 1, L.length - 1)];
+      var x, y, z, f;
+      if (b.t > a.t && rt <= b.t) {
+        var k = clamp((rt - a.t) / (b.t - a.t), 0, 1);
+        x = a.x + (b.x - a.x) * k;
+        y = a.y + (b.y - a.y) * k;
+        z = a.z + (b.z - a.z) * k;
+        f = a.f + angDiff(b.f, a.f) * k;
       } else {
-        en.x += dx * k;
-        en.z += dz * k;
+        // zu spät: aus den letzten zwei Punkten kurz weiterrechnen
+        var p0 = L[Math.max(0, L.length - 2)];
+        a = L[L.length - 1];
+        var ex = clamp(rt - a.t, 0, 0.12);
+        var h = Math.max(0.03, a.t - p0.t);
+        x = a.x + ((a.x - p0.x) / h) * ex;
+        z = a.z + ((a.z - p0.z) / h) * ex;
+        y = a.y;
+        f = a.f;
+        b = a;
       }
-      en.y += (r.y - en.y) * k;
-      en.face += angDiff(r.f, en.face) * k;
+      var dx = x - en.x;
+      var dz = z - en.z;
+      var kk = Math.abs(dx) + Math.abs(dz) > 10 ? 1 : 1 - Math.exp(-dt * 30);
+      en.x += dx * kk;
+      en.z += dz * kk;
+      en.y += (Math.max(0, y) - en.y) * kk;
+      en.face += angDiff(f, en.face) * (1 - Math.exp(-dt * 24));
+      if (!en.act) en.anim = ANIMS[b.a] || "idle";
+      en.speedMove = b.a === 1 ? 1 : 0;
     }
     // Verbindung weg?
-    if (now() - s.lastRecv > 8 && s.phase === "fight") {
-      s.why = "left";
-      s.sim.knockOut(en, s.me);
-    }
+    if (now() - s.lastRecv > 8) leaveWin("left");
   }
   function pvpSend(dt) {
     var s = st;
     s.sendT += dt;
-    if (s.sendT < 1 / 12) return;
-    s.sendT = 0;
+    if (s.sendT < 1 / 15) return;
+    s.sendT = Math.min(s.sendT - 1 / 15, 1 / 15);
     var me = s.me;
     sendDuel(s.pvp.id, {
       k: "st",
       n: s.pvp.n,
+      r: s.round,
+      ts: clockMs(),
       x: +me.x.toFixed(2),
       z: +me.z.toFixed(2),
       y: +me.y.toFixed(2),
@@ -2173,12 +3077,128 @@
     var s = st;
     var me = s.me;
     var act = me.act;
-    sendDuel(s.pvp.id, { k: "atk", n: s.pvp.n, kind: kind, key: key, x: +me.x.toFixed(2), z: +me.z.toFixed(2), f: +me.face.toFixed(3), tx: act && act.tx !== null && act.tx !== undefined ? +act.tx.toFixed(2) : null, tz: act && act.tz !== null && act.tz !== undefined ? +act.tz.toFixed(2) : null });
+    sendDuel(s.pvp.id, { k: "atk", n: s.pvp.n, r: s.round, kind: kind, key: key, x: +me.x.toFixed(2), z: +me.z.toFixed(2), f: +me.face.toFixed(3), tx: act && act.tx !== null && act.tx !== undefined ? +act.tx.toFixed(2) : null, tz: act && act.tz !== null && act.tz !== undefined ? +act.tz.toFixed(2) : null });
   }
   function pvpHit(e) {
     var s = st;
-    sendDuel(s.pvp.id, { k: "hit", n: s.pvp.n, dmg: e.dmg, stun: e.stun, knock: e.knock, up: e.up, dx: e.dx, dz: e.dz, slow: e.slow, slowT: e.slowT, freeze: e.freeze, pull: e.pull, skill: e.skill ? 1 : 0, ub: e.unblockable ? 1 : 0 });
+    sendDuel(s.pvp.id, { k: "hit", n: s.pvp.n, r: s.round, dmg: e.dmg, stun: e.stun, knock: e.knock, up: e.up, dx: e.dx, dz: e.dz, slow: e.slow, slowT: e.slowT, freeze: e.freeze, pull: e.pull, skill: e.skill ? 1 : 0, ub: e.unblockable ? 1 : 0 });
   }
+
+  // ---- Emotes im Kampf ----
+  function showEmote(f, i) {
+    var E = IM.Net && IM.Net.EMOTES;
+    if (!E || !E[i] || !st) return;
+    textAt(f.x, headY(f) + 4, f.z, E[i], "emote", 1.8);
+    sfx("sparkle", 0.4);
+  }
+  Ft.emote = function (i) {
+    if (!st) return;
+    var t = now();
+    if (st.emoT && t - st.emoT < 1) return;
+    st.emoT = t;
+    showEmote(st.me, i);
+    if (st.pvp) sendDuel(st.pvp.id, { k: "em", n: st.pvp.n, e: i });
+    else if (st.en.bot && !st.en.bot.Dummy) {
+      var s0 = st;
+      setTimeout(function () {
+        if (st === s0) showEmote(st.en, Math.floor(Math.random() * 6));
+      }, 700);
+    }
+  };
+
+  // ---- Schnelles Duell: automatisch einen Gegner finden ----
+  var search = null; // { t0, sent }
+  var SEARCH_SEC = 12;
+  Ft.searching = function () {
+    return !!search;
+  };
+  Ft.quick = function () {
+    libs();
+    if (st || search) return;
+    if (!W || !W.ok) {
+      U.toast("⚔️ Duelle gibt es nur in der 3D-Welt.", "warn");
+      return;
+    }
+    search = { t0: now(), sent: 0, tried: {} };
+    if (U.panel) U.closePanel();
+    var el = $("ftSearch");
+    if (!el) {
+      el = doc.createElement("div");
+      el.id = "ftSearch";
+      el.className = "ft-search";
+      el.innerHTML = '<span class="fs-spin">⚔️</span><div><b>Suche Gegner …</b><span id="ftSearchT"></span></div><button type="button">✖</button>';
+      el.querySelector("button").addEventListener("click", function () {
+        Ft.cancelQuick();
+      });
+      doc.body.appendChild(el);
+    }
+    el.hidden = false;
+    sfx("whoosh");
+  };
+  Ft.cancelQuick = function (silent) {
+    if (!search) return;
+    search = null;
+    if ($("ftSearch")) $("ftSearch").hidden = true;
+    if (IM.Net && IM.Net.sendLooking) IM.Net.sendLooking(false, 1000);
+    if (!silent) U.toast("Suche beendet.", "info");
+  };
+  function tickQuick(t) {
+    if (!search) return;
+    var N = IM.Net;
+    var left = SEARCH_SEC - (t - search.t0);
+    setText($("ftSearchT"), Math.max(0, Math.ceil(left)) + " s – sonst Übungs-Bot");
+    if (st) {
+      Ft.cancelQuick(true);
+      return;
+    }
+    if (N && N.sendLooking && t - search.sent > 1.5) {
+      search.sent = t;
+      N.sendLooking(true, Cb.data().Rating);
+    }
+    if (pendingOut && pendingOut.auto && t - pendingOut.t > 3) pendingOut = null;
+    if (N && N.looking && !pendingOut) {
+      var mine = Cb.data().Rating;
+      var peers = N.peers();
+      var list = N.looking().filter(function (id) {
+        return (search.tried[id] || 0) < 2;
+      });
+      list.sort(function (a, b) {
+        return Math.abs((peers[a].rating || 1000) - mine) - Math.abs((peers[b].rating || 1000) - mine);
+      });
+      // Nur einer von beiden lädt ein (kleinere Kennung), der andere nimmt automatisch an
+      for (var i = 0; i < list.length; i++) {
+        if (N.selfId < list[i]) {
+          var info = myPvpInfo();
+          search.tried[list[i]] = (search.tried[list[i]] || 0) + 1;
+          pendingOut = { id: list[i], n: nonce(), t: t, name: peers[list[i]].name, auto: true };
+          sendDuel(list[i], { k: "inv", n: pendingOut.n, pw: info.pw, hp: info.hp, rt: info.rt, auto: 1 });
+          break;
+        }
+      }
+    }
+    if (left <= 0) {
+      if (pendingOut && pendingOut.auto) pendingOut = null;
+      Ft.cancelQuick(true);
+      U.toast("Gerade sucht niemand sonst. Du kämpfst gegen einen 🤖 Übungs-Bot!", "info");
+      Ft.start(quickBot());
+    }
+  }
+  function quickBot() {
+    var rt = Cb.data().Rating;
+    var stage = clamp(Math.round((rt - 760) / 110) + Math.floor(Math.random() * 2), 1, 8);
+    var base = Cb.LADDER[stage];
+    var bot = {};
+    Object.keys(base).forEach(function (k) {
+      bot[k] = base[k];
+    });
+    delete bot.Boss;
+    bot.Power = Cb.POWERS[Math.floor(Math.random() * Cb.POWERS.length)].Id;
+    bot.Hp = Math.round(Cb.playerStats().hp * 1.1);
+    bot.Dmg = Math.max(0.7, base.Dmg);
+    bot.Skills = 4;
+    return { kind: "quick", name: "🤖 " + (IM.Net ? IM.Net.randomName() : "Bot"), rarity: base.Rarity, bot: bot };
+  }
+  Ft._quickBot = quickBot;
 
   // ------------------------------------------------------------------
   // Arena-Welt: Kampfmeister & Schild
@@ -2214,7 +3234,7 @@
     W.extraPrompt = function (P) {
       if (st) return null;
       var d = Math.hypot(P.x - nx, P.z - nz);
-      if (d > 8 || P.y > 6 || P.y < -2) return null;
+      if (d > 8 || P.y > 6 || P.y < -2) return nearPlayer(P);
       return { id: "duelNpc", action: "Duell starten", object: "⚔️ Kampfmeister", hold: 0, x: nx, y: 8, z: nz, d: d - 2, run: function () { U.openPanel("duel"); } };
     };
     if (IM.Net) IM.Net.onDuel = onDuelMsg;
@@ -2243,6 +3263,25 @@
       pos.y = target.y + oy * k + (1 - k) * 6;
     };
   };
+  /** Anderer Spieler steht neben dir: direkt herausfordern */
+  function nearPlayer(P) {
+    var N = IM.Net;
+    if (!N || !N.peers || pendingOut || pendingIn || search) return null;
+    var peers = N.peers();
+    var best = null;
+    var bd = 6.5;
+    Object.keys(peers).forEach(function (id) {
+      var p = peers[id];
+      if (!p.name) return;
+      var d = Math.hypot(P.x - p.x, P.z - p.z) + Math.abs(P.y - p.y);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    });
+    if (!best) return null;
+    return { id: "duelPeer" + best.id, action: "Zum Duell fordern", object: "⚔️ " + best.name, hold: 0.7, x: best.x, y: best.y + 8.6, z: best.z, d: bd, run: function () { Ft.invite(best.id); } };
+  }
   Ft.goToArena = function () {
     libs();
     if (!W || !W.ok || st) return;
@@ -2283,7 +3322,7 @@
     html += '<div class="dh-box"><span class="dh-big">💪 Lv ' + cl.level + '</span><span class="dh-sub">Kampf-Level · ❤️ ' + Cb.playerStats(c).hp + '</span><div class="bar"><i style="width:' + Math.round(cl.frac * 100) + '%"></i></div></div>';
     html += '<div class="dh-box"><span class="dh-big">' + pw.Icon + " " + esc(pw.Name) + '</span><span class="dh-sub">Meisterschaft ' + ml.level + '</span><div class="bar"><i style="width:' + Math.round(ml.frac * 100) + '%"></i></div></div>';
     html += "</div>";
-    var tabs = [["ladder", "🏟️ Liga"], ["mgr", "👔 Deine Manager"], ["train", "🥊 Training"], ["pvp", "🌍 Spieler"], ["powers", "✨ Kräfte"]];
+    var tabs = [["ladder", "🏟️ Liga"], ["pvp", "🌍 PvP"], ["mgr", "👔 Manager"], ["train", "🥊 Training"], ["powers", "✨ Kräfte"]];
     html += '<div class="tabs">';
     tabs.forEach(function (t) {
       html += '<button class="tab' + (tab === t[0] ? " on" : "") + '"' + h.attr("duelTab", t[0]) + ">" + t[1] + "</button>";
@@ -2333,11 +3372,13 @@
     } else if (tab === "train") {
       html += '<p class="note">Übe Kombos an der Trainingspuppe – sie schlägt nicht zurück. Probier alle Kräfte aus! Puppe besiegen: ✨ Meisterschaft.</p>';
       html += controlsHtml();
-      html += '<div class="tips"><p>💡 <b>Kombo:</b> 4× schlagen – der letzte Schlag schleudert den Gegner weg.</p><p>💡 <b>Kombo-Ketten:</b> Nach dem Schleudern sofort eine Kraft (z. B. Z) hinterher!</p><p>💡 <b>Blocken</b> hält Schläge von vorne auf. Zu viel Blocken bricht die Deckung.</p><p>💡 <b>Ausweichen</b> macht kurz unverwundbar.</p></div>';
+      html += '<div class="tips"><p>💡 <b>Kombo:</b> 4× schlagen – der letzte Schlag schleudert den Gegner weg.</p><p>💡 <b>Kombo-Ketten:</b> Nach dem Schleudern sofort eine Kraft (z. B. Z) hinterher!</p><p>💡 <b>Blocken</b> hält Schläge von vorne auf. Zu viel Blocken bricht die Deckung.</p><p>💡 <b>Perfekt blocken:</b> Drück Blocken genau in dem Moment, in dem der Schlag kommt. Dann ist der Gegner betäubt!</p><p>💡 <b>Ausweichen</b> macht kurz unverwundbar.</p></div>';
       html += '<div class="grid-actions">' + h.btn("btn-gold btn-big", "🥊 Training starten", "duelTrain", null, null, null, !W || !W.ok) + h.btn("btn-blue btn-big", "🏟️ Zur Arena laufen", "duelGoArena", null, null, null, !W || !W.ok) + "</div>";
     } else if (tab === "pvp") {
       var N = IM.Net;
-      html += '<p class="note">Fordere andere Spieler zum Live-Duell heraus! Sieg: 🏆 +12 · Niederlage: 🏆 −4.</p>';
+      var ti = Cb.tier(c.Rating);
+      html += '<div class="rank-card" style="--tc:' + ti.Color + '"><span class="rk-ic">' + ti.Icon + '</span><div class="rk-tx"><b>' + ti.Name + '</b><span>Rating ' + c.Rating + " · Rekord " + c.BestRating + '</span><div class="bar"><i style="width:' + Math.round(ti.frac * 100) + '%"></i></div><span>' + (ti.next ? "noch " + (ti.next.Min - c.Rating) + " bis " + ti.next.Icon + " " + ti.next.Name : "Höchster Rang!") + "</span></div>" + h.btn("btn-gold btn-big", "⚡ Schnelles Duell", "duelQuick", null, null, null, !W || !W.ok) + "</div>";
+      html += '<p class="note">Wer zuerst <b>2 Runden</b> gewinnt, siegt. Sieg: 🏆 +12 und Rating · Niederlage: 🏆 −4. Findet sich niemand, übst du gegen einen 🤖 Bot (ohne Rating).</p>';
       var peers = N && N.peers ? N.peers() : {};
       var ids = Object.keys(peers).filter(function (id) {
         return peers[id].name;
@@ -2347,7 +3388,7 @@
       ids.forEach(function (id) {
         var p = peers[id];
         var waiting = pendingOut && pendingOut.id === id;
-        html += '<div class="lb-row"><span class="lb-name">' + esc(p.name) + '</span><span class="lb-lv">Lv ' + p.level + "</span>" + h.btn("btn-small " + (waiting ? "btn-blue" : "btn-red"), waiting ? "⏳ Wartet …" : "⚔️ Herausfordern", "duelInvite", id, null, null, waiting || !W || !W.ok) + "</div>";
+        html += '<div class="lb-row"><span class="lb-name">' + ((p.lf || 0) > now() ? "⚡ " : "") + esc(p.name) + '</span><span class="lb-lv">Lv ' + p.level + "</span>" + h.btn("btn-small " + (waiting ? "btn-blue" : "btn-red"), waiting ? "⏳ Wartet …" : "⚔️ Herausfordern", "duelInvite", id, null, null, waiting || !W || !W.ok) + "</div>";
       });
       html += "</div>";
       html += '<p class="note">PvP-Bilanz: ' + c.PvpWins + " Siege · " + c.PvpLosses + " Niederlagen</p>";
@@ -2422,7 +3463,18 @@
     };
     AC.duelAgain = function () {
       U.closePopup();
-      if (lastCfg && lastCfg.kind !== "pvp") Ft.start(lastCfg);
+      if (lastCfg && lastCfg.kind !== "pvp") {
+        lastCfg.again = true;
+        Ft.start(lastCfg);
+      }
+    };
+    AC.duelQuick = function () {
+      if (U.popupIsOpen()) U.closePopup();
+      Ft.quick();
+    };
+    AC.duelRematch = function (id) {
+      U.closePopup();
+      Ft.invite(id, true);
     };
     AC.duelNext = function () {
       U.closePopup();
@@ -2430,6 +3482,10 @@
         var n = lastCfg.stage + 1;
         if (n < Cb.LADDER.length && n <= Cb.data().Stage) Ft.start(ladderCfg(n));
       }
+    };
+    Ft.startLadder = function (i) {
+      if (Cb.LADDER[i]) return Ft.start(ladderCfg(i));
+      return false;
     };
     AC.duelMenu = function () {
       U.closePopup();
@@ -2440,8 +3496,13 @@
       if (r[0]) {
         var p = Cb.power(id);
         play("purchase");
-        U.toast("✨ Neue Kraft: " + p.Icon + " " + p.Name + "!", "success");
         Cb.equip(id);
+        var tell = function () {
+          U.toast("✨ Neue Kraft: " + p.Icon + " " + p.Name + "!", "success");
+          if (!U.panel) U.openPanel("duel");
+        };
+        var Ci = IM.Cinema;
+        if (!Ci || !Ci.want(true) || Ft.active() || !Ci.power(id, tell)) tell();
       } else U.toast(r[1] || "Geht nicht", "warn");
     };
     AC.powerEquip = function (id) {

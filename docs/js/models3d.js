@@ -932,6 +932,65 @@
       L.shR.rotation.set(-0.2, 0, -1.5);
       L.head.rotation.y = 0.6;
     },
+    // Kraft sammeln: tief stehen, Fäuste ballen, dann aufreißen
+    charge: function (L, p) {
+      p = c01(p);
+      var up = p > 0.78 ? (p - 0.78) / 0.22 : 0;
+      var j = Math.sin(p * 90) * 0.035 * (1 - up);
+      L.hipL.rotation.set(-0.45 + 0.35 * up, 0, -0.28);
+      L.hipR.rotation.set(0.35 - 0.3 * up, 0, 0.28);
+      L.shL.rotation.set(-0.35 - 0.5 * up + j, 0, 0.55 + 0.9 * up);
+      L.shR.rotation.set(-0.35 - 0.5 * up - j, 0, -0.55 - 0.9 * up);
+      L.upper.rotation.x = 0.3 - 0.6 * up + j;
+      L.upper.position.y = -0.35 + 0.35 * up;
+      L.head.rotation.x = 0.15 - 0.65 * up;
+    },
+    // Tritte
+    kick: function (L, p) {
+      var e = strikeCurve(c01(p), 0.35);
+      L.hipL.rotation.set(0.25 * e, 0, -0.12);
+      L.hipR.rotation.set(0.35 - 1.95 * e, 0, 0.12);
+      L.shL.rotation.set(-0.9 + 0.5 * e, 0, 0.8);
+      L.shR.rotation.set(-0.7 + 1.1 * e, 0, -0.7);
+      L.upper.rotation.x = -0.32 * e;
+      L.upper.rotation.y = -0.35 * e;
+    },
+    spinkick: function (L, p) {
+      p = c01(p);
+      var e = Math.sin(p * Math.PI);
+      L.hipL.rotation.set(-0.1, 0, -0.1);
+      L.hipR.rotation.set(-0.2, 0, 1.55 * e + 0.1);
+      L.shL.rotation.set(-0.4, 0, 1.2);
+      L.shR.rotation.set(-0.5, 0, -1.1);
+      L.upper.rotation.z = -0.35 * e;
+      L.upper.position.y = 0.15 * e;
+    },
+    // schweben und Kraft halten
+    float: function (L, t) {
+      L.hipL.rotation.set(0.25 + Math.sin(t * 2) * 0.08, 0, -0.08);
+      L.hipR.rotation.set(-0.35 + Math.sin(t * 2 + 1) * 0.08, 0, 0.08);
+      L.shL.rotation.set(-0.5, 0, 1.25 + Math.sin(t * 3) * 0.08);
+      L.shR.rotation.set(-0.5, 0, -1.25 - Math.sin(t * 3) * 0.08);
+      L.upper.rotation.x = -0.18;
+      L.head.rotation.x = -0.15;
+    },
+    // Waffe quer ziehen
+    slashR: function (L, p) {
+      stance(L);
+      var e = strikeCurve(c01(p), 0.35);
+      L.shR.rotation.set(-1.45, 0, -1.4 + 2.3 * e);
+      L.shL.rotation.set(-0.8, 0, 0.8);
+      L.upper.rotation.y = -0.7 + 1.35 * e;
+      L.upper.rotation.x = 0.16 * e;
+    },
+    slashL: function (L, p) {
+      stance(L);
+      var e = strikeCurve(c01(p), 0.35);
+      L.shR.rotation.set(-1.45, 0, 0.95 - 2.3 * e);
+      L.shL.rotation.set(-0.6, 0, 0.9);
+      L.upper.rotation.y = 0.65 - 1.35 * e;
+      L.upper.rotation.x = 0.14 * e;
+    },
     victory: function (L, t) {
       L.hipL.rotation.set(0, 0, -0.1);
       L.hipR.rotation.set(0, 0, 0.1);
@@ -941,6 +1000,36 @@
     },
   };
   M.FIGHT_MODES = Object.keys(FIGHT);
+
+  // Weiche Übergänge: die Glieder gleiten von der alten in die neue Haltung
+  var JOINTS = ["hipL", "hipR", "shL", "shR", "head", "upper"];
+  M.blendHuman = function (g, dt, rate) {
+    var L = g.userData.limbs;
+    if (!L) return;
+    var st = g.userData.blend;
+    var first = !st;
+    if (first) st = g.userData.blend = new Float32Array(JOINTS.length * 3 + 3);
+    var k = first ? 1 : 1 - Math.exp(-dt * (rate || 16));
+    for (var i = 0; i < JOINTS.length; i++) {
+      var r = L[JOINTS[i]].rotation;
+      var v = [r.x, r.y, r.z];
+      for (var j = 0; j < 3; j++) {
+        var n = i * 3 + j;
+        var d = v[j] - st[n];
+        // kürzester Weg (Drehungen laufen im Kreis)
+        if (d > Math.PI || d < -Math.PI) d = Math.atan2(Math.sin(d), Math.cos(d));
+        st[n] += d * k;
+      }
+      r.set(st[i * 3], st[i * 3 + 1], st[i * 3 + 2]);
+    }
+    var b = JOINTS.length * 3;
+    st[b] += (L.upper.position.y - st[b]) * k;
+    L.upper.position.y = st[b];
+    st[b + 1] += (L.hipL.position.y - st[b + 1]) * k;
+    L.hipL.position.y = st[b + 1];
+    st[b + 2] += (L.hipR.position.y - st[b + 2]) * k;
+    L.hipR.position.y = st[b + 2];
+  };
 
   /** Animation: mode = walk | dig | idle | cheer | climb | jump | Kampf-Modi (FIGHT) */
   M.animHuman = function (g, t, mode, amt) {

@@ -1228,6 +1228,7 @@
       var p = clamp(G.marketProgress(e, now), 0, 1);
       var x = CONV_FROM + (CONV_TO - CONV_FROM) * p;
       mf.g.position.set(x, 0.3, CONV_Z);
+      mf.g.visible = !W.hideMarket;
       mf.label.pos.set(x, F.brainrotDef(e.Brainrot) ? 8.6 : 8.2, CONV_Z);
     }
     Object.keys(marketFigs).forEach(function (uid) {
@@ -1533,7 +1534,7 @@
   function stepPlayer(dt) {
     var P = player.p;
     var V = player.v;
-    var mvIn = W.mineView ? { f: 0, s: 0 } : readMove();
+    var mvIn = W.mineView || W.cine ? { f: 0, s: 0 } : readMove();
     var speed = WALK * (sprinting() ? SPRINT_MULT : 1);
     if (player.ladderCooldown > 0) player.ladderCooldown -= dt;
     if (!player.climbing && player.ladderCooldown <= 0 && ladderZone(P)) {
@@ -1861,7 +1862,23 @@
     var levels = Math.max(levelInfo.lastSlot, levelInfo.lockedSlot, 1);
     return { min: -LH * (levels + 1) + 8, max: 6 };
   }
+  var fovNow = 0;
+  function setFov(f) {
+    if (Math.abs(f - fovNow) < 0.01 && Math.abs(camera.fov - f) < 0.01) return;
+    fovNow = f;
+    camera.fov = f;
+    camera.updateProjectionMatrix();
+  }
+  // Szenen (cinema.js) dürfen die Kamera übernehmen
+  W.cine = null;
   function updateCamera(dt) {
+    if (W.cine && W.cine.cam) {
+      camera.up.set(0, 1, 0);
+      if (W.cine.cam(camera, dt, setFov, baseFov()) !== false) return;
+    }
+    cam.kick = (cam.kick || 0) * Math.exp(-dt * 7);
+    if (Math.abs(cam.kick) < 0.05) cam.kick = 0;
+    setFov(baseFov() + cam.kick);
     if (W.mineView) {
       var lim = mvLimits();
       mv.target = clamp(mv.target, lim.min, lim.max);
@@ -1972,6 +1989,10 @@
     if (isTyping(e.target)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var code = e.code;
+    if (W.cine && W.cine.block) {
+      if (code === "Space" || code.indexOf("Arrow") === 0) e.preventDefault();
+      return;
+    }
     if (fightOn()) {
       if (W.combatHook.key(e, true)) {
         e.preventDefault();
@@ -2016,6 +2037,7 @@
   function onPointerDown(e) {
     if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) return;
     if (e.pointerType === "touch") U.setTouch(true);
+    if (W.cine && W.cine.block) return;
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch (err) {
@@ -2209,6 +2231,9 @@
 
   var sizeW = -1;
   var sizeH = -1;
+  function baseFov() {
+    return sizeW > 0 && sizeH > 0 && sizeW / sizeH < 0.8 ? 78 : 70;
+  }
   function resize() {
     if (!renderer) return;
     var host = $("world3d");
@@ -2224,12 +2249,17 @@
     renderer.setSize(w, h, false);
     sizePost(w, h);
     camera.aspect = w / h;
-    camera.fov = w / h < 0.8 ? 78 : 70;
+    camera.fov = baseFov();
     camera.updateProjectionMatrix();
   }
 
   W.init = function () {
     THREE = root.THREE;
+    // Ohne Nachbearbeitung (niedrige Stufen): Farben direkt im Material kräftiger machen
+    if (THREE && THREE.ShaderChunk && THREE.ShaderChunk.tonemapping_fragment.indexOf("vibr") < 0) {
+      THREE.ShaderChunk.tonemapping_fragment =
+        "#if defined( TONE_MAPPING )\n gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );\n float vibr = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n gl_FragColor.rgb = clamp(mix(vec3(vibr), gl_FragColor.rgb, 1.34), 0.0, 1.0);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * gl_FragColor.rgb * (3.0 - 2.0 * gl_FragColor.rgb), 0.22);\n#endif";
+    }
     G = IM.Game;
     F = IM.Formulas;
     C = IM.Config;
@@ -2473,6 +2503,7 @@
       b: new THREE.WebGLRenderTarget(4, 4, opt),
       c: new THREE.WebGLRenderTarget(4, 4, opt),
       d: new THREE.WebGLRenderTarget(4, 4, opt),
+      g: new THREE.WebGLRenderTarget(4, 4, opt),
       cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
       quad: new THREE.Mesh(new THREE.PlaneGeometry(2, 2)),
       qs: new THREE.Scene(),
@@ -2493,19 +2524,34 @@
         "gl_FragColor = vec4(s, 1.0); }",
       { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } }
     );
+    // Sonnenstrahlen: helles Bild vom Sonnenpunkt aus verwischen
+    post.rays = postMat(
+      "uniform sampler2D tDiffuse; uniform vec2 uSun; uniform float uAsp; varying vec2 vUv;" +
+        "void main(){ vec2 d = (uSun - vUv) / 22.0; vec2 p = vUv + d * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); float w = 1.0; vec3 s = vec3(0.0);" +
+        "for (int i = 0; i < 22; i++) { vec2 q = (p - uSun) * vec2(uAsp, 1.0); s += min(texture2D(tDiffuse, p).rgb, vec3(3.0)) * w * (1.0 - smoothstep(0.05, 0.5, length(q))); p += d; w *= 0.93; }" +
+        "gl_FragColor = vec4(s / 14.0, 1.0); }",
+      { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2() }, uAsp: { value: 1.7 } }
+    );
     post.final = postMat(
-      "uniform sampler2D tScene; uniform sampler2D tB1; uniform sampler2D tB2; uniform float uExp; uniform float uBloom; varying vec2 vUv;" +
+      "uniform sampler2D tScene; uniform sampler2D tB1; uniform sampler2D tB2; uniform sampler2D tG; uniform float uExp; uniform float uBloom; uniform float uSunOn; uniform vec2 uSun; uniform float uAsp; uniform float uAb; uniform float uVig; varying vec2 vUv;" +
+        "float disc(vec2 c, float r){ return smoothstep(r, r * 0.55, length((vUv - c) * vec2(uAsp, 1.0))); }" +
         "vec3 aces(vec3 x){ x *= 0.6; return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }" +
         "vec3 toSRGB(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }" +
         "void main(){ vec3 c = texture2D(tScene, vUv).rgb;" +
+        "if (uAb > 0.0005) { vec2 o = (vUv - 0.5) * uAb; c.r = texture2D(tScene, vUv + o).r; c.b = texture2D(tScene, vUv - o).b; }" +
         "vec3 bl = texture2D(tB1, vUv).rgb * 0.8 + texture2D(tB2, vUv).rgb * 1.2;" +
-        "c += bl * uBloom; c *= uExp; c = aces(c);" +
-        "float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 1.12);" +
-        "vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.55;" +
+        "c += bl * uBloom;" +
+        "if (uSunOn > 0.01) { c += texture2D(tG, vUv).rgb * uSunOn * vec3(1.0, 0.86, 0.62) * 0.75;" +
+        "float vis = smoothstep(0.6, 2.2, dot(texture2D(tB1, clamp(uSun, 0.01, 0.99)).rgb, vec3(0.4))) * uSunOn; if (vis > 0.01) { vec2 ax = vec2(0.5) - uSun;" +
+        "c += vis * (vec3(1.0, 0.6, 0.25) * disc(uSun + ax * 0.55, 0.045) * 0.09 + vec3(0.3, 0.8, 1.0) * disc(uSun + ax * 1.35, 0.09) * 0.05 + vec3(0.8, 0.4, 1.0) * disc(uSun + ax * 1.7, 0.035) * 0.08 + vec3(0.4, 1.0, 0.6) * disc(uSun + ax * 2.1, 0.13) * 0.03); } }" +
+        "c *= uExp; c = aces(c);" +
+        "float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 1.2);" +
+        "c = mix(c, c * c * (3.0 - 2.0 * c), 0.28); c += mix(vec3(-0.006, 0.0, 0.014), vec3(0.014, 0.005, -0.012), smoothstep(0.15, 0.75, l));" +
+        "vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * uVig;" +
         "c = toSRGB(clamp(c, 0.0, 1.0));" +
         "c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;" +
         "gl_FragColor = vec4(c, 1.0); }",
-      { tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, uExp: { value: 0.95 }, uBloom: { value: 0.32 } }
+      { tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, uExp: { value: 0.95 }, uBloom: { value: 0.32 }, tG: { value: null }, uSunOn: { value: 0 }, uSun: { value: new THREE.Vector2() }, uAsp: { value: 1.7 }, uAb: { value: 0 }, uVig: { value: 0.6 } }
     );
   }
   function sizePost(w, h) {
@@ -2518,6 +2564,7 @@
     post.b.setSize(Math.max(2, W2 >> 1), Math.max(2, H2 >> 1));
     post.c.setSize(Math.max(2, W2 >> 2), Math.max(2, H2 >> 2));
     post.d.setSize(Math.max(2, W2 >> 2), Math.max(2, H2 >> 2));
+    post.g.setSize(Math.max(2, W2 >> 2), Math.max(2, H2 >> 2));
   }
   function quadPass(mat, target) {
     post.quad.material = mat;
@@ -2529,6 +2576,26 @@
     renderer.render(scene, camera);
     post.bright.uniforms.tDiffuse.value = post.scene.texture;
     quadPass(post.bright, post.a);
+    var fz = post.final.uniforms;
+    // Sonne im Bild? -> Strahlen
+    if (!post.v) post.v = new THREE.Vector3();
+    var sv = post.v.set(sunOffset.x, sunOffset.y, sunOffset.z).normalize().multiplyScalar(900).add(camera.position).project(camera);
+    var fwd = sv.z < 1 && sv.z > -1;
+    var off = Math.max(Math.abs(sv.x), Math.abs(sv.y));
+    var on = fwd ? clamp(1.5 - off, 0, 0.5) * 2 : 0;
+    fz.uSunOn.value = on * (1 - darkWas);
+    fz.uAsp.value = camera.aspect;
+    if (on > 0) {
+      fz.uSun.value.set(sv.x * 0.5 + 0.5, sv.y * 0.5 + 0.5);
+      post.rays.uniforms.uSun.value.copy(fz.uSun.value);
+      post.rays.uniforms.uAsp.value = camera.aspect;
+      post.rays.uniforms.tDiffuse.value = post.a.texture;
+      quadPass(post.rays, post.g);
+      fz.tG.value = post.g.texture;
+    }
+    fz.uExp.value = darkExp;
+    fz.uAb.value = Math.min(0.02, (cam.shake || 0) * (cam.shake || 0) * 0.018 + (cam.ab || 0));
+    fz.uVig.value = 0.6 + (W.cine ? 0.35 : 0) + darkWas * 0.5;
     var bu = post.blur.uniforms;
     bu.tDiffuse.value = post.a.texture;
     bu.uDir.value.set(1 / post.a.width, 0);
@@ -2667,16 +2734,16 @@
     var blade = new THREE.BufferGeometry();
     var P = [];
     var Cc = [];
-    var base = new THREE.Color(0x4a6e2c);
-    var tip = new THREE.Color(0x9cc25a);
+    var base = new THREE.Color(0x5d9032);
+    var tip = new THREE.Color(0xb4e05e);
     var br = rng(77);
     for (var k = 0; k < 7; k++) {
       // ein dünnes, leicht geneigtes Blatt (1 Dreieck)
       var a = br(0, Math.PI * 2);
       var ox = br(-0.35, 0.35);
       var oz = br(-0.35, 0.35);
-      var dx = Math.cos(a) * 0.07;
-      var dz = Math.sin(a) * 0.07;
+      var dx = Math.cos(a) * 0.085;
+      var dz = Math.sin(a) * 0.085;
       var lean = br(0.1, 0.4);
       var hgt = br(0.6, 1.0);
       P.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox + Math.sin(a) * lean, hgt, oz - Math.cos(a) * lean);
@@ -2703,7 +2770,7 @@
       );
     };
     grassMat.customProgramCacheKey = function () {
-      return "grassWind1";
+      return "grassWind2";
     };
     var mesh = new THREE.InstancedMesh(blade, grassMat, MAX);
     mesh.frustumCulled = false;
@@ -2739,7 +2806,7 @@
       pV.set(x, 0, z);
       m4.compose(pV, q, sV);
       mesh.setMatrixAt(placed, m4);
-      col.setHSL(0.25 + r(-0.03, 0.03), r(0.35, 0.55), r(0.5, 0.62));
+      col.setRGB(r(0.86, 1.12), r(0.9, 1.08), r(0.75, 1));
       mesh.setColorAt(placed, col);
       placed++;
     }
@@ -3053,7 +3120,7 @@
   function updateGuide() {
     if (!guideObj) return;
     var t = guideTarget();
-    var show = !!t && !W.mineView;
+    var show = !!t && !W.mineView && !(IM.Fight && IM.Fight.active && IM.Fight.active()) && !(W.cine && W.cine.block);
     guideObj.visible = show;
     if (!show) {
       guideGround.visible = false;
@@ -3195,7 +3262,7 @@
   var sunOffset = null;
   function updateSun() {
     if (!sunLight) return;
-    var t = W.mineView ? camTarget : player.p;
+    var t = W.cine && W.cine.focus ? W.cine.focus : W.mineView ? camTarget : player.p;
     var cx = t.x, cz = t.z;
     if (Q < 2) {
       cx = 0;
@@ -3210,6 +3277,27 @@
     sunLight.target.position.set(cx, 0, cz);
     sunLight.target.updateMatrixWorld();
   }
+  // Himmel & Licht abdunkeln (Ultimate-Szenen, Brainrots ...)
+  var darkWas = 0;
+  function applyDark(dt) {
+    var Vx = IM.Vfx;
+    if (!Vx || (!Vx._dark && darkWas === 0)) return;
+    var d = Vx.darkness(dt);
+    if (d === darkWas) return;
+    darkWas = d;
+    if (sunLight) sunLight.intensity = 2.1 * (1 - 0.86 * d);
+    if (hemiLight) hemiLight.intensity = 0.6 * (1 - 0.7 * d);
+    if (W.sky && W.sky.material && W.sky.material.uniforms) {
+      if (W.sky.material.uniforms.uDim) W.sky.material.uniforms.uDim.value = 1 - 0.93 * d;
+      if (!fogBase && scene.fog) fogBase = scene.fog.color.clone();
+      if (scene.fog && fogBase) scene.fog.color.copy(fogBase).multiplyScalar(1 - 0.93 * d);
+    }
+    if (W.clouds) W.clouds.visible = Q >= 1 && d < 0.4;
+    renderer.toneMappingExposure = 0.95 * (1 - 0.45 * d);
+    darkExp = 0.95 * (1 - 0.45 * d);
+  }
+  var darkExp = 0.95;
+  var fogBase = null;
 
   // Spieler-Aussehen nach dem Namen
   function syncPlayerLook() {
@@ -3311,6 +3399,7 @@
       else if (p.anim === 3) Mdl.animHuman(r.g, r.phase, "jump", 1);
       else if (moving) Mdl.animHuman(r.g, r.phase, "walk", 1);
       else Mdl.animHuman(r.g, clock + i, p.chatUntil > t ? "cheer" : "idle", 0);
+      Mdl.blendHuman(r.g, dt, 16);
       r.label.pos.set(r.g.position.x, r.g.position.y + 7.2, r.g.position.z);
     });
     // eigene Sprechblase
@@ -3390,6 +3479,7 @@
       else if (!player.onGround) animFigure(M, player.phase, 1, false, "jump");
       else if (player.speed > 0.05) animFigure(M, player.phase, Math.min(1, player.speed), false);
       else animFigure(M, clock, 0, false);
+      if (M.userData.limbs) Mdl.blendHuman(M, dt, 18);
     }
     // Schatten auf dem Boden darunter
     var groundY = findGroundBelow();
@@ -3427,6 +3517,8 @@
         if (root.console) root.console.error(err);
       }
     }
+    if (IM.Vfx) IM.Vfx.tick(dt);
+    applyDark(dt);
     updateSun();
     if (!contextLost) {
       if (usePost) renderPost();
