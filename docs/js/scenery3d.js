@@ -1,0 +1,1335 @@
+/*
+  scenery3d.js - Landschaft rund um die Mine
+  ==========================================
+  * Gelände mit Hügeln, Bergen, Schnee und einem See (ein großes Mesh)
+  * Himmel mit Sonne, Dunst und weichem Horizont
+  * Wege, Platten und Sand werden in eine kleine Karte gemalt und im
+    Shader auf den Boden gelegt (keine Bilddateien nötig)
+  * Bäume, Tannen, Büsche, Steine, Blumen und Kristalle als Instanzen
+    (wenige Draw-Calls, läuft auch auf iPad und Handy)
+  * Kampf-Arena (Kolosseum) im Norden
+  Der begehbare Bereich bleibt flach (y = 0), damit Spiel-Logik und
+  Kollision unverändert bleiben. Berge liegen hinter der Weltgrenze.
+*/
+(function (root) {
+  "use strict";
+  var IM = root.IM || (root.IM = {});
+  var S = {};
+  IM.Scenery = S;
+
+  var WALK = { x0: -200, x1: 200, z0: -160, z1: 260 };
+  var ARENA = { x: -112, z: 196, r: 34, wall: 41 };
+  S.WALK = WALK;
+  S.ARENA = ARENA;
+
+  var THREE = null;
+  var api = null;
+  var Q = 2;
+
+  // ------------------------------------------------------------------
+  // Rauschen (deterministisch)
+  // ------------------------------------------------------------------
+  function hash2(i, j) {
+    var h = (Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  function noise(x, z) {
+    var ix = Math.floor(x);
+    var iz = Math.floor(z);
+    var fx = x - ix;
+    var fz = z - iz;
+    var ux = fx * fx * (3 - 2 * fx);
+    var uz = fz * fz * (3 - 2 * fz);
+    var a = hash2(ix, iz);
+    var b = hash2(ix + 1, iz);
+    var c = hash2(ix, iz + 1);
+    var d = hash2(ix + 1, iz + 1);
+    return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+  }
+  function fbm(x, z, oct) {
+    var s = 0;
+    var a = 0.5;
+    var n = 0;
+    for (var i = 0; i < oct; i++) {
+      s += noise(x, z) * a;
+      n += a;
+      x = x * 2.03 + 17.1;
+      z = z * 2.03 - 9.7;
+      a *= 0.5;
+    }
+    return s / n;
+  }
+  function ridged(x, z, oct) {
+    var s = 0;
+    var a = 0.5;
+    var n = 0;
+    var w = 1;
+    for (var i = 0; i < oct; i++) {
+      var v = 1 - Math.abs(noise(x, z) * 2 - 1);
+      v *= v;
+      v *= w;
+      w = Math.min(1, v * 1.6);
+      s += v * a;
+      n += a;
+      x = x * 2.07 + 31.7;
+      z = z * 2.07 + 11.3;
+      a *= 0.52;
+    }
+    return s / n;
+  }
+  function smooth(a, b, v) {
+    var t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+  function rng(seed) {
+    var s = seed >>> 0 || 1;
+    return function (a, b) {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      var v = s / 4294967296;
+      if (a === undefined) return v;
+      return a + (b - a) * v;
+    };
+  }
+  S.noise = noise;
+
+  // ------------------------------------------------------------------
+  // Höhe des Geländes
+  // ------------------------------------------------------------------
+  var LAKE = { x: 10, z: 400, rx: 200, rz: 105, y: -2.2 };
+  S.LAKE = LAKE;
+  function outside(x, z) {
+    var dx = Math.max(WALK.x0 - x, 0, x - WALK.x1);
+    var dz = Math.max(WALK.z0 - z, 0, z - WALK.z1);
+    return Math.sqrt(dx * dx + dz * dz);
+  }
+  function height(x, z) {
+    var d = outside(x, z);
+    if (d <= 0) return 0;
+    var t = smooth(0, 70, d);
+    var front = z > WALK.z1 ? smooth(0, 60, z - WALK.z1) * (1 - smooth(60, 160, Math.abs(x))) : 0;
+    var h = d * 0.16 + fbm(x * 0.011, z * 0.011, 4) * 46 * t;
+    var mm = smooth(35, 320, d) * (1 - front * 0.75);
+    if (z > WALK.z1) mm *= smooth(160, 420, z - WALK.z1) * 0.85 + 0.15;
+    if (z < WALK.z0) mm = Math.min(1, mm * 1.25);
+    var r = ridged(x * 0.0042 + 3.1, z * 0.0042 - 1.7, 5);
+    h += r * r * 420 * mm + r * 60 * mm;
+    // See vor dem großen Schild
+    var lx = (x - LAKE.x) / LAKE.rx;
+    var lz = (z - LAKE.z) / LAKE.rz;
+    var L = lx * lx + lz * lz;
+    if (L < 1.6) {
+      var bed = -11 + L * 6;
+      h = bed + (h - bed) * smooth(0.55, 1.6, L);
+    }
+    return h;
+  }
+  S.height = height;
+
+  // ------------------------------------------------------------------
+  // Wegekarte (Kanäle: r = Erde, g = Pflaster, b = Sand)
+  // ------------------------------------------------------------------
+  var SPLAT_N = 1024;
+  var SP = { x0: WALK.x0 - 12, z0: WALK.z0 - 12, w: WALK.x1 - WALK.x0 + 24, h: WALK.z1 - WALK.z0 + 24 };
+  var splatData = null;
+  var splatCanvas = null;
+
+  function paintSplat(L) {
+    var cv = root.document.createElement("canvas");
+    cv.width = SPLAT_N;
+    cv.height = SPLAT_N;
+    var g = cv.getContext("2d");
+    if (!g) return null;
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, SPLAT_N, SPLAT_N);
+    g.globalCompositeOperation = "lighter";
+    var kx = SPLAT_N / SP.w;
+    var kz = SPLAT_N / SP.h;
+    function px(x) {
+      return (x - SP.x0) * kx;
+    }
+    function pz(z) {
+      return (z - SP.z0) * kz;
+    }
+    function col(ch, a) {
+      return ch === 0 ? "rgba(255,0,0," + a + ")" : ch === 1 ? "rgba(0,255,0," + a + ")" : "rgba(0,0,255," + a + ")";
+    }
+    // weicher Rand: mehrere Durchgänge mit wachsender Breite
+    function stroke(pts, w, ch, wobble) {
+      var r = rng(Math.floor(pts[0][0] * 13 + pts[0][1] * 7 + 99));
+      var seg = [];
+      for (var i = 0; i < pts.length - 1; i++) {
+        var a = pts[i];
+        var b = pts[i + 1];
+        var len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        var n = Math.max(1, Math.ceil(len / 6));
+        for (var k = 0; k < n; k++) {
+          var t = k / n;
+          var x = a[0] + (b[0] - a[0]) * t;
+          var z = a[1] + (b[1] - a[1]) * t;
+          if (wobble && k > 0) {
+            x += (noise(x * 0.05, z * 0.05) - 0.5) * wobble;
+            z += (noise(z * 0.05 + 9, x * 0.05) - 0.5) * wobble;
+          }
+          seg.push([x, z, w * (0.85 + r() * 0.3)]);
+        }
+      }
+      seg.push([pts[pts.length - 1][0], pts[pts.length - 1][1], w]);
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      [[1.6, 0.18], [1.3, 0.25], [1.0, 0.45], [0.75, 0.6]].forEach(function (p) {
+        g.strokeStyle = col(ch, p[1]);
+        for (var j = 0; j < seg.length - 1; j++) {
+          g.lineWidth = seg[j][2] * p[0] * kx;
+          g.beginPath();
+          g.moveTo(px(seg[j][0]), pz(seg[j][1]));
+          g.lineTo(px(seg[j + 1][0]), pz(seg[j + 1][1]));
+          g.stroke();
+        }
+      });
+    }
+    function disc(x, z, rad, ch, soft) {
+      var gr = g.createRadialGradient(px(x), pz(z), 0, px(x), pz(z), rad * kx);
+      var c0 = col(ch, 1);
+      gr.addColorStop(0, c0);
+      gr.addColorStop(Math.max(0, 1 - (soft || 0.12)), c0);
+      gr.addColorStop(1, col(ch, 0));
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(px(x), pz(z), rad * kx, 0, Math.PI * 2);
+      g.fill();
+    }
+    function rect(x0, z0, x1, z1, ch, a) {
+      g.fillStyle = col(ch, a === undefined ? 1 : a);
+      g.fillRect(px(x0), pz(z0), (x1 - x0) * kx, (z1 - z0) * kz);
+    }
+    // Boulevard mit Laufband
+    rect(WALK.x0 - 12, L.convZ - 20, WALK.x1 + 12, L.convZ + 20, 1);
+    rect(WALK.x0 - 12, L.convZ - 21.5, WALK.x1 + 12, L.convZ + 21.5, 1, 0.35);
+    // Platz, Stände
+    disc(L.plaza[0], L.plaza[2], 31, 1, 0.08);
+    stroke([[0, L.convZ + 18], [L.plaza[0], L.plaza[2]]], 12, 1);
+    L.stalls.forEach(function (s) {
+      disc(s[0], s[2] - 2, 15, 1, 0.15);
+      stroke([[s[0], s[2] - 8], [s[0] * 0.55, L.plaza[2] - 6], [L.plaza[0], L.plaza[2]]], 7, 1);
+    });
+    // Arena (Sand) und Weg dorthin
+    disc(ARENA.x, ARENA.z, ARENA.wall + 3, 2, 0.06);
+    stroke([[L.plaza[0] - 20, L.plaza[2] + 14], [-40, 168], [-62, 190], [ARENA.x + ARENA.wall + 2, ARENA.z]], 8, 0, 6);
+    // Grundstück: Wege vom Spawn
+    stroke([[L.spawn[0], L.spawn[2]], [L.spawn[0], L.convZ - 18]], 7, 0, 3);
+    stroke([[L.spawn[0], L.spawn[2]], [L.ladder[0], L.pit.z1 + 6]], 6, 0, 3);
+    stroke([[L.spawn[0], L.spawn[2]], [-22, 8], [L.wh[0] + 4, L.wh[2] + 14]], 6, 0, 3);
+    stroke([[-22, 8], [L.depot[0], L.depot[2] + 6]], 5, 0, 2);
+    // Erde rund um die Grube
+    rect(L.pit.x0 - 6, L.pit.z0 - 6, L.pit.x1 + 6, L.pit.z1 + 5, 0, 0.55);
+    rect(L.pit.x0 - 3, L.pit.z0 - 3, L.pit.x1 + 3, L.pit.z1 + 3, 0, 0.5);
+    // Trampelpfade in die Wiesen
+    stroke([[-120, L.convZ - 18], [-128, 30], [-150, -20], [-160, -90]], 5, 0, 10);
+    stroke([[120, L.convZ - 18], [136, 20], [118, -50], [150, -120]], 5, 0, 10);
+    stroke([[60, L.convZ + 18], [96, 150], [150, 210], [176, 246]], 5, 0, 10);
+    stroke([[L.plaza[0] + 10, L.plaza[2] + 30], [20, 205], [6, 250]], 5, 0, 8);
+    splatData = g.getImageData(0, 0, SPLAT_N, SPLAT_N).data;
+    splatCanvas = cv;
+    return cv;
+  }
+  // 0..1 je Kanal (r Erde, g Pflaster, b Sand)
+  function splatAt(x, z) {
+    if (!splatData) return [0, 0, 0];
+    var u = Math.floor(((x - SP.x0) / SP.w) * SPLAT_N);
+    var v = Math.floor(((z - SP.z0) / SP.h) * SPLAT_N);
+    if (u < 0 || v < 0 || u >= SPLAT_N || v >= SPLAT_N) return [0, 0, 0];
+    var i = (v * SPLAT_N + u) * 4;
+    return [splatData[i] / 255, splatData[i + 1] / 255, splatData[i + 2] / 255];
+  }
+  S.splatAt = splatAt;
+  // frei für Gras / Pflanzen?
+  S.plantOk = function (x, z) {
+    var s = splatAt(x, z);
+    return s[0] + s[1] + s[2] < 0.12;
+  };
+
+  // ------------------------------------------------------------------
+  // Shader-Bausteine
+  // ------------------------------------------------------------------
+  var NOISE_GLSL =
+    "float sh31(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\n" +
+    "float svn(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.0-2.0*f);" +
+    "return mix(mix(mix(sh31(i),sh31(i+vec3(1,0,0)),f.x),mix(sh31(i+vec3(0,1,0)),sh31(i+vec3(1,1,0)),f.x),f.y)," +
+    "mix(mix(sh31(i+vec3(0,0,1)),sh31(i+vec3(1,0,1)),f.x),mix(sh31(i+vec3(0,1,1)),sh31(i+vec3(1,1,1)),f.x),f.y),f.z);}\n" +
+    "float sh21(vec2 p){return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);}\n";
+
+  function patchWorldPos(sh) {
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vWP;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+  }
+
+  // Kachelbares Rauschen als Textur (viel schneller als Rauschen im Shader)
+  var noiseTexCache = null;
+  function noiseTex() {
+    if (noiseTexCache) return noiseTexCache;
+    var N = 256;
+    var data = new Uint8Array(N * N * 4);
+    var r = rng(4242);
+    var cells = [8, 16, 32];
+    var lat = cells.map(function (c) {
+      var a = new Float32Array(c * c);
+      for (var i = 0; i < a.length; i++) a[i] = r();
+      return a;
+    });
+    for (var y = 0; y < N; y++) {
+      for (var x = 0; x < N; x++) {
+        for (var ch = 0; ch < 3; ch++) {
+          var c = cells[ch];
+          var L = lat[ch];
+          var fx = (x / N) * c;
+          var fy = (y / N) * c;
+          var ix = Math.floor(fx);
+          var iy = Math.floor(fy);
+          var tx = fx - ix;
+          var ty = fy - iy;
+          tx = tx * tx * (3 - 2 * tx);
+          ty = ty * ty * (3 - 2 * ty);
+          var x1 = (ix + 1) % c;
+          var y1 = (iy + 1) % c;
+          var a0 = L[iy * c + ix] + (L[iy * c + x1] - L[iy * c + ix]) * tx;
+          var a1 = L[y1 * c + ix] + (L[y1 * c + x1] - L[y1 * c + ix]) * tx;
+          data[(y * N + x) * 4 + ch] = Math.round((a0 + (a1 - a0) * ty) * 255);
+        }
+        data[(y * N + x) * 4 + 3] = 255;
+      }
+    }
+    var t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    noiseTexCache = t;
+    return t;
+  }
+  // nz(Kanal, Frequenz, Versatz): Rauschen 0..1 an der Weltposition
+  var NOISE_TEX_GLSL =
+    "uniform sampler2D uNz;\n" +
+    "float nzR(float f, float o){return texture2D(uNz, vWP.xz*(f/8.0)+o).r;}\n" +
+    "float nzG(float f, float o){return texture2D(uNz, vWP.xz*(f/16.0)+o).g;}\n" +
+    "float nzB(float f, float o){return texture2D(uNz, vWP.xz*(f/32.0)+o).b;}\n";
+
+  function terrainMaterial(splatTex) {
+    var m = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+    // Niedrigste Stufe: nur Vertexfarben (schwache Geräte, halbiert sonst die Bildrate)
+    if (Q <= 0) return m;
+    var nt = noiseTex();
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uSplat = { value: splatTex };
+      sh.uniforms.uNz = { value: nt };
+      sh.uniforms.uSP = { value: new THREE.Vector4(SP.x0, SP.z0, 1 / SP.w, 1 / SP.h) };
+      patchWorldPos(sh);
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nuniform sampler2D uSplat;\nuniform vec4 uSP;\n" + NOISE_GLSL + NOISE_TEX_GLSL)
+        .replace(
+          "#include <color_fragment>",
+          "#include <color_fragment>\n" +
+            "float nA = nzR(0.045, 0.0);\nfloat nB = nzG(0.31, 0.13);\nfloat nC = nzG(1.7, 0.57);\nfloat nD = nzB(7.0, 0.29);\n" +
+            "vec3 base = diffuseColor.rgb * (0.78 + 0.3*nA + 0.14*nB + 0.07*nC + 0.04*nD);\n" +
+            // Gras: kleine helle/dunkle Flecken (Klee, Blumen)
+            "base *= 1.0 + 0.08*smoothstep(0.62,0.7,nzR(0.9, 0.37)) - 0.06*smoothstep(0.6,0.75,nB);\n" +
+            "vec2 suv = (vWP.xz - uSP.xy) * uSP.zw;\n" +
+            "vec3 sp = vec3(0.0);\n" +
+            "if (suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0) sp = texture2D(uSplat, suv).rgb;\n" +
+            // Erde
+            "float er = smoothstep(0.08, 0.85, sp.r + (nC-0.5)*0.35);\n" +
+            "vec3 dirt = vec3(0.24,0.15,0.08) * (0.7 + 0.45*nC + 0.25*nD);\n" +
+            "dirt = mix(dirt, vec3(0.30,0.27,0.22), smoothstep(0.7,0.8,nzB(2.3, 0.71))*0.6);\n" +
+            // Pflaster: versetzte Steine mit Fugen
+            "vec2 cp = vWP.xz / vec2(2.2, 1.6);\n" +
+            "cp.x += step(1.0, mod(floor(cp.y), 2.0)) * 0.5;\n" +
+            "vec2 ci = floor(cp); vec2 cf = fract(cp);\n" +
+            "float grout = smoothstep(0.0, 0.07, min(min(cf.x, 1.0-cf.x), min(cf.y, 1.0-cf.y)) * vec2(2.2,1.6).x);\n" +
+            "float tone = sh21(ci);\n" +
+            "vec3 stone = mix(vec3(0.27,0.25,0.23), vec3(0.42,0.39,0.34), tone) * (0.85 + 0.2*nD);\n" +
+            "stone = mix(vec3(0.16,0.15,0.14), stone, 0.35 + 0.65*grout);\n" +
+            "float st = smoothstep(0.25, 0.75, sp.g + (nB-0.5)*0.2);\n" +
+            // Sand
+            "vec3 sand = vec3(0.45,0.33,0.19) * (0.8 + 0.25*nC + 0.12*nD);\n" +
+            "sand = mix(sand, vec3(0.36,0.25,0.14), smoothstep(0.55,0.75,nzR(0.5, 0.71))*0.5);\n" +
+            "float sa = smoothstep(0.2, 0.7, sp.b + (nC-0.5)*0.25);\n" +
+            "base = mix(base, dirt, er);\n" +
+            "base = mix(base, stone, st);\n" +
+            "base = mix(base, sand, sa);\n" +
+            "diffuseColor.rgb = base;\n"
+        );
+      if (Q > 0) {
+        sh.fragmentShader = sh.fragmentShader.replace(
+          "#include <roughnessmap_fragment>",
+          "#include <roughnessmap_fragment>\nroughnessFactor = mix(0.95, 0.7, st) - 0.1*nD;"
+        );
+      }
+    };
+    m.customProgramCacheKey = function () {
+      return "terrain3";
+    };
+    return m;
+  }
+
+  // ------------------------------------------------------------------
+  // Gelände-Mesh (Raster wird außen gröber)
+  // ------------------------------------------------------------------
+  function axisLines(lo, hi, fineLo, fineHi, fine, extra) {
+    var v = [];
+    var x;
+    for (x = fineLo; x <= fineHi + 0.01; x += fine) v.push(x);
+    x = fineLo;
+    var s = fine;
+    while (x > lo) {
+      s = Math.min(48, s * 1.09);
+      x -= s;
+      v.push(Math.max(lo, x));
+    }
+    x = fineHi;
+    s = fine;
+    while (x < hi) {
+      s = Math.min(48, s * 1.09);
+      x += s;
+      v.push(Math.min(hi, x));
+    }
+    extra.forEach(function (e) {
+      v.push(e);
+    });
+    v.sort(function (a, b) {
+      return a - b;
+    });
+    var out = [];
+    for (var i = 0; i < v.length; i++) if (!out.length || v[i] - out[out.length - 1] > 0.4) out.push(v[i]);
+    // Sonderlinien müssen exakt erhalten bleiben
+    extra.forEach(function (e) {
+      if (out.indexOf(e) < 0) {
+        for (var k = 0; k < out.length; k++) {
+          if (Math.abs(out[k] - e) <= 0.4) {
+            out[k] = e;
+            break;
+          }
+        }
+      }
+    });
+    return out;
+  }
+
+  function terrainColor(x, z, h, ny, out) {
+    var C = THREE.Color;
+    var grass = tmpC1.setHex(0x5f8f34);
+    var g2 = tmpC2.setHex(0x86a443);
+    var n = fbm(x * 0.03, z * 0.03, 3);
+    out.copy(grass).lerp(g2, smooth(0.35, 0.75, n));
+    // höher = trockener, olivgrün
+    out.lerp(tmpC2.setHex(0x8a8f4a), smooth(20, 110, h) * 0.6);
+    // Fels an steilen Hängen und weiter oben
+    var rockAmt = Math.max(smooth(0.86, 0.66, ny), smooth(95, 150, h + n * 30));
+    tmpC1.setHex(0x7a7068).lerp(tmpC2.setHex(0x5a534d), fbm(x * 0.08, z * 0.08, 2));
+    out.lerp(tmpC1, rockAmt);
+    // Schnee
+    var snow = smooth(175, 215, h + n * 40) * smooth(0.55, 0.75, ny + 0.15);
+    out.lerp(tmpC2.setHex(0xf2f5fa), snow);
+    // Ufer und Seegrund
+    var lx = (x - LAKE.x) / LAKE.rx;
+    var lz = (z - LAKE.z) / LAKE.rz;
+    var L = lx * lx + lz * lz;
+    if (L < 1.3) {
+      var shore = smooth(3.5, -0.5, h);
+      out.lerp(tmpC1.setHex(0xcdb98a), shore * 0.9);
+      out.lerp(tmpC1.setHex(0x5a5140), smooth(-1.5, -6, h));
+    }
+    return out;
+  }
+  var tmpC1 = null;
+  var tmpC2 = null;
+
+  function buildTerrain(L) {
+    var fine = Q <= 0 ? 10 : Q === 1 ? 6 : 5;
+    var pit = L.pit;
+    var xs = axisLines(-1150, 1150, WALK.x0 - 30, WALK.x1 + 30, fine, [pit.x0, pit.x1]);
+    var zs = axisLines(-1050, 1350, WALK.z0 - 30, WALK.z1 + 30, fine, [pit.z0, pit.z1]);
+    var nx = xs.length;
+    var nz = zs.length;
+    var H = new Float32Array(nx * nz);
+    var i, j;
+    for (j = 0; j < nz; j++) for (i = 0; i < nx; i++) H[j * nx + i] = height(xs[i], zs[j]);
+    var pos = new Float32Array(nx * nz * 3);
+    var col = new Float32Array(nx * nz * 3);
+    var c = new THREE.Color();
+    for (j = 0; j < nz; j++) {
+      for (i = 0; i < nx; i++) {
+        var k = j * nx + i;
+        var x = xs[i];
+        var z = zs[j];
+        var h = H[k];
+        pos[k * 3] = x;
+        pos[k * 3 + 1] = h;
+        pos[k * 3 + 2] = z;
+        // Steigung aus Nachbarn
+        var e = 2.5;
+        var dhx = (height(x + e, z) - height(x - e, z)) / (2 * e);
+        var dhz = (height(x, z + e) - height(x, z - e)) / (2 * e);
+        var ny = 1 / Math.sqrt(1 + dhx * dhx + dhz * dhz);
+        terrainColor(x, z, h, ny, c);
+        col[k * 3] = c.r;
+        col[k * 3 + 1] = c.g;
+        col[k * 3 + 2] = c.b;
+      }
+    }
+    var idx = [];
+    for (j = 0; j < nz - 1; j++) {
+      for (i = 0; i < nx - 1; i++) {
+        var cx = (xs[i] + xs[i + 1]) / 2;
+        var cz = (zs[j] + zs[j + 1]) / 2;
+        if (cx > pit.x0 && cx < pit.x1 && cz > pit.z0 && cz < pit.z1) continue; // Loch für die Grube
+        var a = j * nx + i;
+        var b = a + 1;
+        var d = a + nx;
+        var f = d + 1;
+        idx.push(a, d, b, b, d, f);
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setIndex(nx * nz > 65000 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    var tex = new THREE.CanvasTexture(splatCanvas);
+    tex.flipY = false;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = Math.min(8, api.renderer.capabilities.getMaxAnisotropy());
+    var mesh = new THREE.Mesh(geo, terrainMaterial(tex));
+    mesh.receiveShadow = Q >= 1;
+    mesh.name = "terrain";
+    return mesh;
+  }
+
+  // ------------------------------------------------------------------
+  // Himmel
+  // ------------------------------------------------------------------
+  var SKY = { top: 0x2b63c9, mid: 0x6fa3e8, horizon: 0xcfe0ef, ground: 0x9aa9b4 };
+  function buildSky(sunDir) {
+    var geo = new THREE.SphereGeometry(900, 32, 16);
+    var mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uSun: { value: sunDir.clone().normalize() },
+        uTop: { value: new THREE.Color(SKY.top) },
+        uMid: { value: new THREE.Color(SKY.mid) },
+        uHor: { value: new THREE.Color(SKY.horizon) },
+        uGround: { value: new THREE.Color(SKY.ground) },
+      },
+      vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader:
+        "uniform vec3 uSun; uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uGround; varying vec3 vDir;\n" +
+        "void main(){ vec3 d = normalize(vDir); float h = d.y;\n" +
+        "vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.22, h));\n" +
+        "c = mix(c, uTop, smoothstep(0.18, 0.85, h));\n" +
+        "c = mix(c, uGround, smoothstep(0.0, -0.12, h));\n" +
+        "float s = max(dot(d, uSun), 0.0);\n" +
+        "c += vec3(1.0, 0.82, 0.55) * pow(s, 6.0) * 0.22;\n" +
+        "c += vec3(1.0, 0.92, 0.75) * pow(s, 90.0) * 0.9;\n" +
+        "c += vec3(9.0, 8.2, 7.0) * smoothstep(0.99935, 0.99965, s);\n" +
+        "c = mix(c, uHor * 1.04, (1.0 - smoothstep(0.0, 0.06, abs(h))) * 0.35);\n" +
+        "gl_FragColor = vec4(c, 1.0);\n" +
+        "#include <tonemapping_fragment>\n#include <encodings_fragment>\n}",
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+    var sky = new THREE.Mesh(geo, mat);
+    sky.renderOrder = -10;
+    sky.frustumCulled = false;
+    return sky;
+  }
+
+  // ------------------------------------------------------------------
+  // Geometrie-Baukasten mit Vertex-Farben
+  // ------------------------------------------------------------------
+  function GB() {
+    this.p = [];
+    this.n = [];
+    this.c = [];
+  }
+  // geo: BufferGeometry; colorFn(x,y,z, nx,ny,nz) -> THREE.Color (lokal nach Transformation)
+  GB.prototype.add = function (geo, m4, colorFn, normalFn) {
+    var g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (normalFn) {
+      var pp = g.attributes.position;
+      var nn = g.attributes.normal;
+      for (var q = 0; q < pp.count; q++) {
+        var nv = normalFn(pp.getX(q), pp.getY(q), pp.getZ(q));
+        nn.setXYZ(q, nv[0], nv[1], nv[2]);
+      }
+    }
+    if (m4) g.applyMatrix4(m4);
+    var P = g.attributes.position;
+    var N = g.attributes.normal;
+    for (var i = 0; i < P.count; i++) {
+      var x = P.getX(i);
+      var y = P.getY(i);
+      var z = P.getZ(i);
+      this.p.push(x, y, z);
+      this.n.push(N.getX(i), N.getY(i), N.getZ(i));
+      var c = colorFn(x, y, z, N.getX(i), N.getY(i), N.getZ(i));
+      this.c.push(c.r, c.g, c.b);
+    }
+    g.dispose();
+  };
+  GB.prototype.geometry = function () {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(this.c, 3));
+    g.computeBoundingSphere();
+    return g;
+  };
+
+  function mat4(x, y, z, rx, ry, rz, sx, sy, sz) {
+    var m = new THREE.Matrix4();
+    m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(sx || 1, sy === undefined ? sx || 1 : sy, sz === undefined ? sx || 1 : sz));
+    return m;
+  }
+
+  // Blob (verbeulte Kugel) mit weichen Normalen
+  function blobGeo(r, detail, seed, amt) {
+    var g = new THREE.IcosahedronGeometry(r, detail);
+    var p = g.attributes.position;
+    for (var i = 0; i < p.count; i++) {
+      var x = p.getX(i);
+      var y = p.getY(i);
+      var z = p.getZ(i);
+      var k = 1 + (noise(x * 1.3 + seed, z * 1.3 + y * 0.7) - 0.5) * amt;
+      p.setXYZ(i, x * k, y * k * 0.9, z * k);
+    }
+    return g;
+  }
+  function sphereNormal(cx, cy, cz, up) {
+    return function (x, y, z) {
+      var dx = x - cx;
+      var dy = y - cy;
+      var dz = z - cz;
+      var l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      dx /= l;
+      dy = dy / l + (up || 0);
+      dz /= l;
+      l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      return [dx / l, dy / l, dz / l];
+    };
+  }
+
+  // Laubbaum
+  function oakGeo(seed, leaf, leafHi, lowPoly) {
+    var r = rng(seed);
+    var gb = new GB();
+    var c = new THREE.Color();
+    var bark = new THREE.Color(0x5e4029);
+    var barkHi = new THREE.Color(0x7c5a3a);
+    var trunk = new THREE.CylinderGeometry(0.42, 0.75, 7, lowPoly ? 5 : 7, lowPoly ? 1 : 3);
+    gb.add(trunk, mat4(0, 3.5, 0), function (x, y, z) {
+      return c.copy(bark).lerp(barkHi, noise(x * 3 + y, z * 3) * 0.8);
+    });
+    // Äste
+    (lowPoly ? [] : [[1, 0.6], [-1, -0.5], [0.3, 2.2]]).forEach(function (b, i) {
+      var br = new THREE.CylinderGeometry(0.16, 0.3, 3.2, 5);
+      gb.add(br, mat4(b[0] * 0.8, 6.2 + i * 0.4, Math.sin(b[1]) * 0.6, Math.sin(b[1]) * 0.7, 0, -b[0] * 0.75), function () {
+        return c.copy(bark);
+      });
+    });
+    var lo = new THREE.Color(leaf);
+    var hi = new THREE.Color(leafHi);
+    var dark = new THREE.Color(leaf).multiplyScalar(0.45);
+    var blobs = [[0, 9.6, 0, 3.6], [2.4, 8.4, 0.8, 2.7], [-2.3, 8.6, -0.6, 2.8], [0.6, 8.2, -2.3, 2.5], [-0.8, 8.0, 2.3, 2.6], [0.2, 11.4, 0.3, 2.3]];
+    if (lowPoly) blobs = [[0, 9.4, 0, 4.4], [1.9, 8.2, 0.6, 3.2], [-1.8, 8.3, -0.5, 3.3]];
+    blobs.forEach(function (b, i) {
+      var s = b[3] * r(0.88, 1.12);
+      var g = blobGeo(1, lowPoly ? 0 : 1, seed * 0.37 + i * 5.1, lowPoly ? 0.25 : 0.45);
+      var cx = b[0] * r(0.85, 1.15);
+      var cy = b[1] * r(0.95, 1.05);
+      var cz = b[2] * r(0.85, 1.15);
+      gb.add(
+        g,
+        mat4(cx, cy, cz, r(0, 3), r(0, 3), 0, s, s * 0.85, s),
+        function (x, y, z, nx, ny) {
+          var t = Math.max(0, Math.min(1, (y - 6.3) / 6.5));
+          c.copy(dark).lerp(lo, Math.min(1, t * 1.6)).lerp(hi, Math.max(0, ny) * 0.55 * t);
+          return c.multiplyScalar(0.92 + noise(x * 2.1, z * 2.1 + y) * 0.2);
+        },
+        sphereNormal(0, 0, 0, 0.25)
+      );
+    });
+    return gb.geometry();
+  }
+
+  // Tanne
+  function pineGeo(seed, lowPoly) {
+    var r = rng(seed);
+    var gb = new GB();
+    var c = new THREE.Color();
+    var bark = new THREE.Color(0x4e3524);
+    gb.add(new THREE.CylinderGeometry(0.3, 0.55, 5, 6), mat4(0, 2.5, 0), function () {
+      return c.copy(bark);
+    });
+    var lo = new THREE.Color(0x1e3d26);
+    var hi = new THREE.Color(0x4c8a4c);
+    var tiers = [[4.6, 4.6, 3.4], [3.8, 4.2, 6.0], [2.9, 3.8, 8.4], [1.9, 3.4, 10.6], [0.9, 2.4, 12.4]];
+    tiers.forEach(function (t, i) {
+      if (lowPoly && i % 2 === 1) return;
+      var cone = new THREE.ConeGeometry(t[0] * r(0.92, 1.08) * (lowPoly ? 1.1 : 1), t[1] * (lowPoly ? 1.3 : 1), lowPoly ? 6 : 9, 1, true);
+      var p = cone.attributes.position;
+      for (var k = 0; k < p.count; k++) {
+        var x = p.getX(k);
+        var y = p.getY(k);
+        var z = p.getZ(k);
+        // Rand nach unten zipfeln
+        if (y < -t[1] / 2 + 0.01) {
+          var a = Math.atan2(z, x);
+          y -= (Math.sin(a * 9 + i) * 0.5 + 0.5) * 0.45;
+          var w = 1 + Math.sin(a * 9 + i) * 0.06;
+          x *= w;
+          z *= w;
+        }
+        p.setXYZ(k, x, y, z);
+      }
+      cone.computeVertexNormals();
+      gb.add(cone, mat4(0, t[2], 0, 0, r(0, 6), 0), function (x, y, z, nx, ny) {
+        var tt = Math.max(0, Math.min(1, (y - 1.5) / 11));
+        c.copy(lo).lerp(hi, 0.25 + tt * 0.55 + Math.max(0, ny) * 0.2);
+        return c.multiplyScalar(0.9 + noise(x * 2, z * 2 + y) * 0.2);
+      });
+    });
+    return gb.geometry();
+  }
+
+  function bushGeo(seed) {
+    var r = rng(seed);
+    var gb = new GB();
+    var c = new THREE.Color();
+    var lo = new THREE.Color(0x2f5a22);
+    var hi = new THREE.Color(0x7aac45);
+    [[0, 1.1, 0, 1.5], [1.2, 0.8, 0.3, 1.1], [-1.1, 0.85, -0.2, 1.15], [0.2, 0.8, 1.1, 1.0]].forEach(function (b, i) {
+      var g = blobGeo(1, 1, seed + i * 3.3, 0.5);
+      gb.add(
+        g,
+        mat4(b[0], b[1], b[2], r(0, 3), r(0, 3), 0, b[3], b[3] * 0.8, b[3]),
+        function (x, y, z, nx, ny) {
+          c.copy(lo).lerp(hi, Math.min(1, y / 2.2) * 0.7 + Math.max(0, ny) * 0.25);
+          return c;
+        },
+        sphereNormal(0, 0, 0, 0.3)
+      );
+    });
+    return gb.geometry();
+  }
+
+  function rockGeo(seed) {
+    var g = new THREE.IcosahedronGeometry(1, 1);
+    var p = g.attributes.position;
+    for (var i = 0; i < p.count; i++) {
+      var x = p.getX(i);
+      var y = p.getY(i);
+      var z = p.getZ(i);
+      var k = 1 + (noise(x * 1.7 + seed, z * 1.7 - y + seed) - 0.5) * 0.7;
+      p.setXYZ(i, x * k * 1.15, Math.max(-0.35, y * k * 0.75), z * k);
+    }
+    g.computeVertexNormals(); // kantig (nicht indiziert)
+    var gb = new GB();
+    var c = new THREE.Color();
+    var a = new THREE.Color(0x8a8379);
+    var b = new THREE.Color(0x5d5852);
+    var moss = new THREE.Color(0x587a35);
+    gb.add(g, null, function (x, y, z, nx, ny) {
+      c.copy(a).lerp(b, noise(x * 4 + seed, z * 4 + y * 2));
+      if (ny > 0.75) c.lerp(moss, (ny - 0.75) * 2.4);
+      return c;
+    });
+    return gb.geometry();
+  }
+
+  function flowerGeo() {
+    var gb = new GB();
+    var c = new THREE.Color();
+    var w = new THREE.Color(0xffffff);
+    var y = new THREE.Color(0xffe04a);
+    [[0, 0], [0.45, 0.3], [-0.4, 0.35], [0.1, -0.45]].forEach(function (o, i) {
+      var g = new THREE.IcosahedronGeometry(0.28, 0);
+      gb.add(g, mat4(o[0], 0.55 + i * 0.05, o[1], 0, 0, 0, 1, 0.55, 1), function (x, yy, z, nx, ny) {
+        return c.copy(ny > 0.6 ? y : w);
+      });
+    });
+    return gb.geometry();
+  }
+
+  function crystalGeo(seed) {
+    var r = rng(seed);
+    var gb = new GB();
+    var c = new THREE.Color();
+    var base = new THREE.Color(0.55, 0.55, 0.6);
+    var tip = new THREE.Color(1, 1, 1);
+    for (var i = 0; i < 6; i++) {
+      var h = r(1.6, 4.2) * (i === 0 ? 1.4 : 1);
+      var rad = r(0.35, 0.7);
+      var g = new THREE.CylinderGeometry(0, rad, h * 0.3, 6, 1);
+      var body = new THREE.CylinderGeometry(rad, rad * 0.8, h * 0.7, 6, 1);
+      var a = r(0, Math.PI * 2);
+      var off = i === 0 ? 0 : r(0.4, 1.4);
+      var tiltX = i === 0 ? 0 : Math.cos(a) * r(0.25, 0.6);
+      var tiltZ = i === 0 ? 0 : -Math.sin(a) * r(0.25, 0.6);
+      var M = mat4(Math.sin(a) * off, 0, Math.cos(a) * off, tiltZ, r(0, 3), tiltX);
+      var mb = new THREE.Matrix4().multiplyMatrices(M, mat4(0, h * 0.35 - 0.2, 0));
+      var mt = new THREE.Matrix4().multiplyMatrices(M, mat4(0, h * 0.7 + h * 0.15 - 0.2, 0));
+      var cf = function (x, y) {
+        return c.copy(base).lerp(tip, Math.max(0, Math.min(1, y / 4.5)));
+      };
+      gb.add(body, mb, cf);
+      gb.add(g, mt, cf);
+    }
+    return gb.geometry();
+  }
+
+  // ------------------------------------------------------------------
+  // Material mit Wind (Bäume, Büsche)
+  // ------------------------------------------------------------------
+  function plantMaterial(amount, key) {
+    var m = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uTime = api.time;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);\n#else\nvec3 ip = vec3(0.0);\n#endif\n" +
+          "float hw = max(0.0, position.y - 3.0) * " +
+          amount.toFixed(4) +
+          ";\n" +
+          "transformed.x += sin(uTime * 1.3 + ip.x * 0.05 + position.y * 0.2) * hw;\n" +
+          "transformed.z += cos(uTime * 1.1 + ip.z * 0.06) * hw * 0.7;"
+      );
+    };
+    m.customProgramCacheKey = function () {
+      return "plant" + key;
+    };
+    return m;
+  }
+
+  function instanced(geo, mat, list, shadow) {
+    if (!list.length) return null;
+    var mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    var m4 = new THREE.Matrix4();
+    var q = new THREE.Quaternion();
+    var e = new THREE.Euler();
+    var p = new THREE.Vector3();
+    var s = new THREE.Vector3();
+    var c = new THREE.Color();
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      e.set(it.rx || 0, it.ry || 0, it.rz || 0);
+      q.setFromEuler(e);
+      p.set(it.x, it.y, it.z);
+      s.set(it.s, it.sy || it.s, it.s);
+      m4.compose(p, q, s);
+      mesh.setMatrixAt(i, m4);
+      c.setHex(it.c === undefined ? 0xffffff : it.c);
+      if (it.k) c.multiplyScalar(it.k);
+      mesh.setColorAt(i, c);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.castShadow = !!shadow && Q >= 2;
+    mesh.receiveShadow = Q >= 1;
+    mesh.computeBoundingSphere && mesh.computeBoundingSphere();
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  // ------------------------------------------------------------------
+  // Pflanzen & Steine verteilen
+  // ------------------------------------------------------------------
+  function reservedAt(L, x, z, pad) {
+    pad = pad || 0;
+    // eigenes Grundstück und Grube
+    if (x > -72 - pad && x < 72 + pad && z > -66 - pad && z < 64 + pad) return true;
+    // Boulevard
+    if (z > L.convZ - 24 - pad && z < L.convZ + 24 + pad) return true;
+    function near(px, pz, r) {
+      var dx = px - x;
+      var dz = pz - z;
+      return dx * dx + dz * dz < (r + pad) * (r + pad);
+    }
+    if (near(L.plaza[0], L.plaza[2], 36)) return true;
+    for (var i = 0; i < L.stalls.length; i++) if (near(L.stalls[i][0], L.stalls[i][2], 22)) return true;
+    if (near(ARENA.x, ARENA.z, ARENA.wall + 16)) return true;
+    // großes Schild
+    if (Math.abs(x) < 28 && z > 150 && z < 172) return true;
+    var sp = splatAt(x, z);
+    if (sp[0] + sp[1] + sp[2] > 0.05) return true;
+    return false;
+  }
+
+  function scatter(L) {
+    var r = rng(4711);
+    var out = { oak: [], blossom: [], pine: [], oakFar: [], pineFar: [], bush: [], rock: [], flower: [], crystal: [], solids: [] };
+    var blocked = api.blocked || function () {
+      return false;
+    };
+    var nTreesIn = [90, 170, 240, 300][Q];
+    var nTreesOut = [260, 650, 1200, 1900][Q];
+    var spots = [];
+    function freeSpot(x, z, d) {
+      for (var i = 0; i < spots.length; i++) {
+        var dx = spots[i][0] - x;
+        var dz = spots[i][1] - z;
+        if (dx * dx + dz * dz < d * d) return false;
+      }
+      return true;
+    }
+    function tree(x, y, z, big, inside) {
+      var kind = r();
+      var s = r(0.8, 1.25) * (big ? 1.15 : 1);
+      var it = { x: x, y: y - 0.2, z: z, s: s, ry: r(0, 6.3), c: 0xffffff, k: r(0.85, 1.1) };
+      if (!inside) {
+        if (kind < 0.5) out.pineFar.push(it);
+        else out.oakFar.push(it);
+        return;
+      }
+      if (kind < 0.42) out.pine.push(it);
+      else if (kind < 0.52) out.blossom.push(it);
+      else out.oak.push(it);
+      if (inside) out.solids.push([x - 0.75 * s, z - 0.75 * s, x + 0.75 * s, z + 0.75 * s, 9 * s]);
+    }
+    // innen: Waldgürtel am Rand + lockere Gruppen
+    var tries = 0;
+    var placed = 0;
+    while (placed < nTreesIn && tries++ < nTreesIn * 40) {
+      var x = r(WALK.x0 + 4, WALK.x1 - 4);
+      var z = r(WALK.z0 + 4, WALK.z1 - 4);
+      var edge = Math.min(x - WALK.x0, WALK.x1 - x, z - WALK.z0, WALK.z1 - z);
+      var dens = edge < 40 ? 1 : 0.22 + 0.5 * smooth(0.45, 0.7, fbm(x * 0.012, z * 0.012, 3));
+      if (r() > dens) continue;
+      if (reservedAt(L, x, z, 6) || blocked(x, z)) continue;
+      if (!freeSpot(x, z, edge < 40 ? 7 : 9)) continue;
+      spots.push([x, z]);
+      tree(x, 0, z, edge < 30, true);
+      placed++;
+      // Büsche um Bäume
+      if (r() < 0.6) {
+        var a = r(0, 6.3);
+        var bx = x + Math.cos(a) * r(3, 5);
+        var bz = z + Math.sin(a) * r(3, 5);
+        if (!reservedAt(L, bx, bz, 2) && !blocked(bx, bz)) out.bush.push({ x: bx, y: 0, z: bz, s: r(0.7, 1.3), ry: r(0, 6.3), c: 0xffffff, k: r(0.85, 1.1) });
+      }
+    }
+    // Büsche an Wegrändern und am Grundstück
+    for (var b = 0; b < [40, 90, 140, 180][Q]; b++) {
+      var bx2 = r(WALK.x0 + 3, WALK.x1 - 3);
+      var bz2 = r(WALK.z0 + 3, WALK.z1 - 3);
+      if (reservedAt(L, bx2, bz2, 2) || blocked(bx2, bz2)) continue;
+      if (!reservedAt(L, bx2, bz2, 9) && r() < 0.7) continue; // nahe an Wegen / Plätzen bevorzugen
+      out.bush.push({ x: bx2, y: 0, z: bz2, s: r(0.6, 1.2), ry: r(0, 6.3), c: 0xffffff, k: r(0.85, 1.1) });
+    }
+    // außen auf den Hügeln
+    tries = 0;
+    placed = 0;
+    while (placed < nTreesOut && tries++ < nTreesOut * 30) {
+      var ox = r(WALK.x0 - 420, WALK.x1 + 420);
+      var oz = r(WALK.z0 - 380, WALK.z1 + 420);
+      var d = outside(ox, oz);
+      if (d < 3 || d > 420) continue;
+      var h = height(ox, oz);
+      if (h < 0.5 || h > 120) continue;
+      var slope = Math.abs(height(ox + 3, oz) - height(ox - 3, oz)) / 6 + Math.abs(height(ox, oz + 3) - height(ox, oz - 3)) / 6;
+      if (slope > 0.9) continue;
+      var f = fbm(ox * 0.009 + 5, oz * 0.009, 3);
+      if (r() > smooth(0.38, 0.6, f) * (1 - smooth(60, 120, h)) + 0.08) continue;
+      tree(ox, h, oz, false, false);
+      placed++;
+    }
+    // Steine
+    var nRockIn = [20, 40, 55, 70][Q];
+    for (var k = 0, n = 0; k < nRockIn * 20 && n < nRockIn; k++) {
+      var rx = r(WALK.x0 + 3, WALK.x1 - 3);
+      var rz = r(WALK.z0 + 3, WALK.z1 - 3);
+      if (reservedAt(L, rx, rz, 3) || blocked(rx, rz)) continue;
+      var rs = r() < 0.15 ? r(2.2, 3.6) : r(0.5, 1.4);
+      out.rock.push({ x: rx, y: -0.15 * rs, z: rz, s: rs, ry: r(0, 6.3), c: 0xffffff, k: r(0.85, 1.15) });
+      if (rs > 1.6) out.solids.push([rx - rs * 0.8, rz - rs * 0.75, rx + rs * 0.8, rz + rs * 0.75, rs * 0.9]);
+      n++;
+    }
+    // große Felsen entlang der Weltgrenze (natürlicher Rand)
+    var per = [40, 70, 100, 130][Q];
+    for (var e = 0; e < per; e++) {
+      var side = e % 4;
+      var t = r();
+      var px, pz;
+      if (side === 0) {
+        px = WALK.x0 - r(2, 22);
+        pz = WALK.z0 + t * (WALK.z1 - WALK.z0);
+      } else if (side === 1) {
+        px = WALK.x1 + r(2, 22);
+        pz = WALK.z0 + t * (WALK.z1 - WALK.z0);
+      } else if (side === 2) {
+        px = WALK.x0 + t * (WALK.x1 - WALK.x0);
+        pz = WALK.z0 - r(2, 22);
+      } else {
+        px = WALK.x0 + t * (WALK.x1 - WALK.x0);
+        pz = WALK.z1 + r(2, 22);
+        if (Math.abs(px - LAKE.x) < 150) continue; // Blick auf den See frei
+      }
+      var bs = r(4, 11);
+      out.rock.push({ x: px, y: height(px, pz) - bs * 0.25, z: pz, s: bs, sy: bs * r(0.8, 1.4), ry: r(0, 6.3), c: 0xffffff, k: r(0.8, 1.1) });
+    }
+    var nRockOut = [120, 300, 600, 900][Q];
+    for (var o = 0, m = 0; o < nRockOut * 10 && m < nRockOut; o++) {
+      var qx = r(WALK.x0 - 500, WALK.x1 + 500);
+      var qz = r(WALK.z0 - 450, WALK.z1 + 500);
+      var dq = outside(qx, qz);
+      if (dq < 25) continue;
+      var hq = height(qx, qz);
+      if (hq < -1) continue;
+      var qs = r(1.5, 7) * (1 + smooth(60, 200, hq));
+      out.rock.push({ x: qx, y: hq - qs * 0.3, z: qz, s: qs, ry: r(0, 6.3), c: 0xffffff, k: r(0.8, 1.1) });
+      m++;
+    }
+    // Blumen
+    var nF = [0, 300, 700, 1100][Q];
+    for (var fi = 0, fn = 0; fi < nF * 6 && fn < nF; fi++) {
+      var cx = r(WALK.x0 + 2, WALK.x1 - 2);
+      var cz = r(WALK.z0 + 2, WALK.z1 - 2);
+      if (fbm(cx * 0.03, cz * 0.03, 2) < 0.52) continue;
+      var sp0 = splatAt(cx, cz);
+      if (sp0[0] + sp0[1] + sp0[2] > 0.05 || blocked(cx, cz)) continue;
+      var inPlot = Math.abs(cx) < 64 && cz > -58 && cz < 56;
+      if (inPlot ? cx > L.pit.x0 - 8 && cx < L.pit.x1 + 8 && cz > L.pit.z0 - 8 && cz < L.pit.z1 + 8 : reservedAt(L, cx, cz, 0.5)) continue;
+      var fc = [0xff5a7a, 0xffd23a, 0xffffff, 0xb784ff, 0xff8a3a, 0x6ab8ff][Math.floor(r() * 6)];
+      out.flower.push({ x: cx, y: 0, z: cz, s: r(0.7, 1.2), ry: r(0, 6.3), c: fc });
+      fn++;
+    }
+    // Kristalle (Minen-Thema): hinter der Grube und an den Bergen
+    for (var ci = 0; ci < 14; ci++) {
+      var kx = L.pit.x0 - 40 + ci * 10 + r(-3, 3);
+      var kz = -74 - r(0, 18);
+      if (blocked(kx, kz)) continue;
+      out.crystal.push({ x: kx, y: 0, z: kz, s: r(0.9, 1.6), ry: r(0, 6.3), c: [0xff5ad2, 0x5ae6ff, 0xb46bff, 0x7dff9b][ci % 4] });
+    }
+    for (var cj = 0; cj < 24; cj++) {
+      var a2 = r(0, 6.3);
+      var dist = r(10, 60);
+      var jx = r() < 0.5 ? WALK.x0 - dist : WALK.x1 + dist;
+      var jz = r(WALK.z0 - 40, WALK.z1);
+      if (cj % 3 === 0) {
+        jx = r(WALK.x0, WALK.x1);
+        jz = WALK.z0 - dist;
+      }
+      out.crystal.push({ x: jx, y: height(jx, jz) - 0.5, z: jz, s: r(1.5, 3.2), ry: a2, c: [0xff5ad2, 0x5ae6ff, 0xb46bff, 0x7dff9b][cj % 4] });
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------
+  // Wasser (See + Brunnen)
+  // ------------------------------------------------------------------
+  var waterMats = [];
+  function waterMaterial(deep, shallow) {
+    var m = Q <= 0 ? new THREE.MeshLambertMaterial({ color: deep, transparent: true, opacity: 0.85 }) : new THREE.MeshStandardMaterial({ color: deep, roughness: 0.06, metalness: 0.0, transparent: true, opacity: 0.9 });
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uTime = api.time;
+      sh.uniforms.uShallow = { value: new THREE.Color(shallow) };
+      patchWorldPos(sh);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nuniform float uTime;\nuniform vec3 uShallow;\n" + NOISE_GLSL);
+      if (Q > 0) {
+        sh.fragmentShader = sh.fragmentShader.replace(
+          "#include <normal_fragment_maps>",
+          "#include <normal_fragment_maps>\n" +
+            "vec2 wp = vWP.xz;\n" +
+            "float e = 0.6;\n" +
+            "float w0 = svn(vec3(wp*0.18 + vec2(uTime*0.35, uTime*0.2), uTime*0.3)) + 0.5*svn(vec3(wp*0.55 - vec2(uTime*0.5, -uTime*0.3), uTime*0.6));\n" +
+            "float wx = svn(vec3((wp+vec2(e,0.0))*0.18 + vec2(uTime*0.35, uTime*0.2), uTime*0.3)) + 0.5*svn(vec3((wp+vec2(e,0.0))*0.55 - vec2(uTime*0.5, -uTime*0.3), uTime*0.6));\n" +
+            "float wz = svn(vec3((wp+vec2(0.0,e))*0.18 + vec2(uTime*0.35, uTime*0.2), uTime*0.3)) + 0.5*svn(vec3((wp+vec2(0.0,e))*0.55 - vec2(uTime*0.5, -uTime*0.3), uTime*0.6));\n" +
+            "vec3 wn = normalize(vec3((w0-wx)*1.6, 1.0, (w0-wz)*1.6));\n" +
+            "normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);\n"
+        );
+        sh.fragmentShader = sh.fragmentShader.replace(
+          "#include <color_fragment>",
+          "#include <color_fragment>\nvec3 vdir = normalize(cameraPosition - vWP);\nfloat fres = pow(1.0 - max(vdir.y, 0.0), 3.0);\ndiffuseColor.rgb = mix(uShallow, diffuseColor.rgb, 0.35 + 0.65*fres);\ndiffuseColor.a = mix(0.72, 0.97, fres);\n"
+        );
+      }
+    };
+    m.customProgramCacheKey = function () {
+      return "water1";
+    };
+    waterMats.push(m);
+    return m;
+  }
+  S.waterMaterial = function (deep, shallow) {
+    return waterMaterial(deep || 0x1c5e8c, shallow || 0x3fa7b8);
+  };
+
+  // ------------------------------------------------------------------
+  // Arena (Kolosseum)
+  // ------------------------------------------------------------------
+  function buildArena(group, worldMerger) {
+    var A = ARENA;
+    var mg = worldMerger;
+    var segs = 36;
+    var gateHalf = 0.2; // Tor nach Osten (+x, Richtung Platz)
+    var stone = 0xa8977c;
+    var stoneDark = 0x847259;
+    var red = 0xb02a2a;
+    for (var i = 0; i < segs; i++) {
+      var a0 = (i / segs) * Math.PI * 2;
+      var a1 = ((i + 1) / segs) * Math.PI * 2;
+      var am = (a0 + a1) / 2;
+      var gate = Math.abs(Math.atan2(Math.sin(am), Math.cos(am))) < gateHalf;
+      var cx = A.x + Math.cos(am) * A.wall;
+      var cz = A.z + Math.sin(am) * A.wall;
+      var len = 2 * Math.PI * A.wall / segs + 0.3;
+      if (!gate) {
+        // Mauer
+        mg.add("box", cx, 2.2, cz, 1.6, 4.4, len, i % 2 ? stone : stoneDark, 0, -am, 0, "world");
+        mg.add("box", cx, 4.6, cz, 2.0, 0.5, len, 0xd8ccb8, 0, -am, 0, "world");
+        // Tribünen (3 Stufen)
+        for (var t = 0; t < 4; t++) {
+          var rr = A.wall + 2.2 + t * 2.4;
+          // Zuschauer
+          for (var sp = 0; sp < 3; sp++) {
+            if (crowdRng() < 0.18) continue;
+            var sa = a0 + ((sp + 0.5 + (crowdRng() - 0.5) * 0.5) / 3) * (a1 - a0);
+            crowd.push([A.x + Math.cos(sa) * (rr + 0.2), 5.2 + t * 4.2, A.z + Math.sin(sa) * (rr + 0.2), sa, crowdRng()]);
+          }
+          var tl = 2 * Math.PI * rr / segs + 0.4;
+          mg.add("box", A.x + Math.cos(am) * rr, 2.6 + t * 2.1, A.z + Math.sin(am) * rr, 2.5, 5.2 + t * 4.2, tl, t % 2 ? stone : 0xbcab8e, 0, -am, 0, "world");
+        }
+        // Außenfassade mit Bögen (wie ein Kolosseum)
+        var fr = A.wall + 2.2 + 3 * 2.4 + 1.3;
+        var fl = 2 * Math.PI * fr / segs;
+        var fx = A.x + Math.cos(am) * fr;
+        var fz = A.z + Math.sin(am) * fr;
+        mg.add("box", fx, 4.2, fz, 0.3, 4.6, fl * 0.55, 0x3a3026, 0, -am, 0, "world");
+        mg.add("box", fx, 10.6, fz, 0.3, 3.6, fl * 0.5, 0x3a3026, 0, -am, 0, "world");
+        mg.add("box", fx, 7.6, fz, 0.6, 0.6, fl + 0.3, 0xd2c2a4, 0, -am, 0, "world");
+        mg.add("box", fx, 14.3, fz, 0.6, 0.7, fl + 0.3, 0xd2c2a4, 0, -am, 0, "world");
+        // Kollision (grob)
+        var hx = Math.abs(Math.cos(am)) * 0.8 + Math.abs(Math.sin(am)) * len * 0.5;
+        var hz = Math.abs(Math.sin(am)) * 0.8 + Math.abs(Math.cos(am)) * len * 0.5;
+        api.solid(cx - hx, 0, cz - hz, cx + hx, 5, cz + hz);
+        var ro = A.wall + 9;
+        var ox = A.x + Math.cos(am) * ro;
+        var oz = A.z + Math.sin(am) * ro;
+        var hx2 = Math.abs(Math.cos(am)) * 8 + Math.abs(Math.sin(am)) * len;
+        var hz2 = Math.abs(Math.sin(am)) * 8 + Math.abs(Math.cos(am)) * len;
+        api.solid(ox - hx2 * 0.5, 0, oz - hz2 * 0.5, ox + hx2 * 0.5, 16, oz + hz2 * 0.5, { noRay: true });
+      }
+      // Säulen mit Fackeln alle 3 Segmente
+      if (i % 3 === 0 && !gate) {
+        var px = A.x + Math.cos(a0) * (A.wall - 0.4);
+        var pz = A.z + Math.sin(a0) * (A.wall - 0.4);
+        mg.add("cyl", px, 3.4, pz, 1.3, 6.8, 1.3, 0xe2d6c0, 0, 0, 0, "world");
+        mg.add("box", px, 6.9, pz, 1.8, 0.5, 1.8, 0xd0c4ae, 0, -a0, 0, "world");
+        mg.add("cyl", px, 7.4, pz, 1.1, 0.7, 1.1, 0x3a3a3a, 0, 0, 0, "metal");
+        torches.push([px, 8.1, pz]);
+        // Banner
+        mg.add("box", A.x + Math.cos(a0) * (A.wall + 0.9), 9.5, A.z + Math.sin(a0) * (A.wall + 0.9), 0.15, 5, 2.2, i % 2 ? red : 0x2a4ab0, 0, -a0, 0, "std");
+      }
+    }
+    // Tor-Türme
+    [-1, 1].forEach(function (s) {
+      var a = s * (gateHalf + 0.02);
+      var tx = A.x + Math.cos(a) * (A.wall + 1);
+      var tz = A.z + Math.sin(a) * (A.wall + 1);
+      mg.add("box", tx, 6, tz, 4.4, 12, 4.4, stoneDark, 0, 0, 0, "world");
+      mg.add("box", tx, 12.4, tz, 5.2, 0.8, 5.2, 0xd8ccb8, 0, 0, 0, "world");
+      for (var k = 0; k < 4; k++) mg.add("box", tx + (k % 2 ? 1.8 : -1.8), 13.3, tz + (k < 2 ? 1.8 : -1.8), 1.2, 1.2, 1.2, stone, 0, 0, 0, "world");
+      api.solid(tx - 2.2, 0, tz - 2.2, tx + 2.2, 12, tz + 2.2);
+      torches.push([tx - 2.6, 9, tz]);
+    });
+    // Torbogen
+    var gx = A.x + A.wall + 1;
+    mg.add("box", gx, 11.2, A.z, 3.6, 2.2, 18, stone, 0, 0, 0, "world");
+    // Mittelkreis / Markierungen
+    var ring = new THREE.Mesh(new THREE.RingGeometry(A.r - 0.6, A.r, 72), new THREE.MeshStandardMaterial({ color: 0xa8967a, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(A.x, 0.03, A.z);
+    ring.receiveShadow = true;
+    group.add(ring);
+    var inner = new THREE.Mesh(new THREE.RingGeometry(7.4, 8.2, 48), ring.material);
+    inner.rotation.x = -Math.PI / 2;
+    inner.position.set(A.x, 0.03, A.z);
+    group.add(inner);
+    // Startpunkte
+    [-1, 1].forEach(function (s) {
+      var m = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24), new THREE.MeshBasicMaterial({ color: s < 0 ? 0x2a8cff : 0xff3a4a, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(A.x + s * 16, 0.04, A.z);
+      group.add(m);
+    });
+  }
+  var torches = [];
+  var crowd = [];
+  var crowdRng = rng(31337);
+  S.torches = torches;
+
+  // ------------------------------------------------------------------
+  // Aufbau
+  // ------------------------------------------------------------------
+  /**
+   * api: { THREE, scene, group, Q, renderer, time, solid(x0,y0,z0,x1,y1,z1,opts), sunDir, layout }
+   * layout: { pit:{x0,x1,z0,z1}, spawn, plaza, stalls:[...], convZ, ladder, wh, depot }
+   */
+  S.setup = function (a) {
+    api = a;
+    THREE = a.THREE;
+    Q = a.Q;
+    tmpC1 = new THREE.Color();
+    tmpC2 = new THREE.Color();
+  };
+  S.build = function (a) {
+    if (a !== api) S.setup(a);
+    var L = a.layout;
+    paintSplat(L);
+    var out = {};
+    // Himmel + Nebel
+    out.sky = buildSky(a.sunDir);
+    a.scene.add(out.sky);
+    a.scene.background = new THREE.Color(SKY.horizon);
+    a.scene.fog = new THREE.FogExp2(SKY.horizon, 0.00105);
+    // Gelände
+    out.terrain = buildTerrain(L);
+    a.group.add(out.terrain);
+    // See
+    var lake = new THREE.Mesh(new THREE.CircleGeometry(1, 64), waterMaterial(0x15527a, 0x3a9aa8));
+    lake.rotation.x = -Math.PI / 2;
+    lake.scale.set(LAKE.rx * 0.95, LAKE.rz * 0.95, 1);
+    lake.position.set(LAKE.x, LAKE.y, LAKE.z);
+    lake.receiveShadow = false;
+    a.group.add(lake);
+    out.lake = lake;
+    // Arena-Bauteile
+    var mg = new IM.Models.Merger();
+    buildArena(a.group, mg);
+    var ag = mg.build(true);
+    ag.traverse(function (o) {
+      if (o.isMesh) {
+        o.receiveShadow = Q >= 1;
+        o.castShadow = Q >= 2;
+      }
+    });
+    a.group.add(ag);
+    // Fackel-Flammen
+    if (torches.length) {
+      var fg = new THREE.ConeGeometry(0.45, 1.5, 7);
+      var fm = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true });
+      fm.color.setRGB(3.2, 1.6, 0.4);
+      var flames = new THREE.InstancedMesh(fg, fm, torches.length);
+      out.flames = flames;
+      out.flameBase = torches.slice();
+      a.group.add(flames);
+    }
+    // Zuschauer auf den Tribünen
+    if (crowd.length) {
+      var bodyG = new THREE.BoxGeometry(1.1, 1.5, 0.8);
+      bodyG.translate(0, 0.75, 0);
+      var headG = new THREE.SphereGeometry(0.42, 10, 8);
+      headG.translate(0, 1.95, 0);
+      var bm = Q <= 0 ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.8 });
+      var hm = Q <= 0 ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.7 });
+      var bodies = [];
+      var heads = [];
+      var shirt = [0xe84a4a, 0x2a8cff, 0xffc21a, 0x2ec27a, 0x8a4aff, 0xff7ab8, 0xffffff, 0xff8a1a];
+      var skin = [0xf2c9a8, 0xd9a47c, 0xa8724a, 0x6e4a2e, 0xf6d7bd];
+      crowd.forEach(function (c, i) {
+        var ry = -c[3] - Math.PI / 2;
+        bodies.push({ x: c[0], y: c[1], z: c[2], s: 1, ry: ry, c: shirt[Math.floor(c[4] * 97) % shirt.length] });
+        heads.push({ x: c[0], y: c[1], z: c[2], s: 1, ry: ry, c: skin[Math.floor(c[4] * 53) % skin.length] });
+      });
+      out.crowdB = instanced(bodyG, bm, bodies, false);
+      out.crowdH = instanced(headG, hm, heads, false);
+      out.crowd = crowd;
+      a.group.add(out.crowdB);
+      a.group.add(out.crowdH);
+    }
+    // Pflanzen, Steine
+    var sc = scatter(L);
+    sc.solids.forEach(function (s) {
+      a.solid(s[0], 0, s[1], s[2], s[4], s[3], { noRay: true });
+    });
+    var parts = [];
+    var oakA = oakGeo(11, 0x3f7a2c, 0x9ccc58);
+    var oakB = oakGeo(23, 0xd0609a, 0xffc0dc);
+    var pine = pineGeo(5);
+    var bush = bushGeo(7);
+    var rock = rockGeo(3);
+    var plant = plantMaterial(0.012, "tree");
+    var blossomMat = plantMaterial(0.012, "tree");
+    var bushMat = plantMaterial(0.03, "bush");
+    var rockMat = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: false });
+    parts.push(instanced(oakA, plant, sc.oak, true));
+    parts.push(instanced(oakB, blossomMat, sc.blossom, true));
+    parts.push(instanced(pine, plant, sc.pine, true));
+    parts.push(instanced(oakGeo(11, 0x3f7a2c, 0x9ccc58, true), plant, sc.oakFar, false));
+    parts.push(instanced(pineGeo(5, true), plant, sc.pineFar, false));
+    parts.push(instanced(bush, bushMat, sc.bush, false));
+    parts.push(instanced(rock, rockMat, sc.rock, true));
+    if (sc.flower.length) {
+      var fmat = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+      parts.push(instanced(flowerGeo(), fmat, sc.flower, false));
+    }
+    var cmat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    cmat.color.setRGB(1.5, 1.5, 1.5);
+    var cr = instanced(crystalGeo(9), cmat, sc.crystal, false);
+    if (cr) {
+      cr.receiveShadow = false;
+      parts.push(cr);
+    }
+    parts.forEach(function (p) {
+      if (p) a.group.add(p);
+    });
+    out.counts = { far: sc.oakFar.length + sc.pineFar.length, oak: sc.oak.length, blossom: sc.blossom.length, pine: sc.pine.length, bush: sc.bush.length, rock: sc.rock.length, flower: sc.flower.length, crystal: sc.crystal.length };
+    S.built = out;
+    return out;
+  };
+
+  var flameM = null;
+  var cheer = 0;
+  var cheerWas = 0;
+  // Zuschauer jubeln (0 = ruhig, 1 = laut)
+  S.cheer = function (v) {
+    cheer = Math.max(0, Math.min(1, v));
+  };
+  S.update = function (t) {
+    var o = S.built;
+    if (!o || !o.flames) return;
+    if (!flameM) flameM = new THREE.Matrix4();
+    var q = new THREE.Quaternion();
+    var p = new THREE.Vector3();
+    var s = new THREE.Vector3();
+    if (o.crowd && (cheer > 0 || cheerWas > 0)) {
+      var e = new THREE.Euler();
+      s.set(1, 1, 1);
+      for (var c = 0; c < o.crowd.length; c++) {
+        var cr = o.crowd[c];
+        var jump = cheer * Math.max(0, Math.sin(t * (7 + cr[4] * 5) + cr[4] * 40)) * (0.5 + cr[4] * 0.6);
+        e.set(0, -cr[3] - Math.PI / 2, 0);
+        q.setFromEuler(e);
+        p.set(cr[0], cr[1] + jump, cr[2]);
+        flameM.compose(p, q, s);
+        o.crowdB.setMatrixAt(c, flameM);
+        o.crowdH.setMatrixAt(c, flameM);
+      }
+      o.crowdB.instanceMatrix.needsUpdate = true;
+      o.crowdH.instanceMatrix.needsUpdate = true;
+      cheerWas = cheer;
+      q.identity();
+    }
+    for (var i = 0; i < o.flameBase.length; i++) {
+      var b = o.flameBase[i];
+      var f = 0.85 + Math.sin(t * 13 + i * 2.1) * 0.12 + Math.sin(t * 7.3 + i) * 0.08;
+      p.set(b[0], b[1] + 0.5 * f, b[2]);
+      s.set(1, f * 1.2, 1);
+      flameM.compose(p, q, s);
+      o.flames.setMatrixAt(i, flameM);
+    }
+    o.flames.instanceMatrix.needsUpdate = true;
+  };
+})(typeof window !== "undefined" ? window : globalThis);

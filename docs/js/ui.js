@@ -136,6 +136,7 @@
     }
   }
   U.play = play;
+  U.SOUNDS = SOUNDS;
 
   // ------------------------------------------------------------------
   // Meldungen
@@ -1013,6 +1014,11 @@
   };
 
   var PANELS = {};
+  /** Weitere Fenster aus anderen Dateien (z. B. Arena-Duelle) */
+  U.registerPanel = function (name, title, fn) {
+    PANEL_TITLES[name] = title;
+    PANELS[name] = fn;
+  };
 
   // --- Upgrades -------------------------------------------------------
   PANELS.upgrades = function () {
@@ -2106,7 +2112,7 @@
   // ------------------------------------------------------------------
   // Tastatur
   // ------------------------------------------------------------------
-  var PANEL_KEYS = { u: "upgrades", m: "managers", r: "rebirth", s: "shop", t: "daily", p: "pets", o: "menu" };
+  var PANEL_KEYS = { u: "upgrades", m: "managers", r: "rebirth", s: "shop", t: "daily", p: "pets", o: "menu", k: "duel" };
 
   function workAllVisible() {
     if (!mineRefs) return;
@@ -2123,6 +2129,7 @@
       var w0 = world();
       if (popupOpen) U.closePopup();
       else if (U.panel) U.closePanel();
+      else if (IM.Fight && IM.Fight.active()) IM.Fight.askQuit();
       else if (w0 && w0.mineView) w0.toggleMineView(false);
       if (typing && t.blur) t.blur();
       return;
@@ -2193,8 +2200,10 @@
   }
 
   // 3D-Welt: WASD, Pfeile, Leertaste, Shift und E steuert world3d.js
-  var PANEL_KEYS_3D = { u: "upgrades", m: "managers", r: "rebirth", g: "shop", t: "daily", p: "pets", o: "menu" };
+  var PANEL_KEYS_3D = { u: "upgrades", m: "managers", r: "rebirth", g: "shop", t: "daily", p: "pets", o: "menu", k: "duel" };
   function onKey3d(e, k) {
+    // Im Arena-Kampf steuert fight3d.js alle Tasten
+    if (IM.Fight && IM.Fight.active()) return;
     if (e.repeat && !/^[0-9]$/.test(k)) return;
     var w = world();
     if (PANEL_KEYS_3D[k]) {

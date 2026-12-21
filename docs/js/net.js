@@ -161,11 +161,88 @@
         p.chatUntil = t + 4;
       }
       if (p.chat && p.name && G && G.emit) G.emit("effect", "PlayerChat", { Name: p.name, Text: p.chat });
+    } else if (m.t === "duel") {
+      if (m.to !== selfId || !p.name) return;
+      var dm = cleanDuel(m);
+      if (dm && N.onDuel) {
+        try {
+          N.onDuel(m.id, dm, p);
+        } catch (err) {
+          if (root.console) root.console.error(err);
+        }
+      }
     } else if (m.t === "bye") {
       delete peers[m.id];
       N.changed = true;
     }
   }
+
+  // Duell-Nachrichten prüfen (Arena-Kämpfe zwischen zwei Spielern)
+  var DUEL_KEYS = ["Z", "X", "C", "V"];
+  var POWER_IDS = ["pick", "fire", "ice", "bolt", "dyn", "crystal", "shadow"];
+  function cleanDuel(m) {
+    var k = str(m.k, 6);
+    var n = str(m.n, 12);
+    if (!/^[a-z0-9]{4,12}$/.test(n)) return null;
+    var o = { k: k, n: n };
+    if (k === "inv" || k === "acc") {
+      o.pw = POWER_IDS.indexOf(m.pw) >= 0 ? m.pw : "pick";
+      o.hp = fnum(m.hp, 50, 400, 100);
+    } else if (k === "dec") {
+      o.busy = m.busy ? 1 : 0;
+    } else if (k === "st") {
+      o.x = fnum(m.x, -400, 400, 0);
+      o.z = fnum(m.z, -400, 400, 0);
+      o.y = fnum(m.y, 0, 40, 0);
+      o.f = fnum(m.f, -100, 100, 0);
+      o.hp = fnum(m.hp, 0, 400, 0);
+      o.a = fnum(m.a, 0, 9, 0) | 0;
+      o.b = m.b ? 1 : 0;
+      o.sh = fnum(m.sh, 0, 60, 0);
+      o.s = m.s ? 1 : 0;
+      o.fz = m.fz ? 1 : 0;
+      o.g = fnum(m.g, 0, 50, 50);
+      o.sl = m.sl ? 1 : 0;
+    } else if (k === "atk") {
+      o.kind = m.kind === "m1" ? "m1" : m.kind === "dash" ? "dash" : "sk";
+      if (o.kind === "m1") o.key = fnum(m.key, 0, 3, 0) | 0;
+      else if (o.kind === "sk") {
+        if (DUEL_KEYS.indexOf(m.key) < 0) return null;
+        o.key = m.key;
+      }
+      o.x = fnum(m.x, -400, 400, 0);
+      o.z = fnum(m.z, -400, 400, 0);
+      o.f = fnum(m.f, -100, 100, 0);
+      o.tx = typeof m.tx === "number" && isFinite(m.tx) ? fnum(m.tx, -400, 400, 0) : null;
+      o.tz = typeof m.tz === "number" && isFinite(m.tz) ? fnum(m.tz, -400, 400, 0) : null;
+    } else if (k === "hit") {
+      o.dmg = fnum(m.dmg, 0, 60, 0);
+      o.stun = fnum(m.stun, 0, 2, 0);
+      o.knock = fnum(m.knock, 0, 40, 0);
+      o.up = fnum(m.up, 0, 35, 0);
+      o.dx = fnum(m.dx, -500, 500, 0);
+      o.dz = fnum(m.dz, -500, 500, 0);
+      o.slow = fnum(m.slow, 0, 0.8, 0);
+      o.slowT = fnum(m.slowT, 0, 3, 0);
+      o.freeze = fnum(m.freeze, 0, 2, 0);
+      o.pull = fnum(m.pull, 0, 30, 0);
+      o.skill = !!m.skill;
+      o.ub = !!m.ub;
+    } else if (k === "to") {
+      o.w = m.w === 1 ? 1 : 0;
+    } else if (k !== "ko" && k !== "quit") {
+      return null;
+    }
+    return o;
+  }
+  /** Duell-Nachricht an genau einen Spieler */
+  N.sendDuel = function (to, msg) {
+    if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
+    msg.t = "duel";
+    msg.to = to;
+    send(msg);
+  };
+  N._cleanDuel = cleanDuel;
 
   // ---------------- Senden ----------------
   function send(msg) {

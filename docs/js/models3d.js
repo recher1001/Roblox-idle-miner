@@ -100,9 +100,69 @@
   // Merger: viele Formen -> wenige Meshes (je Material eins)
   // ------------------------------------------------------------------
   var GEO = {};
+  // Abgerundete Kiste (Einheitsgröße), r = Rundung, steps = Unterteilung der Rundung
+  function roundedBoxArrays(r, steps) {
+    var cs = [];
+    var k;
+    for (k = 0; k <= steps; k++) cs.push(-0.5 + (r * k) / steps);
+    for (k = steps; k >= 0; k--) cs.push(0.5 - (r * k) / steps);
+    var P = [];
+    var N = [];
+    var lim = 0.5 - r;
+    function proj(x, y, z) {
+      var ix = Math.max(-lim, Math.min(lim, x));
+      var iy = Math.max(-lim, Math.min(lim, y));
+      var iz = Math.max(-lim, Math.min(lim, z));
+      var dx = x - ix;
+      var dy = y - iy;
+      var dz = z - iz;
+      var l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      dx /= l;
+      dy /= l;
+      dz /= l;
+      return [ix + dx * r, iy + dy * r, iz + dz * r, dx, dy, dz];
+    }
+    // 6 Seiten: Achse a ist die Normale, u/v laufen über die Fläche
+    var faces = [
+      [0, 1, 2, 1],
+      [0, 2, 1, -1],
+      [1, 2, 0, 1],
+      [1, 0, 2, -1],
+      [2, 0, 1, 1],
+      [2, 1, 0, -1],
+    ];
+    faces.forEach(function (f) {
+      var a = f[0];
+      var u = f[1];
+      var v = f[2];
+      var sg = f[3];
+      function vert(i, j) {
+        var c = [0, 0, 0];
+        c[a] = 0.5 * sg;
+        c[u] = cs[i];
+        c[v] = cs[j];
+        return proj(c[0], c[1], c[2]);
+      }
+      for (var i = 0; i < cs.length - 1; i++) {
+        for (var j = 0; j < cs.length - 1; j++) {
+          if (cs[i + 1] - cs[i] < 1e-6 || cs[j + 1] - cs[j] < 1e-6) continue;
+          var q = [vert(i, j), vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)];
+          var tri = [0, 1, 2, 0, 2, 3]; // u x v zeigt immer nach außen
+          for (var t = 0; t < 6; t++) {
+            var w = q[tri[t]];
+            P.push(w[0], w[1], w[2]);
+            N.push(w[3], w[4], w[5]);
+          }
+        }
+      }
+    });
+    return { p: new Float32Array(P), n: new Float32Array(N) };
+  }
   function geoArrays(name) {
     if (GEO[name]) return GEO[name];
     var g;
+    if (name === "rbox") return (GEO[name] = roundedBoxArrays(0.16, M.quality <= 0 ? 1 : 3));
+    if (name === "rboxL") return (GEO[name] = roundedBoxArrays(0.22, M.quality <= 0 ? 2 : 4));
     if (name === "box") g = new THREE.BoxGeometry(1, 1, 1);
     else if (name === "ball") g = new THREE.IcosahedronGeometry(0.5, 1);
     else if (name === "ball2") g = new THREE.IcosahedronGeometry(0.5, 2);
@@ -149,6 +209,10 @@
   /** Kiste von (x0,y0,z0) bis (x1,y1,z1) */
   Merger.prototype.box = function (x0, y0, z0, x1, y1, z1, hex, mat, keep) {
     return this.add("box", (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), hex, 0, 0, 0, mat, keep);
+  };
+  /** abgerundete Kiste */
+  Merger.prototype.rbox = function (x0, y0, z0, x1, y1, z1, hex, mat, keep) {
+    return this.add("rbox", (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), hex, 0, 0, 0, mat, keep);
   };
   Merger.prototype.empty = function () {
     for (var k in this.b) if (this.b[k].p.length) return false;
@@ -512,11 +576,11 @@
     var hat = L.hat !== "none";
     if (st === "bald") return;
     // Grundform (Oberkopf + Hinterkopf)
-    if (!hat) mg.box(-0.8, 1.32, -0.8, 0.8, 1.68, 0.8, h);
-    mg.box(-0.8, 0.55, -0.82, 0.8, 1.5, -0.7, h);
-    mg.box(-0.82, 0.95, -0.8, -0.74, 1.5, 0.25, h);
-    mg.box(0.74, 0.95, -0.8, 0.82, 1.5, 0.25, h);
-    if (!hat) mg.box(-0.78, 1.22, 0.7, 0.78, 1.42, 0.82, h);
+    if (!hat) mg.rbox(-0.8, 1.32, -0.8, 0.8, 1.68, 0.8, h);
+    mg.rbox(-0.8, 0.55, -0.82, 0.8, 1.5, -0.7, h);
+    mg.rbox(-0.82, 0.95, -0.8, -0.74, 1.5, 0.25, h);
+    mg.rbox(0.74, 0.95, -0.8, 0.82, 1.5, 0.25, h);
+    if (!hat) mg.rbox(-0.78, 1.22, 0.7, 0.78, 1.42, 0.82, h);
     if (st === "spiky" && !hat) {
       for (var i = 0; i < 6; i++) {
         var a = (i / 6) * Math.PI * 2;
@@ -524,7 +588,7 @@
       }
       mg.add("cone", 0, 1.95, 0, 0.55, 0.7, 0.55, h);
     } else if (st === "mohawk" && !hat) {
-      mg.box(-0.16, 1.6, -0.85, 0.16, 2.25, 0.55, h);
+      mg.rbox(-0.16, 1.6, -0.85, 0.16, 2.25, 0.55, h);
     } else if (st === "curly" && !hat) {
       for (var j = 0; j < 9; j++) {
         var b = (j / 9) * Math.PI * 2;
@@ -532,12 +596,12 @@
       }
       mg.add("ball", 0, 1.78, 0, 0.8, 0.55, 0.8, h);
     } else if (st === "bob" || st === "long") {
-      mg.box(-0.9, st === "long" ? -0.6 : 0.3, -0.88, -0.74, 1.55, 0.55, h);
-      mg.box(0.74, st === "long" ? -0.6 : 0.3, -0.88, 0.9, 1.55, 0.55, h);
-      mg.box(-0.85, st === "long" ? -1.1 : 0.25, -0.9, 0.85, 1.5, -0.7, h);
+      mg.rbox(-0.9, st === "long" ? -0.6 : 0.3, -0.88, -0.74, 1.55, 0.55, h);
+      mg.rbox(0.74, st === "long" ? -0.6 : 0.3, -0.88, 0.9, 1.55, 0.55, h);
+      mg.rbox(-0.85, st === "long" ? -1.1 : 0.25, -0.9, 0.85, 1.5, -0.7, h);
     } else if (st === "ponytail") {
-      mg.box(-0.22, 0.2, -1.15, 0.22, 1.25, -0.82, h, "std");
-      mg.box(-0.18, 1.1, -0.92, 0.18, 1.32, -0.8, 0xff4f8b, "gloss");
+      mg.rbox(-0.22, 0.2, -1.15, 0.22, 1.25, -0.82, h, "std");
+      mg.rbox(-0.18, 1.1, -0.92, 0.18, 1.32, -0.8, 0xff4f8b, "gloss");
     } else if (st === "bun" && !hat) {
       mg.add("ball", 0, 1.78, -0.35, 0.75, 0.75, 0.75, h);
     }
@@ -587,7 +651,7 @@
     var s = L.shirt;
     var j = L.jacket || s;
     // Grundkörper
-    mg.box(-1, 2, -0.5, 1, 4, 0.5, L.outfit === "suit" || L.outfit === "royal" ? j : s);
+    mg.rbox(-1, 2, -0.5, 1, 4.02, 0.5, L.outfit === "suit" || L.outfit === "royal" ? j : s);
     if (L.outfit === "overalls") {
       mg.box(-0.72, 2.0, 0.5, 0.72, 3.25, 0.56, L.pants);
       mg.box(-0.72, 3.1, 0.5, -0.5, 4.0, 0.56, L.pants);
@@ -649,13 +713,13 @@
     var mg = new Merger(L._mut);
     var sleeve = L.outfit === "suit" || L.outfit === "royal" ? L.jacket : L.outfit === "overalls" ? L.shirt : L.shirt;
     if (L.sleeves === "long") {
-      mg.box(-0.47, -1.6, -0.47, 0.47, 0, 0.47, sleeve);
+      mg.rbox(-0.47, -1.62, -0.47, 0.47, 0.05, 0.47, sleeve);
       if (L.outfit === "royal") mg.box(-0.5, -1.65, -0.5, 0.5, -1.45, 0.5, 0xffffff);
     } else {
-      mg.box(-0.48, -0.85, -0.48, 0.48, 0, 0.48, sleeve);
-      mg.box(-0.44, -1.6, -0.44, 0.44, -0.85, 0.44, L.skin);
+      mg.rbox(-0.48, -0.9, -0.48, 0.48, 0.05, 0.48, sleeve);
+      mg.rbox(-0.43, -1.65, -0.43, 0.43, -0.75, 0.43, L.skin);
     }
-    mg.box(-0.42, -2.0, -0.42, 0.42, -1.6, 0.42, L.skin);
+    mg.rbox(-0.44, -2.05, -0.44, 0.44, -1.5, 0.44, L.skin);
     if (L.pickaxe && side > 0) {
       mg.add("cyl", 0, -1.85, 0.9, 0.2, 2.8, 0.2, 0x8a5a32, Math.PI / 2, 0, 0);
       mg.add("box", 0, -1.85, 2.25, 1.9, 0.26, 0.34, 0x9aa4b0, 0, 0, 0, "metal");
@@ -667,8 +731,8 @@
 
   function buildLeg(L) {
     var mg = new Merger(L._mut);
-    mg.box(-0.48, -1.6, -0.48, 0.48, 0, 0.48, L.pants);
-    mg.box(-0.5, -2.0, -0.52, 0.5, -1.55, 0.66, L.shoes, "gloss");
+    mg.rbox(-0.48, -1.62, -0.48, 0.48, 0.1, 0.48, L.pants);
+    mg.rbox(-0.5, -2.0, -0.52, 0.5, -1.5, 0.68, L.shoes, "gloss");
     mg.box(-0.52, -2.0, -0.54, 0.52, -1.86, 0.7, lerpHex(L.shoes, 0xffffff, 0.6));
     return mg.build();
   }
@@ -700,7 +764,7 @@
     upper.add(shR);
     var head = pivot(0, 4.02, 0);
     var hm = new Merger(L._mut);
-    hm.box(-0.75, 0, -0.75, 0.75, 1.5, 0.75, L.skin);
+    hm.add("rboxL", 0, 0.75, 0, 1.5, 1.5, 1.5, L.skin);
     hm.box(-0.12, 0.55, 0.74, 0.12, 0.85, 0.86, lerpHex(L.skin, 0x000000, 0.08)); // Nase
     hm.box(-0.86, 0.6, -0.12, -0.74, 0.95, 0.12, L.skin); // Ohren
     hm.box(0.74, 0.6, -0.12, 0.86, 0.95, 0.12, L.skin);
@@ -729,7 +793,156 @@
     return g;
   };
 
-  /** Animation: mode = walk | dig | idle | cheer | climb */
+  // ---- Kampf-Animationen (t = Fortschritt 0..1 bei Schlägen, sonst Zeit) ----
+  function c01(v) {
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+  }
+  // schnell ausholen, kurz halten, zurück
+  function strikeCurve(p, hit) {
+    if (p < hit) return Math.sin((p / hit) * Math.PI * 0.5);
+    return 1 - c01((p - hit - 0.12) / (1 - hit - 0.12));
+  }
+  function stance(L) {
+    L.hipL.rotation.set(-0.35, 0, -0.06);
+    L.hipR.rotation.set(0.3, 0, 0.06);
+  }
+  var FIGHT = {
+    guard: function (L, t) {
+      stance(L);
+      var b = Math.sin(t * 5) * 0.05;
+      L.shL.rotation.set(-1.25 + b, 0, 0.55);
+      L.shR.rotation.set(-1.1 - b, 0, -0.6);
+      L.upper.rotation.y = -0.15;
+      L.upper.position.y = -0.08 + Math.abs(Math.sin(t * 5)) * 0.05;
+    },
+    run: function (L, t, amt) {
+      var s = Math.sin(t) * 0.95 * (amt || 1);
+      L.hipL.rotation.x = s;
+      L.hipR.rotation.x = -s;
+      L.shL.rotation.set(-1.0 - s * 0.35, 0, 0.35);
+      L.shR.rotation.set(-1.0 + s * 0.35, 0, -0.35);
+      L.upper.rotation.x = 0.18;
+      L.upper.position.y = Math.abs(Math.cos(t)) * 0.18;
+    },
+    punchR: function (L, p) {
+      stance(L);
+      var e = strikeCurve(c01(p), 0.3);
+      L.shR.rotation.set(-1.2 - 0.45 * e, 0, -0.5 + 0.5 * e);
+      L.shL.rotation.set(-1.25, 0, 0.55);
+      L.upper.rotation.y = -0.15 + 0.6 * e;
+      L.upper.rotation.x = 0.12 * e;
+    },
+    punchL: function (L, p) {
+      stance(L);
+      var e = strikeCurve(c01(p), 0.3);
+      L.shL.rotation.set(-1.2 - 0.45 * e, 0, 0.5 - 0.5 * e);
+      L.shR.rotation.set(-1.1, 0, -0.6);
+      L.upper.rotation.y = -0.15 - 0.55 * e;
+      L.upper.rotation.x = 0.12 * e;
+    },
+    upper: function (L, p) {
+      stance(L);
+      var e = strikeCurve(c01(p), 0.35);
+      L.shR.rotation.set(0.5 - 3.3 * e, 0, -0.2);
+      L.shL.rotation.set(-1.25, 0, 0.55);
+      L.upper.rotation.x = 0.15 - 0.35 * e;
+      L.upper.rotation.y = 0.35 * e;
+      L.upper.position.y = 0.25 * e;
+    },
+    slam: function (L, p) {
+      p = c01(p);
+      var raise = p < 0.35 ? p / 0.35 : 1;
+      var down = p < 0.35 ? 0 : c01((p - 0.35) / 0.2);
+      var back = p > 0.7 ? (p - 0.7) / 0.3 : 0;
+      var ang = -0.2 - 2.7 * raise + 2.2 * down;
+      ang = ang * (1 - back) + -1.1 * back;
+      L.shL.rotation.set(ang, 0, -0.15);
+      L.shR.rotation.set(ang, 0, 0.15);
+      L.upper.rotation.x = -0.25 * raise + 0.55 * down * (1 - back);
+      L.hipL.rotation.set(-0.5 * down, 0, -0.08);
+      L.hipR.rotation.set(0.45 * down, 0, 0.08);
+      L.upper.position.y = 0.35 * raise * (1 - down) - 0.25 * down * (1 - back);
+    },
+    cast: function (L, p) {
+      p = c01(p);
+      var e = p < 0.25 ? p / 0.25 : 1 - c01((p - 0.75) / 0.25);
+      stance(L);
+      L.shL.rotation.set(-1.55 * e, 0, 0.25 * (1 - e) - 0.15 * e);
+      L.shR.rotation.set(-1.55 * e, 0, -0.25 * (1 - e) + 0.15 * e);
+      L.upper.rotation.x = 0.1 * e;
+    },
+    castUp: function (L, p) {
+      p = c01(p);
+      var e = p < 0.25 ? p / 0.25 : 1 - c01((p - 0.8) / 0.2);
+      stance(L);
+      L.shR.rotation.set(-3.0 * e, 0, -0.15);
+      L.shL.rotation.set(-1.2 * e, 0, 0.5);
+      L.upper.rotation.x = -0.15 * e;
+      L.head.rotation.x = -0.25 * e;
+    },
+    spin: function (L, p) {
+      stance(L);
+      L.shL.rotation.set(-0.3, 0, 1.35);
+      L.shR.rotation.set(-0.3, 0, -1.35);
+      L.upper.rotation.y = c01(p) * Math.PI * 4;
+    },
+    block: function (L, t) {
+      stance(L);
+      L.shL.rotation.set(-1.6, 0, 0.95);
+      L.shR.rotation.set(-1.6, 0, -0.95);
+      L.upper.rotation.x = 0.12;
+      L.upper.position.y = -0.2;
+      L.head.rotation.x = 0.2;
+      L.upper.rotation.z = Math.sin(t * 9) * 0.015;
+    },
+    stun: function (L, t) {
+      L.hipL.rotation.set(0.1, 0, -0.1);
+      L.hipR.rotation.set(-0.1, 0, 0.1);
+      L.shL.rotation.set(0.4, 0, 0.5);
+      L.shR.rotation.set(0.3, 0, -0.5);
+      L.upper.rotation.x = -0.35;
+      L.upper.rotation.z = Math.sin(t * 7) * 0.12;
+      L.head.rotation.x = -0.35;
+      L.head.rotation.z = Math.sin(t * 9) * 0.15;
+    },
+    frozen: function (L) {
+      L.hipL.rotation.set(-0.2, 0, -0.05);
+      L.hipR.rotation.set(0.2, 0, 0.05);
+      L.shL.rotation.set(-0.9, 0, 0.6);
+      L.shR.rotation.set(-0.7, 0, -0.6);
+      L.upper.rotation.x = 0.1;
+    },
+    dash: function (L) {
+      L.hipL.rotation.set(-0.9, 0, 0);
+      L.hipR.rotation.set(0.7, 0, 0);
+      L.shL.rotation.set(1.1, 0, 0.3);
+      L.shR.rotation.set(1.1, 0, -0.3);
+      L.upper.rotation.x = 0.55;
+    },
+    air: function (L, t) {
+      L.hipL.rotation.set(-0.7, 0, 0);
+      L.hipR.rotation.set(0.2, 0, 0);
+      L.shL.rotation.set(-2.2 + Math.sin(t * 6) * 0.2, 0, -0.4);
+      L.shR.rotation.set(-2.0 - Math.sin(t * 6) * 0.2, 0, 0.4);
+    },
+    ko: function (L) {
+      L.hipL.rotation.set(0.2, 0, -0.3);
+      L.hipR.rotation.set(-0.1, 0, 0.3);
+      L.shL.rotation.set(-0.3, 0, 1.4);
+      L.shR.rotation.set(-0.2, 0, -1.5);
+      L.head.rotation.y = 0.6;
+    },
+    victory: function (L, t) {
+      L.hipL.rotation.set(0, 0, -0.1);
+      L.hipR.rotation.set(0, 0, 0.1);
+      L.shR.rotation.set(Math.PI - 0.15 + Math.sin(t * 6) * 0.15, 0, 0.2);
+      L.shL.rotation.set(-0.2, 0, -0.9);
+      L.upper.rotation.y = Math.sin(t * 3) * 0.2;
+    },
+  };
+  M.FIGHT_MODES = Object.keys(FIGHT);
+
+  /** Animation: mode = walk | dig | idle | cheer | climb | jump | Kampf-Modi (FIGHT) */
   M.animHuman = function (g, t, mode, amt) {
     var L = g.userData.limbs;
     if (!L) return;
@@ -738,6 +951,8 @@
     L.upper.position.y = 0;
     L.head.rotation.set(0, 0, 0);
     L.upper.rotation.set(0, 0, 0);
+    L.hipL.rotation.set(0, 0, 0);
+    L.hipR.rotation.set(0, 0, 0);
     if (mode === "walk") {
       L.hipL.rotation.x = s;
       L.hipR.rotation.x = -s;
@@ -771,6 +986,8 @@
       L.hipR.rotation.x = -0.3;
       L.shL.rotation.set(-2.6, 0, -0.2);
       L.shR.rotation.set(-2.6, 0, 0.2);
+    } else if (FIGHT[mode]) {
+      FIGHT[mode](L, t, amt);
     } else {
       // idle: atmen, umschauen
       L.hipL.rotation.x = 0;

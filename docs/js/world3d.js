@@ -402,7 +402,7 @@
     speed: 0,
     climbHintShown: false,
   };
-  var cam = { yaw: 0, pitch: 0.52, dist: 28, d: 28 };
+  var cam = { yaw: 0, pitch: 0.52, dist: 28, d: 28, shake: 0, dragAt: 0 };
   var mv = { y: 10, target: -7 };
 
   var input = {
@@ -467,7 +467,7 @@
       var L = labels[i];
       var show = true;
       var dist = cp.distanceTo(L.pos);
-      if (L.mvOnly && !W.mineView) show = false;
+      if ((L.mvOnly && !W.mineView) || L.hideFight) show = false;
       else if (!L.always && !W.mineView && dist > L.maxDist) show = false;
       else if (L.occluded) show = false;
       var x = 0;
@@ -524,57 +524,39 @@
   // Statische Welt
   // ------------------------------------------------------------------
   function buildSky() {
-    var geo = new THREE.SphereGeometry(700, 24, 12);
-    var cols = [];
-    var pos = geo.attributes.position;
-    var top = new THREE.Color(0x2f6fe0);
-    var mid = new THREE.Color(0x9cc8f5);
-    var low = new THREE.Color(0xe6eef8);
-    var c = new THREE.Color();
-    for (var i = 0; i < pos.count; i++) {
-      var y = pos.getY(i) / 700;
-      if (y > 0.25) c.copy(mid).lerp(top, Math.min(1, (y - 0.25) / 0.75));
-      else c.copy(low).lerp(mid, clamp((y + 0.1) / 0.35, 0, 1));
-      cols.push(c.r, c.g, c.b);
-    }
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
-    var mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false });
-    var sky = new THREE.Mesh(geo, mat);
-    sky.renderOrder = -10;
-    scene.add(sky);
-    W.sky = sky;
-    var sun = sunGlowSprite();
-    sun.scale.set(150, 150, 1);
-    sun.position.set(240, 330, -400).normalize().multiplyScalar(600);
-    sky.add(sun);
-    // weiche Wolken
+    // Himmel, Nebel und Gelände kommen aus scenery3d.js (buildStatic)
     cloudGroup = buildClouds();
     W.clouds = cloudGroup;
     scene.add(cloudGroup);
   }
-
   function buildGround(mg, S) {
     // Plot rund um die Grube (Oberkante y = 0)
-    function ground(x0, z0, x1, z1, hex) {
-      part(mg, S, x0, -2, z0, x1, 0, z1, hex);
-      mg.box(x0, -8, z0, x1, -2, z1, COL.Dirt);
+    // Boden ist das Gelände-Mesh (scenery3d.js); hier nur Kollision
+    function ground(x0, z0, x1, z1) {
+      solid(S, x0, -2, z0, x1, 0, z1);
     }
     ground(-PLOT_HALF, PIT_FRONT_Z, PLOT_HALF, 60, COL.Grass);
     ground(-PLOT_HALF, -60, PLOT_HALF, PIT_BACK_Z, COL.Grass);
     ground(-PLOT_HALF, PIT_BACK_Z, PIT_MIN_X, PIT_FRONT_Z, COL.Grass);
     ground(PIT_MAX_X, PIT_BACK_Z, PLOT_HALF, PIT_FRONT_Z, COL.Grass);
     // Umgebung
-    part(mg, S, -200, -2, 60, 200, 0, 100, COL.Walk); // Gehweg mit Laufband
-    part(mg, S, -200, -2, 100, 200, 0, 260, COL.Meadow);
-    part(mg, S, -200, -2, -60, -PLOT_HALF, 0, 60, COL.Meadow);
-    part(mg, S, PLOT_HALF, -2, -60, 200, 0, 60, COL.Meadow);
-    part(mg, S, -200, -2, -160, 200, 0, -60, COL.Meadow);
-    // Plot-Rand (flach)
-    var edge = 0xf2ecff;
-    mg.box(-PLOT_HALF, 0, 59.4, PLOT_HALF, 0.08, 60, edge);
-    mg.box(-PLOT_HALF, 0, -60, PLOT_HALF, 0.08, -59.4, edge);
-    mg.box(-PLOT_HALF, 0, -60, -PLOT_HALF + 0.6, 0.08, 60, edge);
-    mg.box(PLOT_HALF - 0.6, 0, -60, PLOT_HALF, 0.08, 60, edge);
+    solid(S, -200, -2, 60, 200, 0, 100); // Gehweg mit Laufband
+    solid(S, -200, -2, 100, 200, 0, 260);
+    solid(S, -200, -2, -60, -PLOT_HALF, 0, 60);
+    solid(S, PLOT_HALF, -2, -60, 200, 0, 60);
+    solid(S, -200, -2, -160, 200, 0, -60);
+    // Grubenrand (Erdschicht zwischen Gelände und Felswand)
+    var rim = 0x6a4e34;
+    mg.box(PIT_MIN_X - 4, -2.4, PIT_BACK_Z - 4, PIT_MAX_X + 4, -0.04, PIT_BACK_Z, rim);
+    mg.box(PIT_MIN_X - 4, -2.4, PIT_FRONT_Z, PIT_MAX_X + 4, -0.04, PIT_FRONT_Z + 4, rim);
+    mg.box(PIT_MIN_X - 4, -2.4, PIT_BACK_Z, PIT_MIN_X, -0.04, PIT_FRONT_Z, rim);
+    mg.box(PIT_MAX_X, -2.4, PIT_BACK_Z, PIT_MAX_X + 4, -0.04, PIT_FRONT_Z, rim);
+    // Plot-Rand: niedrige Steinkante
+    var edge = 0xb8b0a2;
+    mg.box(-PLOT_HALF, 0, 59.3, PLOT_HALF, 0.28, 60.1, edge);
+    mg.box(-PLOT_HALF, 0, -60.1, PLOT_HALF, 0.28, -59.3, edge);
+    mg.box(-PLOT_HALF - 0.1, 0, -60, -PLOT_HALF + 0.7, 0.28, 60, edge);
+    mg.box(PLOT_HALF - 0.7, 0, -60, PLOT_HALF + 0.1, 0.28, 60, edge);
     // Spawn-Platte
     mg.box(SPAWN[0] - 4, 0, SPAWN[2] - 4, SPAWN[0] + 4, 0.1, SPAWN[2] + 4, 0x5a48c8);
     mg.box(SPAWN[0] - 2.6, 0.1, SPAWN[2] - 2.6, SPAWN[0] + 2.6, 0.14, SPAWN[2] + 2.6, 0x9a80ff);
@@ -863,7 +845,7 @@
     basin.position.set(px, 1.5, pz);
     staticGroup.add(basin);
     solid(S, px - 10.5, 0, pz - 10.5, px + 10.5, 3, pz + 10.5);
-    water = new THREE.Mesh(new THREE.CylinderGeometry(11.8, 11.8, 0.4, 28), new THREE.MeshLambertMaterial({ color: 0x4fb4ff, transparent: true, opacity: 0.85 }));
+    water = new THREE.Mesh(new THREE.CylinderGeometry(11.8, 11.8, 0.4, 40), IM.Scenery.waterMaterial(0x1f6f9a, 0x5ac8d8));
     water.position.set(px, 3.05, pz);
     staticGroup.add(water);
     var pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2, 9, 12), lambert(0xe8e0f8));
@@ -898,82 +880,40 @@
     });
   }
 
-  function buildNature(mg, neon, S) {
-    var r = rng(1337);
-    var spots = [];
-    function free(x, z, minD) {
-      for (var i = 0; i < spots.length; i++) {
-        var dx = spots[i][0] - x;
-        var dz = spots[i][1] - z;
-        if (dx * dx + dz * dz < minD * minD) return false;
-      }
-      return true;
-    }
-    function okMeadow(x, z) {
-      if (Math.abs(x) < PLOT_HALF + 4 && z < 62) return false; // eigener Plot
-      if (z > 56 && z < 104) return false; // Gehweg
-      var near = function (p, d) {
-        var dx = p[0] - x;
-        var dz = p[2] - z;
-        return dx * dx + dz * dz < d * d;
-      };
-      if (near(SHOP_STALL, 20) || near(EGG_STALL, 20) || near(PLAZA, 30)) return false;
-      if (Math.abs(x) < 26 && z < 175) return false;
-      if (Math.abs(x) < 25 && z > 150 && z < 170) return false;
-      return true;
-    }
-    function tree(x, z) {
-      var h = r(7, 12);
-      part(mg, S, x - 0.9, 0, z - 0.9, x + 0.9, h, z + 0.9, 0x825032);
-      var pink = r() < 0.15;
-      for (var k = 0; k < 4; k++) {
-        var s = r(4.5, 7);
-        var col = pink ? 0xff78c8 : new THREE.Color().setHSL(r(0.24, 0.36), 0.7, r(0.33, 0.45)).getHex();
-        mg.add(x + r(-2.5, 2.5), h + r(-0.5, 3), z + r(-2.5, 2.5), s, s, s, col, r(-0.3, 0.3), r(0, 1.5), r(-0.3, 0.3));
-      }
-    }
-    function crystals(x, z) {
-      var cols = [0xff5ad2, 0x5ae6ff, 0xb46bff, 0x7dff9b];
-      var col = cols[Math.floor(r() * cols.length)];
-      for (var k = 0; k < 4; k++) {
-        var h = r(3, 7);
-        neon.add(x + r(-2.5, 2.5), h / 2 - 0.5, z + r(-2.5, 2.5), 1.6, h, 1.6, col, r(-0.3, 0.3), r(0, 1), r(-0.3, 0.3));
-      }
-    }
-    var tries = 0;
-    var placed = 0;
-    while (placed < 46 && tries < 600) {
-      tries++;
-      var x = r(-190, 190);
-      var z = r(-150, 250);
-      if (z < -70) continue; // Berge
-      if (!okMeadow(x, z) || !free(x, z, 9)) continue;
-      spots.push([x, z]);
-      placed++;
-      if (placed % 3 === 0) crystals(x, z);
-      else tree(x, z);
-    }
-    for (var f = 0; f < 40; f++) {
-      var fx = r(-190, 190);
-      var fz = r(104, 250);
-      if (!okMeadow(fx, fz)) continue;
-      var fc = [0xff5a7a, 0xffe14a, 0xffffff, 0xb784ff][f % 4];
-      mg.add(fx, 0.5, fz, 0.6, 1, 0.6, 0x3c8c32);
-      mg.add(fx, 1.2, fz, 1.1, 0.5, 1.1, fc);
-    }
-    // Kristalle hinter der Mine
-    for (var n = 0; n < 6; n++) crystals(PIT_MIN_X - 30 + n * 16 + r(-4, 4), -72);
-    // Berge
-    for (var m = 0; m < 12; m++) {
-      var mx = -200 + m * 36 + r(-8, 8);
-      var s = r(34, 56);
-      var h = r(14, 34);
-      var mz = -128 - r(0, 22);
-      var col = new THREE.Color().setHSL(r(0.7, 0.78), 0.18, r(0.42, 0.52)).getHex();
-      mg.add(mx, h / 2 - 4, mz, s, h, s, col, 0, r(-0.4, 0.4), 0);
-      mg.add(mx, h - 4 + 2, mz, s * 0.55, 6, s * 0.55, 0xf4f0ff, 0, r(-0.4, 0.4), 0);
-      solid(S, mx - s / 2, -4, mz - s / 2, mx + s / 2, h - 4, mz + s / 2);
-    }
+  // Landschaft, Himmel, Arena (scenery3d.js)
+  var sceneryApi = null;
+  function setupScenery() {
+    sceneryApi = {
+      THREE: THREE,
+      scene: scene,
+      group: staticGroup,
+      Q: Q,
+      renderer: renderer,
+      time: timeUniform,
+      sunDir: sunOffset,
+      solid: function (x0, y0, z0, x1, y1, z1, opts) {
+        return solid(solidsStatic, x0, y0, z0, x1, y1, z1, opts);
+      },
+      blocked: function (x, z) {
+        return !!(hitAny(x, 0.6, z) || hitAny(x, 3, z));
+      },
+      layout: {
+        pit: { x0: PIT_MIN_X, x1: PIT_MAX_X, z0: PIT_BACK_Z, z1: PIT_FRONT_Z },
+        spawn: SPAWN,
+        plaza: PLAZA,
+        stalls: [SHOP_STALL, EGG_STALL],
+        convZ: CONV_Z,
+        ladder: [(LADDER_X0 + LADDER_X1) / 2, 0, LADDER_Z],
+        wh: WH,
+        depot: DEPOT,
+      },
+    };
+    IM.Scenery.setup(sceneryApi);
+  }
+  function buildScenery() {
+    var out = IM.Scenery.build(sceneryApi);
+    W.sky = out.sky;
+    W.scenery = out;
   }
 
   function buildStatic() {
@@ -982,6 +922,7 @@
     var mg = new Merger();
     var neon = new Merger();
     var S = solidsStatic;
+    setupScenery();
     buildGround(mg, S);
     buildPit(mg, S);
     buildElevatorStatic(mg);
@@ -991,7 +932,7 @@
       buildStall(mg, S, st);
     });
     buildPlaza(mg, S);
-    buildNature(mg, neon, S);
+    buildScenery();
     var a = mg.mesh(false);
     if (a) staticGroup.add(a);
     var b = neon.mesh(true);
@@ -1709,7 +1650,7 @@
   }
 
   function findPrompt() {
-    if (W.mineView) return null;
+    if (W.mineView || fightOn()) return null;
     var P = player.p;
     if (player.climbing) {
       var slot = catwalkSlotNear();
@@ -1759,6 +1700,14 @@
         best = { id: "st" + st.panel, action: st.prompt, object: st.keeper, hold: 0, x: st.pos[0], y: 6.5, z: st.pos[2] - 4.4, run: function () { U.openPanel(st.panel); } };
       }
     });
+    // weitere Prompts (z. B. Kampfmeister an der Arena)
+    if (W.extraPrompt) {
+      var xp = W.extraPrompt(P);
+      if (xp && xp.d < bestD) {
+        bestD = xp.d;
+        best = xp;
+      }
+    }
     if (chestNear()) {
       var ck = IM.Progress.chestKind(G.chest.Kind);
       best = { id: "chest" + G.chest.Uid, action: "Öffnen", object: "🎁 " + (ck ? ck.Name : "Truhe"), hold: 0.5, x: chestObj.x, y: 5, z: chestObj.z, run: function () { U.ACTIONS.chest(); } };
@@ -1922,6 +1871,13 @@
       return;
     }
     camTarget.set(player.p.x, player.p.y + 4.6, player.p.z);
+    if (cam.shake > 0) {
+      cam.shake = Math.max(0, cam.shake - dt * 2.2);
+      var sh = cam.shake * cam.shake * 1.4;
+      camTarget.x += (Math.random() - 0.5) * sh;
+      camTarget.y += (Math.random() - 0.5) * sh;
+      camTarget.z += (Math.random() - 0.5) * sh;
+    }
     var cp = Math.cos(cam.pitch);
     camDir.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
     var hit = rayBlock(camTarget, camDir, cam.dist + 1);
@@ -1929,6 +1885,7 @@
     if (want < cam.d) cam.d = want;
     else cam.d += (want - cam.d) * Math.min(1, dt * 4);
     camera.position.copy(camTarget).addScaledVector(camDir, cam.d);
+    if (W.camLimit) W.camLimit(camera.position, camTarget);
     camera.lookAt(camTarget);
   }
 
@@ -2015,6 +1972,12 @@
     if (isTyping(e.target)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var code = e.code;
+    if (fightOn()) {
+      if (W.combatHook.key(e, true)) {
+        e.preventDefault();
+        return;
+      }
+    }
     if (W.mineView) {
       if (U.popupIsOpen()) return;
       if (code === "KeyW" || code === "ArrowUp") {
@@ -2045,6 +2008,7 @@
     }
   }
   function onKeyUp(e) {
+    if (fightOn()) W.combatHook.key(e, false);
     if (MOVE_CODES[e.code]) input.keys[e.code] = false;
     if (e.code === "KeyE") promptRelease();
   }
@@ -2058,6 +2022,8 @@
       /* egal */
     }
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, t: Date.now(), button: e.button };
+    // Kampf: Maus-Klick = Schlag (sofort beim Drücken, Halten = Kombo)
+    if (fightOn() && e.pointerType === "mouse" && e.button === 0) W.combatHook.pointer(true);
     ptrCount = Object.keys(ptrs).length;
     if (ptrCount === 2) pinchDist = pinchLen();
     e.preventDefault();
@@ -2072,7 +2038,7 @@
   function onPointerMove(e) {
     var p = ptrs[e.pointerId];
     if (!p) {
-      if (e.pointerType === "mouse" && Date.now() - hoverAt > 90) {
+      if (e.pointerType === "mouse" && Date.now() - hoverAt > 90 && !fightOn()) {
         hoverAt = Date.now();
         var t = pickAt(e.clientX, e.clientY);
         canvas.style.cursor = t ? "pointer" : "";
@@ -2086,6 +2052,8 @@
     var tot = Math.abs(p.x - p.sx) + Math.abs(p.y - p.sy);
     if (tot > (e.pointerType === "touch" ? 10 : 6)) p.moved = true;
     if (!p.moved) return;
+    cam.dragAt = Date.now();
+    if (fightOn() && p.button === 0 && e.pointerType === "mouse") W.combatHook.pointer(false);
     if (ptrCount >= 2) {
       var nd = pinchLen();
       if (pinchDist > 0 && nd > 0) {
@@ -2109,6 +2077,11 @@
     delete ptrs[e.pointerId];
     ptrCount = Object.keys(ptrs).length;
     if (ptrCount < 2) pinchDist = 0;
+    if (fightOn()) {
+      if (e.pointerType === "mouse") W.combatHook.pointer(false);
+      else if (e.type === "pointerup" && !p.moved && Date.now() - p.t < 400) W.combatHook.tap();
+      return;
+    }
     if (e.type === "pointerup" && !p.moved && p.button === 0 && Date.now() - p.t < 700) {
       clickWorld(e.clientX, e.clientY);
     }
@@ -2243,9 +2216,10 @@
     var h = Math.max(1, host.clientHeight);
     sizeW = host.clientWidth;
     sizeH = host.clientHeight;
-    var cap = [1, 1.25, 1.5, 2][Q];
-    if (w * h > 1400000) cap = Math.min(cap, Q >= 3 ? 1.5 : 1.25);
-    var dpr = Math.min(root.devicePixelRatio || 1, cap);
+    // mehr Pixel auf starken Geräten: Obergrenze je Stufe + Pixel-Budget
+    var cap = [1, 1.5, 2, 2.5][Q];
+    var budget = [1.1e6, 2.2e6, 3.6e6, 5.2e6][Q];
+    var dpr = Math.min(root.devicePixelRatio || 1, cap, Math.max(1, Math.sqrt(budget / Math.max(1, w * h))));
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     sizePost(w, h);
@@ -2312,10 +2286,10 @@
     scene.background = new THREE.Color(0x9cc8f5);
     scene.fog = new THREE.Fog(0xd4e2f2, 240, 700);
     camera = new THREE.PerspectiveCamera(70, 1, 0.3, 1600);
-    hemiLight = new THREE.HemisphereLight(0xdfeaff, 0x5a6a3a, 0.55);
+    hemiLight = new THREE.HemisphereLight(0xcfe2ff, 0x4a5a32, 0.6);
     scene.add(hemiLight);
     sunLight = new THREE.DirectionalLight(0xfff0dc, 2.1);
-    sunOffset = new THREE.Vector3(70, 130, 45);
+    sunOffset = new THREE.Vector3(120, 105, 75);
     sunLight.position.copy(sunOffset);
     sunLight.shadow.bias = -0.0004;
     sunLight.shadow.normalBias = 0.35;
@@ -2374,6 +2348,13 @@
     setupTouch();
     W.ok = true;
     resize();
+    if (IM.Fight && IM.Fight.onWorldReady) {
+      try {
+        IM.Fight.onWorldReady();
+      } catch (err) {
+        if (root.console) root.console.error(err);
+      }
+    }
     return true;
   };
 
@@ -2625,7 +2606,7 @@
     // Blob-Schatten nur ohne Echtzeit-Schatten
     if (player.shadow) player.shadow.visible = Q < 2;
     if (grassMesh) {
-      var n = [0, 3500, 8000, 14000][Q];
+      var n = [0, 7000, 15000, 26000][Q];
       grassMesh.count = Math.min(n, grassMesh.userData.max);
       grassMesh.visible = n > 0;
     }
@@ -2682,7 +2663,7 @@
 
   // ---- Gras, das im Wind weht ----
   function buildGrass() {
-    var MAX = 14000;
+    var MAX = 26000;
     var blade = new THREE.BufferGeometry();
     var P = [];
     var Cc = [];
@@ -2737,17 +2718,15 @@
     var guard = 0;
     while (placed < MAX && guard++ < MAX * 8) {
       var x, z;
-      var zone = r();
-      if (zone < 0.55) {
+      // dichter nahe der Mine, aber überall auf den Wiesen
+      if (r() < 0.4) {
         x = r(-PLOT_HALF + 1, PLOT_HALF - 1);
         z = r(-58, 58);
-      } else if (zone < 0.85) {
-        x = r(-150, 150);
-        z = r(102, 200);
       } else {
-        x = r() < 0.5 ? r(-150, -PLOT_HALF - 2) : r(PLOT_HALF + 2, 150);
-        z = r(-58, 58);
+        x = r(-196, 196);
+        z = r(-156, 256);
       }
+      if (!IM.Scenery.plantOk(x, z)) continue;
       // nicht in der Grube, nicht auf dem Spawn, nicht in Gebäuden
       if (x > PIT_MIN_X - 5 && x < PIT_MAX_X + 5 && z > PIT_BACK_Z - 5 && z < PIT_FRONT_Z + 5) continue;
       if (Math.abs(x - SPAWN[0]) < 5 && Math.abs(z - SPAWN[2]) < 5) continue;
@@ -2817,24 +2796,6 @@
     grp.renderOrder = -5;
     return grp;
   }
-  function sunGlowSprite() {
-    var c = canvas2d(128, 128);
-    if (c.g) {
-      var gr = c.g.createRadialGradient(64, 64, 0, 64, 64, 64);
-      gr.addColorStop(0, "rgba(255,255,255,1)");
-      gr.addColorStop(0.18, "rgba(255,250,220,1)");
-      gr.addColorStop(0.4, "rgba(255,230,160,0.35)");
-      gr.addColorStop(1, "rgba(255,220,150,0)");
-      c.g.fillStyle = gr;
-      c.g.fillRect(0, 0, 128, 128);
-    }
-    var t = new THREE.CanvasTexture(c.cv);
-    t.encoding = THREE.sRGBEncoding;
-    var m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
-    m.color.setRGB(3, 2.8, 2.4);
-    return new THREE.Sprite(m);
-  }
-
   // ---- Partikel (ein InstancedMesh pro Sorte) ----
   var PART = {};
   var partDummy = null;
@@ -3320,7 +3281,10 @@
         var L = addLabel("wl-player", remoteLabelHtml(p), p.x, p.y + 7.2, p.z, 140);
         r = remote[id] = { g: g, label: L, seed: seed, phase: 0, sig: "", bubbleText: "", x: p.x, y: p.y, z: p.z };
       }
-      r.g.visible = true;
+      var hidden = !!(W.hideRemote && W.hideRemote[id]);
+      r.g.visible = !hidden;
+      r.label.hideFight = hidden;
+      if (hidden) return;
       var sig = p.name + "|" + p.level + "|" + (p.chatUntil > t ? p.chat : "");
       if (sig !== r.sig) {
         r.sig = sig;
@@ -3385,6 +3349,9 @@
   };
 
   var occAt = 0;
+  function fightOn() {
+    return !!(W.combatHook && W.combatHook.active());
+  }
   W.frame = function () {
     if (!W.ok || !G.data) return;
     var nowMs = root.performance && root.performance.now ? root.performance.now() : Date.now();
@@ -3403,17 +3370,27 @@
       W.texts();
     }
     var now = G.now();
-    var steps = Math.max(1, Math.ceil(dt / (1 / 30)));
-    for (var si = 0; si < steps; si++) stepPlayer(dt / steps);
-    // Spielerfigur
+    var fighting = fightOn();
     var M = player.model;
-    M.position.copy(player.p);
-    M.rotation.y = player.face;
-    player.phase += dt * (6 + 8 * Math.min(1.6, player.speed));
-    if (player.climbing) animFigure(M, player.phase, player.speed > 0 ? 0.8 : 0.0, false, "climb");
-    else if (!player.onGround) animFigure(M, player.phase, 1, false, "jump");
-    else if (player.speed > 0.05) animFigure(M, player.phase, Math.min(1, player.speed), false);
-    else animFigure(M, clock, 0, false);
+    if (fighting) {
+      // Kampf: Bewegung, Figur und Gegner steuert fight3d.js
+      try {
+        W.combatHook.update(dt);
+      } catch (err) {
+        if (root.console) root.console.error(err);
+      }
+    } else {
+      var steps = Math.max(1, Math.ceil(dt / (1 / 30)));
+      for (var si = 0; si < steps; si++) stepPlayer(dt / steps);
+      // Spielerfigur
+      M.position.copy(player.p);
+      M.rotation.y = player.face;
+      player.phase += dt * (6 + 8 * Math.min(1.6, player.speed));
+      if (player.climbing) animFigure(M, player.phase, player.speed > 0 ? 0.8 : 0.0, false, "climb");
+      else if (!player.onGround) animFigure(M, player.phase, 1, false, "jump");
+      else if (player.speed > 0.05) animFigure(M, player.phase, Math.min(1, player.speed), false);
+      else animFigure(M, clock, 0, false);
+    }
     // Schatten auf dem Boden darunter
     var groundY = findGroundBelow();
     player.shadow.visible = Q < 2 && groundY !== null && !player.climbing;
@@ -3442,6 +3419,14 @@
     updateLabels();
     renderPrompt(dt);
     if (W.sky) W.sky.position.copy(camera.position);
+    IM.Scenery.update(clock);
+    if (W.combatHook && W.combatHook.tick) {
+      try {
+        W.combatHook.tick(dt);
+      } catch (err) {
+        if (root.console) root.console.error(err);
+      }
+    }
     updateSun();
     if (!contextLost) {
       if (usePost) renderPost();
@@ -3465,6 +3450,30 @@
     }
     return best;
   }
+
+  // Für fight3d.js (Arena-Kämpfe)
+  W.internals = function () {
+    return {
+      THREE: THREE,
+      scene: scene,
+      camera: camera,
+      dynGroup: dynGroup,
+      player: player,
+      cam: cam,
+      input: input,
+      Q: Q,
+      time: timeUniform,
+      labelsLayer: labelsLayer,
+      addLabel: addLabel,
+      removeLabel: removeLabel,
+      animFigure: animFigure,
+      disposeTree: disposeTree,
+      clearInput: clearInput,
+      clock: function () {
+        return clock;
+      },
+    };
+  };
 
   // Für Tests
   W.debug = {
