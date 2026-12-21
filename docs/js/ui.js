@@ -1438,6 +1438,9 @@ var rebirthPop = function () {
     return html;
   };
 
+  function setTabFull(on, text) {
+    return '<button class="tab' + (IM.Full.on === !!on ? " on" : "") + '"' + attr("fullOpt", String(on)) + ">" + text + "</button>";
+  }
   function setTab(key, v, on, label) {
     return '<button class="tab' + (on ? " on" : "") + '"' + attr("setOpt", key, String(v)) + ">" + label + "</button>";
   }
@@ -1472,11 +1475,25 @@ var rebirthPop = function () {
         html += setRow("🎬 Szenen", "Kleine Filme bei besonderen Momenten", setTab("cuts", 2, ao.cuts === 2, "Alle") + setTab("cuts", 1, ao.cuts === 1, "Nur wichtige") + setTab("cuts", 0, ao.cuts === 0, "Aus"));
         html += setRow("🎯 Kampf-Kamera", "Dreht sich von selbst zum Gegner", setTab("lock", 1, ao.lock !== false, "An") + setTab("lock", 0, ao.lock === false, "Aus"));
       }
-      if (IM.Full && IM.Full.supported) {
+      if (IM.Full && IM.Full.ipad) {
+        if (!IM.Full.standalone()) {
+          html += setRow("🖥️ Vollbild", "Am besten über das Symbol auf dem Home-Bildschirm", btn("btn-green btn-small", "So geht’s", "fullGuide"));
+          if (IM.Full.supported) html += setRow("🌐 Vollbild im Browser", "Geht aus, wenn du schnell nach unten wischst", setTabFull(1, "An") + setTabFull(0, "Aus"));
+        }
+      } else if (IM.Full && IM.Full.supported) {
         var fo = IM.Full.on;
-        html += setRow("⛶ Vollbild", "Geht beim Tippen von selbst an", '<button class="tab' + (fo ? " on" : "") + '"' + attr("fullOpt", "1") + '>Immer</button><button class="tab' + (fo ? "" : " on") + '"' + attr("fullOpt", "0") + ">Aus</button>");
+        html += setRow("🖥️ Vollbild", "Geht beim Tippen von selbst an", '<button class="tab' + (fo ? " on" : "") + '"' + attr("fullOpt", "1") + '>Immer</button><button class="tab' + (fo ? "" : " on") + '"' + attr("fullOpt", "0") + ">Aus</button>");
       } else if (IM.Full && !IM.Full.standalone()) {
-        html += setRow("⛶ Vollbild", "Teilen ⬆️ antippen, dann „Zum Home-Bildschirm“ und von dort starten", "");
+        html += setRow("🖥️ Vollbild", "Teilen ⬆️ antippen, dann „Zum Home-Bildschirm“ und von dort starten", "");
+      }
+      if (w3m && U.touch && IM.Touch) {
+        var to = IM.Touch.opts;
+        var tset = function (k, v, text) {
+          return '<button class="tab' + (to[k] === v ? " on" : "") + '"' + attr("thumbOpt", k + ":" + v) + ">" + text + "</button>";
+        };
+        html += setRow("👆 Knopf-Größe", "Für deine Finger beim Laufen und Kämpfen", tset("size", 0, "Klein") + tset("size", 1, "Normal") + tset("size", 2, "Groß"));
+        html += setRow("↕️ Knopf-Höhe", "So liegen die Knöpfe genau unter deinen Daumen", tset("high", 0, "Tief") + tset("high", 1, "Normal") + tset("high", 2, "Hoch"));
+        html += setRow("🕹️ Joystick", "Kommt dorthin, wo dein Daumen liegt", tset("float", 1, "Beweglich") + tset("float", 0, "Fest"));
       }
       if (w3m && w3m.getQuality) {
         var q = w3m.getQuality();
@@ -1487,7 +1504,7 @@ var rebirthPop = function () {
         html += setRow("🎨 Grafik", "Jetzt: " + esc(q.name) + (q.auto ? " (automatisch)" : "") + ". Ruckelt es? Nimm eine niedrigere.", qt);
       }
       html += "</div>";
-      if (w3m) html += '<div class="grid-actions">' + btn("btn-blue", "🏠 Zurück zur Mine", "respawn") + btn("btn-purple", "🎥 Minenansicht", "mineView") + "</div>";
+      if (w3m) html += '<div class="grid-actions">' + btn("btn-blue", "🏠 Zurück zur Mine", "respawn") + btn("btn-purple", "🗺️ 2D-Ansicht", "mineView") + "</div>";
     } else if (t === "acc") {
       if (IM.Account && IM.Account.panelHtml) html += IM.Account.panelHtml();
       html += "<h3>🏷️ Dein Name im Spiel</h3>";
@@ -1508,7 +1525,7 @@ var rebirthPop = function () {
       if (rd) rows.push(["Manager gestohlen", rd.Stolen], ["Überfälle abgewehrt", rd.Defended], ["Weltbosse besiegt", rd.BossWins]);
       html += kvHtml(rows);
     } else if (t === "help") {
-      if (w3m) html += kvHtml([["WASD / Pfeile", "Laufen"], ["Leertaste", "Springen"], ["Shift", "Langsam gehen"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["Klick", "Ebene / Aufzug / Händler arbeiten lassen"], ["E", "Kaufen am Laufband, Stände, Leiter"], ["1 – 0", "Ebene 1–10 abbauen"], ["Q · H", "Aufzug · Händler"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["C", "🎥 Minenansicht an/aus"], ["U · M · R · G · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"], ["⚔️ Im Kampf", "Klick / F schlagen · Z X C V Kräfte · Q ausweichen · R blocken"], ["📱 Touch", "Joystick links, wischen = Kamera, ⤒ = springen, 🐢 = langsam gehen, Knopf antippen = kaufen"]]);
+      if (w3m) html += kvHtml([["WASD / Pfeile", "Laufen"], ["Leertaste", "Springen"], ["Shift", "Langsam gehen"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["Klick", "Ebene / Aufzug / Händler arbeiten lassen"], ["E", "Kaufen am Laufband, Stände, Leiter"], ["1 – 0", "Ebene 1–10 abbauen"], ["Q · H", "Aufzug · Händler"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["C", "🗺️ 2D-Ansicht an/aus"], ["U · M · R · G · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"], ["⚔️ Im Kampf", "Klick / F schlagen · Z X C V Kräfte · Q ausweichen · R blocken"], ["📱 Touch", "Joystick links, wischen = Kamera, ⤒ = springen, 🐢 = langsam gehen, Knopf antippen = kaufen"]]);
       else html += kvHtml([["1 – 0", "Ebene 1–10 im Bild abbauen"], ["Leertaste", "Alles im Bild arbeiten lassen"], ["E", "Aufzug fahren"], ["H", "Beim Händler verkaufen"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["◀ ▶", "Abschnitt wechseln"], ["U · M · R · S · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Tab + Enter", "Alles auswählen und antippen"], ["Esc", "Fenster schließen"]]);
     } else {
       html += "<h3>🛠️ Admin</h3>";
@@ -2043,8 +2060,17 @@ var rebirthPop = function () {
       U.ps.menuTab = t;
       U.refreshPanel(true);
     },
+    fullGuide: function () {
+      IM.Full.guide();
+    },
     fullOpt: function (v) {
       if (IM.Full) IM.Full.set(v === "1");
+      U.refreshPanel(true);
+    },
+    thumbOpt: function (arg) {
+      var a = String(arg).split(":");
+      if (IM.Touch) IM.Touch.set(a[0], parseInt(a[1], 10) || 0);
+      U.layout3d();
       U.refreshPanel(true);
     },
     setOpt: function (key, v) {
@@ -2349,6 +2375,8 @@ var rebirthPop = function () {
     var slow = visibleRect($("slowBtn"));
     if (jump) limit = Math.min(limit, jump.top - 8);
     if (slow) limit = Math.min(limit, slow.top - 8);
+    // Platz für den Aktions-Knopf über dem Sprung-Knopf lassen
+    if (jump && root.innerHeight >= 600) limit -= 74;
     var items = box.querySelectorAll(".q");
     // erst alle zeigen, dann von hinten ausblenden bis es passt
     for (var i = 0; i < items.length; i++) items[i].classList.remove("hide");

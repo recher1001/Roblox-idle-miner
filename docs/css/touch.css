@@ -1,0 +1,110 @@
+/* ==================================================================
+   Finger-Steuerung (iPad zuerst, dann Handy)
+   --u    = Größe eines "Daumen-Pixels" (iPad größer, kleines Handy kleiner)
+   --lift = wie hoch alles über dem Rand sitzt (iPad: Daumen liegen höher)
+   Einstellungen setzen body[data-ts] (Größe) und body[data-th] (Höhe).
+   ================================================================== */
+body.touch { --us: 1; --uh: 0px; --u: calc(1px * var(--us)); --lift: var(--uh); }
+@media (max-height: 430px) { body.touch { --us: 0.86; } }
+@media (min-height: 600px) { body.touch { --us: 1.18; --uh: 58px; } }
+body.touch[data-ts="0"] { --u: calc(0.86px * var(--us)); }
+body.touch[data-ts="2"] { --u: calc(1.16px * var(--us)); }
+body.touch[data-th="0"] { --lift: 0px; }
+body.touch[data-th="2"] { --lift: calc(var(--uh) + 8vh); }
+
+body.touch {
+  --r: env(safe-area-inset-right);
+  --l: env(safe-area-inset-left);
+  --b: calc(env(safe-area-inset-bottom) + var(--lift));
+}
+
+/* ---- Joystick ---- */
+body.touch .joy,
+body.touch.infight .joy {
+  left: calc(var(--u) * 30 + var(--l));
+  bottom: calc(var(--u) * 26 + var(--b));
+  width: calc(var(--u) * 132);
+  height: calc(var(--u) * 132);
+  opacity: 0.72;
+  transition: transform 0.18s ease-out, opacity 0.15s;
+  will-change: transform;
+}
+body.touch .joy.on { opacity: 1; transition: opacity 0.1s; }
+body.touch .joy.on .joy-knob { background: radial-gradient(circle at 50% 30%, #fff, #ffe39a); }
+body.touch .joy-knob {
+  width: calc(var(--u) * 60);
+  height: calc(var(--u) * 60);
+  margin: calc(var(--u) * -30) 0 0 calc(var(--u) * -30);
+}
+
+/* ---- Welt: Springen, langsam gehen ---- */
+body.touch .tbtn-jump {
+  right: calc(var(--u) * 28 + var(--r));
+  bottom: calc(var(--u) * 28 + var(--b));
+  width: calc(var(--u) * 104);
+  height: calc(var(--u) * 104);
+  font-size: calc(var(--u) * 46);
+}
+body.touch .tbtn-slow {
+  right: calc(var(--u) * 146 + var(--r));
+  bottom: calc(var(--u) * 26 + var(--b));
+  width: calc(var(--u) * 60);
+  height: calc(var(--u) * 60);
+  font-size: calc(var(--u) * 27);
+}
+
+/* Aktions-Knopf ("Kaufen", "Klettern" ...): immer über dem Sprung-Knopf, direkt am Daumen */
+body.touch.mode3d:not(.infight) .pp {
+  left: auto;
+  top: auto;
+  right: calc(var(--u) * 24 + var(--r));
+  bottom: calc(var(--u) * 152 + var(--b));
+  transform: none !important;
+  padding: calc(var(--u) * 7) calc(var(--u) * 16) calc(var(--u) * 7) calc(var(--u) * 8);
+  max-width: 46vw;
+  animation: ppIn 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+body.touch.mode3d:not(.infight) .pp.hot { animation: ppIn 0.22s cubic-bezier(0.3, 1.6, 0.5, 1), ppHot 0.28s ease-in-out infinite alternate; }
+body.touch .pp::after { content: ""; position: absolute; inset: -14px; }
+@keyframes ppIn { from { opacity: 0; scale: 0.7; } to { opacity: 1; scale: 1; } }
+
+/* ---- Kampf: Fächer um die Faust ----
+   Mitte der Faust liegt bei (81|81). Innen die vier Kräfte, außen
+   Ausweichen, Blocken und Springen. Abstände passen zu einem Daumen. */
+body.touch .ft-atk {
+  right: calc(var(--u) * 22 + var(--r));
+  bottom: calc(var(--u) * 22 + var(--b));
+  width: calc(var(--u) * 118);
+  height: calc(var(--u) * 118);
+  font-size: calc(var(--u) * 54);
+}
+body.touch .ft-sk { width: calc(var(--u) * 66); height: calc(var(--u) * 66); }
+body.touch .ft-ic { font-size: calc(var(--u) * 33); line-height: calc(var(--u) * 66 - 8px); }
+body.touch .ft-sk.ult { width: calc(var(--u) * 80); height: calc(var(--u) * 80); }
+body.touch .ft-sk.ult .ft-ic { font-size: calc(var(--u) * 42); line-height: calc(var(--u) * 80 - 8px); }
+body.touch #ftSkZ { right: calc(var(--u) * 173 + var(--r)); bottom: calc(var(--u) * 33 + var(--b)); }
+body.touch #ftSkX { right: calc(var(--u) * 159 + var(--r)); bottom: calc(var(--u) * 107 + var(--b)); }
+body.touch #ftSkC { right: calc(var(--u) * 107 + var(--r)); bottom: calc(var(--u) * 160 + var(--b)); }
+body.touch #ftSkV { right: calc(var(--u) * 21 + var(--r)); bottom: calc(var(--u) * 173 + var(--b)); }
+body.touch .ft-dash, body.touch .ft-block, body.touch.infight .tbtn-jump {
+  width: calc(var(--u) * 64);
+  height: calc(var(--u) * 64);
+  font-size: calc(var(--u) * 30);
+}
+body.touch .ft-dash { right: calc(var(--u) * 255 + var(--r)); bottom: calc(var(--u) * 40 + var(--b)); }
+body.touch .ft-block { right: calc(var(--u) * 242 + var(--r)); bottom: calc(var(--u) * 120 + var(--b)); }
+body.touch.infight .tbtn-jump { right: calc(var(--u) * 200 + var(--r)); bottom: calc(var(--u) * 190 + var(--b)); }
+/* unsichtbar größere Trefferfläche: daneben tippen zählt auch */
+body.touch .ft-tb, body.touch .ft-sk { overflow: visible; }
+body.touch .ft-tb::after, body.touch .ft-sk::after { content: ""; position: absolute; inset: calc(var(--u) * -6); border-radius: 50%; }
+body.touch .ft-tb .ft-cd { border-radius: 50%; }
+/* Druck spürt man: Knopf wird kurz kleiner und leuchtet */
+body.touch .ft-sk.down, body.touch .ft-tb.down, body.touch .tbtn:active { transform: scale(0.9); filter: brightness(1.3); }
+body.touch .ft-sk, body.touch .ft-tb, body.touch .tbtn { transition: transform 0.07s, filter 0.07s; }
+/* Aufgeben / Emotes weit weg vom Daumen, damit niemand aus Versehen aufgibt */
+@media (min-height: 600px) {
+  body.touch .ft-quit, body.touch .ft-emb { width: 52px; height: 48px; }
+}
+/* Handy: wenig Platz -> Aufgaben machen kurz Platz für den Aktions-Knopf */
+#quests { transition: opacity 0.15s; }
+@media (max-height: 599px) { body.touch.haspp #quests { opacity: 0; pointer-events: none; } }

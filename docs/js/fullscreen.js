@@ -6,13 +6,19 @@
   zurück. Beim Schreiben (Chat, Name, Passwort) bleibt alles wie es ist.
   Das iPhone kann kein Vollbild für Webseiten: dort hilft das Symbol auf dem
   Startbildschirm, dann startet das Spiel ohne Browser-Leisten.
+  iPad: Safari und Chrome beenden das Vollbild bei jedem schnellen Wischen nach
+  unten (feste Geste im Browser, eine Seite kann sie nicht abschalten). Genau so
+  wischt man aber beim Laufen und Umschauen. Darum geht das Spiel dort nicht von
+  selbst ins Vollbild, sondern erklärt einmal den Weg über den Startbildschirm.
 */
 (function (root) {
   "use strict";
   var IM = root.IM;
   var doc = root.document;
   var nav = root.navigator || {};
-  var KEY = "IdleMiner_Full";
+  // iPadOS meldet sich oft als Mac, hat aber einen Touchscreen
+  var ipad = /iPad/.test(nav.userAgent || "") || (/Mac/.test(nav.platform || "") && nav.maxTouchPoints > 1);
+  var KEY = ipad ? "IdleMiner_FullPad" : "IdleMiner_Full";
   var FS = { on: true };
   IM.Full = FS;
   var busy = false;
@@ -21,10 +27,12 @@
   var req = el.requestFullscreen || el.webkitRequestFullscreen;
 
   try {
-    FS.on = root.localStorage.getItem(KEY) !== "0";
+    var saved = root.localStorage.getItem(KEY);
+    FS.on = ipad ? saved === "1" : saved !== "0";
   } catch (e) {
-    FS.on = true;
+    FS.on = !ipad;
   }
+  FS.ipad = ipad;
   FS.supported = !!req && doc.fullscreenEnabled !== false;
   FS.iphone = /iPhone|iPod/.test(nav.userAgent || "");
   /** Vom Startbildschirm geöffnet: schon ohne Browser-Leisten */
@@ -123,8 +131,75 @@
     root.addEventListener(n, gesture, { capture: true, passive: true });
   });
 
-  /** iPhone: einmal erklären, wie es ohne Leisten geht */
+  // Ohne Vollbild darf Wischen nach unten die Seite nicht ziehen oder neu laden
+  var from = null;
+  function scroller(n) {
+    for (; n && n !== doc.body && n.nodeType === 1; n = n.parentNode) {
+      if (n.tagName === "INPUT" || n.tagName === "TEXTAREA") return true;
+      if ((n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) && /auto|scroll/.test(root.getComputedStyle(n).overflow)) return true;
+    }
+    return false;
+  }
+  doc.addEventListener(
+    "touchstart",
+    function (e) {
+      var t = e.changedTouches && e.changedTouches[0];
+      if (t && e.touches.length === 1) from = { x: t.clientX, y: t.clientY, free: scroller(e.target) };
+    },
+    { capture: true, passive: true }
+  );
+  doc.addEventListener(
+    "touchmove",
+    function (e) {
+      if (!from || from.free || !e.cancelable || !doc.body.classList.contains("mode3d")) return;
+      var t = e.touches[0];
+      // kleine Wackler beim Tippen bleiben ein Tippen
+      if (t && Math.abs(t.clientX - from.x) + Math.abs(t.clientY - from.y) > 6) e.preventDefault();
+    },
+    { capture: true, passive: false }
+  );
+
+  /** iPad: Anleitung für das Vollbild, das beim Wischen nicht ausgeht */
+  FS.guide = function () {
+    IM.UI.popup(
+      '<div class="popup full-pop"><h2>⛶ Echtes Vollbild</h2>' +
+        "<p>So bleibt das Spiel immer groß – auch wenn du wischst:</p>" +
+        '<ol class="full-steps"><li><b>Teilen</b><span>Tippe oben im Browser auf das Teilen-Zeichen (Kästchen mit Pfeil nach oben).</span></li>' +
+        "<li><b>Zum Home-Bildschirm</b><span>Tippe darauf und dann auf „Hinzufügen“.</span></li>" +
+        "<li><b>Starten</b><span>Öffne das Spiel über das neue Symbol und logge dich mit deinem Konto ein.</span></li></ol>" +
+        '<div class="btns">' +
+        IM.UI.h.btn("btn-green btn-big", "Alles klar!", "popupClose") +
+        "</div></div>"
+    );
+  };
+  /** erst zeigen, wenn gerade nichts anderes läuft */
+  var still = 0;
+  function guideOnce(tries) {
+    if (FS.standalone() || FS.on || tries > 200) return;
+    var quiet = IM.UI && !IM.UI.panel && !IM.UI.popupIsOpen() && !doc.getElementById("accGate") && !(IM.Cinema && IM.Cinema.active()) && !(IM.Fight && IM.Fight.active()) && !typing(null) && !doc.hidden;
+    // erst, wenn man kurz ruhig steht (nie mitten beim Laufen)
+    var pl = IM.World && IM.World.ok && IM.World.debug ? IM.World.debug.player : null;
+    if (pl && ((pl.speed || 0) > 0.05 || !pl.onGround)) quiet = false;
+    if (IM.Touch && IM.Touch.count) quiet = false;
+    still = quiet ? still + 1 : 0;
+    if (still < 4) {
+      root.setTimeout(function () {
+        guideOnce(tries + 1);
+      }, 3000);
+      return;
+    }
+    try {
+      if (root.localStorage.getItem(KEY + "Hint")) return;
+      root.localStorage.setItem(KEY + "Hint", "1");
+    } catch (e) {
+      return;
+    }
+    FS.guide();
+  }
+
+  /** einmal erklären, wie es ohne Leisten geht */
   FS.hint = function () {
+    if (ipad) return guideOnce(0);
     if (!FS.iphone || FS.supported || FS.standalone()) return;
     try {
       if (root.localStorage.getItem(KEY + "Hint")) return;

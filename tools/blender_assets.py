@@ -1220,6 +1220,31 @@ def human_parts():
         if not LOD:
             rb(-sd * .38, -1.7, .3, .22, .34, .26, .1, 1)
         hfinish(nm_)
+    # Arme mit Ellbogen (Gelenk bei y = -0.86)
+    rb(0, -.44, 0, .96, 1.06, .96, .27, 1)
+    hfinish("h_armUpL")
+    blob(0, -.86, 0, .46, 1, WH_, f(1, 1))
+    rb(0, -1.22, 0, .9, .9, .9, .25, 1)
+    hfinish("h_armLowL")
+    blob(0, -.86, 0, .42, 1, WH_, f(1, 1))
+    rb(0, -1.2, 0, .82, .92, .82, .22, 1)
+    hfinish("h_armLowS")
+    # Faust: Handrücken, drei Finger, Daumen
+    for nm_, sd in (("h_fistL", -1), ("h_fistR", 1)):
+        rb(0, -1.74, 0, .84, .5, .84, .2, 1)
+        if LOD:
+            rb(0, -1.95, .04, .82, .26, .8, .12, 1)
+        else:
+            for k in range(3):
+                rb(0, -1.95, -.27 + k * .28, .84, .3, .27, .12, 1)
+            rb(-sd * .32, -1.8, .4, .3, .42, .26, .11, 1, WH_, None, "std", (.25, 0, -sd * .15))
+        hfinish(nm_)
+    # Beine mit Knie (Gelenk bei y = -0.92)
+    rb(0, -.42, 0, .98, 1.14, .98, .28, 1)
+    hfinish("h_thigh")
+    blob(0, -.92, 0, .475, 1, WH_, f(1, 1))
+    rb(0, -1.26, 0, .92, .86, .92, .25, 1)
+    hfinish("h_shin")
     # ---- Beine (Hüft-Rahmen)
     rb(0, -.76, 0, .98, 1.72, .98, .26, 1)
     hfinish("h_leg")

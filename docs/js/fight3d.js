@@ -573,41 +573,59 @@
     });
   }
 
-  function castMode(act) {
+  /** Bewegungszeit: der Treffer sitzt in jeder Bewegung bei "hit" */
+  function warp(act, windup, hit) {
+    var w = clamp(windup || 0.1, 0.02, act.dur * 0.8);
+    if (act.t < w) return (act.t / w) * hit;
+    return hit + clamp((act.t - w) / Math.max(0.05, act.dur - w), 0, 1) * (1 - hit);
+  }
+  var FLURRY = ["punchL", "punchR", "hook", "punchL", "kick", "punchR"];
+  var FLURRY_W = ["slashR", "slashL", "slashR", "slashSpin"];
+  function castMode(act, weapon) {
     if (!act || !act.def) return { mode: "cast", t: 1 };
     var def = act.def;
     var p = clamp(act.t / Math.max(0.05, act.dur), 0, 1);
+    var hitP = warp(act, def.Windup, 0.36);
+    var many = weapon ? FLURRY_W : FLURRY;
     switch (def.Vfx) {
       case "spin":
         return { mode: "spin", t: p };
       case "quake":
       case "boom":
-        return { mode: "slam", t: p };
+        return { mode: weapon ? "slashDown" : "slam", t: hitP };
       case "nova":
-        return { mode: "castUp", t: p };
+        return { mode: "castUp", t: hitP };
     }
     switch (def.Kind) {
       case "strike":
       case "storm":
       case "shield":
-        return { mode: "castUp", t: p };
+        return { mode: "castUp", t: hitP };
       case "lunge":
-        if (act.lunge && act.lunge.victim && (def.Hits || 1) > 1) return { mode: act.hits % 2 ? "punchL" : "punchR", t: (act.t % 0.16) / 0.16 };
+        if (act.lunge && act.lunge.victim && (def.Hits || 1) > 1) return { mode: many[act.hits % many.length], t: ((act.t % 0.16) / 0.16) * 0.6 };
         return { mode: "dash", t: p };
       case "teleport":
-        if ((def.Hits || 1) > 1) return { mode: act.hits % 2 ? "punchL" : "punchR", t: (act.t % 0.14) / 0.14 };
-        return { mode: "upper", t: p };
+        if ((def.Hits || 1) > 1) return { mode: many[act.hits % many.length], t: ((act.t % 0.14) / 0.14) * 0.6 };
+        return { mode: weapon ? "slashDown" : "upper", t: hitP };
       case "blast":
-        return { mode: "slam", t: p };
+        return { mode: weapon ? "slashDown" : "slam", t: hitP };
     }
-    return { mode: "cast", t: p };
+    return { mode: "cast", t: hitP };
   }
 
   function animFighter(v, f, dt, clockT) {
     var g = v.g;
     g.position.set(f.x, f.y + 0.03, f.z);
     g.rotation.y = f.face;
-    v.phase += dt * (6 + 10 * Math.min(1.4, f.speedMove || 0));
+    // echte Laufrichtung (weich), für passende Schritte
+    if (dt > 0) {
+      var kv = 1 - Math.exp(-dt * 16);
+      v.vx = (v.vx || 0) + ((f.x - (v.px === undefined ? f.x : v.px)) / dt - (v.vx || 0)) * kv;
+      v.vz = (v.vz || 0) + ((f.z - (v.pz === undefined ? f.z : v.pz)) / dt - (v.vz || 0)) * kv;
+      v.px = f.x;
+      v.pz = f.z;
+    }
+    v.phase += dt * (6 + 9 * Math.min(1.4, f.speedMove || 0));
     var fall = f.ko ? Math.min(1, (v.koT += dt) * 2.6) : 0;
     if (v.kind === "dummy") {
       var b = g.userData.body;
@@ -664,20 +682,40 @@
       } else {
         switch (f.anim) {
           case "walk":
-            mode = "run";
             t = v.phase;
-            amt = clamp(f.speedMove, 0.3, 1);
+            rate = 18;
+            // Schritte passen zur Richtung: vor, zurück oder seitlich
+            var mvx = v.vx || 0;
+            var mvz = v.vz || 0;
+            var fw = mvx * Math.sin(f.face) + mvz * Math.cos(f.face);
+            var sd = mvx * Math.cos(f.face) - mvz * Math.sin(f.face);
+            var ml = Math.hypot(fw, sd) || 1;
+            if (fw / ml > 0.8 && (f.speedMove || 0) > 0.75) {
+              mode = "run";
+              amt = 1;
+            } else {
+              mode = "strafe";
+              amt = v.step3 || (v.step3 = [0, 0, 0]);
+              amt[0] = fw / ml;
+              amt[1] = sd / ml;
+              amt[2] = clamp((f.speedMove || 0) * 1.1, 0.35, 1);
+            }
             break;
           case "m1":
-            mode = (v.weapon ? M1_WEAPON : M1_FIST)[act && act.idx !== undefined ? act.idx : 0];
-            rate = 42;
-            t = act ? act.t / act.dur : 1;
+            var mi = act && act.idx !== undefined ? act.idx : 0;
+            // jede zweite Kombo sieht anders aus
+            if (mi === 0 && act && act !== v.lastM1) v.combo = (v.combo || 0) + 1;
+            v.lastM1 = act;
+            var set = v.weapon ? M1_WEAPON : M1_FIST;
+            mode = set[(v.combo || 0) % set.length][mi];
+            rate = 46;
+            t = act ? warp(act, act.m && act.m.Windup, 0.3) : 1;
             break;
           case "cast":
-            var cm = castMode(act);
+            var cm = castMode(act, !!v.weapon);
             mode = cm.mode;
             t = cm.t;
-            rate = mode === "spin" ? 60 : 30;
+            rate = mode === "spin" ? 60 : 36;
             break;
           case "block":
             rate = 30;
@@ -693,21 +731,24 @@
             rate = 30;
             break;
           case "stun":
-            mode = "stun";
-            t = clockT;
+            mode = f.y > 0.6 ? "tumble" : "stun";
+            t = mode === "tumble" ? f.animT || 0 : clockT;
+            rate = mode === "tumble" ? 22 : 14;
             break;
           case "frozen":
             mode = "frozen";
             break;
           case "ko":
-            mode = "ko";
+            mode = "fall";
+            t = v.koT;
+            rate = 26;
             break;
         }
       }
       Mdl.animHuman(g, t, mode, amt);
       Mdl.blendHuman(g, dt, rate);
       // Körperneigung weich nachziehen
-      var lean = f.ko ? -fall * 1.45 : f.anim === "dash" ? 0.4 : f.anim === "stun" && f.y > 0.6 ? -0.8 : 0;
+      var lean = 0;
       v.lean = (v.lean || 0) + (lean - (v.lean || 0)) * (1 - Math.exp(-dt * 14));
       g.rotation.x = v.lean;
       // Staub beim Laufen
@@ -1358,8 +1399,15 @@
   // Waffen in der Hand (je Kraft)
   // ------------------------------------------------------------------
   var WEAPON = { pick: 1, ice: 1, crystal: 1, shadow: 1 };
-  var M1_WEAPON = ["slashR", "slashL", "slashR", "slam"];
-  var M1_FIST = ["punchR", "punchL", "kick", "upper"];
+  var M1_WEAPON = [
+    ["slashR", "slashL", "slashSpin", "slashDown"],
+    ["slashL", "slashR", "kick", "slashDown"],
+  ];
+  var M1_FIST = [
+    ["punchL", "punchR", "hook", "upper"],
+    ["punchL", "kick", "spinkick", "flipkick"],
+    ["punchR", "hook", "kick", "slam"],
+  ];
   function weaponModel(id) {
     var Vx = IM.Vfx;
     if (!Vx || !Vx.init || !Vx.init()) return null;
@@ -1408,14 +1456,14 @@
     }
     // glühende Fäuste
     v.glows = [];
-    ["shR", "shL"].forEach(function (k) {
+    ["loR", "loL"].forEach(function (k) {
       var m = mesh(geos().sphere, glowMat(f.power.Color, 0.5, 1.8));
       m.userData.noGhost = true;
       m.position.set(0, -1.8, 0);
       m.scale.setScalar(0.85);
       v.g.userData.limbs[k].add(m);
       v.glows.push(m);
-      if (id === "dyn" && k === "shR") {
+      if (id === "dyn" && k === "loR") {
         var red = new THREE.Mesh(geos().cylSolid, solidMat(0xd42a2a, { rough: 0.5 }));
         red.userData.fxMat = true;
         red.scale.set(0.34, 1.7, 0.34);
@@ -2263,7 +2311,8 @@
     if (s.yawFree <= 0 && !(Au && Au.opts && Au.opts.lock === false)) {
       var sep = Math.hypot(s.en.x - s.me.x, s.en.z - s.me.z);
       if (sep > 2.5) {
-        var want = Math.atan2(s.me.x - s.en.x, s.me.z - s.en.z) + 0.28;
+        // je näher, desto weiter schaut die Kamera über die Schulter
+        var want = Math.atan2(s.me.x - s.en.x, s.me.z - s.en.z) + 0.3 + 0.55 * (1 - clamp((sep - 4) / 9, 0, 1));
         c.yaw += angDiff(want, c.yaw) * (1 - Math.exp(-dt * 2.6));
       }
     }
@@ -2582,7 +2631,12 @@
     var s = st;
     var tgt = fighter(e.id);
     var v = visOf(e.id);
-    if (v) v.hitT = 0.16;
+    if (v) {
+      v.hitT = 0.16;
+      if (v.kind === "human") {
+        Mdl.flinch(v.g, e.big ? 1.5 : 0.95, e.big ? 0.3 : (v.side = -(v.side || 1)), e.big ? 0.5 : 0.32);
+      }
+    }
     if (v && v.kind === "dummy") v.wob = 1;
     var col = e.color;
     hitFx(e, e.big);

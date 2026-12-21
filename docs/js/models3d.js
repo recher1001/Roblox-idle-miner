@@ -839,74 +839,109 @@
     }
   }
 
-  function buildArm(L, side) {
+  // Gelenke: Ellbogen und Knie sitzen auf dieser Höhe unter Schulter und Hüfte
+  var ELBOW = 0.86;
+  var KNEE = 0.92;
+  function buildUpperArm(L) {
     var mg = new Merger(L._mut);
-    var sleeve = L.outfit === "suit" || L.outfit === "royal" ? L.jacket : L.outfit === "overalls" ? L.shirt : L.shirt;
+    var sleeve = L.outfit === "suit" || L.outfit === "royal" ? L.jacket : L.shirt;
     if (hasH()) {
-      if (L.sleeves === "long") {
-        mg.asset(hn("h_sleeveL"), 0, 0, 0, sleeve);
-        if (L.outfit === "royal") mg.asset(hn("h_cuff"), 0, 0, 0, 0xffffff);
-      } else {
-        mg.asset(hn("h_sleeveS"), 0, 0, 0, sleeve);
-        mg.asset(hn("h_forearm"), 0, 0, 0, L.skin);
-      }
-      mg.asset(hn(side < 0 ? "h_handL" : "h_handR"), 0, 0, 0, L.skin);
+      mg.asset(hn(L.sleeves === "long" ? "h_armUpL" : "h_sleeveS"), 0, 0, 0, sleeve);
       if (L.outfit === "royal") mg.asset(hn("h_crystalPad"), 0, 0, 0, 0xffffff);
       else if (L.epaulets) mg.asset(hn("h_epaulet"), 0, 0, 0, 0xffffff);
-    } else if (L.sleeves === "long") {
-      mg.rbox(-0.47, -1.62, -0.47, 0.47, 0.05, 0.47, sleeve);
-      if (L.outfit === "royal") mg.box(-0.5, -1.65, -0.5, 0.5, -1.45, 0.5, 0xffffff);
+    } else mg.rbox(-0.48, -0.95, -0.48, 0.48, 0.05, 0.48, sleeve);
+    return mg.build();
+  }
+  function buildLowerArm(L, side) {
+    var mg = new Merger(L._mut);
+    var sleeve = L.outfit === "suit" || L.outfit === "royal" ? L.jacket : L.shirt;
+    var y = ELBOW;
+    if (hasH()) {
+      if (L.sleeves === "long") {
+        mg.asset(hn("h_armLowL"), 0, y, 0, sleeve);
+        if (L.outfit === "royal") mg.asset(hn("h_cuff"), 0, y, 0, 0xffffff);
+      } else mg.asset(hn("h_armLowS"), 0, y, 0, L.skin);
+      mg.asset(hn(side < 0 ? "h_fistL" : "h_fistR"), 0, y, 0, L.skin);
     } else {
-      mg.rbox(-0.48, -0.9, -0.48, 0.48, 0.05, 0.48, sleeve);
-      mg.rbox(-0.43, -1.65, -0.43, 0.43, -0.75, 0.43, L.skin);
-    }
-    mg.rbox(-0.44, -2.05, -0.44, 0.44, -1.5, 0.44, L.skin);
-    if (L.pickaxe && side > 0) {
-      mg.add("cyl", 0, -1.85, 0.9, 0.2, 2.8, 0.2, 0x8a5a32, Math.PI / 2, 0, 0);
-      mg.add("box", 0, -1.85, 2.25, 1.9, 0.26, 0.34, 0x9aa4b0, 0, 0, 0, "metal");
-      mg.add("cone", 1.05, -1.85, 2.25, 0.3, 0.4, 0.3, 0x9aa4b0, 0, 0, -Math.PI / 2, "metal");
-      mg.add("cone", -1.05, -1.85, 2.25, 0.3, 0.4, 0.3, 0x9aa4b0, 0, 0, Math.PI / 2, "metal");
+      mg.rbox(-0.43, y - 1.65, -0.43, 0.43, y - 0.72, 0.43, L.sleeves === "long" ? sleeve : L.skin);
+      mg.rbox(-0.44, y - 2.05, -0.44, 0.44, y - 1.5, 0.44, L.skin);
     }
     return mg.build();
   }
-
-  function buildLeg(L) {
+  function buildPickaxe(L) {
     var mg = new Merger(L._mut);
+    mg.add("cyl", 0, 0, 0.9, 0.2, 2.8, 0.2, 0x8a5a32, Math.PI / 2, 0, 0);
+    mg.add("box", 0, 0, 2.25, 0.34, 1.9, 0.26, 0x9aa4b0, 0, 0, 0, "metal");
+    mg.add("cone", 0, 1.05, 2.25, 0.3, 0.4, 0.3, 0x9aa4b0, 0, 0, 0, "metal");
+    mg.add("cone", 0, -1.05, 2.25, 0.3, 0.4, 0.3, 0x9aa4b0, Math.PI, 0, 0, "metal");
+    return mg.build();
+  }
+  function buildUpperLeg(L) {
+    var mg = new Merger(L._mut);
+    if (hasH()) mg.asset(hn("h_thigh"), 0, 0, 0, L.pants);
+    else mg.rbox(-0.48, -1.0, -0.48, 0.48, 0.1, 0.48, L.pants);
+    return mg.build();
+  }
+  function buildLowerLeg(L) {
+    var mg = new Merger(L._mut);
+    var y = KNEE;
     if (hasH()) {
-      mg.asset(hn("h_leg"), 0, 0, 0, L.pants);
-      mg.asset(hn("h_shoe"), 0, 0, 0, L.shoes);
-      mg.asset(hn("h_sole"), 0, 0, 0, lerpHex(L.shoes, 0xffffff, 0.6));
+      mg.asset(hn("h_shin"), 0, y, 0, L.pants);
+      mg.asset(hn("h_shoe"), 0, y, 0, L.shoes);
+      mg.asset(hn("h_sole"), 0, y, 0, lerpHex(L.shoes, 0xffffff, 0.6));
       return mg.build();
     }
-    mg.rbox(-0.48, -1.62, -0.48, 0.48, 0.1, 0.48, L.pants);
-    mg.rbox(-0.5, -2.0, -0.52, 0.5, -1.5, 0.68, L.shoes, "gloss");
-    mg.box(-0.52, -2.0, -0.54, 0.52, -1.86, 0.7, lerpHex(L.shoes, 0xffffff, 0.6));
+    mg.rbox(-0.46, y - 1.62, -0.46, 0.46, y - 0.8, 0.46, L.pants);
+    mg.rbox(-0.5, y - 2.0, -0.52, 0.5, y - 1.5, 0.68, L.shoes, "gloss");
+    mg.box(-0.52, y - 2.0, -0.54, 0.52, y - 1.86, 0.7, lerpHex(L.shoes, 0xffffff, 0.6));
     return mg.build();
   }
 
   /**
    * Menschliche Figur. look von lookFor(). opts.mutation färbt alles.
-   * userData.limbs: hipL, hipR, shL, shR, head, upper
+   * userData.limbs: root, hipL, hipR, knL, knR, shL, shR, elL, elR, wrR (Hand), head, upper
+   * Am Unterarm (loL, loR) gelten dieselben Maße wie an der Schulter: Hand bei y = -1.8
    */
   M.human = function (L, opts) {
     opts = opts || {};
     L._mut = mutationFn(opts.mutation, 6);
     var g = new THREE.Group();
+    var rt = new THREE.Group();
+    g.add(rt);
     var upper = new THREE.Group();
-    g.add(upper);
+    rt.add(upper);
     var hipL = pivot(-0.5, 2, 0);
     var hipR = pivot(0.5, 2, 0);
-    hipL.add(buildLeg(L));
-    hipR.add(buildLeg(L));
-    g.add(hipL);
-    g.add(hipR);
+    var knL = pivot(0, -KNEE, 0);
+    var knR = pivot(0, -KNEE, 0);
+    hipL.add(buildUpperLeg(L));
+    hipR.add(buildUpperLeg(L));
+    knL.add(buildLowerLeg(L));
+    knR.add(buildLowerLeg(L));
+    hipL.add(knL);
+    hipR.add(knR);
+    rt.add(hipL);
+    rt.add(hipR);
     var body = new Merger(L._mut);
     buildTorso(body, L);
     upper.add(body.build());
     var shL = pivot(-1.5, 3.95, 0);
     var shR = pivot(1.5, 3.95, 0);
-    shL.add(buildArm(L, -1));
-    shR.add(buildArm(L, 1));
+    var elL = pivot(0, -ELBOW, 0);
+    var elR = pivot(0, -ELBOW, 0);
+    shL.add(buildUpperArm(L));
+    shR.add(buildUpperArm(L));
+    elL.add(buildLowerArm(L, -1));
+    elR.add(buildLowerArm(L, 1));
+    shL.add(elL);
+    shR.add(elR);
+    var loL = pivot(0, ELBOW, 0);
+    var loR = pivot(0, ELBOW, 0);
+    elL.add(loL);
+    elR.add(loR);
+    var wrR = pivot(0, -1.8, 0);
+    loR.add(wrR);
+    if (L.pickaxe) wrR.add(buildPickaxe(L));
     upper.add(shL);
     upper.add(shR);
     var head = pivot(0, 4.02, 0);
@@ -947,308 +982,12 @@
       upper.add(cape);
     }
     if (L.scale !== 1) g.scale.setScalar(L.scale);
-    g.userData.limbs = { hipL: hipL, hipR: hipR, shL: shL, shR: shR, head: head, upper: upper };
+    g.userData.limbs = { root: rt, hipL: hipL, hipR: hipR, knL: knL, knR: knR, shL: shL, shR: shR, elL: elL, elR: elR, loL: loL, loR: loR, wrR: wrR, head: head, upper: upper };
     g.userData.kind = "human";
     return g;
   };
 
-  // ---- Kampf-Animationen (t = Fortschritt 0..1 bei Schlägen, sonst Zeit) ----
-  function c01(v) {
-    return v < 0 ? 0 : v > 1 ? 1 : v;
-  }
-  // schnell ausholen, kurz halten, zurück
-  function strikeCurve(p, hit) {
-    if (p < hit) return Math.sin((p / hit) * Math.PI * 0.5);
-    return 1 - c01((p - hit - 0.12) / (1 - hit - 0.12));
-  }
-  function stance(L) {
-    L.hipL.rotation.set(-0.35, 0, -0.06);
-    L.hipR.rotation.set(0.3, 0, 0.06);
-  }
-  var FIGHT = {
-    guard: function (L, t) {
-      stance(L);
-      var b = Math.sin(t * 5) * 0.05;
-      L.shL.rotation.set(-1.25 + b, 0, 0.55);
-      L.shR.rotation.set(-1.1 - b, 0, -0.6);
-      L.upper.rotation.y = -0.15;
-      L.upper.position.y = -0.08 + Math.abs(Math.sin(t * 5)) * 0.05;
-    },
-    run: function (L, t, amt) {
-      var s = Math.sin(t) * 0.95 * (amt || 1);
-      L.hipL.rotation.x = s;
-      L.hipR.rotation.x = -s;
-      L.shL.rotation.set(-1.0 - s * 0.35, 0, 0.35);
-      L.shR.rotation.set(-1.0 + s * 0.35, 0, -0.35);
-      L.upper.rotation.x = 0.18;
-      L.upper.position.y = Math.abs(Math.cos(t)) * 0.18;
-    },
-    punchR: function (L, p) {
-      stance(L);
-      var e = strikeCurve(c01(p), 0.3);
-      L.shR.rotation.set(-1.2 - 0.45 * e, 0, -0.5 + 0.5 * e);
-      L.shL.rotation.set(-1.25, 0, 0.55);
-      L.upper.rotation.y = -0.15 + 0.6 * e;
-      L.upper.rotation.x = 0.12 * e;
-    },
-    punchL: function (L, p) {
-      stance(L);
-      var e = strikeCurve(c01(p), 0.3);
-      L.shL.rotation.set(-1.2 - 0.45 * e, 0, 0.5 - 0.5 * e);
-      L.shR.rotation.set(-1.1, 0, -0.6);
-      L.upper.rotation.y = -0.15 - 0.55 * e;
-      L.upper.rotation.x = 0.12 * e;
-    },
-    upper: function (L, p) {
-      stance(L);
-      var e = strikeCurve(c01(p), 0.35);
-      L.shR.rotation.set(0.5 - 3.3 * e, 0, -0.2);
-      L.shL.rotation.set(-1.25, 0, 0.55);
-      L.upper.rotation.x = 0.15 - 0.35 * e;
-      L.upper.rotation.y = 0.35 * e;
-      L.upper.position.y = 0.25 * e;
-    },
-    slam: function (L, p) {
-      p = c01(p);
-      var raise = p < 0.35 ? p / 0.35 : 1;
-      var down = p < 0.35 ? 0 : c01((p - 0.35) / 0.2);
-      var back = p > 0.7 ? (p - 0.7) / 0.3 : 0;
-      var ang = -0.2 - 2.7 * raise + 2.2 * down;
-      ang = ang * (1 - back) + -1.1 * back;
-      L.shL.rotation.set(ang, 0, -0.15);
-      L.shR.rotation.set(ang, 0, 0.15);
-      L.upper.rotation.x = -0.25 * raise + 0.55 * down * (1 - back);
-      L.hipL.rotation.set(-0.5 * down, 0, -0.08);
-      L.hipR.rotation.set(0.45 * down, 0, 0.08);
-      L.upper.position.y = 0.35 * raise * (1 - down) - 0.25 * down * (1 - back);
-    },
-    cast: function (L, p) {
-      p = c01(p);
-      var e = p < 0.25 ? p / 0.25 : 1 - c01((p - 0.75) / 0.25);
-      stance(L);
-      L.shL.rotation.set(-1.55 * e, 0, 0.25 * (1 - e) - 0.15 * e);
-      L.shR.rotation.set(-1.55 * e, 0, -0.25 * (1 - e) + 0.15 * e);
-      L.upper.rotation.x = 0.1 * e;
-    },
-    castUp: function (L, p) {
-      p = c01(p);
-      var e = p < 0.25 ? p / 0.25 : 1 - c01((p - 0.8) / 0.2);
-      stance(L);
-      L.shR.rotation.set(-3.0 * e, 0, -0.15);
-      L.shL.rotation.set(-1.2 * e, 0, 0.5);
-      L.upper.rotation.x = -0.15 * e;
-      L.head.rotation.x = -0.25 * e;
-    },
-    spin: function (L, p) {
-      stance(L);
-      L.shL.rotation.set(-0.3, 0, 1.35);
-      L.shR.rotation.set(-0.3, 0, -1.35);
-      L.upper.rotation.y = c01(p) * Math.PI * 4;
-    },
-    block: function (L, t) {
-      stance(L);
-      L.shL.rotation.set(-1.6, 0, 0.95);
-      L.shR.rotation.set(-1.6, 0, -0.95);
-      L.upper.rotation.x = 0.12;
-      L.upper.position.y = -0.2;
-      L.head.rotation.x = 0.2;
-      L.upper.rotation.z = Math.sin(t * 9) * 0.015;
-    },
-    stun: function (L, t) {
-      L.hipL.rotation.set(0.1, 0, -0.1);
-      L.hipR.rotation.set(-0.1, 0, 0.1);
-      L.shL.rotation.set(0.4, 0, 0.5);
-      L.shR.rotation.set(0.3, 0, -0.5);
-      L.upper.rotation.x = -0.35;
-      L.upper.rotation.z = Math.sin(t * 7) * 0.12;
-      L.head.rotation.x = -0.35;
-      L.head.rotation.z = Math.sin(t * 9) * 0.15;
-    },
-    frozen: function (L) {
-      L.hipL.rotation.set(-0.2, 0, -0.05);
-      L.hipR.rotation.set(0.2, 0, 0.05);
-      L.shL.rotation.set(-0.9, 0, 0.6);
-      L.shR.rotation.set(-0.7, 0, -0.6);
-      L.upper.rotation.x = 0.1;
-    },
-    dash: function (L) {
-      L.hipL.rotation.set(-0.9, 0, 0);
-      L.hipR.rotation.set(0.7, 0, 0);
-      L.shL.rotation.set(1.1, 0, 0.3);
-      L.shR.rotation.set(1.1, 0, -0.3);
-      L.upper.rotation.x = 0.55;
-    },
-    air: function (L, t) {
-      L.hipL.rotation.set(-0.7, 0, 0);
-      L.hipR.rotation.set(0.2, 0, 0);
-      L.shL.rotation.set(-2.2 + Math.sin(t * 6) * 0.2, 0, -0.4);
-      L.shR.rotation.set(-2.0 - Math.sin(t * 6) * 0.2, 0, 0.4);
-    },
-    ko: function (L) {
-      L.hipL.rotation.set(0.2, 0, -0.3);
-      L.hipR.rotation.set(-0.1, 0, 0.3);
-      L.shL.rotation.set(-0.3, 0, 1.4);
-      L.shR.rotation.set(-0.2, 0, -1.5);
-      L.head.rotation.y = 0.6;
-    },
-    // Kraft sammeln: tief stehen, Fäuste ballen, dann aufreißen
-    charge: function (L, p) {
-      p = c01(p);
-      var up = p > 0.78 ? (p - 0.78) / 0.22 : 0;
-      var j = Math.sin(p * 90) * 0.035 * (1 - up);
-      L.hipL.rotation.set(-0.45 + 0.35 * up, 0, -0.28);
-      L.hipR.rotation.set(0.35 - 0.3 * up, 0, 0.28);
-      L.shL.rotation.set(-0.35 - 0.5 * up + j, 0, 0.55 + 0.9 * up);
-      L.shR.rotation.set(-0.35 - 0.5 * up - j, 0, -0.55 - 0.9 * up);
-      L.upper.rotation.x = 0.3 - 0.6 * up + j;
-      L.upper.position.y = -0.35 + 0.35 * up;
-      L.head.rotation.x = 0.15 - 0.65 * up;
-    },
-    // Tritte
-    kick: function (L, p) {
-      var e = strikeCurve(c01(p), 0.35);
-      L.hipL.rotation.set(0.25 * e, 0, -0.12);
-      L.hipR.rotation.set(0.35 - 1.95 * e, 0, 0.12);
-      L.shL.rotation.set(-0.9 + 0.5 * e, 0, 0.8);
-      L.shR.rotation.set(-0.7 + 1.1 * e, 0, -0.7);
-      L.upper.rotation.x = -0.32 * e;
-      L.upper.rotation.y = -0.35 * e;
-    },
-    spinkick: function (L, p) {
-      p = c01(p);
-      var e = Math.sin(p * Math.PI);
-      L.hipL.rotation.set(-0.1, 0, -0.1);
-      L.hipR.rotation.set(-0.2, 0, 1.55 * e + 0.1);
-      L.shL.rotation.set(-0.4, 0, 1.2);
-      L.shR.rotation.set(-0.5, 0, -1.1);
-      L.upper.rotation.z = -0.35 * e;
-      L.upper.position.y = 0.15 * e;
-    },
-    // schweben und Kraft halten
-    float: function (L, t) {
-      L.hipL.rotation.set(0.25 + Math.sin(t * 2) * 0.08, 0, -0.08);
-      L.hipR.rotation.set(-0.35 + Math.sin(t * 2 + 1) * 0.08, 0, 0.08);
-      L.shL.rotation.set(-0.5, 0, 1.25 + Math.sin(t * 3) * 0.08);
-      L.shR.rotation.set(-0.5, 0, -1.25 - Math.sin(t * 3) * 0.08);
-      L.upper.rotation.x = -0.18;
-      L.head.rotation.x = -0.15;
-    },
-    // Waffe quer ziehen
-    slashR: function (L, p) {
-      stance(L);
-      var e = strikeCurve(c01(p), 0.35);
-      L.shR.rotation.set(-1.45, 0, -1.4 + 2.3 * e);
-      L.shL.rotation.set(-0.8, 0, 0.8);
-      L.upper.rotation.y = -0.7 + 1.35 * e;
-      L.upper.rotation.x = 0.16 * e;
-    },
-    slashL: function (L, p) {
-      stance(L);
-      var e = strikeCurve(c01(p), 0.35);
-      L.shR.rotation.set(-1.45, 0, 0.95 - 2.3 * e);
-      L.shL.rotation.set(-0.6, 0, 0.9);
-      L.upper.rotation.y = 0.65 - 1.35 * e;
-      L.upper.rotation.x = 0.14 * e;
-    },
-    victory: function (L, t) {
-      L.hipL.rotation.set(0, 0, -0.1);
-      L.hipR.rotation.set(0, 0, 0.1);
-      L.shR.rotation.set(Math.PI - 0.15 + Math.sin(t * 6) * 0.15, 0, 0.2);
-      L.shL.rotation.set(-0.2, 0, -0.9);
-      L.upper.rotation.y = Math.sin(t * 3) * 0.2;
-    },
-  };
-  M.FIGHT_MODES = Object.keys(FIGHT);
-
-  // Weiche Übergänge: die Glieder gleiten von der alten in die neue Haltung
-  var JOINTS = ["hipL", "hipR", "shL", "shR", "head", "upper"];
-  M.blendHuman = function (g, dt, rate) {
-    var L = g.userData.limbs;
-    if (!L) return;
-    var st = g.userData.blend;
-    var first = !st;
-    if (first) st = g.userData.blend = new Float32Array(JOINTS.length * 3 + 3);
-    var k = first ? 1 : 1 - Math.exp(-dt * (rate || 16));
-    for (var i = 0; i < JOINTS.length; i++) {
-      var r = L[JOINTS[i]].rotation;
-      var v = [r.x, r.y, r.z];
-      for (var j = 0; j < 3; j++) {
-        var n = i * 3 + j;
-        var d = v[j] - st[n];
-        // kürzester Weg (Drehungen laufen im Kreis)
-        if (d > Math.PI || d < -Math.PI) d = Math.atan2(Math.sin(d), Math.cos(d));
-        st[n] += d * k;
-      }
-      r.set(st[i * 3], st[i * 3 + 1], st[i * 3 + 2]);
-    }
-    var b = JOINTS.length * 3;
-    st[b] += (L.upper.position.y - st[b]) * k;
-    L.upper.position.y = st[b];
-    st[b + 1] += (L.hipL.position.y - st[b + 1]) * k;
-    L.hipL.position.y = st[b + 1];
-    st[b + 2] += (L.hipR.position.y - st[b + 2]) * k;
-    L.hipR.position.y = st[b + 2];
-  };
-
-  /** Animation: mode = walk | dig | idle | cheer | climb | jump | Kampf-Modi (FIGHT) */
-  M.animHuman = function (g, t, mode, amt) {
-    var L = g.userData.limbs;
-    if (!L) return;
-    amt = amt === undefined ? 1 : amt;
-    var s = Math.sin(t) * 0.72 * amt;
-    L.upper.position.y = 0;
-    L.head.rotation.set(0, 0, 0);
-    L.upper.rotation.set(0, 0, 0);
-    L.hipL.rotation.set(0, 0, 0);
-    L.hipR.rotation.set(0, 0, 0);
-    if (mode === "walk") {
-      L.hipL.rotation.x = s;
-      L.hipR.rotation.x = -s;
-      L.shL.rotation.set(-s * 0.9, 0, 0);
-      L.shR.rotation.set(s * 0.9, 0, 0);
-      L.upper.position.y = Math.abs(Math.cos(t)) * 0.14 * amt;
-      L.upper.rotation.y = Math.sin(t) * 0.06 * amt;
-    } else if (mode === "dig") {
-      L.hipL.rotation.x = 0.15;
-      L.hipR.rotation.x = -0.15;
-      var sw = Math.sin(t * 1.6);
-      L.shR.rotation.set(-1.2 + sw * 1.0, 0, 0);
-      L.shL.rotation.set(-0.9 + sw * 0.6, 0, 0.2);
-      L.upper.rotation.x = 0.1 + sw * 0.08;
-    } else if (mode === "cheer") {
-      L.hipL.rotation.x = 0;
-      L.hipR.rotation.x = 0;
-      L.shL.rotation.set(Math.PI - 0.4 + Math.sin(t * 2) * 0.3, 0, -0.3);
-      L.shR.rotation.set(Math.PI - 0.4 - Math.sin(t * 2) * 0.3, 0, 0.3);
-      L.upper.position.y = Math.abs(Math.sin(t * 2)) * 0.5;
-      L.hipL.position.y = 2 + L.upper.position.y;
-      L.hipR.position.y = 2 + L.upper.position.y;
-      return;
-    } else if (mode === "climb") {
-      L.hipL.rotation.x = s * 0.7;
-      L.hipR.rotation.x = -s * 0.7;
-      L.shL.rotation.set(Math.PI * 0.85 + s * 0.4, 0, 0);
-      L.shR.rotation.set(Math.PI * 0.85 - s * 0.4, 0, 0);
-    } else if (mode === "jump") {
-      L.hipL.rotation.x = 0.5;
-      L.hipR.rotation.x = -0.3;
-      L.shL.rotation.set(-2.6, 0, -0.2);
-      L.shR.rotation.set(-2.6, 0, 0.2);
-    } else if (FIGHT[mode]) {
-      FIGHT[mode](L, t, amt);
-    } else {
-      // idle: atmen, umschauen
-      L.hipL.rotation.x = 0;
-      L.hipR.rotation.x = 0;
-      L.shL.rotation.set(Math.sin(t * 0.9) * 0.06, 0, -0.06);
-      L.shR.rotation.set(-Math.sin(t * 0.9) * 0.06, 0, 0.06);
-      L.upper.position.y = Math.sin(t * 1.4) * 0.03;
-      L.head.rotation.y = Math.sin(t * 0.37) * 0.45;
-      L.head.rotation.x = Math.sin(t * 0.23) * 0.06;
-    }
-    L.hipL.position.y = 2;
-    L.hipR.position.y = 2;
-  };
+  // Bewegungen der Menschen: siehe anim3d.js
 
   // ------------------------------------------------------------------
   // Brainrots (eigene Modelle)

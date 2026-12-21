@@ -11,6 +11,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Idle Miner" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="css/cine.css" />
@@ -18,6 +19,7 @@
     <link rel="stylesheet" href="css/account.css" />
     <link rel="stylesheet" href="css/raid.css" />
     <link rel="stylesheet" href="css/theme.css" />
+    <link rel="stylesheet" href="css/touch.css" />
   </head>
   <body>
     <noscript>
@@ -93,7 +95,7 @@
       </nav>
 
       <div class="actions" id="actions">
-        <button class="btn btn-purple btn-mv" data-action="mineView" id="mineViewBtn">🎥<span class="bt"> Minenansicht</span></button>
+        <button class="btn btn-purple btn-mv" data-action="mineView" id="mineViewBtn">🗺️<span class="bt">2D-Ansicht</span></button>
         <button class="btn btn-gold btn-boost" data-action="boostAll">⚡<span class="bt"> Alle boosten</span></button>
         <div class="act-row">
           <button class="btn btn-blue btn-online" data-action="players" id="onlineBtn" title="Spieler online &amp; Rangliste">👥 1</button>
@@ -162,6 +164,7 @@
     <script src="js/vendor/three.min.js"></script>
     <script src="js/assets3d.js"></script>
     <script src="js/models3d.js"></script>
+    <script src="js/anim3d.js"></script>
     <script src="js/scenery3d.js"></script>
     <script src="js/world3d.js"></script>
     <script src="js/mine3d.js"></script>
@@ -173,6 +176,8 @@
     <script src="js/boss.js"></script>
     <script src="js/meteor.js"></script>
     <script src="js/fullscreen.js"></script>
+    <script src="js/tips.js"></script>
+    <script src="js/touch.js"></script>
     <script src="js/main.js"></script>
   </body>
 </html>

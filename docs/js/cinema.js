@@ -253,9 +253,9 @@
     var h = new THREE.Group();
     h.add(inner);
     h.rotation.x = Math.PI / 2;
-    h.position.set(0, -1.9, 0.9);
+    h.position.set(0, -0.08, 0.9);
     h.scale.setScalar(scale || 0.6);
-    L.shR.add(h);
+    L.wrR.add(h);
     return h;
   };
 

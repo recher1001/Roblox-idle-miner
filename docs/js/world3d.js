@@ -1764,9 +1764,12 @@
     var a = Math.min(1, dt * accel);
     V.x += (wx - V.x) * a;
     V.z += (wz - V.z) * a;
-    if (wantsJump() && player.onGround && !W.mineView) {
+    // kurz nach der Kante darf man noch springen
+    player.airT = player.onGround ? 0 : (player.airT || 0) + dt;
+    if (wantsJump() && (player.onGround || (player.airT < 0.1 && V.y <= 0)) && !W.mineView) {
       V.y = JUMP;
       player.onGround = false;
+      player.airT = 1;
       input.jumpLatch = true;
     }
     if (!wantsJump()) input.jumpLatch = false;
@@ -1775,12 +1778,16 @@
     var dist = Math.sqrt(V.x * V.x + V.y * V.y + V.z * V.z) * dt;
     var n = clamp(Math.ceil(dist / 0.45), 1, 24);
     var h = dt / n;
+    // Ein Teilschritt mit Bodenkontakt reicht (sonst geht Springen beim Rennen nicht)
+    var touch = false;
     for (var k = 0; k < n; k++) {
       moveAxis(0, V.x * h);
       moveAxis(2, V.z * h);
       player.onGround = false;
       moveAxis(1, V.y * h);
+      touch = touch || player.onGround;
     }
+    player.onGround = touch;
     var hs = Math.sqrt(wx * wx + wz * wz);
     if (hs > 0.5) {
       var want = Math.atan2(wx, wz);
@@ -1903,8 +1910,13 @@
     return best;
   }
 
+  var hadPrompt = false;
   function renderPrompt(dt) {
     var p = findPrompt();
+    if (!!p !== hadPrompt) {
+      hadPrompt = !!p;
+      doc.body.classList.toggle("haspp", hadPrompt);
+    }
     if (!p) {
       if (!promptEl.hidden) promptEl.hidden = true;
       prompt.cur = null;
@@ -1937,9 +1949,12 @@
       x = w / 2;
       y = h * 0.62;
     }
-    var pos = placePrompt(x, y, w, h);
-    x = pos.x;
-    y = pos.y;
+    if (!U.touch) {
+      var pos = placePrompt(x, y, w, h);
+      x = pos.x;
+      y = pos.y;
+    }
+    // mit Fingern sitzt der Knopf fest am Daumen (touch.css)
     promptEl.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-50%)";
     // Halten
     if (prompt.holding) {
@@ -2160,6 +2175,7 @@
   // Eingaben
   // ------------------------------------------------------------------
   var ptrs = {};
+  var thumbs = {}; // Finger, die gerade den Joystick führen
   var ptrCount = 0;
   var pinchDist = 0;
   var hoverAt = 0;
@@ -2229,6 +2245,11 @@
     } catch (err) {
       /* egal */
     }
+    if (e.pointerType === "touch" && W.thumb && W.thumb.zone(e.clientX, e.clientY) && W.thumb.down(e)) {
+      thumbs[e.pointerId] = { sx: e.clientX, sy: e.clientY, moved: false, t: Date.now() };
+      e.preventDefault();
+      return;
+    }
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, t: Date.now(), button: e.button };
     // Kampf: Maus-Klick = Schlag (sofort beim Drücken, Halten = Kombo)
     if (fightOn() && e.pointerType === "mouse" && e.button === 0) W.combatHook.pointer(true);
@@ -2244,6 +2265,12 @@
     return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
   }
   function onPointerMove(e) {
+    var th = thumbs[e.pointerId];
+    if (th) {
+      if (Math.abs(e.clientX - th.sx) + Math.abs(e.clientY - th.sy) > 12) th.moved = true;
+      W.thumb.move(e);
+      return;
+    }
     var p = ptrs[e.pointerId];
     if (!p) {
       if (e.pointerType === "mouse" && Date.now() - hoverAt > 90 && !fightOn()) {
@@ -2280,6 +2307,17 @@
     cam.pitch = clamp(cam.pitch + dy * sens * 0.8, -0.35, 1.35);
   }
   function onPointerUp(e) {
+    var th = thumbs[e.pointerId];
+    if (th) {
+      delete thumbs[e.pointerId];
+      W.thumb.up(e);
+      // nur kurz angetippt: zählt als Antippen der Welt
+      if (e.type === "pointerup" && !th.moved && Date.now() - th.t < 280) {
+        if (fightOn()) W.combatHook.tap();
+        else clickWorld(e.clientX, e.clientY);
+      }
+      return;
+    }
     var p = ptrs[e.pointerId];
     if (!p) return;
     delete ptrs[e.pointerId];
@@ -2307,39 +2345,80 @@
     var joy = $("joy");
     var knob = $("joyKnob");
     var joyId = null;
+    var joyAt = 0;
     var center = { x: 0, y: 0 };
+    var home = { x: 0, y: 0 }; // Ruheplatz (Mitte)
     var RAD = 50;
     function setKnob(dx, dy) {
-      knob.style.transform = "translate(" + dx + "px," + dy + "px)";
+      knob.style.transform = dx || dy ? "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px)" : "";
+    }
+    function placeJoy() {
+      joy.style.transform = "translate(" + (center.x - home.x).toFixed(1) + "px," + (center.y - home.y).toFixed(1) + "px)";
     }
     function joyMove(e) {
       var dx = e.clientX - center.x;
       var dy = e.clientY - center.y;
       var len = Math.sqrt(dx * dx + dy * dy);
       if (len > RAD) {
+        // Joystick rutscht mit dem Daumen mit: umdrehen geht sofort, man
+        // muss nie weit wischen
+        var over = len - RAD * 1.25;
+        if (over > 0) {
+          center.x += (dx / len) * over;
+          center.y += (dy / len) * over;
+          placeJoy();
+        }
         dx = (dx / len) * RAD;
         dy = (dy / len) * RAD;
       }
       setKnob(dx, dy);
+      var k = Math.min(1, len / RAD);
+      if (k < 0.12) dx = dy = 0;
       input.jx = dx / RAD;
       input.jy = -dy / RAD;
+    }
+    /** Joystick mit diesem Finger beginnen; float = genau dort, wo der Daumen liegt */
+    function joyStart(e, float) {
+      // ein zweiter Finger übernimmt den Joystick nicht
+      if (joyId !== null && e.pointerId !== joyId && Date.now() - joyAt < 400) return false;
+      joyId = e.pointerId;
+      joyAt = Date.now();
+      joy.style.transform = "";
+      joy.classList.add("on");
+      var r = joy.getBoundingClientRect();
+      var cs = root.getComputedStyle(joy);
+      var w = parseFloat(cs.width) || r.width;
+      home.x = parseFloat(cs.left) + w / 2;
+      home.y = root.innerHeight - parseFloat(cs.bottom) - w / 2;
+      var host = joy.parentNode.getBoundingClientRect();
+      home.x += host.left;
+      home.y = host.bottom - parseFloat(cs.bottom) - w / 2;
+      RAD = w * 0.4;
+      if (float) {
+        center.x = e.clientX;
+        center.y = e.clientY;
+      } else {
+        center.x = home.x;
+        center.y = home.y;
+      }
+      placeJoy();
+      joyMove(e);
+      return true;
     }
     joy.addEventListener("pointerdown", function (e) {
       e.preventDefault();
       U.setTouch(true);
-      joyId = e.pointerId;
+      if (!joyStart(e, false)) return;
       try {
         joy.setPointerCapture(e.pointerId);
       } catch (err) {
         /* egal */
       }
-      var r = joy.getBoundingClientRect();
-      center.x = r.left + r.width / 2;
-      center.y = r.top + r.height / 2;
-      joyMove(e);
     });
     joy.addEventListener("pointermove", function (e) {
-      if (e.pointerId === joyId) joyMove(e);
+      if (e.pointerId !== joyId) return;
+      joyAt = Date.now();
+      joyMove(e);
     });
     var joyEnd = function (e) {
       if (e.pointerId !== joyId) return;
@@ -2347,14 +2426,41 @@
       input.jx = 0;
       input.jy = 0;
       setKnob(0, 0);
+      joy.classList.remove("on");
+      joy.style.transform = "";
     };
     joy.addEventListener("pointerup", joyEnd);
     joy.addEventListener("pointercancel", joyEnd);
     joy.addEventListener("lostpointercapture", joyEnd);
+    // Linke untere Ecke des Bildes: dort entsteht der Joystick unter dem Daumen
+    W.thumb = {
+      zone: function (x, y) {
+        if (W.mineView || (IM.Touch && IM.Touch.opts && IM.Touch.opts.float === 0)) return false;
+        return x < root.innerWidth * 0.4 && y > root.innerHeight * 0.34;
+      },
+      down: function (e) {
+        return joyId === null && joyStart(e, true);
+      },
+      move: function (e) {
+        if (e.pointerId !== joyId) return;
+        joyAt = Date.now();
+        joyMove(e);
+      },
+      up: function (e) {
+        joyEnd(e);
+      },
+      busy: function () {
+        return joyId !== null;
+      },
+    };
 
     var jump = $("jumpBtn");
+    var jumpId = null;
+    var jumpAt = 0;
     jump.addEventListener("pointerdown", function (e) {
       e.preventDefault();
+      jumpId = e.pointerId;
+      jumpAt = Date.now();
       input.jumpHeld = true;
       try {
         jump.setPointerCapture(e.pointerId);
@@ -2362,15 +2468,21 @@
         /* egal */
       }
     });
-    var jumpEnd = function () {
-      input.jumpHeld = false;
+    var jumpEnd = function (e) {
+      if (jumpId === null || (e && e.pointerId !== jumpId)) return;
+      jumpId = null;
+      // ganz kurzes Tippen zählt auch: mindestens ein paar Bilder lang halten
+      root.setTimeout(function () {
+        if (jumpId === null) input.jumpHeld = false;
+      }, Math.max(0, 110 - (Date.now() - jumpAt)));
     };
     jump.addEventListener("pointerup", jumpEnd);
     jump.addEventListener("pointercancel", jumpEnd);
     jump.addEventListener("lostpointercapture", jumpEnd);
 
     var slow = $("slowBtn");
-    slow.addEventListener("click", function () {
+    slow.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
       input.slowToggle = !input.slowToggle;
       slow.classList.toggle("on", input.slowToggle);
     });
@@ -2390,6 +2502,20 @@
     };
     promptEl.addEventListener("pointerup", pEnd);
     promptEl.addEventListener("pointercancel", pEnd);
+    // alle Finger weg: Joystick, Sprung und Kamera loslassen
+    if (IM.Touch) {
+      IM.Touch.onAllUp = function () {
+        if (joyId !== null) joyEnd({ pointerId: joyId });
+        jumpEnd();
+        root.setTimeout(function () {
+          if (IM.Touch.count) return;
+          ptrs = {};
+          thumbs = {};
+          ptrCount = 0;
+          pinchDist = 0;
+        }, 60);
+      };
+    }
   }
 
   function clearInput() {
@@ -2399,6 +2525,11 @@
     input.jy = 0;
     var knob = $("joyKnob");
     if (knob) knob.style.transform = "";
+    var jy = $("joy");
+    if (jy) {
+      jy.style.transform = "";
+      jy.classList.remove("on");
+    }
     prompt.auto = false;
     promptRelease();
   }
