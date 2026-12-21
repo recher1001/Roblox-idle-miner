@@ -163,11 +163,12 @@
     var g;
     if (name === "rbox") return (GEO[name] = roundedBoxArrays(0.16, M.quality <= 0 ? 1 : 3));
     if (name === "rboxL") return (GEO[name] = roundedBoxArrays(0.22, M.quality <= 0 ? 2 : 4));
+    var lowQ = M.quality <= 0;
     if (name === "box") g = new THREE.BoxGeometry(1, 1, 1);
-    else if (name === "ball") g = new THREE.IcosahedronGeometry(0.5, 1);
-    else if (name === "ball2") g = new THREE.IcosahedronGeometry(0.5, 2);
-    else if (name === "cyl") g = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
-    else if (name === "cone") g = new THREE.CylinderGeometry(0, 0.5, 1, 12);
+    else if (name === "ball") g = new THREE.IcosahedronGeometry(0.5, lowQ ? 0 : 1);
+    else if (name === "ball2") g = new THREE.IcosahedronGeometry(0.5, lowQ ? 1 : 2);
+    else if (name === "cyl") g = new THREE.CylinderGeometry(0.5, 0.5, 1, lowQ ? 8 : 14);
+    else if (name === "cone") g = new THREE.CylinderGeometry(0, 0.5, 1, lowQ ? 7 : 12);
     else if (name === "tube") g = new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 1, true);
     else if (name === "tor") g = new THREE.TorusGeometry(0.5, 0.08, 6, 28);
     var ni = g.index ? g.toNonIndexed() : g;
@@ -204,6 +205,58 @@
       N.push(tv.x, tv.y, tv.z);
       Cc.push(tc.r, tc.g, tc.b);
     }
+    return this;
+  };
+  // Blender-Teil einfügen. std/gloss werden mit hex eingefärbt, fix/metal/glow behalten ihre Farbe.
+  var ASSET_PARTS = [["std", "std", true], ["gloss", "gloss", true], ["fix", "std", false], ["metal", "metal", false], ["glow", "glow", false]];
+  var tcA = null;
+  Merger.prototype.asset = function (name, cx, cy, cz, hex, ry, sc, keep) {
+    var As = IM.Assets;
+    var self = this;
+    if (!tcA) tcA = new THREE.Color();
+    ASSET_PARTS.forEach(function (pp) {
+      var g = As.geo(THREE, name, pp[0]);
+      if (!g) return;
+      var pos = g.attributes.position.array;
+      var nor = g.attributes.normal.array;
+      var col = g.attributes.color.array;
+      var idx = g.index.array;
+      tp.set(cx, cy, cz);
+      te.set(0, ry || 0, 0);
+      tq.setFromEuler(te);
+      ts.set(sc || 1, sc || 1, sc || 1);
+      tm4.compose(tp, tq, ts);
+      tn3.getNormalMatrix(tm4);
+      var tint = pp[2];
+      var h = hex === undefined ? 0xffffff : hex;
+      tc.setHex(h);
+      for (var t = 0; t < idx.length; t += 3) {
+        var mat = pp[1];
+        var mutated = false;
+        if (self.colorFn && !keep) {
+          var i0 = idx[t] * 3, i1 = idx[t + 1] * 3, i2 = idx[t + 2] * 3;
+          tv.set((pos[i0] + pos[i1] + pos[i2]) / 3, (pos[i0 + 1] + pos[i1 + 1] + pos[i2 + 1]) / 3, (pos[i0 + 2] + pos[i1 + 2] + pos[i2 + 2]) / 3).applyMatrix4(tm4);
+          var res = self.colorFn(tint ? h : 0xffffff, tv.y, mat, tv.x, tv.z);
+          mat = res[1];
+          tcA.setHex(res[0]);
+          mutated = true;
+        }
+        var bucket = self.b[mat] || (self.b[mat] = { p: [], n: [], c: [] });
+        for (var k = 0; k < 3; k++) {
+          var j = idx[t + k] * 3;
+          tv.set(pos[j], pos[j + 1], pos[j + 2]).applyMatrix4(tm4);
+          bucket.p.push(tv.x, tv.y, tv.z);
+          tv.set(nor[j], nor[j + 1], nor[j + 2]).applyMatrix3(tn3).normalize();
+          bucket.n.push(tv.x, tv.y, tv.z);
+          if (mutated) {
+            var lm = col[j] * 0.3 + col[j + 1] * 0.59 + col[j + 2] * 0.11;
+            if (mat === "glow") lm = 1;
+            bucket.c.push(tcA.r * lm, tcA.g * lm, tcA.b * lm);
+          } else if (tint) bucket.c.push(col[j] * tc.r, col[j + 1] * tc.g, col[j + 2] * tc.b);
+          else bucket.c.push(col[j], col[j + 1], col[j + 2]);
+        }
+      }
+    });
     return this;
   };
   /** Kiste von (x0,y0,z0) bis (x1,y1,z1) */
@@ -539,6 +592,8 @@
       L.chain = true;
       if (r() < 0.65) L.face.glasses = "sun";
       var lh = r();
+      L.epaulets = true;
+      L.cape = pick(r, [0x1a1a22, 0x8a1a2a, 0x3a1a6a]);
       L.hat = lh < 0.5 ? "tophat" : lh < 0.75 ? "cowboy" : "none";
       L.hatColor = 0x161616;
       L.face.mouth = "smirk";
@@ -568,6 +623,80 @@
     var g = new THREE.Group();
     g.position.set(x, y, z);
     return g;
+  }
+
+  function hasH() {
+    var A = IM.Assets;
+    return !!(A && A.has && A.has("h_torso"));
+  }
+  function hn(n) {
+    return M.quality <= 0 && IM.Assets.has(n + "_l") ? n + "_l" : n;
+  }
+  function darker(h, k) {
+    return lerpHex(h, 0x000000, k);
+  }
+
+  function hairA(mg, L) {
+    var st = L.hairStyle;
+    if (st === "bald") return;
+    var hat = L.hat !== "none";
+    var h = L.hair;
+    mg.asset(hn("h_hairBase"), 0, 0, 0, h);
+    if (!hat) {
+      if (st === "spiky") mg.asset(hn("h_hairSpiky"), 0, 0, 0, h);
+      else if (st === "curly") mg.asset(hn("h_hairCurly"), 0, 0, 0, h);
+      else if (st === "mohawk") mg.asset(hn("h_hairMohawk"), 0, 0, 0, h);
+      else if (st === "bun") mg.asset(hn("h_hairBun"), 0, 0, 0, h);
+      else mg.asset(hn("h_hairShort"), 0, 0, 0, h);
+    }
+    if (st === "bob") mg.asset(hn("h_tailBob"), 0, 0, 0, h);
+    else if (st === "long") mg.asset(hn("h_tailLong"), 0, 0, 0, h);
+    else if (st === "ponytail") {
+      mg.asset(hn("h_tailPony"), 0, 0, 0, h);
+      mg.asset(hn("h_ponyTie"), 0, 0, 0, 0xffffff);
+    }
+  }
+
+  function hatA(mg, L) {
+    var c = L.hatColor;
+    var m = { helmet: "h_helmet", cap: "h_cap", beanie: "h_beanie", tophat: "h_tophat", cowboy: "h_cowboy", crown: "h_crown" }[L.hat];
+    if (m) mg.asset(hn(m), 0, 0, 0, c);
+  }
+
+  function torsoA(mg, L) {
+    var s = L.shirt;
+    var j = L.jacket || s;
+    var o = L.outfit;
+    var suit = o === "suit" || o === "royal";
+    mg.asset(hn("h_torso"), 0, 0, 0, suit ? j : s);
+    if (o === "overalls") {
+      mg.asset(hn("h_bib"), 0, 0, 0, L.pants);
+      mg.asset(hn("h_bibBtn"), 0, 0, 0, 0xffffff);
+    } else if (o === "vest") {
+      mg.asset(hn("h_vest"), 0, 0, 0, j);
+      mg.asset(hn("h_vstripe"), 0, 0, 0, 0xffffff);
+    } else if (o === "suit") {
+      mg.asset(hn("h_shirtfront"), 0, 0, 0, s);
+      mg.asset(hn("h_lapel"), 0, 0, 0, darker(j, 0.3));
+      if (L.tie) mg.asset(hn("h_tie"), 0, 0, 0, L.tie);
+      mg.asset(hn("h_suitBtn"), 0, 0, 0, 0xffffff);
+    } else if (o === "hoodie") {
+      mg.asset(hn("h_hood"), 0, 0, 0, darker(s, 0.18));
+      mg.asset(hn("h_cord"), 0, 0, 0, 0xffffff);
+    } else if (o === "royal") {
+      mg.asset(hn("h_plate"), 0, 0, 0, 0xffffff);
+      mg.asset(hn("h_collar"), 0, 0, 0, 0xffffff);
+    }
+    if (o !== "royal" && o !== "overalls") {
+      mg.asset(hn("h_belt"), 0, 0, 0, 0x2a1e18);
+      mg.asset(hn("h_buckle"), 0, 0, 0, 0xffffff);
+    }
+    if (o === "vest") mg.asset(hn("h_toolbelt"), 0, 0, 0, 0xffffff);
+    if (L.chain) {
+      mg.add("box", -0.3, 3.45, 0.56, 0.08, 0.9, 0.06, 0xffd34a, 0, 0, 0.5, "metal");
+      mg.add("box", 0.3, 3.45, 0.56, 0.08, 0.9, 0.06, 0xffd34a, 0, 0, -0.5, "metal");
+      mg.add("ball", 0, 2.98, 0.6, 0.3, 0.3, 0.1, 0xffd34a, 0, 0, 0, "metal");
+    }
   }
 
   function buildHair(mg, L) {
@@ -648,6 +777,7 @@
   }
 
   function buildTorso(mg, L) {
+    if (hasH()) return torsoA(mg, L);
     var s = L.shirt;
     var j = L.jacket || s;
     // Grundkörper
@@ -712,7 +842,18 @@
   function buildArm(L, side) {
     var mg = new Merger(L._mut);
     var sleeve = L.outfit === "suit" || L.outfit === "royal" ? L.jacket : L.outfit === "overalls" ? L.shirt : L.shirt;
-    if (L.sleeves === "long") {
+    if (hasH()) {
+      if (L.sleeves === "long") {
+        mg.asset(hn("h_sleeveL"), 0, 0, 0, sleeve);
+        if (L.outfit === "royal") mg.asset(hn("h_cuff"), 0, 0, 0, 0xffffff);
+      } else {
+        mg.asset(hn("h_sleeveS"), 0, 0, 0, sleeve);
+        mg.asset(hn("h_forearm"), 0, 0, 0, L.skin);
+      }
+      mg.asset(hn(side < 0 ? "h_handL" : "h_handR"), 0, 0, 0, L.skin);
+      if (L.outfit === "royal") mg.asset(hn("h_crystalPad"), 0, 0, 0, 0xffffff);
+      else if (L.epaulets) mg.asset(hn("h_epaulet"), 0, 0, 0, 0xffffff);
+    } else if (L.sleeves === "long") {
       mg.rbox(-0.47, -1.62, -0.47, 0.47, 0.05, 0.47, sleeve);
       if (L.outfit === "royal") mg.box(-0.5, -1.65, -0.5, 0.5, -1.45, 0.5, 0xffffff);
     } else {
@@ -731,6 +872,12 @@
 
   function buildLeg(L) {
     var mg = new Merger(L._mut);
+    if (hasH()) {
+      mg.asset(hn("h_leg"), 0, 0, 0, L.pants);
+      mg.asset(hn("h_shoe"), 0, 0, 0, L.shoes);
+      mg.asset(hn("h_sole"), 0, 0, 0, lerpHex(L.shoes, 0xffffff, 0.6));
+      return mg.build();
+    }
     mg.rbox(-0.48, -1.62, -0.48, 0.48, 0.1, 0.48, L.pants);
     mg.rbox(-0.5, -2.0, -0.52, 0.5, -1.5, 0.68, L.shoes, "gloss");
     mg.box(-0.52, -2.0, -0.54, 0.52, -1.86, 0.7, lerpHex(L.shoes, 0xffffff, 0.6));
@@ -764,12 +911,19 @@
     upper.add(shR);
     var head = pivot(0, 4.02, 0);
     var hm = new Merger(L._mut);
-    hm.add("rboxL", 0, 0.75, 0, 1.5, 1.5, 1.5, L.skin);
-    hm.box(-0.12, 0.55, 0.74, 0.12, 0.85, 0.86, lerpHex(L.skin, 0x000000, 0.08)); // Nase
-    hm.box(-0.86, 0.6, -0.12, -0.74, 0.95, 0.12, L.skin); // Ohren
-    hm.box(0.74, 0.6, -0.12, 0.86, 0.95, 0.12, L.skin);
-    buildHair(hm, L);
-    buildHat(hm, L);
+    if (hasH()) {
+      hm.asset(hn("h_head"), 0, 0, 0, L.skin);
+      hairA(hm, L);
+      hatA(hm, L);
+      if (L.beard) hm.asset(hn("h_beard"), 0, 0, 0, L.beard);
+    } else {
+      hm.add("rboxL", 0, 0.75, 0, 1.5, 1.5, 1.5, L.skin);
+      hm.box(-0.12, 0.55, 0.74, 0.12, 0.85, 0.86, lerpHex(L.skin, 0x000000, 0.08)); // Nase
+      hm.box(-0.86, 0.6, -0.12, -0.74, 0.95, 0.12, L.skin); // Ohren
+      hm.box(0.74, 0.6, -0.12, 0.86, 0.95, 0.12, L.skin);
+      buildHair(hm, L);
+      buildHat(hm, L);
+    }
     head.add(hm.build());
     if (!faceGeo) {
       faceGeo = new THREE.PlaneGeometry(1.5, 1.5);
@@ -782,8 +936,13 @@
     // Umhang
     if (L.cape) {
       var cm = new Merger(L._mut);
-      cm.add("box", 0, 2.6, -0.72, 2.3, 3.0, 0.1, L.cape, 0.12, 0, 0);
-      cm.box(-1.15, 3.85, -0.8, 1.15, 4.1, -0.55, 0xffd34a, "metal");
+      if (hasH()) {
+        cm.asset(hn("h_cape"), 0, 0, 0, L.cape);
+        cm.asset(hn("h_clasp"), 0, 0, 0, 0xffffff);
+      } else {
+        cm.add("box", 0, 2.6, -0.72, 2.3, 3.0, 0.1, L.cape, 0.12, 0, 0);
+        cm.box(-1.15, 3.85, -0.8, 1.15, 4.1, -0.55, 0xffd34a, "metal");
+      }
       var cape = cm.build();
       upper.add(cape);
     }
@@ -1094,15 +1253,28 @@
   // ------------------------------------------------------------------
   // Brainrots (eigene Modelle)
   // ------------------------------------------------------------------
+  function brA() {
+    var A = IM.Assets;
+    return !!(A && A.has && A.has("br_eye"));
+  }
   function eyes(mg, x, y, z, r, gap, ry) {
     [-1, 1].forEach(function (sd) {
       var ex = x + sd * gap;
+      if (brA()) {
+        mg.asset(hn("br_eye"), ex, y, z, 0xffffff, ry || 0, r, true);
+        return;
+      }
       mg.add("ball2", ex, y, z, r, r, r * 0.7, 0xffffff, 0, ry || 0, 0, "gloss", true);
       mg.add("ball", ex, y - r * 0.05, z + r * 0.3, r * 0.55, r * 0.55, r * 0.3, 0x101018, 0, 0, 0, "gloss", true);
       mg.add("ball", ex - r * 0.15, y + r * 0.15, z + r * 0.42, r * 0.18, r * 0.18, r * 0.1, 0xffffff, 0, 0, 0, "glow", true);
     });
   }
   function sneaker(mg, x, y, z, col) {
+    if (brA()) {
+      mg.asset(hn("br_shoe"), x, y, z, col, 0, 0.92);
+      mg.asset(hn("br_sole"), x, y, z, 0xffffff, 0, 0.92);
+      return;
+    }
     mg.box(x - 0.45, y, z - 0.55, x + 0.45, y + 0.5, z + 0.75, col, "gloss");
     mg.box(x - 0.48, y - 0.12, z - 0.58, x + 0.48, y + 0.05, z + 0.8, 0xffffff);
     mg.add("box", x, y + 0.36, z + 0.2, 0.92, 0.08, 0.5, 0xffffff, 0.4, 0, 0);
@@ -1119,10 +1291,11 @@
     var bx = function (x, y, z) {
       return [ox + x * s, y * s, oz + z * s];
     };
+    var bl = s < 0.7 ? "ball" : "ball2";
     var p = bx(0, 3.2, 0);
-    mg.add("ball2", p[0], p[1], p[2], 2.2 * s, 2.0 * s, 4.6 * s, 0x5a8ab8);
+    mg.add(bl, p[0], p[1], p[2], 2.2 * s, 2.0 * s, 4.6 * s, 0x5a8ab8);
     p = bx(0, 2.85, 0.3);
-    mg.add("ball2", p[0], p[1], p[2], 1.9 * s, 1.3 * s, 4.0 * s, 0xf2f4f8);
+    mg.add(bl, p[0], p[1], p[2], 1.9 * s, 1.3 * s, 4.0 * s, 0xf2f4f8);
     p = bx(0, 4.4, -0.3);
     mg.add("cone", p[0], p[1], p[2], 0.25 * s, 1.4 * s, 1.0 * s, 0x5a8ab8, -0.3, 0, 0);
     p = bx(0, 3.6, -2.6);
@@ -1153,9 +1326,9 @@
     return { h: 5.2 };
   };
   BR.Tralaleritos = function (mg) {
-    shark(mg, -2.2, 0.6, 0.55, true);
+    shark(mg, -2.2, 0.6, 0.55, false);
     shark(mg, 0, -0.6, 0.6, true);
-    shark(mg, 2.2, 0.6, 0.55, true);
+    shark(mg, 2.2, 0.6, 0.55, false);
     return { h: 3.2 };
   };
   BR.Bombardiro = function (mg) {
@@ -1307,7 +1480,7 @@
     for (var i = 0; i < 14; i++) {
       var a = i * 2.39996;
       var r = 0.4 + (i % 4) * 0.35;
-      mg.add("ball2", Math.sin(a) * r, 4.6 - (i % 5) * 0.5, Math.cos(a) * r * 0.8, 1.3, 1.3, 1.3, i % 3 ? 0x7a2ab8 : 0x9a4ad8, 0, 0, 0, "gloss");
+      mg.add("ball", Math.sin(a) * r, 4.6 - (i % 5) * 0.5, Math.cos(a) * r * 0.8, 1.3, 1.3, 1.3, i % 3 ? 0x7a2ab8 : 0x9a4ad8, 0, 0, 0, "gloss");
     }
     mg.add("ball2", 0, 4.6, 0.9, 1.6, 1.6, 1.4, 0x8a3ac8, 0, 0, 0, "gloss");
     eyes(mg, 0, 4.8, 1.55, 0.36, 0.4);
@@ -1486,6 +1659,18 @@
   // ------------------------------------------------------------------
   M.chest = function (color, kindId) {
     var g = new THREE.Group();
+    // Blender-Modell: Korpus + Deckel (Deckel-Ursprung = Scharnier hinten oben)
+    var As = IM.Assets;
+    var kd = kindId === "Diamond" || kindId === "Gold" ? kindId : "Wood";
+    if (As && As.has("chest" + kd) && As.has("lid" + kd)) {
+      g.add(As.model(THREE, "chest" + kd, M.quality));
+      var lidM = new THREE.Group();
+      lidM.position.set(0, 1.8, -1.2);
+      lidM.add(As.model(THREE, "lid" + kd, M.quality));
+      g.add(lidM);
+      g.userData.lid = lidM;
+      return g;
+    }
     var trim = kindId === "Diamond" ? 0xbaf4ff : 0xffd34a;
     var body = kindId === "Wood" ? 0x8a5428 : kindId === "Gold" ? 0xd89a20 : 0x3a9ad8;
     var mg = new Merger();

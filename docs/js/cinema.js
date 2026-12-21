@@ -898,7 +898,7 @@
     shots.push({
       dur: BAR * 3,
       cam: function (k, t, o, p, l) {
-        var a = 0.5 + k * 2.2;
+        var a = 2.0 + k * 1.7; // am Wegweiser vorbei
         var up = EASE.in(clamp((k - 0.45) / 0.55, 0, 1));
         p.set(14 + Math.sin(a) * lerp(15, 20, k), lerp(3, 12, k) + up * 26, 30 + Math.cos(a) * lerp(15, 20, k));
         l.set(14, 4 + up * 38, 30);

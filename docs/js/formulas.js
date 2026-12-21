@@ -457,7 +457,18 @@
     mult *= F.petMultiplier(data);
     mult *= F.brainrotMultiplier(data);
     mult *= F.levelBonus(data);
+    mult *= F.lootBonus(data);
+    mult *= ctx.PartyMultiplier || 1;
     return B.mulNum(F.rebirthMultiplier(data.Rebirths), mult);
+  };
+
+  /** Beute-Bonus: jeder gestohlene Manager, der arbeitet, bringt extra */
+  F.lootBonus = function (data) {
+    var rc = C.Raid;
+    if (!rc) return 1;
+    var n = 0;
+    for (var i = 0; i < data.Managers.length; i++) if (data.Managers[i].Stolen && data.Managers[i].AssignedTo) n++;
+    return 1 + Math.min(rc.LootBonusMax, n * rc.LootBonus);
   };
 
   /** Dauerhafter Bonus durch das Spieler-Level (+2 % pro Level) */

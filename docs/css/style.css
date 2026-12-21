@@ -1984,7 +1984,7 @@ body.mineview .touch-ui {
   font-size: 42px;
 }
 
-.tbtn-sprint {
+.tbtn-slow {
   right: calc(130px + env(safe-area-inset-right));
   bottom: calc(30px + env(safe-area-inset-bottom));
   width: 62px;
@@ -1992,7 +1992,7 @@ body.mineview .touch-ui {
   font-size: 28px;
 }
 
-.tbtn-sprint.on {
+.tbtn-slow.on {
   background: var(--green);
 }
 
@@ -2086,7 +2086,7 @@ body.mineview .touch-ui {
     font-size: 36px;
   }
 
-  .tbtn-sprint {
+  .tbtn-slow {
     right: calc(114px + env(safe-area-inset-right));
     width: 54px;
     height: 54px;
@@ -3163,7 +3163,7 @@ body.infight .quests,
 body.infight .guide,
 body.infight .pp,
 body.infight .mv-ui,
-body.infight .tbtn-sprint {
+body.infight .tbtn-slow {
   display: none !important;
 }
 

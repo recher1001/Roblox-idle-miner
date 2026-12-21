@@ -181,6 +181,7 @@
       Best: int(c.Best, 0, 0, 1e7),
       Wins: int(c.Wins, 0, 0, 1e9),
       Losses: int(c.Losses, 0, 0, 1e9),
+      PvpStreak: int(c.PvpStreak, 0, 0, 1e6),
       PvpWins: int(c.PvpWins, 0, 0, 1e9),
       PvpLosses: int(c.PvpLosses, 0, 0, 1e9),
       Rating: int(c.Rating, 1000, 100, 4000),
@@ -327,7 +328,7 @@
     var base = Cb.rarityBot(m.Rarity);
     var ids = ["pick", "fire", "ice", "bolt", "dyn", "crystal", "shadow"];
     var h = 0;
-    var s = String(m.Uid || m.Name || "x");
+    var s = String(m.Look || m.Id || m.Name || "x");
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     var o = {};
     Object.keys(base).forEach(function (k) {
@@ -336,7 +337,7 @@
     o.Name = m.Name || "Manager";
     o.Rarity = m.Rarity;
     o.Power = ids[h % ids.length];
-    o.Manager = m.Uid;
+    o.Manager = m.Id || null;
     if (m.Brainrot) {
       o.Boss = m.Brainrot;
       o.Hp = Math.round(o.Hp * 1.3);
@@ -373,6 +374,19 @@
       r.Xp = won ? 80 : 15;
       r.Cxp = won ? 80 : 25;
       r.Seconds = won ? 90 : 0;
+    } else if (kind === "raid") {
+      // Überfall auf eine Rivalen-Mine (stage = Seltenheit 1..8)
+      r.Trophies = won ? 4 + stage * 2 : 0;
+      r.Xp = won ? 30 + stage * 10 : 8;
+      r.Cxp = won ? 45 + stage * 8 : 15;
+      r.Seconds = won ? 30 + stage * 10 : 0;
+    } else if (kind === "boss") {
+      // Weltboss: stage = Platz (0 = meister Schaden)
+      r.Trophies = won ? Math.max(8, 20 - stage * 3) : 3;
+      r.Xp = won ? 150 : 40;
+      r.Cxp = won ? 120 : 40;
+      r.Gems = won ? (stage === 0 ? 3 : 2) : 0;
+      r.Seconds = won ? 300 : 45;
     } else if (kind === "quick") {
       // Übungs-Bot aus dem Schnellen Duell
       r.Trophies = won ? 5 : 0;
@@ -389,6 +403,11 @@
       r.Cash = B.max(B.mulNum(inc, r.Seconds), B.new(150 * lv));
     }
     return r;
+  };
+
+  /** Kopfgeld (Pokale) für den Sieg über jemanden mit Siegesserie */
+  Cb.bounty = function (streak) {
+    return streak >= 2 ? Math.min(40, 5 * (Math.floor(streak) - 1)) : 0;
   };
 
   /** Ergebnis eines Duells eintragen. info: { kind, stage, won, power, hits, damage, kos } */
@@ -408,8 +427,19 @@
         c.Streak = 0;
       }
       if (info.kind === "pvp") {
-        if (info.won) c.PvpWins += 1;
-        else c.PvpLosses += 1;
+        if (info.won) {
+          c.PvpWins += 1;
+          c.PvpStreak += 1;
+          // Kopfgeld auf Spieler mit Siegesserie
+          var bty = Cb.bounty(info.oppStreak);
+          if (bty) {
+            r.Trophies += bty;
+            r.Bounty = bty;
+          }
+        } else {
+          c.PvpLosses += 1;
+          c.PvpStreak = 0;
+        }
         var opp = typeof info.oppRating === "number" && isFinite(info.oppRating) ? clamp(info.oppRating, 100, 4000) : 1000;
         var tb = Cb.tier(c.Rating);
         r.Rating = Cb.eloDelta(c.Rating, opp, !!info.won);
@@ -522,6 +552,8 @@
       blockAt: -9,
       parryCd: 0,
       god: !!spec.god,
+      rad: spec.rad || 0, // Körpergröße über normal (Weltboss)
+      armor: !!spec.armor, // lässt sich kaum stören (Weltboss)
       noCd: !!spec.noCd,
       combo: 0,
       comboT: 0,
@@ -716,17 +748,23 @@
       att.chainT = 1.4;
       if (att.chain > att.stats.best) att.stats.best = att.chain;
     }
+    // Riesen lassen sich kaum stören
+    if (tgt.armor) {
+      stun = 0;
+      knock = 0;
+      up = 0;
+    }
     // Kombo-Bremse: nach vielen Treffern am Stück kurz unverwundbar
     tgt.hitsTaken++;
     tgt.hitsTakenT = 1.3;
-    var breaker = tgt.hitsTaken >= 9;
+    var breaker = !tgt.armor && tgt.hitsTaken >= 9;
     if (stun > 0) {
       tgt.stunT = Math.max(tgt.stunT, stun);
       if (tgt.act && !tgt.act.armor) tgt.act = null;
       tgt.dashT = 0;
       tgt.blocking = false;
     }
-    if (h.freeze) {
+    if (h.freeze && !tgt.armor) {
       tgt.freezeT = Math.max(tgt.freezeT, h.freeze);
       tgt.act = null;
     }
@@ -734,7 +772,7 @@
       tgt.slow = Math.max(tgt.slow, h.slow);
       tgt.slowT = Math.max(tgt.slowT, h.slowT || 1);
     }
-    if (h.pull && att) {
+    if (h.pull && att && !tgt.armor) {
       var px = att.x - tgt.x;
       var pz = att.z - tgt.z;
       var pl = Math.hypot(px, pz) || 1;
@@ -894,7 +932,7 @@
     for (var i = 0; i < list.length; i++) {
       var o = list[i];
       var d = Math.hypot(o.x - x, o.z - z);
-      if (d <= r + 0.9 && o.y < (yMax || 9)) {
+      if (d <= r + 0.9 + o.rad && o.y < (yMax || 9)) {
         var hh = {};
         Object.keys(h).forEach(function (k) {
           hh[k] = h[k];
@@ -1029,8 +1067,8 @@
       case "teleport": {
         var tg = act.tid ? this.get(act.tid) : null;
         if (tg && !tg.ko && Math.hypot(tg.x - f.x, tg.z - f.z) <= (def.Range || 24) + 4) {
-          var bx = tg.x - Math.sin(tg.face) * 2.6;
-          var bz = tg.z - Math.cos(tg.face) * 2.6;
+          var bx = tg.x - Math.sin(tg.face) * (2.6 + tg.rad);
+          var bz = tg.z - Math.cos(tg.face) * (2.6 + tg.rad);
           var cp = this.clampPoint(bx, bz, 1.5);
           this.emit("teleport", { id: f.id, fromX: f.x, fromZ: f.z, x: cp.x, z: cp.z, color: f.power.Color, vfx: def.Vfx });
           f.x = cp.x;
@@ -1079,7 +1117,7 @@
           var dx = o.x - f.x;
           var dz = o.z - f.z;
           var d = Math.hypot(dx, dz);
-          if (d > def.Range + 0.8 || o.y > 8) continue;
+          if (d > def.Range + 0.8 + o.rad || o.y > 8) continue;
           if (d > 0.5 && (dx * fx + dz * fz) / d < def.Arc) continue;
           this.hit(f, o, hitArgs(def, f, { dx: dx, dz: dz }));
         }
@@ -1096,7 +1134,7 @@
         for (var j = 0; j < en.length; j++) {
           var e = en[j];
           if (L.hitIds[e.id]) continue;
-          if (Math.hypot(e.x - f.x, e.z - f.z) < 2.6 && e.y < 6) {
+          if (Math.hypot(e.x - f.x, e.z - f.z) < 2.6 + e.rad && e.y < 6) {
             L.hitIds[e.id] = true;
             L.victim = e.id;
             if ((def.Hits || 1) <= 1) this.hit(f, e, hitArgs(def, f, { dx: fx, dz: fz }));
@@ -1124,7 +1162,7 @@
           var qz = q.z - f.z;
           var along = qx * fx + qz * fz;
           var perp = Math.abs(qx * fz - qz * fx);
-          if (along > 0 && along < def.Len && perp < def.Width + 0.8) this.hit(f, q, hitArgs(def, f, { dx: fx, dz: fz }));
+          if (along > 0 && along < def.Len && perp < def.Width + 0.8 + q.rad) this.hit(f, q, hitArgs(def, f, { dx: fx, dz: fz }));
         }
       }
     }
@@ -1178,7 +1216,7 @@
       var dx = o.x - f.x;
       var dz = o.z - f.z;
       var d = Math.hypot(dx, dz);
-      if (d > m.Range + 0.6 || Math.abs(o.y - f.y) > 4.5) continue;
+      if (d > m.Range + 0.6 + o.rad + f.rad || Math.abs(o.y - f.y) > 4.5) continue;
       if (d > 1 && (dx * fx + dz * fz) / d < 0.2) continue;
       this.hit(f, o, { dmg: m.Dmg, stun: m.Stun, knock: m.Knock, up: m.Up || 0, dx: dx, dz: dz, skill: false });
       any = true;
@@ -1213,6 +1251,7 @@
     var d = Math.hypot(dx, dz) || 0.001;
     var ux = dx / d;
     var uz = dz / d;
+    d = Math.max(0.001, d - f.rad); // große Kämpfer reichen weiter
     ai.think -= dt;
     // Gefahr erkennen: Gegner holt aus oder Geschoss fliegt auf mich zu
     var danger = null;
@@ -1536,14 +1575,15 @@
         var dx = b.x - a.x;
         var dz = b.z - a.z;
         var d = Math.hypot(dx, dz);
-        if (d < 2 && Math.abs(a.y - b.y) < 4) {
+        var minD = 2 + (a.rad + b.rad) * 0.8;
+        if (d < minD && Math.abs(a.y - b.y) < 4) {
           if (d < 1e-3) {
             dx = 1;
             dz = 0;
             d = 1;
           }
-          var push = (2 - d) / 2;
-          var wa = a.remote ? 0 : b.remote ? 1 : 0.5;
+          var push = (minD - d) / 2;
+          var wa = a.remote || a.armor ? 0 : b.remote || b.armor ? 1 : 0.5;
           var wb = 1 - wa;
           if (a.remote && b.remote) continue;
           a.x -= (dx / d) * push * 2 * wa;
@@ -1580,7 +1620,7 @@
           var f = this.fighters[j];
           if (f.team === p.team || f.ko || p.hitIds[f.id]) continue;
           var d = Math.hypot(f.x - p.x, f.z - p.z);
-          if (d < p.r + 1.0 && p.y > f.y - 0.5 && p.y < f.y + 6.5) {
+          if (d < p.r + 1.0 + f.rad && p.y > f.y - 0.5 && p.y < f.y + 6.5) {
             p.hitIds[f.id] = true;
             if (p.def.Explode) {
               this.explode(p, owner);

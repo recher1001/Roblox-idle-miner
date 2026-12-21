@@ -40,23 +40,37 @@
     if (G.saveFailed) {
       U.toast("⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?)", "warn");
     }
-    // Mehrspieler: alle im selben Raum
-    try {
-      if (IM.Net) IM.Net.start();
-    } catch (err) {
-      if (root.console) root.console.warn("Mehrspieler nicht verfügbar", err);
-    }
-    // Startbildschirm + Intro-Film (?skipintro überspringt beides)
-    var intro = false;
-    if (is3d && IM.Cinema && !/[?&]skipintro\b/.test(root.location.search)) {
+    // Konto: erst anmelden/registrieren, dann Mehrspieler + Startbildschirm
+    var afterAccount = function () {
+      // Mehrspieler: alle im selben Raum (Name kommt vom Konto)
       try {
-        intro = IM.Cinema.title();
+        if (IM.Net) IM.Net.start();
+      } catch (err) {
+        if (root.console) root.console.warn("Mehrspieler nicht verfügbar", err);
+      }
+      // Startbildschirm + Intro-Film (?skipintro überspringt beides)
+      var intro = false;
+      if (is3d && IM.Cinema && !/[?&]skipintro\b/.test(root.location.search)) {
+        try {
+          intro = IM.Cinema.title();
+        } catch (err) {
+          if (root.console) root.console.error(err);
+          if (IM.Cinema.stop) IM.Cinema.stop();
+        }
+      }
+      if (!intro && G.isNewPlayer) U.welcome();
+      if (IM.Full) root.setTimeout(IM.Full.hint, 9000);
+    };
+    if (IM.Account && IM.Account.start) {
+      try {
+        IM.Account.start(afterAccount);
       } catch (err) {
         if (root.console) root.console.error(err);
-        if (IM.Cinema.stop) IM.Cinema.stop();
+        afterAccount();
       }
+    } else {
+      afterAccount();
     }
-    if (!intro && G.isNewPlayer) U.welcome();
 
     // Spiellogik
     root.setInterval(function () {
@@ -111,8 +125,10 @@
       G.onUnload();
     });
     // Speicher eines anderen Tabs nicht überschreiben: Hinweis
+    var tabWarned = 0;
     root.addEventListener("storage", function (e) {
-      if (e.key === C.Data.StorageKey && e.newValue && !doc.hidden) {
+      if (e.key === C.Data.StorageKey && e.newValue && !doc.hidden && Date.now() - tabWarned > 60000) {
+        tabWarned = Date.now();
         U.toast("Das Spiel ist in einem anderen Tab offen – bitte nur in einem Tab spielen.", "warn");
       }
     });

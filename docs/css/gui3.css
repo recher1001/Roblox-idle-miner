@@ -827,6 +827,57 @@ body.infight .toasts { top: calc(100px + env(safe-area-inset-top)); }
 .film-card .fc-ic { font-size: 48px; line-height: 1; filter: drop-shadow(0 3px 0 rgba(21, 10, 44, 0.6)); }
 .film-card .fc-tx { flex: 1 1 200px; display: flex; flex-direction: column; gap: 3px; text-shadow: var(--ol1); }
 .film-card .fc-tx b { font-family: var(--disp); font-weight: 400; font-size: 26px; line-height: 1; }
-.set-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 9px 0; border-bottom: 2px solid rgba(255, 255, 255, 0.09); }
-.set-row > span { font-family: var(--disp); font-weight: 400; font-size: 18px; text-shadow: var(--ol1); }
+
+/* ==========================================================================
+   Ruhige, gut lesbare Schrift: Die dicke Schrift mit Kontur bleibt nur bei
+   Überschriften und großen Zahlen. Knöpfe, Reiter und Text sind klar.
+   ========================================================================== */
+.btn, .tab, .chip, .tag, .q-t, .q-p, .toast, .guide, .dr-pill, .dr-new, .lb-pos, .wl-t, .pp-act {
+  font-family: var(--font);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.btn, .tab, .tab:hover, .chip, .tag, .q, .q-t, .q-p, .toast, .dr-pill {
+  text-shadow: 0 1.5px 0 rgba(21, 10, 44, 0.42);
+}
+.btn-gold, .tab.on, .tab.on:hover, body.mode3d .actions .btn-mv.on, .lb-me {
+  color: #452400;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.btn-green, .btn-cyan { text-shadow: 0 1.5px 0 rgba(0, 60, 40, 0.55); }
+.btn:disabled, .btn.disabled { color: #efecfa; text-shadow: none; }
+.btn { font-size: 16.5px; }
+.btn-big { font-size: 21px; }
+.tab, .tab:hover { font-size: 16px; }
+.lb-me .note, .lb-me .lb-cash, .lb-me .lb-lv { color: #452400; text-shadow: none; }
+
+/* Menü mit Reitern */
+.menu-tabs { margin-bottom: 14px; }
+.set-list { display: grid; gap: 10px; }
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(15, 8, 40, 0.4);
+  font-family: var(--font);
+  font-size: 17px;
+  font-weight: 600;
+  text-shadow: none;
+}
+.set-row > span small { display: block; font-size: 14px; font-weight: 500; color: var(--muted); }
 .set-row .tabs { margin: 0; }
+/* gelbe Bildchen brauchen einen dunkleren Grund */
+body.mode3d .actions .btn-boost { background: linear-gradient(180deg, #ff9a3c, #f2571a); color: #fff; font-size: 19px; }
+.guide {
+  border-color: #ffc21a;
+  background: linear-gradient(180deg, rgba(58, 42, 138, 0.97), rgba(33, 22, 86, 0.97));
+  color: #fff;
+  font-size: 19px;
+  text-shadow: none;
+}

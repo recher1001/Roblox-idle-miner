@@ -851,6 +851,14 @@
     return m;
   }
 
+  // Blender-Modelle (assets3d.js), mit Rückfall auf die alte Geometrie
+  function hasAsset(name) {
+    return !!(IM.Assets && IM.Assets.has && IM.Assets.has(name));
+  }
+  function assetGeo(name, part) {
+    return hasAsset(name) ? IM.Assets.geo(THREE, name, part || "std") : null;
+  }
+
   function instanced(geo, mat, list, shadow) {
     if (!list.length) return null;
     var mesh = new THREE.InstancedMesh(geo, mat, list.length);
@@ -905,9 +913,102 @@
     return false;
   }
 
+  // Laternen entlang der Wege, Statuen am Arena-Eingang (nur mit Blender-Modellen)
+  function deco(L, out, r2) {
+    var A = ARENA;
+    function solidOf(x, z, hw, h) {
+      api.solid(x - hw, 0, z - hw, x + hw, h, z + hw, { noRay: true });
+    }
+    // Requisiten: Holzbogen und Wegweiser am Startweg, Förderturm mit Erzhaufen hinter der Grube, Windmühle in der Ferne
+    function prop(name, x, z, s, ry, hx, hz, h, y) {
+      if (!hasAsset(name) || api.blocked(x, z)) return;
+      out[name].push({ x: x, y: y || 0, z: z, s: s, ry: ry, c: 0xffffff });
+      if (hx) api.solid(x - hx, 0, z - hz, x + hx, h, z + hz, { noRay: true });
+    }
+    if (hasAsset("archway")) {
+      var ax = L.spawn[0];
+      var az = 46;
+      if (!api.blocked(ax - 5.2, az) && !api.blocked(ax + 5.2, az)) {
+        out.archway.push({ x: ax, y: 0, z: az, s: 1, ry: Math.PI / 2, c: 0xffffff });
+        api.solid(ax - 6.2, 0, az - 0.8, ax - 4.2, 10, az + 0.8, { noRay: true });
+        api.solid(ax + 4.2, 0, az - 0.8, ax + 6.2, 10, az + 0.8, { noRay: true });
+      }
+    }
+    prop("signpost", L.spawn[0] + 9, 34, 1, 0, 0.6, 0.6, 9);
+    prop("headframe", 60, -52, 1, 0, 5.8, 6.6, 6);
+    prop("orePile", 40, -56, 1, 0.3, 3.2, 3.0, 3);
+    if (hasAsset("windmill")) {
+      var wx = WALK.x0 - 38;
+      var wz = 96;
+      out.windmill.push({ x: wx, y: height(wx, wz) - 0.8, z: wz, s: 1.5, ry: 1.0, c: 0xffffff });
+    }
+    if (!hasAsset("lamp") && !hasAsset("statue")) return;
+    var lampN = 0;
+    function lampAt(x, z, ry) {
+      if (reservedStall(L, x, z) || api.blocked(x, z)) return;
+      if (Q <= 0 && lampN++ % 5 > 2) return; // niedrigste Stufe: weniger Laternen
+      out.lamp.push({ x: x, y: 0, z: z, s: 1, ry: ry, c: 0xffffff });
+      solidOf(x, z, 0.6, 7);
+    }
+    if (hasAsset("lamp")) {
+      // Boulevard: zwei Reihen, Querstange zeigt zum Laufband
+      for (var lx = -204; lx <= 204; lx += 24) {
+        if (Math.abs(lx) < 9) continue;
+        lampAt(lx + 12, L.convZ - 13, 0);
+        lampAt(lx + 12, L.convZ + 13, Math.PI);
+      }
+      // Wege: Spawn -> Boulevard und Plaza -> Arena (links und rechts davon)
+      var paths = [
+        [[L.spawn[0], L.spawn[2] + 14], [L.spawn[0], L.convZ - 22]],
+        [[L.plaza[0] - 20, L.plaza[2] + 14], [-40, 168], [-62, 190], [A.x + A.wall + 6, A.z]],
+      ];
+      paths.forEach(function (pl) {
+        var next = 10; // Abstand ab Wegbeginn bis zur nächsten Laterne
+        var done = 0;
+        var k = 0;
+        for (var i = 0; i < pl.length - 1; i++) {
+          var a = pl[i];
+          var b = pl[i + 1];
+          var dx = b[0] - a[0];
+          var dz = b[1] - a[1];
+          var len = Math.hypot(dx, dz);
+          while (next - done < len) {
+            var t = (next - done) / len;
+            var side = k++ % 2 ? 1 : -1;
+            lampAt(a[0] + dx * t - (dz / len) * 6.4 * side, a[1] + dz * t + (dx / len) * 6.4 * side, Math.atan2(-dz, dx));
+            next += 26;
+          }
+          done += len;
+        }
+      });
+    }
+    if (hasAsset("statue")) {
+      // vier Helden vor der Arena-Mauer, Blick nach außen (zu den ankommenden Spielern)
+      [[-0.5, 62], [0.5, 62], [-0.98, 63], [0.98, 63]].forEach(function (p) {
+        var x = A.x + Math.cos(p[0]) * p[1];
+        var z = A.z + Math.sin(p[0]) * p[1];
+        if (api.blocked(x, z)) return;
+        out.statue.push({ x: x, y: 0, z: z, s: 1, ry: Math.PI / 2 - p[0], c: 0xffffff });
+        solidOf(x, z, 2.7, 16);
+      });
+    }
+  }
+  function reservedStall(L, x, z) {
+    for (var i = 0; i < L.stalls.length; i++) {
+      var dx = L.stalls[i][0] - x;
+      var dz = L.stalls[i][2] - z;
+      if (dx * dx + dz * dz < 14 * 14) return true;
+    }
+    var pdx = L.plaza[0] - x;
+    var pdz = L.plaza[2] - z;
+    return pdx * pdx + pdz * pdz < 20 * 20;
+  }
+
   function scatter(L) {
     var r = rng(4711);
-    var out = { oak: [], blossom: [], pine: [], oakFar: [], pineFar: [], bush: [], rock: [], flower: [], crystal: [], solids: [] };
+    var out = { oak: [], blossom: [], pine: [], oakFar: [], pineFar: [], bush: [], rock: [], flower: [], crystal: [], mushroom: [], log: [], lamp: [], statue: [], headframe: [], archway: [], signpost: [], orePile: [], windmill: [], solids: [] };
+    var r2 = rng(9157); // eigener Zufall, damit die alte Verteilung gleich bleibt
+    deco(L, out, r2);
     var blocked = api.blocked || function () {
       return false;
     };
@@ -1061,6 +1162,46 @@
         jz = WALK.z0 - dist;
       }
       out.crystal.push({ x: jx, y: height(jx, jz) - 0.5, z: jz, s: r(1.5, 3.2), ry: a2, c: [0xff5ad2, 0x5ae6ff, 0xb46bff, 0x7dff9b][cj % 4] });
+    }
+    // Pilze und Baumstämme: am Fuß der Waldbäume und an den Wegrändern
+    var nMush = [5, 24, 40, 60][Q];
+    var nLog = [3, 10, 16, 22][Q];
+    function okSpot(x, z) {
+      return !reservedAt(L, x, z, 1) && !blocked(x, z);
+    }
+    if (hasAsset("mushroom")) {
+      for (var mi = 0, mn = 0; mi < spots.length * 4 && mn < nMush; mi++) {
+        var sp1 = spots[Math.floor(r2() * spots.length)];
+        var ma = r2(0, 6.3);
+        var mx = sp1[0] + Math.cos(ma) * r2(3, 5.5);
+        var mz = sp1[1] + Math.sin(ma) * r2(3, 5.5);
+        if (!okSpot(mx, mz)) continue;
+        out.mushroom.push({ x: mx, y: 0, z: mz, s: r2(0.9, 1.5), ry: r2(0, 6.3), c: 0xffffff, k: r2(0.9, 1.1) });
+        mn++;
+      }
+      // Wegrand: schmales Band knapp außerhalb des Pflasters
+      for (var mj = 0, mm = 0; mj < 4000 && mm < nMush / 2; mj++) {
+        var ex = r2(WALK.x0 + 6, WALK.x1 - 6);
+        var ez = r2(WALK.z0 + 6, WALK.z1 - 6);
+        var se = splatAt(ex, ez);
+        var sum = se[0] + se[1] + se[2];
+        if (sum < 0.015 || sum > 0.05 || !okSpot(ex, ez)) continue;
+        out.mushroom.push({ x: ex, y: 0, z: ez, s: r2(0.9, 1.4), ry: r2(0, 6.3), c: 0xffffff, k: 1 });
+        mm++;
+      }
+    }
+    if (hasAsset("log")) {
+      for (var li = 0, ln = 0; li < spots.length * 4 && ln < nLog; li++) {
+        var sp2 = spots[Math.floor(r2() * spots.length)];
+        var la = r2(0, 6.3);
+        var lx2 = sp2[0] + Math.cos(la) * r2(4, 7);
+        var lz2 = sp2[1] + Math.sin(la) * r2(4, 7);
+        if (!okSpot(lx2, lz2)) continue;
+        var ls = r2(0.85, 1.3);
+        out.log.push({ x: lx2, y: 0, z: lz2, s: ls, ry: r2(0, 6.3), c: 0xffffff, k: r2(0.9, 1.1) });
+        out.solids.push([lx2 - 2.2 * ls, lz2 - 2.2 * ls, lx2 + 2.2 * ls, lz2 + 2.2 * ls, 1.2 * ls]);
+        ln++;
+      }
     }
     return out;
   }
@@ -1316,6 +1457,86 @@
     tmpC1 = new THREE.Color();
     tmpC2 = new THREE.Color();
   };
+  // Holzschild mit goldener Schrift (Lilita One); die Schrift wird nachgeladen und das Schild dann neu gezeichnet
+  var signCache = {};
+  function drawSign(c, text, wood, pad) {
+    var g = c.getContext("2d");
+    var w = c.width;
+    var h = c.height;
+    g.clearRect(0, 0, w, h);
+    if (wood) {
+      var gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, "#8a5a2e");
+      gr.addColorStop(1, "#5e3a1c");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = "rgba(40,20,8,0.28)";
+      g.lineWidth = 2;
+      for (var i = 1; i < 6; i++) {
+        g.beginPath();
+        g.moveTo(0, (h * i) / 6 + Math.sin(i * 3) * 3);
+        g.lineTo(w, (h * i) / 6 + Math.cos(i * 2) * 3);
+        g.stroke();
+      }
+      g.strokeStyle = "#ffc440";
+      g.lineWidth = Math.max(4, h * 0.05);
+      g.strokeRect(h * 0.07, h * 0.07, w - h * 0.14, h - h * 0.14);
+    }
+    var size = Math.round(h * 0.6);
+    var fam = '"Lilita One", "Fredoka", "Trebuchet MS", system-ui, sans-serif';
+    g.font = size + "px " + fam;
+    while (g.measureText(text).width > w - pad * 2 && size > 10) {
+      size -= 2;
+      g.font = size + "px " + fam;
+    }
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineJoin = "round";
+    g.lineWidth = size * 0.16;
+    g.strokeStyle = "#2a1406";
+    g.strokeText(text, w / 2, h / 2 + size * 0.04);
+    var gg = g.createLinearGradient(0, h / 2 - size / 2, 0, h / 2 + size / 2);
+    gg.addColorStop(0, "#fff0a0");
+    gg.addColorStop(1, "#ffb81c");
+    g.fillStyle = gg;
+    g.fillText(text, w / 2, h / 2 + size * 0.04);
+  }
+  function signMesh(text, w, h, wood) {
+    var px = 512;
+    var key = text + "|" + w + "|" + h + "|" + (wood ? 1 : 0);
+    var cv = document.createElement("canvas");
+    cv.width = px;
+    cv.height = Math.max(32, Math.round((px * h) / w));
+    drawSign(cv, text, wood, cv.height * 0.2);
+    var tex = new THREE.CanvasTexture(cv);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    try {
+      if (document.fonts && document.fonts.load) {
+        document.fonts.load("40px 'Lilita One'", text).then(function () {
+          drawSign(cv, text, wood, cv.height * 0.2);
+          tex.needsUpdate = true;
+        });
+      }
+    } catch (e) {}
+    var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: !wood, alphaTest: wood ? 0 : 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.userData.disposable = true;
+    return m;
+  }
+  // beidseitiges Schild als Gruppe (Vorder- und Rückseite)
+  function signBoth(text, w, h, wood, off) {
+    var g = new THREE.Group();
+    var f = signMesh(text, w, h, wood);
+    f.position.z = off;
+    var b = signMesh(text, w, h, wood);
+    b.position.z = -off;
+    b.rotation.y = Math.PI;
+    g.add(f);
+    g.add(b);
+    return g;
+  }
+
   S.build = function (a) {
     if (a !== api) S.setup(a);
     var L = a.layout;
@@ -1387,29 +1608,127 @@
       a.solid(s[0], 0, s[1], s[2], s[4], s[3], { noRay: true });
     });
     var parts = [];
-    var oakA = oakGeo(11, 0x3f7a2c, 0x9ccc58);
-    var oakB = oakGeo(23, 0xd0609a, 0xffc0dc);
-    var pine = pineGeo(5);
-    var bush = bushGeo(7);
-    var rock = rockGeo(3);
     var plant = plantMaterial(0.012, "tree");
     var blossomMat = plantMaterial(0.012, "tree");
     var bushMat = plantMaterial(0.03, "bush");
     var rockMat = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: false });
-    parts.push(instanced(oakA, plant, sc.oak, true));
-    parts.push(instanced(oakB, blossomMat, sc.blossom, true));
-    parts.push(instanced(pine, plant, sc.pine, true));
-    parts.push(instanced(oakGeo(11, 0x3f7a2c, 0x9ccc58, true), plant, sc.oakFar, false));
-    parts.push(instanced(pineGeo(5, true), plant, sc.pineFar, false));
-    parts.push(instanced(bush, bushMat, sc.bush, false));
-    parts.push(instanced(rock, rockMat, sc.rock, true));
+    // Blender-Geometrie, wenn vorhanden; sonst die alte, im Code gebaute
+    // Sparvarianten (_l): weniger Dreiecke bei niedrigen Stufen und für die Ferne
+    function lg(name, useLow) {
+      return (useLow && assetGeo(name + "_l")) || assetGeo(name);
+    }
+    var gOak = lg("oak", Q <= 1);
+    var gOak2 = lg("oak2", Q <= 1);
+    var gBlossom = lg("blossom", Q <= 1);
+    var gPine = lg("pine", Q <= 2);
+    var gOakFar = assetGeo("oakFar");
+    var gPineFar = assetGeo("pineFar");
+    var gBush = lg("bush", Q <= 2);
+    var gRock = assetGeo("rock");
+    var gRock2 = assetGeo("rock2");
+    var gRockL = assetGeo("rock_l");
+    var gRock2L = assetGeo("rock2_l");
+    var gFlower = lg("flower", Q <= 2);
+    var gCrystal = assetGeo("crystal");
+    function half(list, odd) {
+      return list.filter(function (_, i) {
+        return (i % 2 === 1) === odd;
+      });
+    }
+    // niedrigste Stufe: auch die nahen Bäume als einfache Fern-Modelle (hält die Dreiecke niedrig)
+    if (Q <= 0 && gOakFar && gPineFar) {
+      gOak = gOakFar;
+      gOak2 = null;
+      gBlossom = assetGeo("blossomFar") || gOakFar;
+      gPine = gPineFar;
+    }
+    var oakGeoA = gOak || oakGeo(11, 0x3f7a2c, 0x9ccc58);
+    var oakGeoB = gOak2 || oakGeoA;
+    parts.push(instanced(oakGeoA, plant, gOak2 ? half(sc.oak, false) : sc.oak, true));
+    if (gOak2) parts.push(instanced(oakGeoB, plant, half(sc.oak, true), true));
+    parts.push(instanced(gBlossom || oakGeo(23, 0xd0609a, 0xffc0dc), blossomMat, sc.blossom, true));
+    parts.push(instanced(gPine || pineGeo(5), plant, sc.pine, true));
+    parts.push(instanced(gOakFar || oakGeo(11, 0x3f7a2c, 0x9ccc58, true), plant, sc.oakFar, false));
+    parts.push(instanced(gPineFar || pineGeo(5, true), plant, sc.pineFar, false));
+    parts.push(instanced(gBush || bushGeo(7), bushMat, sc.bush, false));
+    // Steine: ferne bzw. niedrigste Stufe mit Spar-Modell, Schatten nur für nahe
+    function farRock(it) {
+      return Q <= 0 || it.x < WALK.x0 - 30 || it.x > WALK.x1 + 30 || it.z < WALK.z0 - 30 || it.z > WALK.z1 + 30;
+    }
+    if (gRock2) {
+      var rockNear = sc.rock.filter(function (it) {
+        return !(gRockL && farRock(it));
+      });
+      var rockFar = gRockL
+        ? sc.rock.filter(function (it) {
+            return farRock(it);
+          })
+        : [];
+      parts.push(instanced(gRock, rockMat, half(rockNear, false), true));
+      parts.push(instanced(gRock2, rockMat, half(rockNear, true), true));
+      if (rockFar.length) {
+        parts.push(instanced(gRockL, rockMat, half(rockFar, false), false));
+        parts.push(instanced(gRock2L || gRockL, rockMat, half(rockFar, true), false));
+      }
+    } else {
+      parts.push(instanced(gRock || rockGeo(3), rockMat, sc.rock, true));
+    }
     if (sc.flower.length) {
       var fmat = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-      parts.push(instanced(flowerGeo(), fmat, sc.flower, false));
+      // Färbung nur auf den hellen Blütenblättern, nicht auf Stiel und Mitte
+      fmat.onBeforeCompile = function (sh) {
+        sh.vertexShader = sh.vertexShader.replace(
+          "#include <color_vertex>",
+          "vColor = vec3(1.0);\n#ifdef USE_COLOR\nvColor *= color;\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor *= mix(vec3(1.0), instanceColor.rgb, smoothstep(0.3, 0.55, min(color.r, min(color.g, color.b))));\n#endif"
+        );
+      };
+      fmat.customProgramCacheKey = function () {
+        return "flowerTint";
+      };
+      parts.push(instanced(gFlower || flowerGeo(), fmat, sc.flower, false));
+    }
+    // Pilze, Baumstämme, Laternen, Statuen (Blender)
+    var am = IM.Assets && IM.Assets.mats ? IM.Assets.mats(THREE, Q) : null;
+    function asset(name, list, shadow) {
+      if (!am || !list.length) return;
+      ["std", "metal", "glow"].forEach(function (pt) {
+        var g = assetGeo(name, pt);
+        if (g) parts.push(instanced(g, am[pt], list, shadow && pt !== "glow"));
+      });
+    }
+    asset("mushroom", sc.mushroom, false);
+    asset("log", sc.log, true);
+    asset("lamp", sc.lamp, false);
+    asset("statue", sc.statue, true);
+    ["archway", "signpost", "headframe", "orePile", "windmill"].forEach(function (n) {
+      asset(n, sc[n], true);
+    });
+    // Beschriftung der Schilder (Bogen, Wegweiser, Händlerhaus)
+    sc.archway.forEach(function (p) {
+      var sg = signBoth("WILLKOMMEN", 8.4, 2.3, false, 0.46);
+      sg.position.set(p.x, 12, p.z);
+      a.group.add(sg);
+    });
+    sc.signpost.forEach(function (p) {
+      [["MINE", 7.2, Math.PI / 2], ["MANAGER", 5.6, -Math.PI / 2], ["ARENA", 4.0, -2.27]].forEach(function (b) {
+        var sg = signBoth(b[0], 3.6, 0.9, false, 0.25);
+        sg.position.set(0, 0, 0);
+        var holder = new THREE.Group();
+        sg.position.x = 2.5;
+        holder.add(sg);
+        holder.position.set(p.x, b[1], p.z);
+        holder.rotation.y = b[2];
+        a.group.add(holder);
+      });
+    });
+    if (hasAsset("house") && L.wh) {
+      var hs = signMesh("HÄNDLER", 8.6, 2.6, true);
+      hs.position.set(L.wh[0], 10, L.wh[2] + 9.6);
+      a.group.add(hs);
     }
     var cmat = new THREE.MeshBasicMaterial({ vertexColors: true });
     cmat.color.setRGB(1.5, 1.5, 1.5);
-    var cr = instanced(crystalGeo(9), cmat, sc.crystal, false);
+    var cr = instanced(gCrystal || crystalGeo(9), cmat, sc.crystal, false);
     if (cr) {
       cr.receiveShadow = false;
       parts.push(cr);
@@ -1417,7 +1736,7 @@
     parts.forEach(function (p) {
       if (p) a.group.add(p);
     });
-    out.counts = { far: sc.oakFar.length + sc.pineFar.length, oak: sc.oak.length, blossom: sc.blossom.length, pine: sc.pine.length, bush: sc.bush.length, rock: sc.rock.length, flower: sc.flower.length, crystal: sc.crystal.length };
+    out.counts = { far: sc.oakFar.length + sc.pineFar.length, oak: sc.oak.length, blossom: sc.blossom.length, pine: sc.pine.length, bush: sc.bush.length, rock: sc.rock.length, flower: sc.flower.length, crystal: sc.crystal.length, mushroom: sc.mushroom.length, log: sc.log.length, lamp: sc.lamp.length, statue: sc.statue.length };
     S.built = out;
     return out;
   };

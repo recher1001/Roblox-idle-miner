@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel"];
+  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -45,6 +45,8 @@
     Egg: { Icon: "🥚", Counter: "Egg", Seconds: 120 },
     Lucky: { Icon: "🍀", Counter: "Lucky", Seconds: 120 },
     Duel: { Icon: "⚔️", Counter: "Duel", Seconds: 150 },
+    Raid: { Icon: "🥷", Counter: "Raid", Seconds: 180 },
+    Boss: { Icon: "🐲", Counter: "Boss", Seconds: 240 },
     Earn: { Icon: "💵", Seconds: 60 },
     Level: { Icon: "📈", Seconds: 100 },
     Unlock: { Icon: "⛏️", Seconds: 150 },
@@ -103,6 +105,10 @@
         return "Finde " + n + " Glücksfunde";
       case "Duel":
         return n === 1 ? "Gewinne 1 Duell in der Arena" : "Gewinne " + n + " Duelle in der Arena";
+      case "Raid":
+        return n === 1 ? "Stiehl 1 Manager" : "Stiehl " + n + " Manager";
+      case "Boss":
+        return "Kämpfe gegen den Weltboss";
       case "Earn":
         return "Verdiene " + F.money(B.from(q.TargetBig));
       case "Level":
@@ -189,6 +195,8 @@
     list.push({ Type: "Lucky", Target: Math.min(4, 1 + Math.floor(lv / 8)), W: 1 });
     if (assigned) list.push({ Type: "Ability", Target: Math.min(5, 2 + Math.floor(lv / 5)), W: 1 });
     if (lv >= 3) list.push({ Type: "Duel", Target: Math.min(3, 1 + Math.floor(lv / 12)), W: 2 });
+    if (lv >= 4 && d.Managers.length >= 2) list.push({ Type: "Raid", Target: lv >= 15 ? 2 : 1, W: 2 });
+    if (lv >= 5) list.push({ Type: "Boss", Target: 1, W: 1 });
     if (d.Shafts.length >= 2) list.push({ Type: "Egg", Target: Math.min(3, 1 + Math.floor(lv / 8)), W: 1 });
     if (F.nextShaftCost(d)) list.push({ Type: "Unlock", Target: d.Shafts.length + 1, W: 3 });
     // Erzwert einer Ebene auf den nächsten 10er bringen

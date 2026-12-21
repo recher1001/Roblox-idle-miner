@@ -212,6 +212,7 @@
           CooldownUntil: num(m.CooldownUntil, 0, 0),
           Look: int(m.Look, 0, 0),
         };
+        if (typeof m.Stolen === "string" && m.Stolen) mgr.Stolen = m.Stolen.slice(0, 24);
         var idNum = parseInt(String(m.Id).replace(/^M/, ""), 10);
         if (!isNaN(idNum)) maxId = Math.max(maxId, idNum);
         d.Managers.push(mgr);
@@ -300,6 +301,7 @@
       Passes: G.data.Passes,
       EventCashMultiplier: ev ? ev.Cash : 1,
       EventSpeedMultiplier: ev ? ev.Speed : 1,
+      PartyMultiplier: IM.Raid && IM.Raid.partyMult ? IM.Raid.partyMult() : 1,
     };
   };
 
@@ -567,7 +569,7 @@
       Name: brainrot ? brainrot.Name : typeof opts.Name === "string" && opts.Name ? opts.Name : names[randInt(0, names.length - 1)],
       Area: area,
       Rarity: rarity.Id,
-      Ability: abilities[randInt(0, abilities.length - 1)],
+      Ability: abilities.indexOf(opts.Ability) >= 0 ? opts.Ability : abilities[randInt(0, abilities.length - 1)],
       Brainrot: brainrot ? brainrot.Id : null,
       Mutation: F.mutationDef(opts.Mutation) ? opts.Mutation : null,
       AssignedTo: opts.Reserve ? null : G.firstFreeStation(area),
@@ -575,6 +577,7 @@
       CooldownUntil: 0,
       Look: typeof opts.Look === "number" && opts.Look > 0 ? Math.floor(opts.Look) : randInt(1, 999999999),
     };
+    if (opts.Stolen) manager.Stolen = String(opts.Stolen).slice(0, 24);
     d.NextManagerId += 1;
     d.ManagersHired[area] = (d.ManagersHired[area] || 0) + 1;
     d.Managers.push(manager);
@@ -822,10 +825,10 @@
    */
   G.spawnMarket = function (options) {
     options = options || {};
-    var forced = !!options.Brainrot;
+    var forced = !!options.Brainrot || !!options.Rarity;
     if (G.market.length >= C.ManagerMarket.MaxActive && !forced) return null;
-    var brainrot = options.Brainrot ? F.brainrotDef(options.Brainrot) : rollBrainrot();
-    var rarity = brainrot ? F.rarityDef(brainrot.Rarity) : rollMarketRarity();
+    var brainrot = options.Brainrot ? F.brainrotDef(options.Brainrot) : options.Rarity ? null : rollBrainrot();
+    var rarity = brainrot ? F.rarityDef(brainrot.Rarity) : options.Rarity ? F.rarityDef(options.Rarity) : rollMarketRarity();
     var mutation;
     if (options.Mutation === "None") mutation = null;
     else if (options.Mutation) mutation = F.mutationDef(options.Mutation);
@@ -840,11 +843,14 @@
       Mutation: mutation ? mutation.Id : null,
       Look: randInt(1, 999999999),
       Name: brainrot ? brainrot.Name : C.Managers.Names[randInt(0, C.Managers.Names.length - 1)],
-      SpawnedAt: now - (options.Progress || 0) * C.ManagerMarket.TravelTime,
+      SpawnedAt: now - (options.Progress || 0) * G.travelTime(),
     };
     G.market.push(entry);
     if (!options.Quiet) {
-      if (brainrot) {
+      var big3d = IM.World && IM.World.ok && IM.SpawnFx; // dort zeigt die Auftritts-Karte alles
+      if (big3d) {
+        if (brainrot) effect("Brainrot", { Brainrot: brainrot.Id });
+      } else if (brainrot) {
         notify("🧠 " + (mutation ? mutation.Icon + " " + mutation.Name + " " : "") + brainrot.Icon + " " + brainrot.Name + " (" + rarity.Name + ") läuft auf dem Laufband!", "gold");
         effect("Brainrot", { Brainrot: brainrot.Id });
       } else if (mutation && mutation.Mult >= 3) {
@@ -854,8 +860,22 @@
     return entry;
   };
 
+  /** Der Teppich wird mit mehr Spielern länger: gleiche Laufgeschwindigkeit, längerer Weg */
+  G.beltScale = 1;
+  G.travelTime = function () {
+    return C.ManagerMarket.TravelTime * G.beltScale;
+  };
+  G.setBeltScale = function (scale) {
+    var old = G.travelTime();
+    G.beltScale = Math.max(1, scale || 1);
+    // Er wächst nach beiden Seiten: alle Manager bleiben genau da, wo sie sind
+    var shift = (G.travelTime() - old) / 2;
+    G.market.forEach(function (e) {
+      e.SpawnedAt -= shift;
+    });
+  };
   G.marketProgress = function (entry, now) {
-    return (now - entry.SpawnedAt) / C.ManagerMarket.TravelTime;
+    return (now - entry.SpawnedAt) / G.travelTime();
   };
 
   G.marketPrice = function (entry) {
@@ -899,9 +919,9 @@
   /** Laufband beim Start schon füllen, damit es nicht leer ist */
   G.fillMarket = function () {
     G.market = [];
-    var n = Math.floor(C.ManagerMarket.TravelTime / C.ManagerMarket.SpawnInterval);
+    var n = Math.floor(G.travelTime() / C.ManagerMarket.SpawnInterval);
     for (var i = n - 1; i >= 1; i--) {
-      G.spawnMarket({ Progress: (i * C.ManagerMarket.SpawnInterval) / C.ManagerMarket.TravelTime, Quiet: true });
+      G.spawnMarket({ Progress: (i * C.ManagerMarket.SpawnInterval) / G.travelTime(), Quiet: true });
     }
     G.nextSpawnAt = G.now() + C.ManagerMarket.SpawnInterval;
   };

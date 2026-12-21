@@ -376,5 +376,29 @@
   };
   C.World = { TickInterval: 0.1 };
 
+  // Überfälle (Manager stehlen), Freunde-Bonus und Weltboss
+  C.Raid = {
+    MinLevel: 3, // ab diesem Spieler-Level darf man überfallen
+    SafeLevel: 5, // darunter kann man nicht bestohlen werden
+    SafeManagers: 5, // mit weniger Managern auch nicht
+    Protected: 3, // die besten Manager sind immer sicher
+    MaxPicks: 3, // Dietriche
+    PickSeconds: 5 * 60,
+    ShieldSeconds: 15 * 60, // Schutz nach einem Diebstahl
+    WinShieldSeconds: 5 * 60, // Schutz nach erfolgreicher Verteidigung
+    RefreshSeconds: 20 * 60, // neue Manager bei den Rivalen
+    LootBonus: 0.03,
+    LootBonusMax: 0.45,
+    PartyBonus: 0.1, // je Mitspieler online
+    PartyBonusMax: 0.5,
+  };
+  C.Boss = {
+    Period: 600, // alle 10 Minuten
+    Open: 240, // so lange bleibt er
+    BaseHp: 1500,
+    HpPerPlayer: 900,
+    ReviveSeconds: 4,
+  };
+
   IM.Config = C;
 })(typeof window !== "undefined" ? window : globalThis);

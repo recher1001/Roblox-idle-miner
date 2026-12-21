@@ -609,8 +609,19 @@ var rebirthPop = function () {
     if (!P || !box) return;
     var d = G.data;
     var tut = P.inTutorial();
-    var html = '<div class="q-head">' + (tut ? "📖 Anleitung " + Math.min((d.TutorialStep || 0) + 1, P.tutorialLength) + "/" + P.tutorialLength : "📋 Aufgaben") + "</div>";
-    d.Quests.forEach(function (q) {
+    // In der Anleitung zeigt nur das Holzschild unten den nächsten Schritt.
+    // Danach: eine Aufgabe, die anderen klappen beim Antippen auf.
+    var open = !!U.ps.questsOpen;
+    var ready = d.Quests.filter(function (q) {
+      return q.Done;
+    }).length;
+    var list = d.Quests.slice().sort(function (x, y) {
+      return (y.Done ? 2 : P.questProgress(y).ratio) - (x.Done ? 2 : P.questProgress(x).ratio);
+    });
+    if (!open) list = list.slice(0, 1);
+    if (box.hidden !== tut) box.hidden = tut;
+    var html = '<button class="q-head" data-action="questsOpen">📋 Aufgaben' + (ready ? ' <i class="q-n">' + ready + "</i>" : "") + "<em>" + (open ? "▴" : "▾") + "</em></button>";
+    list.forEach(function (q) {
       var pr = P.questProgress(q);
       var t = P.TYPES[q.Type] || { Icon: "📋" };
       var pct = Math.round(pr.ratio * 100);
@@ -631,9 +642,21 @@ var rebirthPop = function () {
     var hint = g && P.inTutorial() ? g.hint : "";
     if (hint && !U.touch) hint = hint.replace(/\bTippe\b/g, "Klicke").replace(/\bTipp\b/g, "Klick");
     if (gEl) {
-      if (hint) setTextIf(gEl, "👉 " + hint);
-      if (gEl.hidden !== !hint) gEl.hidden = !hint;
+      var tq = tut ? d.Quests[0] : null;
+      var gh = "";
+      if (tq && tq.Done) gh = '<b class="g-t">🎁 Geschafft! ' + (U.touch ? "Tippe hier" : "Klicke hier") + " für deine Belohnung</b>";
+      else if (tq && hint) {
+        var gp = P.questProgress(tq);
+        gh = '<b class="g-t">👉 ' + esc(hint) + '</b><span class="g-row"><span class="g-bar"><i style="width:' + Math.round(gp.ratio * 100) + '%"></i></span><em>' + esc(gp.text) + "</em></span>";
+      }
+      if (gh && gEl.getAttribute("data-sig") !== gh) {
+        gEl.innerHTML = gh + '<small class="g-step">' + Math.min((d.TutorialStep || 0) + 1, P.tutorialLength) + "/" + P.tutorialLength + "</small>";
+        gEl.setAttribute("data-sig", gh);
+      }
+      gEl.classList.toggle("done", !!(tq && tq.Done));
+      if (gEl.hidden !== !gh) gEl.hidden = !gh;
     }
+    unlockButtons(tut);
     var glow = g && g.kind === "button" && P.inTutorial() ? g.button : "";
     doc.querySelectorAll(".guide-glow").forEach(function (el) {
       if (el.getAttribute("data-guide") !== glow) {
@@ -652,6 +675,48 @@ var rebirthPop = function () {
     if (w && w.setGuide) w.setGuide(g);
   }
   U.renderQuests = renderQuests;
+
+  // Am Anfang nur die Knöpfe, die man schon braucht. Der Rest kommt Schritt für Schritt dazu.
+  var shown = null;
+  function unlockButtons(tut) {
+    var d = G.data;
+    var lv = d.PlayerLevel || 1;
+    var all = !tut || d.Rebirths > 0 || U.adminUnlocked;
+    var have = d.Managers.length > 0;
+    var want = {
+      managers: all || have,
+      shop: all || lv >= 3,
+      pets: all || lv >= 3 || d.Pets.length > 0,
+      duel: all || lv >= 2,
+      daily: all || lv >= 2,
+      rebirth: all || lv >= 5,
+    };
+    var first = !shown;
+    if (first) shown = {};
+    Object.keys(want).forEach(function (k) {
+      var on = want[k];
+      if (shown[k] === on) return;
+      shown[k] = on;
+      var el = doc.querySelector('.sidebar [data-action="panel"][data-arg="' + k + '"]');
+      if (!el) return;
+      el.hidden = !on;
+      if (on && !first) {
+        el.classList.remove("mb-new");
+        void el.offsetWidth;
+        el.classList.add("mb-new");
+        play("levelup");
+      }
+    });
+    var set = function (el, on) {
+      if (el && el.hidden !== !on) {
+        el.hidden = !on;
+        layoutSig = "";
+      }
+    };
+    set(doc.querySelector(".btn-boost"), have);
+    set($("mineViewBtn"), all || d.Shafts.length > 1 || lv >= 2);
+    set($("chatBtn"), !!(IM.Net && IM.Net.count() > 0));
+  }
 
   // Querformat erzwingen (Handy/iPad hochkant -> Hinweis)
   function checkOrientation() {
@@ -697,9 +762,22 @@ var rebirthPop = function () {
       var ck = IM.Progress.chestKind(G.chest.Kind);
       if (ck) chips += '<button class="chip chip-chest" data-action="chest" style="background:' + ck.Color + '">🎁 ' + esc(ck.Name) + " öffnen! " + F.formatDuration(G.chest.Until - now) + "</button>";
     }
+    if (IM.Raid && IM.Raid.partyMult) {
+      var pm = IM.Raid.partyMult();
+      if (pm > 1) chip("🤝 Freunde-Bonus +" + Math.round((pm - 1) * 100) + " %", "rgb(20,150,120)");
+      var shl = IM.Raid.shieldLeft();
+      if (shl > 0) chip("🛡️ Schutz " + F.formatDuration(Math.ceil(shl)), "var(--blue)");
+    }
+    if (IM.Boss && IM.Boss.chip && !(IM.Fight && IM.Fight.active())) chips = IM.Boss.chip() + chips;
+    if (IM.Meteor && !(IM.Fight && IM.Fight.active())) {
+      // immer nur ein großes Ereignis auf einmal anzeigen
+      var mc = IM.Meteor.chip();
+      if (mc) chips = mc + chips.replace(/<(button|span) class="chip chip-boss.*?<\/\1>/, "");
+    }
     if (chips !== chipCache) {
       chipCache = chips;
       $("hudChips").innerHTML = chips;
+      hudBottom();
     }
     $("dotRebirth").hidden = F.rebirthPointsAvailable(d) <= 0;
     $("dotDaily").hidden = !F.dailyAvailable(d, now);
@@ -1152,6 +1230,7 @@ var rebirthPop = function () {
     html += "</div></div>";
     html += '<div class="sub">' + areaName(m.Area) + " · " + (m.AssignedTo ? "📍 " + stationShort(m.AssignedTo) : "📦 Reserve") + "</div>";
     html += '<div class="sub">' + (ab ? ab.Icon + " " + ab.Name + ": " + esc(F.abilityDescription(m)) : "") + " · ⚡ Tempo x" + F.passiveSpeed(m).toFixed(2).replace(/\.?0+$/, "") + "</div>";
+    if (m.Stolen) html += '<div class="sub mgr-from">🥷 gestohlen von ' + esc(m.Stolen) + " · +" + Math.round(C.Raid.LootBonus * 100) + " % Beute-Bonus</div>";
     if (br) html += '<div class="sub">🧠 +' + Math.round(br.Income * F.mutationMult(m.Mutation) * 100) + "% Einkommen" + (m.AssignedTo ? "" : " (nur in der Basis!)") + "</div>";
     html += '<div class="row-btns">';
     if (m.AssignedTo) {
@@ -1172,7 +1251,7 @@ var rebirthPop = function () {
 
   PANELS.managers = function () {
     var d = G.data;
-    var html = '<div class="grid-actions">' + btn("btn-gold", "⚡ Alle boosten", "boostAll") + btn("btn-purple", "⭐ Beste einsetzen", "assignBest") + "</div>";
+    var html = '<div class="grid-actions">' + btn("btn-orange", "⚡ Alle boosten", "boostAll") + btn("btn-purple", "⭐ Beste einsetzen", "assignBest") + "</div>";
     html += '<p class="note">👔 Neue Manager kaufst du am <b>Manager-Laufband</b> oben – wer zuerst kauft, bekommt ihn! Ganz selten läuft dort ein 🧠 Brainrot mit. Manager automatisieren ihre Station, sind schneller und haben eine Fähigkeit. Du hast ' + d.Managers.length + " / " + C.Managers.MaxOwned + ".</p>";
     var station = U.ps.mgrStation;
     if (station && F.getStation(d, station)) {
@@ -1362,72 +1441,86 @@ var rebirthPop = function () {
   function setTab(key, v, on, label) {
     return '<button class="tab' + (on ? " on" : "") + '"' + attr("setOpt", key, String(v)) + ">" + label + "</button>";
   }
+  function setRow(label, small, tabs) {
+    return '<div class="set-row"><span>' + label + (small ? "<small>" + small + "</small>" : "") + '</span><div class="tabs">' + tabs + "</div></div>";
+  }
+  function kvHtml(rows) {
+    return '<div class="kv">' + rows.map(function (r) {
+      return "<span>" + r[0] + "</span><span>" + r[1] + "</span>";
+    }).join("") + "</div>";
+  }
+  var MENU_TABS = [["set", "⚙️ Einstellungen"], ["acc", "👤 Konto"], ["stat", "📊 Statistik"], ["help", "🕹️ Steuerung"], ["more", "🛠️ Mehr"]];
   PANELS.menu = function () {
     var d = G.data;
-    var html = "";
-    if (world() && IM.Cinema) {
-      html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in einer Minute, wie alles geht.</span></div>' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + "</div>";
-    }
-    html += '<div class="grid-actions">' + btn("btn-blue", d.Settings.Sound ? "🔊 Sound: an" : "🔇 Sound: aus", "sound") + btn("btn-green", "💾 Jetzt speichern", "saveNow") + "</div>";
-    if (IM.Audio && world()) {
-      var ao = IM.Audio.opts;
-      html += '<div class="set-row"><span>🎵 Musik</span><div class="tabs">' + setTab("music", 1, ao.music, "An") + setTab("music", 0, !ao.music, "Aus") + "</div></div>";
-      html += '<div class="set-row"><span>🎬 Szenen</span><div class="tabs">' + setTab("cuts", 2, ao.cuts === 2, "Alle") + setTab("cuts", 1, ao.cuts === 1, "Nur wichtige") + setTab("cuts", 0, ao.cuts === 0, "Aus") + "</div></div>";
-      html += '<div class="set-row"><span>🎯 Kampf-Kamera folgt dem Gegner</span><div class="tabs">' + setTab("lock", 1, ao.lock !== false, "An") + setTab("lock", 0, ao.lock === false, "Aus") + "</div></div>";
-    }
-    html += "<h3>👤 Dein Name</h3>";
-    html += '<p class="note">So sehen dich die anderen Spieler: <b>' + esc(IM.Net ? IM.Net.myName() : d.PlayerName) + "</b></p>";
-    html += '<div class="grid-actions">' + btn("btn-purple", "🏆 Spieler & Name", "players") + "</div>";
     var w3m = world();
-    if (w3m && w3m.getQuality) {
-      var q = w3m.getQuality();
-      html += "<h3>🎨 Grafik</h3>";
-      html += '<p class="note">Jetzt: <b>' + esc(q.name) + "</b>" + (q.auto ? " (automatisch)" : "") + ". Ruckelt es? Wähle eine niedrigere Stufe.</p>";
-      html += '<div class="grid-actions q-grid">';
-      html += btn(q.auto ? "btn-gold" : "btn-blue", "🤖 Auto", "quality", "auto");
-      ["Niedrig", "Mittel", "Hoch", "Ultra"].forEach(function (n, i) {
-        html += btn(!q.auto && q.level === i ? "btn-gold" : "btn-blue", ["🟢", "🔵", "🟣", "💎"][i] + " " + n, "quality", String(i));
-      });
-      html += "</div>";
-    }
-    if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
-    html += '<p class="note">Dein Spielstand wird automatisch alle ' + C.Data.AutosaveInterval + " Sekunden in diesem Browser gespeichert. Mit dem Code kannst du ihn auf ein anderes Gerät mitnehmen.</p>";
-    html += "<h3>📊 Statistik</h3><div class=\"kv\">";
-    html += "<span>Insgesamt verdient</span><span>" + esc(money(d.TotalCash)) + "</span>";
-    html += "<span>Seit letztem Rebirth</span><span>" + esc(money(d.RunCash)) + "</span>";
-    html += "<span>Spielzeit</span><span>" + F.formatDuration(d.PlaytimeSeconds) + "</span>";
-    html += "<span>Rebirths</span><span>" + d.Rebirths + "</span>";
-    html += "<span>Ebenen</span><span>" + d.Shafts.length + " / " + C.ShaftCount + "</span>";
-    html += "<span>Manager gekauft</span><span>" + d.Stats.ManagersBought + "</span>";
-    html += "<span>Brainrots gekauft</span><span>" + d.Stats.BrainrotsBought + "</span>";
-    html += "<span>Eier geöffnet</span><span>" + d.EggsOpened + "</span>";
+    var t = U.ps.menuTab || "set";
+    var html = '<div class="tabs menu-tabs">';
+    MENU_TABS.forEach(function (m) {
+      html += '<button class="tab' + (t === m[0] ? " on" : "") + '"' + attr("menuTab", m[0]) + ">" + m[1] + "</button>";
+    });
     html += "</div>";
-    html += "<h3>📤 Spielstand übertragen</h3>";
-    html += '<div class="grid-actions">' + btn("btn-blue", "📤 Code erstellen", "exportSave") + (U.ps.exportCode ? btn("btn-cyan", "📋 Kopieren", "copyExport") : "") + "</div>";
-    if (U.ps.exportCode) html += '<textarea id="exportBox" readonly data-keep="0">' + esc(U.ps.exportCode) + "</textarea>";
-    html += '<textarea id="importBox" placeholder="Spielstand-Code hier einfügen"></textarea><div class="grid-actions">' + btn("btn-orange", "📥 Code laden", "importSave") + "</div>";
-    html += "<h3>🛠️ Admin</h3>";
-    if (U.adminUnlocked) {
-      html += '<p class="note">✅ Admin-Befehle sind freigeschaltet.</p><div class="grid-actions">' + btn("btn-red", "🛠️ Admin-Menü öffnen", "panel", "admin") + btn("btn-blue", "🔒 Admin sperren", "adminLock") + "</div>";
-    } else {
-      html += '<div class="field"><input id="adminCode" type="password" inputmode="numeric" autocomplete="off" placeholder="Code" />' + btn("btn-red", "Freischalten", "adminUnlock") + "</div>";
-    }
-    if (world()) {
-      html += '<div class="grid-actions">' + btn("btn-blue", "🏠 Zurück zur Mine", "respawn") + btn("btn-purple", "🎥 Minenansicht", "mineView") + "</div>";
-      html += "<h3>🕹️ Steuerung</h3><div class=\"kv\">";
-      [["WASD / Pfeile", "Laufen"], ["Leertaste", "Springen"], ["Shift", "Sprinten"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["Klick", "Ebene / Aufzug / Händler arbeiten lassen"], ["E", "Kaufen am Laufband, Stände, Leiter"], ["1 – 0", "Ebene 1–10 abbauen"], ["Q · H", "Aufzug · Händler"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["C", "🎥 Minenansicht an/aus"], ["U · M · R · G · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"], ["📱 Touch", "Joystick links, wischen = Kamera, ⤒ = springen, Knopf antippen = kaufen"]].forEach(function (r) {
-        html += "<span>" + r[0] + "</span><span>" + r[1] + "</span>";
-      });
+    if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
+    if (t === "set") {
+      if (w3m && IM.Cinema) {
+        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in einer Minute, wie alles geht.</span></div>' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + "</div>";
+      }
+      html += '<div class="set-list">';
+      html += setRow("🔊 Sound", "", btn(d.Settings.Sound ? "btn-green btn-small" : "btn-red btn-small", d.Settings.Sound ? "🔊 Sound: an" : "🔇 Sound: aus", "sound"));
+      if (IM.Audio && w3m) {
+        var ao = IM.Audio.opts;
+        html += setRow("🎵 Musik", "", setTab("music", 1, ao.music, "An") + setTab("music", 0, !ao.music, "Aus"));
+        html += setRow("🎬 Szenen", "Kleine Filme bei besonderen Momenten", setTab("cuts", 2, ao.cuts === 2, "Alle") + setTab("cuts", 1, ao.cuts === 1, "Nur wichtige") + setTab("cuts", 0, ao.cuts === 0, "Aus"));
+        html += setRow("🎯 Kampf-Kamera", "Dreht sich von selbst zum Gegner", setTab("lock", 1, ao.lock !== false, "An") + setTab("lock", 0, ao.lock === false, "Aus"));
+      }
+      if (IM.Full && IM.Full.supported) {
+        var fo = IM.Full.on;
+        html += setRow("⛶ Vollbild", "Geht beim Tippen von selbst an", '<button class="tab' + (fo ? " on" : "") + '"' + attr("fullOpt", "1") + '>Immer</button><button class="tab' + (fo ? "" : " on") + '"' + attr("fullOpt", "0") + ">Aus</button>");
+      } else if (IM.Full && !IM.Full.standalone()) {
+        html += setRow("⛶ Vollbild", "Teilen ⬆️ antippen, dann „Zum Home-Bildschirm“ und von dort starten", "");
+      }
+      if (w3m && w3m.getQuality) {
+        var q = w3m.getQuality();
+        var qt = '<button class="tab' + (q.auto ? " on" : "") + '"' + attr("quality", "auto") + ">🤖 Auto</button>";
+        ["Niedrig", "Mittel", "Hoch", "Ultra"].forEach(function (n, i) {
+          qt += '<button class="tab' + (!q.auto && q.level === i ? " on" : "") + '"' + attr("quality", String(i)) + ">" + n + "</button>";
+        });
+        html += setRow("🎨 Grafik", "Jetzt: " + esc(q.name) + (q.auto ? " (automatisch)" : "") + ". Ruckelt es? Nimm eine niedrigere.", qt);
+      }
       html += "</div>";
+      if (w3m) html += '<div class="grid-actions">' + btn("btn-blue", "🏠 Zurück zur Mine", "respawn") + btn("btn-purple", "🎥 Minenansicht", "mineView") + "</div>";
+    } else if (t === "acc") {
+      if (IM.Account && IM.Account.panelHtml) html += IM.Account.panelHtml();
+      html += "<h3>🏷️ Dein Name im Spiel</h3>";
+      html += '<p class="note">So sehen dich die anderen Spieler: <b>' + esc(IM.Net ? IM.Net.myName() : d.PlayerName) + "</b></p>";
+      html += '<div class="grid-actions">' + btn("btn-purple", "🏆 Spieler & Name", "players") + "</div>";
+      html += "<h3>💾 Speichern</h3>";
+      html += '<p class="note">Dein Spielstand wird automatisch alle ' + C.Data.AutosaveInterval + " Sekunden in diesem Browser gespeichert.</p>";
+      html += '<div class="grid-actions">' + btn("btn-green", "💾 Jetzt speichern", "saveNow") + btn("btn-blue", "📤 Code erstellen", "exportSave") + (U.ps.exportCode ? btn("btn-cyan", "📋 Kopieren", "copyExport") : "") + "</div>";
+      if (U.ps.exportCode) html += '<textarea id="exportBox" readonly data-keep="0">' + esc(U.ps.exportCode) + "</textarea>";
+      html += '<p class="note">Mit dem Code kannst du deinen Spielstand auch ohne Konto mitnehmen:</p>';
+      html += '<textarea id="importBox" placeholder="Spielstand-Code hier einfügen"></textarea><div class="grid-actions">' + btn("btn-orange", "📥 Code laden", "importSave") + "</div>";
+    } else if (t === "stat") {
+      var cd = IM.Combat && IM.Combat.data();
+      var rd = IM.Raid && IM.Raid.data();
+      var rows = [["Insgesamt verdient", esc(money(d.TotalCash))], ["Seit letztem Rebirth", esc(money(d.RunCash))], ["Spielzeit", F.formatDuration(d.PlaytimeSeconds)], ["Rebirths", d.Rebirths], ["Ebenen", d.Shafts.length + " / " + C.ShaftCount], ["Manager gekauft", d.Stats.ManagersBought], ["Brainrots gekauft", d.Stats.BrainrotsBought], ["Eier geöffnet", d.EggsOpened]];
+      if (cd) rows.push(["Kämpfe gewonnen", cd.Wins], ["Duelle gegen Spieler", cd.PvpWins + " : " + cd.PvpLosses]);
+      if (IM.Items && IM.Items.data()) rows.push(["Einsatz-Duelle gewonnen", IM.Items.data().Won + " : " + IM.Items.data().Lost]);
+      if (rd) rows.push(["Manager gestohlen", rd.Stolen], ["Überfälle abgewehrt", rd.Defended], ["Weltbosse besiegt", rd.BossWins]);
+      html += kvHtml(rows);
+    } else if (t === "help") {
+      if (w3m) html += kvHtml([["WASD / Pfeile", "Laufen"], ["Leertaste", "Springen"], ["Shift", "Langsam gehen"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["Klick", "Ebene / Aufzug / Händler arbeiten lassen"], ["E", "Kaufen am Laufband, Stände, Leiter"], ["1 – 0", "Ebene 1–10 abbauen"], ["Q · H", "Aufzug · Händler"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["C", "🎥 Minenansicht an/aus"], ["U · M · R · G · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"], ["⚔️ Im Kampf", "Klick / F schlagen · Z X C V Kräfte · Q ausweichen · R blocken"], ["📱 Touch", "Joystick links, wischen = Kamera, ⤒ = springen, 🐢 = langsam gehen, Knopf antippen = kaufen"]]);
+      else html += kvHtml([["1 – 0", "Ebene 1–10 im Bild abbauen"], ["Leertaste", "Alles im Bild arbeiten lassen"], ["E", "Aufzug fahren"], ["H", "Beim Händler verkaufen"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["◀ ▶", "Abschnitt wechseln"], ["U · M · R · S · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Tab + Enter", "Alles auswählen und antippen"], ["Esc", "Fenster schließen"]]);
     } else {
-      html += "<h3>⌨️ Tastatur</h3><div class=\"kv\">";
-      [["1 – 0", "Ebene 1–10 im Bild abbauen"], ["Leertaste", "Alles im Bild arbeiten lassen"], ["E", "Aufzug fahren"], ["H", "Beim Händler verkaufen"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["◀ ▶", "Abschnitt wechseln"], ["U · M · R · S · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Tab + Enter", "Alles auswählen und antippen"], ["Esc", "Fenster schließen"]].forEach(function (r) {
-        html += "<span>" + r[0] + "</span><span>" + r[1] + "</span>";
-      });
-      html += "</div>";
+      html += "<h3>🛠️ Admin</h3>";
+      if (U.adminUnlocked) {
+        html += '<p class="note">✅ Admin-Befehle sind freigeschaltet.</p><div class="grid-actions">' + btn("btn-red", "🛠️ Admin-Menü öffnen", "panel", "admin") + btn("btn-blue", "🔒 Admin sperren", "adminLock") + "</div>";
+      } else {
+        html += '<div class="field"><input id="adminCode" type="password" inputmode="numeric" autocomplete="off" placeholder="Code" />' + btn("btn-red", "Freischalten", "adminUnlock") + "</div>";
+      }
+      html += "<h3>♻️ Neu anfangen</h3>" + btn("btn-red", "♻️ Spielstand löschen", "resetSave");
+      html += "<h3>ℹ️ Über das Spiel</h3>";
+      html += '<p class="note">Alle Spieler sind in derselben Welt: Ihr seht euch, könnt euch schreiben, zusammen den Weltboss besiegen, Duelle kämpfen und euch gegenseitig Manager stehlen. Jeder hat seine eigene Mine.</p>';
     }
-    html += "<h3>♻️ Neu anfangen</h3>" + btn("btn-red", "♻️ Spielstand löschen", "resetSave");
-    html += '<p class="note">ℹ️ Browser-Version von Idle Miner. Alle Spieler sind in derselben Welt: Ihr seht euch, könnt Schnell-Nachrichten schicken und euch in der Rangliste vergleichen. Jeder hat seine eigene Mine (kein Stehlen).</p>';
     return html;
   };
 
@@ -1505,6 +1598,7 @@ var rebirthPop = function () {
       return [b.Id, b.Icon + " " + b.Name + " (" + F.rarityDef(b.Rarity).Name + ", +" + Math.round(b.Income * 100) + "%)"];
     });
     html += '<div class="field"><select id="adBr">' + options(brOpts, "StrawberryElephant") + '</select><select id="adBrMut">' + options(mutationOpts(true), "") + '</select><select id="adBrArea">' + options(AREA_OPTS, "Shaft") + "</select></div>";
+    html += '<div class="grid-actions">' + btn("btn-gold btn-small", "🌟 Legendären schicken", "ad", "mkspawn", "Legendary") + btn("btn-pink btn-small", "💖 Mythischen schicken", "ad", "mkspawn", "Mythic") + "</div>";
     html += '<div class="grid-actions">' + btn("btn-purple btn-small", "🎪 Auf Laufband spawnen", "ad", "brspawn") + btn("btn-green btn-small", "🏠 In die Basis geben", "ad", "brbase") + btn("btn-blue btn-small", "📦 In die Aufbewahrung", "ad", "brreserve") + btn("btn-orange btn-small", "Laufband leeren", "ad", "clearmarket") + "</div>";
     var brs = d.Managers.filter(function (m) {
       return !!m.Brainrot;
@@ -1542,6 +1636,23 @@ var rebirthPop = function () {
           }), String(Cb.LADDER.length - 1)) + "</select>" + btn("btn-red btn-small", "⚔️ Kampf starten", "ad", "fightstart") + "</div>";
       }
       html += "</div>";
+      // Überfälle, Weltboss, Kopfgeld
+      if (IM.Raid && IM.Boss && world()) {
+        html += '<div class="admin-sec"><h3>🥷 Überfälle & 🐲 Weltboss</h3><div class="grid-actions">' + btn("btn-gold btn-small", "🗝️ Dietriche voll", "ad", "rdpicks") + btn("btn-blue btn-small", "🏚️ Neue Beute bei Rivalen", "ad", "rdnew") + btn("btn-green btn-small", "🛡️ Schutz 1 Stunde", "ad", "rdshield", "3600") + btn("btn-red btn-small", "Schutz aus", "ad", "rdshield", "0") + btn("btn-orange btn-small", "🚨 Test-Überfall ansehen", "ad", "rdtest") + "</div>";
+        html += '<div class="grid-actions">' + btn("btn-gold btn-small", "🎒 Je 5 Items", "ad", "items", "5") + btn("btn-red btn-small", "🎒 Items löschen", "ad", "itemsclear") + btn("btn-purple btn-small", "💰 Einsatz-Duell gegen Bot testen", "ad", "staketest") + "</div>";
+        html += '<div class="note">Weltboss nur für dich rufen:</div><div class="grid-actions">';
+        IM.Boss.KINDS.forEach(function (k, i) {
+          html += btn("btn-red btn-small", k.Icon + " " + k.Name, "ad", "bossnow", String(i));
+        });
+        html += btn("btn-blue btn-small", "🔁 Boss nochmal erlauben", "ad", "bossagain") + "</div>";
+        html += '<div class="note">Meteorit rufen (nur für dich):</div><div class="grid-actions">' + IM.Meteor.KINDS.map(function (k, i) {
+          return btn("btn-orange btn-small", k.Icon + " " + k.Name, "ad", "meteor", String(i));
+        }).join("") + "</div>";
+        html += '<div class="note">Teppich testen – so lang wie bei … Spielern:</div><div class="grid-actions">' + [1, 2, 4, 6, 8].map(function (n) {
+          return btn("btn-red btn-small", "👥 " + n, "ad", "belttest", String(n));
+        }).join("") + btn("btn-blue btn-small", "Wie echt", "ad", "belttest", "0") + "</div>";
+        html += '<div class="field"><input id="adStr" value="5" size="4" inputmode="numeric" />' + btn("btn-purple btn-small", "🎯 PvP-Siegesserie setzen (Kopfgeld)", "ad", "pvpstreak") + "</div></div>";
+      }
       // Szenen
       if (IM.Cinema && world()) {
         html += '<div class="admin-sec"><h3>🎬 Szenen ansehen</h3><div class="grid-actions">' + btn("btn-gold btn-small", "🎬 Anleitung", "ad", "scene", "intro") + btn("btn-gold btn-small", "🏠 Startbildschirm", "ad", "scene", "title") + btn("btn-purple btn-small", "⭐ Rebirth", "ad", "scene", "rebirth") + btn("btn-orange btn-small", "🥚 Ei", "ad", "scene", "hatch") + btn("btn-blue btn-small", "👔 Legendärer Manager", "ad", "scene", "manager") + btn("btn-pink btn-small", "🧠 Brainrot", "ad", "scene", "brainrot") + btn("btn-green btn-small", "⛏️ Neue Ebene", "ad", "scene", "level") + '</div><div class="note">Kräfte und ihre Ultimates:</div><div class="grid-actions">';
@@ -1665,6 +1776,42 @@ var rebirthPop = function () {
         r = IM.Fight.startLadder(parseInt(val("adFoe"), 10)) === false ? [false, "Der Kampf kann gerade nicht starten"] : [true, null];
         break;
       case "scene": r = adminScene(arg); break;
+      case "mkspawn":
+        r = G.spawnMarket ? [!!G.spawnMarket({ Rarity: arg }), "🌟 Kommt aufs Laufband – großer Auftritt!"] : [false, "Geht nicht"];
+        break;
+      case "items": r = IM.Items.admin.all(5); break;
+      case "itemsclear": r = IM.Items.admin.clear(); break;
+      case "staketest":
+        U.closePanel();
+        r = IM.Items.admin.test();
+        break;
+      case "rdpicks": r = IM.Raid.admin.picks(); break;
+      case "rdnew": r = IM.Raid.admin.refresh(); break;
+      case "rdshield": r = IM.Raid.admin.shield(parseInt(arg, 10) || 0); break;
+      case "rdtest":
+        U.closePanel();
+        r = IM.Raid.admin.test();
+        break;
+      case "bossnow":
+        r = IM.Boss.admin.call(arg);
+        if (r[0]) {
+          U.closePanel();
+          var bj = IM.Boss.join();
+          if (!bj[0]) r = bj;
+        }
+        break;
+      case "bossagain": r = IM.Boss.admin.again(); break;
+      case "meteor": r = IM.Meteor.admin.call(arg); break;
+      case "belttest":
+        IM.Belt.test = parseInt(arg, 10) || 0;
+        r = [true, IM.Belt.test ? "👥 Teppich wie bei " + IM.Belt.test + " Spielern" : "👥 Teppich wieder normal"];
+        break;
+      case "pvpstreak": {
+        var sk = Math.max(0, Math.min(100, parseInt(val("adStr"), 10) || 0));
+        IM.Combat.data().PvpStreak = sk;
+        r = [true, "🎯 Siegesserie: " + sk + " – Kopfgeld " + IM.Combat.bounty(sk) + " Pokale"];
+        break;
+      }
       default: r = [false, "Unbekannter Befehl"];
     }
     // Rebirth/Brainrot-Popups etc. melden sich selbst
@@ -1892,6 +2039,14 @@ var rebirthPop = function () {
       ensureAudio();
       if (!IM.Cinema || !IM.Cinema.intro(null)) U.toast("Das Video kann gerade nicht laufen.", "warn");
     },
+    menuTab: function (t) {
+      U.ps.menuTab = t;
+      U.refreshPanel(true);
+    },
+    fullOpt: function (v) {
+      if (IM.Full) IM.Full.set(v === "1");
+      U.refreshPanel(true);
+    },
     setOpt: function (key, v) {
       var n = parseInt(v, 10);
       IM.Audio.setOpt(key, key === "cuts" ? n : n === 1);
@@ -2037,6 +2192,16 @@ var rebirthPop = function () {
       U.closePopup();
       if (fn) fn();
     },
+    questsOpen: function () {
+      U.ps.questsOpen = !U.ps.questsOpen;
+      questSig = "";
+      renderQuests();
+      layoutQuests();
+    },
+    guideTap: function () {
+      var q = G.data.Quests[0];
+      if (q && q.Done) U.ACTIONS.quest(q.Id);
+    },
     quest: function (id) {
       var P = IM.Progress;
       var r = P.claimQuest(id);
@@ -2058,26 +2223,7 @@ var rebirthPop = function () {
       if (!r[0]) U.toast(r[1], "warn");
     },
     fullscreen: function () {
-      var el = doc.documentElement;
-      var req = el.requestFullscreen || el.webkitRequestFullscreen;
-      var done = function () {
-        try {
-          if (root.screen && root.screen.orientation && root.screen.orientation.lock) {
-            root.screen.orientation.lock("landscape").catch(function () {});
-          }
-        } catch (e) {
-          /* nicht unterstützt */
-        }
-      };
-      try {
-        if (req) {
-          var pr = req.call(el);
-          if (pr && pr.then) pr.then(done, done);
-          else done();
-        } else done();
-      } catch (e) {
-        done();
-      }
+      if (IM.Full) IM.Full.enter();
       setTimeout(function () {
         if (!$("rotate").hidden) U.toast("Bitte dreh dein Gerät einfach quer 🔄 (Bildschirm-Drehsperre aus?)", "info");
       }, 1200);
@@ -2143,6 +2289,11 @@ var rebirthPop = function () {
   // 3D-Layout: Menü & Knöpfe nie unter der Geld-Anzeige oder dem Joystick
   // ------------------------------------------------------------------
   var layoutSig = "";
+  // Meldungen und Karten immer genau unter der Anzeige oben
+  function hudBottom() {
+    var r = visibleRect($("hud"));
+    if (r) doc.documentElement.style.setProperty("--hudb", Math.round(r.bottom + 8) + "px");
+  }
   function visibleRect(el) {
     if (!el || el.hidden) return null;
     var r = el.getBoundingClientRect();
@@ -2157,6 +2308,7 @@ var rebirthPop = function () {
     var sig = [Math.round(hud.left), Math.round(hud.right), Math.round(hud.bottom), root.innerWidth, vh, U.touch ? 1 : 0, sb.querySelectorAll(".menu-btn:not([hidden])").length].join(",");
     if (sig === layoutSig) return;
     layoutSig = sig;
+    root.setTimeout(hudBottom, 60);
     var bottomLimit = vh - 8;
     var joy = visibleRect($("joy"));
     if (joy) bottomLimit = Math.min(bottomLimit, joy.top - 10);
@@ -2194,9 +2346,9 @@ var rebirthPop = function () {
     if (box.style.top !== top + "px") box.style.top = top + "px";
     var limit = root.innerHeight - 8;
     var jump = visibleRect($("jumpBtn"));
-    var sprint = visibleRect($("sprintBtn"));
+    var slow = visibleRect($("slowBtn"));
     if (jump) limit = Math.min(limit, jump.top - 8);
-    if (sprint) limit = Math.min(limit, sprint.top - 8);
+    if (slow) limit = Math.min(limit, slow.top - 8);
     var items = box.querySelectorAll(".q");
     // erst alle zeigen, dann von hinten ausblenden bis es passt
     for (var i = 0; i < items.length; i++) items[i].classList.remove("hide");

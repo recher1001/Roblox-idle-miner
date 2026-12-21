@@ -15,6 +15,9 @@
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="css/cine.css" />
     <link rel="stylesheet" href="css/gui3.css" />
+    <link rel="stylesheet" href="css/account.css" />
+    <link rel="stylesheet" href="css/raid.css" />
+    <link rel="stylesheet" href="css/theme.css" />
   </head>
   <body>
     <noscript>
@@ -54,7 +57,7 @@
 
       <!-- Aufgaben & Anleitung -->
       <div class="quests" id="quests"></div>
-      <div class="guide" id="guide" hidden></div>
+      <button class="guide" id="guide" data-action="guideTap" hidden></button>
 
       <main class="main">
         <!-- Manager-Laufband -->
@@ -111,7 +114,7 @@
       <!-- Touch-Steuerung (Handy / iPad) -->
       <div class="touch-ui" id="touchUi" hidden>
         <div class="joy" id="joy" aria-label="Joystick"><div class="joy-knob" id="joyKnob"></div></div>
-        <button class="tbtn tbtn-sprint" id="sprintBtn" aria-label="Sprinten">🏃</button>
+        <button class="tbtn tbtn-slow" id="slowBtn" aria-label="Langsam gehen">🐢</button>
         <button class="tbtn tbtn-jump" id="jumpBtn" aria-label="Springen">⤒</button>
       </div>
     </div>
@@ -150,15 +153,26 @@
     <script src="js/progress.js"></script>
     <script src="js/combat.js"></script>
     <script src="js/net.js"></script>
+    <script src="js/vendor/schnorr.min.js"></script>
+    <script src="js/account.js"></script>
+    <script src="js/raid.js"></script>
+    <script src="js/items.js"></script>
     <script src="js/audio.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/vendor/three.min.js"></script>
+    <script src="js/assets3d.js"></script>
     <script src="js/models3d.js"></script>
     <script src="js/scenery3d.js"></script>
     <script src="js/world3d.js"></script>
+    <script src="js/mine3d.js"></script>
+    <script src="js/belt3d.js"></script>
+    <script src="js/spawnfx.js"></script>
     <script src="js/vfx3d.js"></script>
     <script src="js/cinema.js"></script>
     <script src="js/fight3d.js"></script>
+    <script src="js/boss.js"></script>
+    <script src="js/meteor.js"></script>
+    <script src="js/fullscreen.js"></script>
     <script src="js/main.js"></script>
   </body>
 </html>

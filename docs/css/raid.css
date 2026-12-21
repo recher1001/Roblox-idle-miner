@@ -1,0 +1,241 @@
+/* ==========================================================================
+   raid.css – Überfälle, Weltboss, Kopfgeld
+   ========================================================================== */
+.raid-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 4px 0 12px; }
+.rt-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 8px 11px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #43359a, #2f2473);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 3px 0 var(--ink);
+  text-align: center;
+}
+.rt-k { font-size: 14px; font-weight: 600; color: var(--muted); }
+.rt-v { font-family: var(--disp); font-weight: 400; font-size: 25px; line-height: 1.15; }
+.rt-s { font-size: 13px; font-weight: 500; color: var(--muted); }
+.rt-picks { display: flex; gap: 4px; font-size: 25px; line-height: 1.15; }
+.rt-picks i { font-style: normal; filter: grayscale(1) brightness(0.5); opacity: 0.55; }
+.rt-picks i.on { filter: none; opacity: 1; }
+
+.raid-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.raid-h .sub { font-family: var(--font); font-size: 14px; font-weight: 500; color: var(--muted); }
+
+.mines { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+.mine-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: linear-gradient(180deg, #43359a, #2c2169);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 4px 0 var(--ink);
+}
+.mine-card.pl { background: linear-gradient(180deg, #2f5fb5, #24347f); }
+.mine-card.locked { opacity: 0.62; }
+.mc-head { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.mc-head > div { flex: 1; min-width: 0; }
+.mc-head h3 { margin: 0; font-size: 20px; line-height: 1.1; }
+.mc-head .sub { font-size: 14px; font-weight: 500; color: #d6cffb; }
+.mc-ic { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 14px; background: rgba(15, 8, 40, 0.45); font-size: 28px; }
+.mc-tag { flex: none; padding: 4px 10px 5px; border-radius: 10px; background: rgba(15, 8, 40, 0.55); font-size: 14px; font-weight: 600; }
+
+.tgt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 14px;
+  border-left: 6px solid var(--rc, #fff);
+  background: rgba(15, 8, 40, 0.42);
+}
+.tgt-ic { font-size: 25px; line-height: 1; }
+.tgt-tx { flex: 1; min-width: 0; line-height: 1.2; }
+.tgt-tx b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
+.tgt-tx span { font-size: 14px; font-weight: 600; }
+.tgt .btn { flex: none; }
+
+/* Beute und Alarm */
+.loot-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  text-align: left;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--rc, #7a68d8) 62%, #35297f), #2c2169);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 4px 0 var(--ink);
+  animation: lootIn 0.45s cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+@keyframes lootIn { from { transform: scale(0.6) rotate(-3deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.loot-face { width: 86px; height: 86px; flex: none; display: grid; place-items: center; overflow: hidden; border: 3px solid var(--ink); border-radius: 18px; background: rgba(15, 8, 40, 0.45); font-size: 46px; }
+.loot-face img { width: 100%; height: 100%; object-fit: cover; }
+.loot-card > div { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.loot-card b { font-size: 16px; font-weight: 600; }
+.loot-name { font-family: var(--disp); font-size: 25px; line-height: 1.1; }
+.loot-card .sub { font-size: 14px; font-weight: 500; }
+.loot-wait > p { animation: lootWait 0.9s ease-in-out infinite alternate; }
+@keyframes lootWait { to { opacity: 0.5; } }
+.raid-bar { height: 10px; margin-top: 14px; border-radius: 6px; background: var(--track); overflow: hidden; }
+.raid-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ff4a5e, #ffc21a); transform-origin: left; animation: raidBar 14s linear forwards; }
+@keyframes raidBar { to { transform: scaleX(0); } }
+
+/* Weltboss */
+.boss-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 4px 0 14px;
+  padding: 16px 20px;
+  border: 3px solid var(--ink);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 12% 50%, color-mix(in srgb, var(--bc, #ff8a3a) 75%, transparent), transparent 46%),
+    linear-gradient(100deg, #3a2140, #241447);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 4px 0 var(--ink);
+}
+.boss-ic { width: 104px; height: 104px; flex: none; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 26px; background: rgba(15, 8, 40, 0.5); font-size: 62px; animation: bossBob 2.2s ease-in-out infinite; }
+@keyframes bossBob { 50% { transform: translateY(-4px) scale(1.04); } }
+.boss-tx { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.boss-tx h3 { margin: 0; font-size: 28px; line-height: 1.05; }
+.boss-tx p { margin: 0; font-size: 17px; font-weight: 500; }
+.boss-rank { display: grid; gap: 5px; margin: 8px auto; max-width: 380px; }
+.boss-rank span { display: flex; gap: 8px; padding: 5px 12px; border-radius: 11px; background: rgba(15, 8, 40, 0.45); font-weight: 600; }
+.boss-rank span b { margin-left: auto; }
+.boss-rank .me { background: linear-gradient(180deg, #ffd94a, #f09400); color: #3c2300; }
+.boss-lb {
+  position: absolute;
+  left: calc(14px + env(safe-area-inset-left));
+  top: calc(150px + env(safe-area-inset-top));
+  z-index: 3;
+  display: grid;
+  gap: 3px;
+  width: 196px;
+  padding: 8px 10px 10px;
+  border-radius: 14px;
+  background: rgba(15, 8, 40, 0.62);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.boss-lb[hidden] { display: none; }
+.boss-lb b { font-size: 15px; }
+.boss-lb span { display: flex; gap: 5px; white-space: nowrap; }
+.boss-lb i { font-style: normal; color: var(--muted); }
+.boss-lb em { margin-left: auto; font-style: normal; color: #ffd94a; }
+.boss-lb .me { color: #8fe6ff; }
+.fdmg.ally { color: #9fe8ff; font-size: 17px; }
+
+.chip-boss { background: linear-gradient(180deg, #ff8a4a, #e0261f); color: #fff; }
+button.chip-boss { cursor: pointer; animation: chipBoss 1s ease-in-out infinite; }
+.chip-boss.soon { background: linear-gradient(180deg, #8a5cf0, #5a2fc0); }
+@keyframes chipBoss { 50% { transform: scale(1.06); } }
+
+.wl-boss { text-align: center; font-family: var(--disp); color: #fff; text-shadow: var(--ol); pointer-events: none; }
+.wl-boss b { display: block; font-size: 25px; font-weight: 400; color: #ffcf33; }
+.wl-boss span { font-size: 17px; }
+.lb-bty { font-size: 15px; font-weight: 700; color: #ffd94a; }
+.mgr-from { color: #ffd98a !important; }
+
+/* kleine Bildschirme (Handy quer) */
+@media (max-height: 480px) {
+  .raid-top { gap: 8px; margin-bottom: 8px; }
+  .rt-box { padding: 6px; border-radius: 14px; }
+  .rt-v, .rt-picks { font-size: 19px; }
+  .mines { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+  .mc-ic { width: 38px; height: 38px; font-size: 23px; }
+  .boss-card { padding: 10px 14px; }
+  .boss-ic { width: 72px; height: 72px; font-size: 42px; border-radius: 18px; }
+  .boss-tx h3 { font-size: 21px; }
+  .boss-tx p { font-size: 15px; }
+  .loot-card { padding: 8px 10px; margin: 6px 0; }
+  .loot-face { width: 60px; height: 60px; font-size: 32px; }
+  .loot-name { font-size: 20px; }
+  .boss-lb { top: calc(66px + env(safe-area-inset-top)); width: 160px; font-size: 12px; padding: 5px 8px 6px; }
+}
+.rt-picks i { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: rgba(15, 8, 40, 0.5); font-size: 22px; }
+.rt-picks i.on { background: linear-gradient(180deg, #ffe45c, #ffa200); }
+@media (max-height: 480px) { .rt-picks i { width: 28px; height: 28px; font-size: 16px; border-radius: 9px; } }
+
+/* Items */
+.items { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 6px; }
+.item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 6px 9px;
+  border: 3px solid var(--ink);
+  border-radius: 17px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 48%, #43359a), #2c2169);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 3px 0 var(--ink);
+  color: #fff;
+  font-family: var(--font);
+  text-align: center;
+  cursor: pointer;
+}
+.item:active { transform: translateY(2px); }
+.item.none { opacity: 0.5; filter: saturate(0.4); }
+.item.arm { outline: 3px solid #7bff5a; outline-offset: 1px; }
+.it-ic { font-size: 31px; line-height: 1.15; }
+.it-n { position: absolute; top: -7px; right: -6px; min-width: 27px; padding: 2px 6px; border: 2.5px solid var(--ink); border-radius: 11px; background: #ffc21a; color: #452400; font-size: 15px; font-weight: 700; line-height: 1.1; }
+.item b { font-size: 14.5px; font-weight: 700; line-height: 1.1; }
+.item small { font-size: 12px; font-weight: 500; line-height: 1.15; color: #ded8ff; }
+.item-drop { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0; }
+.it-pill { display: grid; grid-template-columns: auto auto; column-gap: 9px; align-items: center; padding: 6px 14px 7px 9px; text-align: left; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 55%, #43359a), #2c2169); animation: lootIn 0.5s cubic-bezier(0.2, 1.7, 0.4, 1) both; }
+.it-pill i { grid-row: span 2; font-style: normal; font-size: 30px; }
+.it-pill b { font-size: 16px; line-height: 1.1; }
+.it-pill small { font-size: 12.5px; font-weight: 500; }
+
+/* Einsatz-Duell */
+.stake-pop { width: min(660px, 96vw); }
+.deal { display: flex; align-items: stretch; justify-content: center; gap: 12px; margin: 10px 0; }
+.offer {
+  flex: 0 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 10px 11px;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 55%, #43359a), #2c2169);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 4px 0 var(--ink);
+}
+.offer small { font-size: 13.5px; font-weight: 600; color: #e6e0ff; }
+.offer > b { font-family: var(--disp); font-weight: 400; font-size: 21px; line-height: 1.1; }
+.of-ic { width: 82px; height: 82px; display: grid; place-items: center; overflow: hidden; border-radius: 18px; background: rgba(15, 8, 40, 0.45); font-size: 48px; }
+.of-ic img { width: 100%; height: 100%; object-fit: cover; }
+.deal-vs { align-self: center; font-family: var(--disp); font-size: 34px; color: #ffcf33; text-shadow: var(--ol); }
+.deal-warn { margin: 6px 0; font-size: 14.5px; font-weight: 600; color: #ffd08a; }
+.stake-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; max-height: min(34vh, 270px); margin: 10px 0; padding: 4px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.stake-list .note { grid-column: 1 / -1; }
+.stake-it { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 7px 5px 8px; border: 3px solid var(--ink); border-radius: 15px; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 50%, #43359a), #2c2169); color: #fff; font-family: var(--font); cursor: pointer; }
+.stake-it:hover { filter: brightness(1.15); }
+.stake-it span { font-size: 29px; line-height: 1.15; }
+.stake-it b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.stake-it small { font-size: 12.5px; font-weight: 500; }
+.stake-info { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 10px 14px; border-radius: 16px; background: linear-gradient(90deg, rgba(255, 194, 26, 0.28), rgba(255, 194, 26, 0.06)); }
+.stake-info span { font-size: 30px; }
+.stake-info p { margin: 0; font-size: 15px; font-weight: 500; }
+@media (max-height: 480px) {
+  .item small { display: none; }
+  .it-ic { font-size: 24px; }
+  .of-ic { width: 52px; height: 52px; font-size: 30px; border-radius: 13px; }
+  .offer { padding: 5px 8px 7px; }
+  .offer > b { font-size: 17px; }
+  .stake-list { max-height: 36vh; margin: 6px 0; }
+  .stake-pop .deal.one .offer { flex-direction: row; flex: 0 1 auto; }
+}
+.stake-it .card-icon.has-portrait { width: 60px; height: 60px; flex: 0 0 60px; margin-bottom: 3px; }

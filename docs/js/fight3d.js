@@ -23,7 +23,7 @@
   var hud = null;
   var npc = null;
   var lastCfg = null;
-  var tab = "ladder";
+  var tab = "";
   var ready = false;
 
   var ANIMS = ["idle", "walk", "m1", "cast", "block", "air", "dash", "stun", "frozen", "ko"];
@@ -500,6 +500,7 @@
   }
   function enemyModel(cfg) {
     if (cfg.dummy) return dummyModel();
+    if (cfg.golem) return cfg.golem;
     var g;
     if (cfg.boss && F.brainrotDef(cfg.boss)) {
       g = Mdl.brainrot(cfg.boss, { mutation: cfg.mutation || null });
@@ -614,6 +615,27 @@
       b.rotation.x = Math.sin(clockT * 18) * v.wob * 0.35;
       b.rotation.z = Math.cos(clockT * 15) * v.wob * 0.2;
       g.rotation.x = -fall * 1.4;
+    } else if (v.kind === "golem") {
+      var gp = st && st.pose[f.id];
+      if (gp) gp.t += dt;
+      g.rotation.x = -fall * 1.35;
+      IM.Boss.animate(g, clockT, dt, {
+        walk: f.ko ? 0 : clamp(f.speedMove || 0, 0, 1),
+        phase: v.phase,
+        fall: fall,
+        pose: gp ? gp.mode : null,
+        act: f.act && !f.ko ? { kind: f.act.kind, idx: f.act.idx || 0, u: f.act.t / f.act.dur } : null,
+      });
+      // schwere Schritte
+      if (!f.ko && (f.speedMove || 0) > 0.2 && f.y < 0.2) {
+        var stp = Math.floor((v.phase * 0.55) / Math.PI);
+        if (stp !== v.step) {
+          v.step = stp;
+          shake(0.16);
+          sfx("heavy", 0.35);
+          if (hiQ() && IM.Vfx) IM.Vfx.shock(f.x, f.z, 6, 0xd8c8a0, 0.35);
+        }
+      }
     } else if (v.kind === "brainrot") {
       Mdl.animBrainrot(g, clockT, (f.speedMove || 0) > 0.1 || f.anim === "dash");
       g.rotation.x = -fall * 1.4;
@@ -927,7 +949,8 @@
   function subLine(f, cfg) {
     var bits = [f.power.Icon + " " + esc(f.power.Name)];
     if (f.id === "en") {
-      if (cfg.boss && cfg.kind === "ladder") bits.push("👑 BOSS");
+      if (cfg.sub) bits.push(esc(cfg.sub));
+      else if (cfg.boss && cfg.kind === "ladder") bits.push("👑 BOSS");
       else if (cfg.kind === "ladder") bits.push("Liga-Gegner " + (cfg.stage + 1));
       else if (cfg.kind === "manager") bits.push("Dein Manager");
       else if (cfg.kind === "quick") bits.push("Übungs-Bot");
@@ -1001,7 +1024,7 @@
       list.push({
         dur: 1.7,
         enter: function () {
-          fcSlam(cfg.boss && cfg.kind === "ladder" ? "👑 BOSS-KAMPF" : cfg.pvp ? "⚔️ SPIELER-DUELL" : cfg.kind === "ladder" ? "🏟️ LIGA-KAMPF" : cfg.kind === "quick" ? "⚡ SCHNELLES DUELL" : cfg.kind === "training" ? "🥊 TRAINING" : "⚔️ ARENA-DUELL", "arena", 1250);
+          fcSlam(cfg.kind === "boss" ? "🐲 WELTBOSS" : cfg.kind === "raid" ? "🥷 ÜBERFALL" : cfg.stake ? "💰 EINSATZ-DUELL" : cfg.raid === "def" ? "🚨 VERTEIDIGE DEINE MINE" : cfg.raid ? "🥷 ÜBERFALL" : cfg.boss && cfg.kind === "ladder" ? "👑 BOSS-KAMPF" : cfg.pvp ? "⚔️ SPIELER-DUELL" : cfg.kind === "ladder" ? "🏟️ LIGA-KAMPF" : cfg.kind === "quick" ? "⚡ SCHNELLES DUELL" : cfg.kind === "training" ? "🥊 TRAINING" : "⚔️ ARENA-DUELL", "arena", 1250);
           sfx("bigwhoosh");
           sfx("crowd", 0.8);
         },
@@ -1059,7 +1082,7 @@
     var en = st.en;
     X.cam.yaw = Math.atan2(me.x - en.x, me.z - en.z) + 0.3;
     X.cam.pitch = 0.3;
-    X.cam.dist = st.cfg.boss ? 18 : 15;
+    X.cam.dist = st.cfg.golem ? 25 : st.cfg.boss ? 18 : 15;
     X.cam.d = X.cam.dist;
     st.lastYaw = X.cam.yaw;
   }
@@ -1458,6 +1481,7 @@
       "</div>" +
       '<div class="ft-combo" id="ftCombo" hidden><b id="ftComboN">0</b><span>TREFFER</span></div>' +
       '<div class="ft-msg" id="ftMsg" hidden></div>' +
+      '<div class="boss-lb" id="bossLb" hidden></div>' +
       '<div class="ft-skills" id="ftSkills">' + skills + "</div>" +
       '<div class="ft-help" id="ftHelp"><span><b>Klick</b> Schlagen</span><span><b>Z X C V</b> Kräfte</span><span><b>Q</b> Ausweichen</span><span><b>R</b> Blocken</span><span><b>⎵</b> Springen</span></div>' +
       '<button class="btn btn-red ft-quit" id="ftQuit" aria-label="Aufgeben">🏳️</button>' +
@@ -1787,6 +1811,10 @@
       return false;
     }
     if (st) return false;
+    if (cfg.stake && !IM.Items.putIn(cfg.stake.mine, cfg.name)) {
+      U.toast("Dein Einsatz ist nicht mehr da.", "warn");
+      return false;
+    }
     if (!ready) Ft.onWorldReady();
     X = W.internals();
     THREE = X.THREE;
@@ -1803,13 +1831,13 @@
     Ft.cancelQuick(true);
     var side = cfg.pvp && !cfg.pvp.host ? 1 : -1;
     var myName = IM.Net && IM.Net.myName ? IM.Net.myName() : "Du";
-    var me = sim.addFighter({ id: "me", name: myName, team: 0, x: A.x + side * 16, z: A.z, face: side < 0 ? Math.PI / 2 : -Math.PI / 2, hp: stats.hp, mult: stats.mult * (ch.hit ? 60 : 1), power: stats.power, unlocked: ch.noCd ? Cb.KEYS.slice() : stats.unlocked, god: !!ch.god, noCd: !!ch.noCd });
+    var me = sim.addFighter({ id: "me", name: myName, team: 0, x: A.x + side * 16, z: A.z, face: side < 0 ? Math.PI / 2 : -Math.PI / 2, hp: Math.round(stats.hp * (!cfg.pvp && cfg.kind !== "training" && IM.Items.take("potion") ? 1.3 : 1)), mult: stats.mult * (ch.hit ? 60 : 1), power: stats.power, unlocked: ch.noCd ? Cb.KEYS.slice() : stats.unlocked, god: !!ch.god, noCd: !!ch.noCd });
     var en;
     if (cfg.pvp) {
       en = sim.addFighter({ id: "en", name: cfg.name, team: 1, x: A.x - side * 16, z: A.z, face: side < 0 ? -Math.PI / 2 : Math.PI / 2, hp: cfg.pvp.hp, power: cfg.pvp.power, unlocked: ["Z", "X", "C", "V"], remote: true });
     } else {
       var b = cfg.bot;
-      en = sim.addFighter({ id: "en", name: cfg.name, team: 1, x: A.x - side * 16, z: A.z, face: Math.PI * -0.5, hp: b.Hp, mult: b.Dmg || 1, power: b.Power, unlocked: Cb.KEYS.slice(0, b.Skills === undefined ? 4 : b.Skills), bot: b });
+      en = sim.addFighter({ id: "en", name: cfg.name, team: 1, x: A.x - side * 16, z: A.z, face: Math.PI * -0.5, hp: b.Hp, mult: b.Dmg || 1, power: b.Power, unlocked: Cb.KEYS.slice(0, b.Skills === undefined ? 4 : b.Skills), bot: b, rad: cfg.rad || 0, armor: !!cfg.armor });
     }
     st = {
       cfg: cfg,
@@ -1821,7 +1849,7 @@
       phase: "intro",
       round: 1,
       wins: [0, 0],
-      need: cfg.pvp || cfg.kind === "quick" ? 2 : 1,
+      need: (cfg.pvp && !cfg.raid) || cfg.kind === "quick" ? 2 : 1,
       draw: false,
       spots: { me: { x: me.x, z: me.z, face: me.face }, en: { x: en.x, z: en.z, face: en.face } },
       cut: null,
@@ -1837,7 +1865,7 @@
       lastYaw: null,
       t: 0,
       fightT: 0,
-      limit: cfg.kind === "training" ? 0 : cfg.pvp ? TIME_PVP : TIME_BOT,
+      limit: cfg.limit ? cfg.limit : cfg.kind === "training" ? 0 : cfg.pvp ? TIME_PVP : TIME_BOT,
       queue: { m1: false, skill: null, dash: false },
       m1Held: false,
       m1Key: false,
@@ -1875,11 +1903,12 @@
     armFighter(st.vis.me, me);
     var eg = enemyModel(cfg);
     eg.rotation.order = "YXZ";
-    var ebase = cfg.boss ? 1.75 : 1;
+    var ebase = cfg.scale || (cfg.boss ? 1.75 : 1);
     eg.scale.setScalar(ebase);
     X.dynGroup.add(eg);
-    st.vis.en = { g: eg, kind: eg.userData.kind || "human", base: ebase, h: cfg.boss ? 10 : 6.2, phase: 0, hitT: 0, koT: 0, ex: cfg.dummy ? null : fighterExtras(en, 1), own: true };
-    if (!cfg.dummy) armFighter(st.vis.en, en);
+    st.vis.en = { g: eg, kind: eg.userData.kind || "human", base: ebase, h: cfg.h || (cfg.boss ? 10 : 6.2), phase: 0, hitT: 0, koT: 0, ex: cfg.dummy ? null : fighterExtras(en, 1), own: true };
+    if (!cfg.dummy && !cfg.golem) armFighter(st.vis.en, en);
+    if (st.vis.en.ex && cfg.rad) st.vis.en.ex.ring.scale.setScalar(2.2 + cfg.rad);
     st.enLabel = X.addLabel("wl-fighter", '<div class="wf-name">' + esc(cfg.name) + '</div><div class="wf-bar"><i></i></div>', en.x, 8, en.z, 999);
     st.enLabel.always = true;
     st.enLabel.el.classList.toggle("train", cfg.kind === "training");
@@ -1962,8 +1991,10 @@
     var cfg = s0.cfg;
     var stats = { hits: s0.me.stats.hits, dmg: Math.round(s0.me.stats.dmg), best: s0.me.stats.best, time: Math.round(s0.fightT), parries: s0.me.stats.parries, wins: s0.wins.slice(), need: s0.need };
     var r = null;
-    if (!(cfg.kind === "training" && !won)) {
-      r = Cb.finishDuel({ kind: cfg.kind, stage: cfg.stage || 0, won: won, power: s0.me.power.Id, hits: s0.me.stats.hits, parries: s0.me.stats.parries, oppRating: cfg.pvp ? cfg.pvp.rating : null });
+    var pay = !(cfg.kind === "training" && !won);
+    if (cfg.before && cfg.before(won, why) === false) pay = false;
+    if (pay) {
+      r = Cb.finishDuel({ kind: cfg.kind, stage: cfg.stage || 0, won: won, power: s0.me.power.Id, hits: s0.me.stats.hits, parries: s0.me.stats.parries, oppRating: cfg.pvp ? cfg.pvp.rating : null, oppStreak: cfg.pvp ? cfg.pvp.streak || 0 : 0 });
     }
     if (s0.pvp && why === "quit" && !won && s0.phase !== "end") sendDuel(s0.pvp.id, { k: "quit", n: s0.pvp.n });
     cleanup();
@@ -1971,7 +2002,17 @@
       U.toast("🥊 Training beendet. Treffer: " + stats.hits + " · Schaden: " + stats.dmg, "info");
       return;
     }
-    showResult(cfg, won, r, stats, why);
+    var extra = "";
+    if (cfg.stake) extra = IM.Items.settle(won, cfg.stake.theirs, cfg.name);
+    if (won && pay && !cfg.stake) r.Items = IM.Items.drop(cfg.kind, cfg.stage || 0, r.First);
+    if (cfg.onEnd) {
+      try {
+        extra += cfg.onEnd(won, why, stats) || "";
+      } catch (err) {
+        if (root.console) root.console.error(err);
+      }
+    }
+    showResult(cfg, won, r, stats, why, extra);
   }
 
   /** Nur für den Admin: gegen Bots (nie im PvP) */
@@ -1982,7 +2023,7 @@
       finish(false, "quit");
       return;
     }
-    U.confirm("Willst du wirklich aufgeben? Das zählt als Niederlage.", function () {
+    U.confirm("Willst du wirklich aufgeben? Das zählt als Niederlage." + (st.cfg.stake ? " Dein Einsatz ist dann weg!" : ""), function () {
       if (st) finish(false, "quit");
     }, "🏳️ Aufgeben");
   };
@@ -1990,21 +2031,25 @@
     return !!st;
   };
 
-  function showResult(cfg, won, r, stats, why) {
+  function showResult(cfg, won, r, stats, why, extra) {
     var c = Cb.data();
     var html = '<div class="popup duel-res ' + (won ? "win" : "lose") + '">';
-    html += "<h2>" + (won ? "🏆 SIEG!" : "💥 NIEDERLAGE") + "</h2>";
-    html += '<div class="face">' + (won ? (cfg.boss ? "👑" : "🥇") : "😵") + "</div>";
+    var world = cfg.kind === "boss";
+    html += "<h2>" + (won ? (world ? "🐲 BOSS BESIEGT!" : "🏆 SIEG!") : world ? "⏱️ ENTKOMMEN" : "💥 NIEDERLAGE") + "</h2>";
+    html += '<div class="face">' + (won ? (world ? "🐲" : cfg.kind === "raid" ? "🥷" : cfg.boss ? "👑" : "🥇") : world ? "😤" : "😵") + "</div>";
     html += '<p class="dr-vs">gegen <b>' + esc(cfg.name) + "</b>" + (why === "time" ? " · ⏱️ Zeit abgelaufen" : why === "left" ? " · Gegner hat das Spiel verlassen" : why === "quit" && won ? " · Gegner hat aufgegeben" : "") + (stats.need > 1 ? " · " + stats.wins[0] + ":" + stats.wins[1] + " Runden" : "") + "</p>";
+    if (extra) html += extra;
     if (r) {
       html += '<div class="dr-rew">';
       if (r.Rating) html += '<span class="dr-pill ' + (r.Rating < 0 ? "neg" : "") + '">📈 ' + (r.Rating > 0 ? "+" : "") + r.Rating + " Rating</span>";
       if (r.Trophies) html += '<span class="dr-pill ' + (r.Trophies < 0 ? "neg" : "") + '">🏆 ' + (r.Trophies > 0 ? "+" : "") + r.Trophies + "</span>";
+      if (r.Bounty) html += '<span class="dr-pill gem">🎯 Kopfgeld +' + r.Bounty + " 🏆</span>";
       if (r.Cash) html += '<span class="dr-pill">💵 +' + esc(U.h.money(r.Cash)) + "</span>";
       if (r.Gems) html += '<span class="dr-pill gem">💎 +' + r.Gems + "</span>";
       if (r.Xp) html += '<span class="dr-pill">⭐ +' + r.Xp + " XP</span>";
       if (r.Cxp) html += '<span class="dr-pill">✨ +' + r.Cxp + " Meisterschaft</span>";
       html += "</div>";
+      if (r.Items) html += IM.Items.dropHtml(r.Items);
       if (r.RatingNow) {
         var ti = Cb.tier(r.RatingNow);
         html += '<div class="dr-tier" style="--tc:' + ti.Color + '"><span>' + ti.Icon + "</span><div><b>" + ti.Name + " · " + r.RatingNow + '</b><div class="bar"><i style="width:' + Math.round(ti.frac * 100) + '%"></i></div></div></div>';
@@ -2024,10 +2069,12 @@
     html += '<div class="dr-stats"><span>👊 ' + stats.hits + " Treffer</span><span>💥 " + stats.dmg + " Schaden</span><span>🔗 beste Kombo " + stats.best + "</span>" + (stats.parries ? "<span>✨ " + stats.parries + "× perfekt geblockt</span>" : "") + "</div>";
     html += '<div class="btns">';
     if (cfg.kind === "ladder" && won && cfg.stage + 1 < Cb.LADDER.length) html += U.h.btn("btn-gold btn-big", "➡️ Nächster Gegner", "duelNext");
-    if (cfg.kind === "pvp") html += U.h.btn("btn-green btn-big", "🔁 Revanche", "duelRematch", cfg.pvp.id);
-    if (cfg.kind === "pvp" || cfg.kind === "quick") html += U.h.btn("btn-gold btn-big", "⚡ Nächster Gegner", "duelQuick");
-    if (cfg.kind !== "pvp") html += U.h.btn(won ? "btn-blue btn-big" : "btn-green btn-big", "🔁 " + (won ? "Nochmal" : "Revanche"), "duelAgain");
-    html += U.h.btn("btn-purple btn-big", "⚔️ Arena-Menü", "duelMenu");
+    var special = cfg.raid || cfg.kind === "raid" || world;
+    if (special) html += U.h.btn("btn-gold btn-big", world ? "🐲 Zum Weltboss" : "🥷 Überfälle", "duelMenu", world ? "boss" : "raid");
+    if (cfg.kind === "pvp" && !special) html += U.h.btn("btn-green btn-big", "🔁 Revanche", "duelRematch", cfg.pvp.id);
+    if ((cfg.kind === "pvp" && !special) || cfg.kind === "quick") html += U.h.btn("btn-gold btn-big", "⚡ Nächster Gegner", "duelQuick");
+    if (cfg.kind !== "pvp" && !special) html += U.h.btn(won ? "btn-blue btn-big" : "btn-green btn-big", "🔁 " + (won ? "Nochmal" : "Revanche"), "duelAgain");
+    if (!special) html += U.h.btn("btn-purple btn-big", "⚔️ Arena-Menü", "duelMenu");
     html += U.h.btn("btn-blue btn-big", "✔️ Weiter", "popupClose");
     html += "</div></div>";
     U.popup(html, { front: true, sound: won ? "coins" : "none" });
@@ -2051,13 +2098,17 @@
     // Einladungen verfallen
     var t = now();
     tickQuick(t);
-    if (pendingOut && t - pendingOut.t > 20) {
+    if (pendingOut && t - pendingOut.t > (pendingOut.ttl || 20)) {
       U.toast("⌛ " + pendingOut.name + " hat nicht geantwortet.", "info");
       pendingOut = null;
     }
-    if (pendingIn && t - pendingIn.t > 20) {
+    if (pendingIn && t - pendingIn.t > (pendingIn.ttl || 20)) {
+      if (pendingIn.stake) {
+        sendDuel(pendingIn.id, { k: "dec", n: pendingIn.n });
+        IM.Items.dropChoice();
+      }
       pendingIn = null;
-      if (U.popupIsOpen() && $("popupLayer").querySelector("[data-action=duelAccept]")) U.closePopup();
+      if (U.popupIsOpen() && $("popupLayer").querySelector("[data-action=duelAccept],[data-action=duelStakeAnswer]")) U.closePopup();
     }
   }
 
@@ -2067,7 +2118,19 @@
     var en = s.en;
     var clockT = X.clock();
     s.t += dt;
-    var paused = !s.pvp && (U.popupIsOpen() || !!U.panel);
+    var paused = !s.pvp && s.cfg.kind !== "boss" && (U.popupIsOpen() || !!U.panel);
+    if (s.cfg.onFrame) s.cfg.onFrame(s);
+    if (s.reviveT > 0 && s.phase === "fight") {
+      s.reviveT -= dt;
+      if (s.reviveT <= 0) revive();
+      else {
+        var rs = Math.ceil(s.reviveT);
+        if (rs !== s.reviveN) {
+          s.reviveN = rs;
+          showMsg("😵 Zurück in " + rs, "", 1.1);
+        }
+      }
+    }
     // Zeitlupe & Treffer-Stopp
     var sdt = dt;
     if (s.stop > 0) {
@@ -2151,7 +2214,12 @@
       s.koT += dt;
       s.slow = s.koT < 0.16 ? 0.02 : s.koT < 1.35 ? 0.2 : 0.9;
     }
-    if (s.phase === "fight" && Au) {
+    if (s.phase === "fight" && Au && s.cfg.kind === "boss") {
+      if (s.mus !== 3) {
+        s.mus = 3;
+        Au.level(3);
+      }
+    } else if (s.phase === "fight" && Au) {
       var low = Math.min(me.hp / me.maxHp, en.hp / en.maxHp);
       var lv = low < 0.3 ? 3 : low < 0.65 ? 2 : 1;
       if (lv !== s.mus) {
@@ -2176,7 +2244,7 @@
       // leicht seitlich (über die Schulter), damit man den Gegner sieht
       var want = Math.atan2(me.x - en.x, me.z - en.z) + 0.42;
       var dist = Math.hypot(me.x - en.x, me.z - en.z);
-      if (dist > 2.5) X.cam.yaw += angDiff(want, X.cam.yaw) * Math.min(1, dt * (s.phase === "intro" ? 6 : 2.2));
+      if (dist > 2.5 && !me.ko) X.cam.yaw += angDiff(want, X.cam.yaw) * Math.min(1, dt * (s.phase === "intro" ? 6 : 2.2));
     }
     syncProjs(dt);
     updateFx(dt);
@@ -2202,8 +2270,44 @@
     s.lastYaw = c.yaw;
   }
 
+  /** Weltboss: nach dem K.O. steht man wieder auf */
+  function revive() {
+    var s = st;
+    var me = s.me;
+    s.reviveT = 0;
+    s.sim.over = false;
+    s.sim.winner = null;
+    var a = Math.atan2(me.x - s.en.x, me.z - s.en.z);
+    me.ko = false;
+    me.hp = me.maxHp;
+    me.x = A.x + Math.sin(a) * 26;
+    me.z = A.z + Math.cos(a) * 26;
+    me.y = me.vy = me.kx = me.kz = 0;
+    me.act = null;
+    me.stunT = me.freezeT = me.slowT = me.slow = 0;
+    me.iT = 2.2;
+    me.guard = 50;
+    me.anim = "idle";
+    me.hitsTaken = me.combo = 0;
+    s.vis.me.koT = 0;
+    if (IM.Vfx) {
+      IM.Vfx.column(me.x, 0, me.z, 2.4, 30, { color: me.power.Color, core: 0xffffff, life: 0.7, op: 0.5 });
+      IM.Vfx.shock(me.x, me.z, 10, me.power.Color, 0.5);
+    }
+    sfx("fanfare", 0.4);
+    showMsg("WEITER!", "go", 0.8);
+  }
+  Ft.textAt = function (x, y, z, html, cls, life) {
+    if (st) textAt(x, y, z, html, cls, life);
+  };
+
   function timeUp() {
     var s = st;
+    if (s.cfg.kind === "boss") {
+      if (s.me.ko) revive();
+      endByTime(false);
+      return;
+    }
     var mf = s.me.hp / s.me.maxHp;
     var ef = s.en.hp / s.en.maxHp;
     if (s.pvp && !s.pvp.host) {
@@ -2501,6 +2605,22 @@
   function onKo(e) {
     var s = st;
     if (s.phase === "ko") return;
+    // Weltboss: man fällt nur kurz um
+    if (s.cfg.revive && e.id === "me" && s.why !== "time" && s.why !== "quit") {
+      s.reviveT = s.cfg.revive;
+      s.reviveN = 0;
+      s.sim.over = false;
+      s.sim.winner = null;
+      if (s.cut) {
+        endCut(true);
+        fcClear();
+        s.pose = {};
+      }
+      s.cutQ = [];
+      shake(0.8);
+      play("fKo");
+      return;
+    }
     s.phase = "ko";
     s.koT = 0;
     s.victor = e.id === "me" ? "en" : "me";
@@ -2791,7 +2911,7 @@
       return;
     }
     if (st) return;
-    if (pendingOut && now() - pendingOut.t < 20) {
+    if (pendingOut && now() - pendingOut.t < (pendingOut.ttl || 20)) {
       if (pendingOut.id === id && rematch) return;
       U.toast("⏳ Du wartest schon auf " + pendingOut.name + ".", "info");
       return;
@@ -2802,18 +2922,69 @@
     sendDuel(id, { k: "inv", n: pendingOut.n, pw: info.pw, hp: info.hp, rt: info.rt, rm: rematch ? 1 : 0 });
     U.toast(rematch ? "🔁 Revanche angefragt …" : "⚔️ Herausforderung an " + p.name + " gesendet …", "info");
   };
+  /** Einsatz-Duell anbieten: erst selbst etwas wählen, dann der andere */
+  Ft.inviteStake = function (id) {
+    libs();
+    var N = IM.Net;
+    var p = N && N.peers ? N.peers()[id] : null;
+    if (!p || !p.name) return U.toast("Dieser Spieler ist nicht mehr da.", "warn");
+    if (!W || !W.ok) return U.toast("⚔️ Duelle gibt es nur in der 3D-Welt.", "warn");
+    if (st || (pendingOut && now() - pendingOut.t < (pendingOut.ttl || 20))) return U.toast("⏳ Du wartest noch auf eine Antwort.", "info");
+    IM.Items.choose(p.name, null, function (mine) {
+      if (mine) sendStake(id, p.name, mine, null);
+    });
+  };
+  function sendStake(id, name, mine, want) {
+    var info = myPvpInfo();
+    Ft.cancelQuick(true);
+    pendingOut = { id: id, n: nonce(), t: now(), ttl: want ? 45 : 75, name: name, stake: mine, want: want };
+    sendDuel(id, { k: "inv", n: pendingOut.n, pw: info.pw, hp: info.hp, rt: info.rt, rm: 0, sk: IM.Items.wire(mine), wt: want ? IM.Items.wire(want) : 0 });
+    U.toast(want ? "💰 Einsatz geschickt – " + name + " muss noch bestätigen …" : "💰 Einsatz-Duell an " + name + " geschickt …", "info");
+  }
+  /** Der andere hat etwas gesetzt: jetzt wähle ich */
+  function answerStake() {
+    var inv = pendingIn;
+    if (!inv || !inv.stake) return;
+    U.closePopup();
+    inv.t = now();
+    IM.Items.choose(inv.name, inv.stake, function (mine) {
+      if (pendingIn !== inv) return U.toast("⌛ Zu spät – das Angebot ist abgelaufen.", "info");
+      pendingIn = null;
+      if (!mine) return sendDuel(inv.id, { k: "dec", n: inv.n });
+      sendStake(inv.id, inv.name, mine, inv.stake);
+    });
+  }
+  function stakePopup(inv) {
+    var pw = Cb.power(inv.power);
+    var info = '<p class="note">' + esc(inv.name) + ": " + esc(pw.Icon + " " + pw.Name) + " · ❤️ " + inv.hp + " · " + tierHtml(inv.rating) + "</p>";
+    var html = '<div class="popup duel-inv stake-pop"><h2>💰 Einsatz-Duell!</h2>';
+    if (inv.mine) html += "<p>Der Gewinner bekommt <b>beides</b>!</p>" + IM.Items.dealHtml(inv.mine, inv.stake, inv.name) + info + '<div class="btns">' + U.h.btn("btn-green btn-big", "⚔️ Kämpfen!", "duelAccept") + U.h.btn("btn-red btn-big", "Abbrechen", "duelDecline") + "</div>";
+    else html += "<p><b>" + esc(inv.name) + '</b> setzt das hier. Willst du auch etwas setzen? Der Gewinner bekommt <b>beides</b>!</p><div class="deal one">' + IM.Items.offerHtml(inv.stake, esc(inv.name) + " setzt") + "</div>" + info + '<div class="btns">' + U.h.btn("btn-gold btn-big", "💰 Einsatz wählen", "duelStakeAnswer") + U.h.btn("btn-red btn-big", "Ablehnen", "duelDecline") + "</div>";
+    U.popup(html + "</div>", { front: true, sound: "alarm" });
+  }
   Ft.accept = function () {
     if (!pendingIn) return;
     var inv = pendingIn;
+    if (inv.stake && !inv.mine) return;
     pendingIn = null;
     U.closePopup();
     if (st) return;
+    if (inv.stake && !IM.Items.owns(inv.mine)) {
+      sendDuel(inv.id, { k: "dec", n: inv.n });
+      U.toast("Dein Einsatz ist nicht mehr da.", "warn");
+      return;
+    }
     acceptFrom(inv);
   };
+  /** Siegesserie eines Mitspielers (für das Kopfgeld) */
+  function streakOf(id) {
+    var p = IM.Net && IM.Net.peers ? IM.Net.peers()[id] : null;
+    return p && p.raid ? p.raid.b : 0;
+  }
   function acceptFrom(inv) {
     var info = myPvpInfo();
     sendDuel(inv.id, { k: "acc", n: inv.n, pw: info.pw, hp: info.hp, rt: info.rt });
-    Ft.start({ kind: "pvp", name: inv.name, pvp: { id: inv.id, n: inv.n, host: false, power: inv.power, hp: inv.hp, rating: inv.rating, rematch: inv.rematch } });
+    Ft.start({ kind: "pvp", name: inv.name, stake: inv.stake ? { mine: inv.mine, theirs: inv.stake } : null, pvp: { id: inv.id, n: inv.n, host: false, power: inv.power, hp: inv.hp, rating: inv.rating, rematch: inv.rematch, streak: streakOf(inv.id) } });
   }
   Ft.decline = function () {
     if (!pendingIn) return;
@@ -2838,6 +3009,35 @@
           acceptFrom(inv);
           return;
         }
+        // Einsatz-Duell: Antwort auf mein Angebot oder neues Angebot
+        if (m.sk) {
+          inv.stake = m.sk;
+          if (m.wt) {
+            if (!pendingOut || pendingOut.id !== from || !pendingOut.stake || pendingOut.want || !IM.Items.same(pendingOut.stake, m.wt)) {
+              sendDuel(from, { k: "dec", n: m.n });
+              return;
+            }
+            inv.mine = pendingOut.stake;
+            pendingOut = null;
+          } else {
+            if (pendingOut && pendingOut.id === from) {
+              if (IM.Net.selfId < from) return;
+              pendingOut = null;
+            }
+            if (pendingIn || IM.Items.choosing()) {
+              sendDuel(from, { k: "dec", n: m.n, busy: 1 });
+              return;
+            }
+          }
+          inv.ttl = inv.mine ? 40 : 70;
+          pendingIn = inv;
+          stakePopup(inv);
+          return;
+        }
+        if (pendingOut && pendingOut.id === from && pendingOut.stake) {
+          sendDuel(from, { k: "dec", n: m.n, busy: 1 });
+          return;
+        }
         // Beide haben sich gleichzeitig herausgefordert: die kleinere Kennung gewinnt
         if (pendingOut && pendingOut.id === from) {
           if (IM.Net.selfId < from) return;
@@ -2847,7 +3047,7 @@
           return;
         }
       }
-      if (m.auto || st || !W || !W.ok || (pendingIn && pendingIn.id !== from)) {
+      if (m.sk || IM.Items.choosing() || m.auto || st || !W || !W.ok || (pendingIn && pendingIn.id !== from)) {
         sendDuel(from, { k: "dec", n: m.n, busy: 1 });
         return;
       }
@@ -2859,9 +3059,11 @@
     if (m.k === "acc") {
       if (!pendingOut || pendingOut.id !== from || pendingOut.n !== m.n || st) return;
       var wasRm = pendingOut.rematch;
+      var stk = pendingOut.stake ? { mine: pendingOut.stake, theirs: pendingOut.want } : null;
+      if (stk && !stk.theirs) return;
       pendingOut = null;
       if (U.popupIsOpen()) U.closePopup();
-      Ft.start({ kind: "pvp", name: name, pvp: { id: from, n: m.n, host: true, power: m.pw, hp: m.hp, rating: m.rt, rematch: wasRm } });
+      Ft.start({ kind: "pvp", name: name, stake: stk, pvp: { id: from, n: m.n, host: true, power: m.pw, hp: m.hp, rating: m.rt, rematch: wasRm, streak: streakOf(from) } });
       return;
     }
     if (m.k === "dec") {
@@ -3316,19 +3518,25 @@
     var cl = Cb.clevel(c);
     var pw = Cb.power(c.Power);
     var ml = Cb.mastery(pw.Id, c);
-    html += '<div class="duel-head">';
-    html += '<div class="dh-box"><span class="dh-big">🏆 ' + c.Trophies + '</span><span class="dh-sub">Pokale (Rekord ' + c.Best + ")</span></div>";
-    html += '<div class="dh-box"><span class="dh-big">' + c.Wins + " : " + c.Losses + '</span><span class="dh-sub">Siege : Niederlagen' + (c.Streak >= 2 ? " · 🔥" + c.Streak : "") + "</span></div>";
-    html += '<div class="dh-box"><span class="dh-big">💪 Lv ' + cl.level + '</span><span class="dh-sub">Kampf-Level · ❤️ ' + Cb.playerStats(c).hp + '</span><div class="bar"><i style="width:' + Math.round(cl.frac * 100) + '%"></i></div></div>';
-    html += '<div class="dh-box"><span class="dh-big">' + pw.Icon + " " + esc(pw.Name) + '</span><span class="dh-sub">Meisterschaft ' + ml.level + '</span><div class="bar"><i style="width:' + Math.round(ml.frac * 100) + '%"></i></div></div>';
-    html += "</div>";
-    var tabs = [["ladder", "🏟️ Liga"], ["pvp", "🌍 PvP"], ["mgr", "👔 Manager"], ["train", "🥊 Training"], ["powers", "✨ Kräfte"]];
+    if (!tab) tab = (G.data.PlayerLevel || 1) >= IM.Config.Raid.MinLevel ? "raid" : "ladder";
+    if (tab !== "raid" && tab !== "boss" && tab !== "pvp") {
+      html += '<div class="duel-head">';
+      html += '<div class="dh-box"><span class="dh-big">🏆 ' + c.Trophies + '</span><span class="dh-sub">Pokale (Rekord ' + c.Best + ")</span></div>";
+      html += '<div class="dh-box"><span class="dh-big">' + c.Wins + " : " + c.Losses + '</span><span class="dh-sub">Siege : Niederlagen' + (c.Streak >= 2 ? " · 🔥" + c.Streak : "") + "</span></div>";
+      html += '<div class="dh-box"><span class="dh-big">💪 Lv ' + cl.level + '</span><span class="dh-sub">Kampf-Level · ❤️ ' + Cb.playerStats(c).hp + '</span><div class="bar"><i style="width:' + Math.round(cl.frac * 100) + '%"></i></div></div>';
+      html += '<div class="dh-box"><span class="dh-big">' + pw.Icon + " " + esc(pw.Name) + '</span><span class="dh-sub">Meisterschaft ' + ml.level + '</span><div class="bar"><i style="width:' + Math.round(ml.frac * 100) + '%"></i></div></div>';
+      html += "</div>";
+    }
+    var bn = IM.Boss.now();
+    var tabs = [["raid", "🥷 Überfall"], ["boss", "🐲 Weltboss" + (bn.open && !IM.Boss.done(bn.id) ? " ❗" : "")], ["pvp", "🌍 PvP"], ["ladder", "🏟️ Liga"], ["powers", "✨ Kräfte"], ["train", "🥊 Training"]];
     html += '<div class="tabs">';
     tabs.forEach(function (t) {
       html += '<button class="tab' + (tab === t[0] ? " on" : "") + '"' + h.attr("duelTab", t[0]) + ">" + t[1] + "</button>";
     });
     html += "</div>";
-    if (tab === "ladder") {
+    if (tab === "raid") html += IM.Raid.panelHtml();
+    else if (tab === "boss") html += IM.Boss.panelHtml();
+    else if (tab === "ladder") {
       html += '<p class="note">Besiege die Manager-Liga der Reihe nach. Jeder erste Sieg gibt <b>doppelte Pokale</b>, manche sogar 💎 Gems. Am Ende wartet der Boss!</p>';
       html += controlsHtml();
       html += '<div class="cards duel-cards">';
@@ -3345,7 +3553,11 @@
         html += "</div>";
       });
       html += "</div>";
-    } else if (tab === "mgr") {
+    } else if (tab === "train") {
+      html += '<div class="grid-actions">' + h.btn("btn-gold btn-big", "🥊 Training starten", "duelTrain", null, null, null, !W || !W.ok) + h.btn("btn-blue btn-big", "🏟️ Zur Arena laufen", "duelGoArena", null, null, null, !W || !W.ok) + "</div>";
+      html += controlsHtml();
+      html += '<div class="tips"><p>💡 <b>Kombo:</b> 4× schlagen – der letzte Schlag schleudert den Gegner weg. Danach sofort eine Kraft hinterher!</p><p>💡 <b>Perfekt blocken:</b> Drück Blocken genau, wenn der Schlag kommt. Dann ist der Gegner betäubt!</p><p>💡 <b>Ausweichen</b> macht kurz unverwundbar. Zu viel Blocken bricht die Deckung.</p></div>';
+      html += '<h3 class="raid-h">👔 Gegen eigene Manager</h3>';
       var list = G.data.Managers.slice().sort(function (a, b) {
         return F.rarityIndex(b.Rarity) - F.rarityIndex(a.Rarity) || (b.Brainrot ? 1 : 0) - (a.Brainrot ? 1 : 0);
       });
@@ -3365,20 +3577,15 @@
         var br = F.brainrotDef(m.Brainrot);
         html += '<div class="card duel-card' + (br ? " boss" : "") + '" style="--rc:' + rarColor(m.Rarity) + '">';
         html += '<div class="card-head"><span class="card-icon">' + (br ? br.Icon : "👔") + "</span><div><h3>" + esc(br ? br.Name : m.Name) + '</h3><div class="sub">' + esc(F.rarityDef(m.Rarity).Name) + " · " + p.Icon + " " + esc(p.Name) + " · ❤️ " + bot.Hp + "</div></div></div>";
-        html += h.btn("btn-blue", "⚔️ Duell", "duelMgr", String(m.Uid), null, null, !W || !W.ok);
+        html += h.btn("btn-blue", "⚔️ Duell", "duelMgr", String(m.Id), null, null, !W || !W.ok);
         html += "</div>";
       });
       html += "</div>";
-    } else if (tab === "train") {
-      html += '<p class="note">Übe Kombos an der Trainingspuppe – sie schlägt nicht zurück. Probier alle Kräfte aus! Puppe besiegen: ✨ Meisterschaft.</p>';
-      html += controlsHtml();
-      html += '<div class="tips"><p>💡 <b>Kombo:</b> 4× schlagen – der letzte Schlag schleudert den Gegner weg.</p><p>💡 <b>Kombo-Ketten:</b> Nach dem Schleudern sofort eine Kraft (z. B. Z) hinterher!</p><p>💡 <b>Blocken</b> hält Schläge von vorne auf. Zu viel Blocken bricht die Deckung.</p><p>💡 <b>Perfekt blocken:</b> Drück Blocken genau in dem Moment, in dem der Schlag kommt. Dann ist der Gegner betäubt!</p><p>💡 <b>Ausweichen</b> macht kurz unverwundbar.</p></div>';
-      html += '<div class="grid-actions">' + h.btn("btn-gold btn-big", "🥊 Training starten", "duelTrain", null, null, null, !W || !W.ok) + h.btn("btn-blue btn-big", "🏟️ Zur Arena laufen", "duelGoArena", null, null, null, !W || !W.ok) + "</div>";
     } else if (tab === "pvp") {
       var N = IM.Net;
       var ti = Cb.tier(c.Rating);
       html += '<div class="rank-card" style="--tc:' + ti.Color + '"><span class="rk-ic">' + ti.Icon + '</span><div class="rk-tx"><b>' + ti.Name + '</b><span>Rating ' + c.Rating + " · Rekord " + c.BestRating + '</span><div class="bar"><i style="width:' + Math.round(ti.frac * 100) + '%"></i></div><span>' + (ti.next ? "noch " + (ti.next.Min - c.Rating) + " bis " + ti.next.Icon + " " + ti.next.Name : "Höchster Rang!") + "</span></div>" + h.btn("btn-gold btn-big", "⚡ Schnelles Duell", "duelQuick", null, null, null, !W || !W.ok) + "</div>";
-      html += '<p class="note">Wer zuerst <b>2 Runden</b> gewinnt, siegt. Sieg: 🏆 +12 und Rating · Niederlage: 🏆 −4. Findet sich niemand, übst du gegen einen 🤖 Bot (ohne Rating).</p>';
+      html += '<p class="note">Wer zuerst <b>2 Runden</b> gewinnt, siegt. Sieg: 🏆 +12 und Rating · Niederlage: 🏆 −4. Findet sich niemand, übst du gegen einen 🤖 Bot (ohne Rating).' + (c.PvpStreak >= 2 ? " <b>🎯 Auf dich sind " + Cb.bounty(c.PvpStreak) + " Pokale Kopfgeld ausgesetzt!</b>" : " 🎯 Wer jemanden mit Siegesserie besiegt, bekommt Kopfgeld.") + "</p>";
       var peers = N && N.peers ? N.peers() : {};
       var ids = Object.keys(peers).filter(function (id) {
         return peers[id].name;
@@ -3388,9 +3595,10 @@
       ids.forEach(function (id) {
         var p = peers[id];
         var waiting = pendingOut && pendingOut.id === id;
-        html += '<div class="lb-row"><span class="lb-name">' + ((p.lf || 0) > now() ? "⚡ " : "") + esc(p.name) + '</span><span class="lb-lv">Lv ' + p.level + "</span>" + h.btn("btn-small " + (waiting ? "btn-blue" : "btn-red"), waiting ? "⏳ Wartet …" : "⚔️ Herausfordern", "duelInvite", id, null, null, waiting || !W || !W.ok) + "</div>";
+        html += '<div class="lb-row"><span class="lb-name">' + ((p.lf || 0) > now() ? "⚡ " : "") + esc(p.name) + '</span><span class="lb-lv">Lv ' + p.level + "</span>" + (streakOf(id) >= 2 ? '<span class="lb-bty">🎯 +' + Cb.bounty(streakOf(id)) + " 🏆</span>" : "") + h.btn("btn-small " + (waiting ? "btn-blue" : "btn-red"), waiting ? "⏳ Wartet …" : "⚔️ Duell", "duelInvite", id, null, null, waiting || !W || !W.ok) + (waiting ? "" : h.btn("btn-small btn-gold", "💰 Einsatz", "duelStake", id, null, null, !W || !W.ok)) + "</div>";
       });
       html += "</div>";
+      html += '<div class="stake-info"><span>💰</span><p><b>Einsatz-Duell:</b> Ihr legt beide etwas hinein – einen Manager, ein Pet oder ein Item. Beide müssen zustimmen. Der Gewinner bekommt <b>beides</b>!</p></div>';
       html += '<p class="note">PvP-Bilanz: ' + c.PvpWins + " Siege · " + c.PvpLosses + " Niederlagen</p>";
     } else if (tab === "powers") {
       html += '<p class="note">Kräfte kaufst du mit 🏆 Pokalen. Jede Kraft hat 4 Fähigkeiten (Z, X, C, V). C und V werden mit mehr <b>Meisterschaft</b> frei – kämpfe mit der Kraft, um sie zu steigern.</p>';
@@ -3425,7 +3633,11 @@
   function registerUi() {
     libs();
     if (!U || !U.registerPanel || !U.ACTIONS) return;
-    U.registerPanel("duel", "⚔️ Arena-Duelle", panelHtml);
+    U.registerPanel("duel", "⚔️ Kampf", panelHtml);
+    IM.Raid.init();
+    IM.Items.init();
+    IM.Boss.init();
+    if (IM.Meteor) IM.Meteor.init();
     var AC = U.ACTIONS;
     AC.duelTab = function (t) {
       tab = t;
@@ -3439,7 +3651,7 @@
     AC.duelMgr = function (uid) {
       var m = null;
       G.data.Managers.forEach(function (x) {
-        if (String(x.Uid) === String(uid)) m = x;
+        if (String(x.Id) === String(uid)) m = x;
       });
       if (!m) return;
       var br = F.brainrotDef(m.Brainrot);
@@ -3457,6 +3669,12 @@
     };
     AC.duelAccept = function () {
       Ft.accept();
+    };
+    AC.duelStake = function (id) {
+      Ft.inviteStake(id);
+    };
+    AC.duelStakeAnswer = function () {
+      answerStake();
     };
     AC.duelDecline = function () {
       Ft.decline();
@@ -3487,7 +3705,8 @@
       if (Cb.LADDER[i]) return Ft.start(ladderCfg(i));
       return false;
     };
-    AC.duelMenu = function () {
+    AC.duelMenu = function (t) {
+      if (typeof t === "string" && t) tab = t;
       U.closePopup();
       U.openPanel("duel");
     };
@@ -3513,5 +3732,9 @@
       }
     };
   }
-  registerUi();
+  // boss.js wird nach dieser Datei geladen
+  if (root.document) {
+    if (root.document.readyState === "loading") root.document.addEventListener("DOMContentLoaded", registerUi);
+    else registerUi();
+  }
 })(typeof window !== "undefined" ? window : globalThis);

@@ -145,6 +145,7 @@
       p.level = fnum(m.lv, 1, 9999, 1) | 0;
       p.rebirths = fnum(m.rb, 0, 1e9, 0) | 0;
       p.cash = cleanCash(m.cash);
+      p.raid = IM.Raid ? IM.Raid.cleanInfo(m.rd) : null;
       if (m.t === "hello") sendState(true);
       if (wasNew) {
         N.changed = true;
@@ -175,6 +176,20 @@
           if (root.console) root.console.error(err);
         }
       }
+    } else if (m.t === "raid") {
+      if (m.to !== selfId || !p.name) return;
+      var rm = cleanRaid(m);
+      if (rm && N.onRaid) {
+        try {
+          N.onRaid(m.id, rm, p);
+        } catch (err2) {
+          if (root.console) root.console.error(err2);
+        }
+      }
+    } else if (m.t === "boss") {
+      if (p.name && N.onBoss) N.onBoss(m.id, { s: fnum(m.s, 0, 1e12, 0), d: fnum(m.d, 0, 1e6, 0), k: m.k ? 1 : 0, a: fnum(m.a, 0, 9, 0) | 0 }, p);
+    } else if (m.t === "mt") {
+      if (p.name && N.onMeteor) N.onMeteor(m.id, { s: fnum(m.s, 0, 1e12, 0), d: fnum(m.d, 0, 1e5, 0), k: m.k ? 1 : 0 }, p);
     } else if (m.t === "bye") {
       delete peers[m.id];
       N.changed = true;
@@ -195,6 +210,15 @@
       o.rt = fnum(m.rt, 100, 4000, 1000) | 0;
       o.auto = m.auto ? 1 : 0;
       o.rm = m.rm ? 1 : 0;
+      // Einsatz-Duell: was der andere hineinlegt (sk) und was er von mir erwartet (wt)
+      if (IM.Items && k === "inv" && m.sk) {
+        o.sk = IM.Items.cleanOffer(m.sk);
+        if (!o.sk) return null;
+        if (m.wt) {
+          o.wt = IM.Items.cleanOffer(m.wt);
+          if (!o.wt) return null;
+        }
+      }
     } else if (k === "dec") {
       o.busy = m.busy ? 1 : 0;
     } else if (k === "st") {
@@ -249,6 +273,48 @@
     }
     return o;
   }
+  // Überfall-Nachrichten prüfen
+  function cleanRaid(m) {
+    var k = str(m.k, 6);
+    var n = str(m.n, 12);
+    if (!/^[a-z0-9]{4,12}$/.test(n)) return null;
+    var o = { k: k, n: n };
+    if (k === "rq" || k === "acc") {
+      o.pw = POWER_IDS.indexOf(m.pw) >= 0 ? m.pw : "pick";
+      o.hp = fnum(m.hp, 50, 400, 100);
+      o.rt = fnum(m.rt, 100, 4000, 1000) | 0;
+      if (k === "rq") o.mid = str(m.mid, 12);
+    } else if (k === "dec") {
+      o.w = fnum(m.w, 1, 4, 1) | 0;
+    } else if (k === "rk") {
+      o.m = IM.Raid ? IM.Raid.cleanMgr(m.m) : null;
+      if (!o.m) return null;
+      o.m.Ability = str(m.m.ab, 12);
+    } else if (["rg", "win", "lost", "ra", "no"].indexOf(k) < 0) return null;
+    return o;
+  }
+  N.sendRaid = function (to, msg) {
+    if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
+    msg.t = "raid";
+    msg.to = to;
+    send(msg);
+  };
+  N._cleanRaid = cleanRaid;
+  /** Weltboss: mein Schaden insgesamt */
+  N.sendBoss = function (msg) {
+    if (!started) return;
+    msg.t = "boss";
+    send(msg);
+  };
+  /** Meteorit: meine Treffer insgesamt */
+  N.sendMeteor = function (msg) {
+    if (!started) return;
+    msg.t = "mt";
+    send(msg);
+  };
+  N.sendNow = function () {
+    if (started) sendState();
+  };
   /** Duell-Nachricht an genau einen Spieler */
   N.sendDuel = function (to, msg) {
     if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
@@ -292,7 +358,7 @@
   function sendState(force) {
     var d = G.data;
     if (!d) return;
-    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash) });
+    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash), rd: IM.Raid ? IM.Raid.publicInfo() : null });
   }
   N.chat = function (idx) {
     if (typeof idx !== "number" || idx < 0 || idx >= N.PHRASES.length) return false;

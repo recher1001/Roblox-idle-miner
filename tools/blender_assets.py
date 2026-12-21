@@ -13,6 +13,7 @@ from mathutils.bvhtree import BVHTree
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "js", "assets3d.js")
 MODELS = {}
 parts = []
+SMALL = 0.0  # Quader mit kleinster Kante darunter bekommen keine Fase
 
 
 def lin(h):
@@ -58,6 +59,8 @@ def cube(x0, y0, z0, x1, y1, z1, color, bev=0.06, mat="std", rot=None, seg=1, ao
         m = m @ Euler(rot).to_matrix().to_4x4()
     m = m @ Matrix.Diagonal((abs(x1 - x0), abs(y1 - y0), abs(z1 - z0), 1))
     bmesh.ops.transform(bm, matrix=m, verts=bm.verts[:])
+    if bev and min(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)) < SMALL:
+        bev = 0
     if bev:
         bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bev, segments=seg, affect="EDGES", profile=0.7)
     add(bm, color, mat, 30, ao)
@@ -299,21 +302,27 @@ def tree(name, blobs, cols, seed, tris, branches=True):
 
 
 def m_oak():
-    tree("oak", OAK, (0x1f4a1c, 0x3f8a2a, 0xa6dc58), 1.3, 1500)
+    tree("oak", OAK, (0x1b431a, 0x35802a, 0x93d04c), 1.3, 800)
 
 
 def m_oak2():
-    tree("oak2", OAK2, (0x2a4f16, 0x5a962a, 0xc6e460), 4.2, 1500)
+    tree("oak2", OAK2, (0x25481a, 0x4b8a2a, 0xb2dc54), 4.2, 800)
 
 
 def m_blossom():
-    tree("blossom", OAK, (0x8a2f64, 0xe56aa8, 0xffd2e8), 7.7, 1500)
+    tree("blossom", OAK, (0x84305f, 0xe064a4, 0xffd0e6), 7.7, 800)
 
 
 def m_oakfar():
     trunk(7, .6, .4, 5, 0, 0x54371f, 0x7d5832, 0, 0, .2)
     crown([(0, 9.8, 0, 3.9, .9), (2, 8.6, .7, 3, .85), (-1.9, 8.7, -.6, 3.1, .85)], .5, 130, 0x1f4a1c, 0x3f8a2a, 0xa6dc58, .3, .5, 2)
     finish("oakFar", 4.0, .85)
+
+
+def m_blossomfar():
+    trunk(7, .6, .4, 5, 0, 0x54371f, 0x7d5832, 0, 0, .2)
+    crown([(0, 9.8, 0, 3.9, .9), (2, 8.6, .7, 3, .85), (-1.9, 8.7, -.6, 3.1, .85)], .5, 130, 0x84305f, 0xe064a4, 0xffd0e6, .3, .5, 2)
+    finish("blossomFar", 4.0, .85)
 
 
 def pine(name, tiers, seg, far=False):
@@ -349,7 +358,7 @@ def pine(name, tiers, seg, far=False):
         def col(p, nn, r=r, y=y, i=i):
             d = math.hypot(p.x, p.z) / r
             if nn.y < -.1:
-                return lo * .6
+                return lo * .9
             c = mix(mix(lo, mid, d * 1.5), hi, smooth(.45, 1, d) * .8)
             c = mix(c, tip, smooth(.85, 1.02, d) * .45 + (i / 8) * .3)
             return c * (.9 + .25 * nz(p, 1.3, i))
@@ -358,7 +367,7 @@ def pine(name, tiers, seg, far=False):
 
 
 def m_pine():
-    pine("pine", [(4.5, 4.4, 1.7), (3.9, 4.2, 4.0), (3.2, 3.9, 6.3), (2.4, 3.5, 8.5), (1.55, 3.2, 10.6)], 18)
+    pine("pine", [(4.5, 4.4, 1.7), (3.9, 4.2, 4.0), (3.2, 3.9, 6.3), (2.4, 3.5, 8.5), (1.55, 3.2, 10.6)], 14)
 
 
 def m_pinefar():
@@ -366,10 +375,10 @@ def m_pinefar():
 
 
 def m_bush():
-    crown([(0, 1.1, 0, 1.5, .85), (1.25, .8, .3, 1.1, .85), (-1.1, .85, -.2, 1.15, .85), (.2, .8, 1.1, 1.0, .85), (-.3, .8, -1.1, .95, .85)], .16, 420, 0x1f4a1c, 0x4c9430, 0xb4e060, .26, 1.5, 3, .3, .6, 0, 2.6)
-    for i in range(9):
-        a = i * 2.4
-        ico(.15, 1, M(math.cos(a) * 1.45, .95 + .5 * math.sin(i * 1.7), math.sin(a) * 1.3), 0xff4a5e, deg=180, ao=.3)
+    crown([(0, 1.1, 0, 1.5, .85), (1.25, .8, .3, 1.1, .85), (-1.1, .85, -.2, 1.15, .85), (.2, .8, 1.1, 1.0, .85), (-.3, .8, -1.1, .95, .85)], .2, 260, 0x1c4519, 0x45872c, 0xa6d856, .26, 1.5, 3, .3, .6, 0, 2.6)
+    for i in range(6):
+        a = i * 2.4 + .3
+        ico(.17, 0, M(math.cos(a) * 1.45, .95 + .5 * math.sin(i * 1.7), math.sin(a) * 1.3), 0xff4a5e, deg=180, ao=.3)
     finish("bush", 1.6, .8)
 
 
@@ -397,7 +406,7 @@ def rock(name, seed, tris, sy=.78):
     ob = bpy.data.objects.new("r", me)
     bpy.context.collection.objects.link(ob)
     dm = ob.modifiers.new("d", "DECIMATE")
-    dm.ratio = tris / 5120
+    dm.ratio = min(1, tris / 1280)
     bpy.context.view_layer.update()
     b2 = bmesh.new()
     b2.from_mesh(bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())))
@@ -414,24 +423,24 @@ def rock(name, seed, tris, sy=.78):
 
 
 def m_rock():
-    rock("rock", 3, 300)
+    rock("rock", 3, 120)
 
 
 def m_rock2():
-    rock("rock2", 11, 300, 1.05)
+    rock("rock2", 11, 120, 1.05)
 
 
 def m_crystal():
     rnd = random.Random(9)
     w, d = np.array([1., 1., 1.]), np.array([.42, .42, .5])
-    for i in range(8):
+    for i in range(7):
         h = rnd.uniform(1.7, 3.6) * (1.55 if i == 0 else 1)
         r = rnd.uniform(.34, .58) * (1.25 if i == 0 else 1)
         a = i * 2.4 + rnd.uniform(-.3, .3)
         off = 0 if i == 0 else rnd.uniform(.55, 1.35)
         tilt = 0 if i == 0 else rnd.uniform(.25, .62)
         bm = bmesh.new()
-        n = 6
+        n = 5
         rings = []
         for rr, yy in ((r * .8, -.3), (r, h * .3), (r * .92, h * .72)):
             rings.append([bm.verts.new((math.cos(j / n * 6.2832) * rr, yy, math.sin(j / n * 6.2832) * rr)) for j in range(n)])
@@ -448,27 +457,38 @@ def m_crystal():
 
 
 def m_flower():
+    """Gänseblümchen: Sternblüte (weiß, gelbe Mitte), tönbar über die Instanzfarbe"""
     st = lin(0x3f8a2a)
-    for i, (x, z, h) in enumerate(((0, 0, .95), (.5, .3, .7), (-.42, .36, .78), (.1, -.5, .62))):
-        cyl(x, 0, z, .035, .03, h, lambda p, n: st, 3)
-        for k in range(5):
-            a = k / 5 * 2 * math.pi + i
-            ico(.15, 1, M(x + math.cos(a) * .16, h, z + math.sin(a) * .16, 0, -a, .35, 1.1, .3, .75), lambda p, n: np.array([1., 1., 1.]) * (.8 + .2 * max(0, n.y)), ao=.4)
-        ico(.1, 1, M(x, h + .05, z, 0, 0, 0, 1, .7, 1), 0xffc21a, ao=.2)
+    yel = lin(0xffc21a)
+    for i, (x, z, h, tl) in enumerate(((0, 0, .95, 0), (.5, .3, .7, .35), (-.42, .36, .78, -.3))):
+        cyl(x, 0, z, .04, .03, h, lambda p, n: st, 3)
+        bm = bmesh.new()
+        top = bm.verts.new((0, .1, 0))
+        bot = bm.verts.new((0, -.07, 0))
+        ring = []
+        for k in range(16):
+            a = k / 16 * 2 * math.pi
+            rr = .36 if k % 2 == 0 else .17
+            ring.append(bm.verts.new((math.cos(a) * rr, 0, math.sin(a) * rr)))
+        for k in range(16):
+            bm.faces.new((top, ring[k], ring[(k + 1) % 16]))
+            bm.faces.new((bot, ring[(k + 1) % 16], ring[k]))
+        bmesh.ops.transform(bm, matrix=M(x, h, z, tl * .6, i * 1.3, tl), verts=bm.verts[:])
+        add(bm, lambda p, n, x=x, z=z, h=h: mix(yel, np.array([1., 1., 1.]) * (.85 + .15 * max(0, n.y)), smooth(.03, .13, math.hypot(p.x - x, p.z - z))), "std", 80, .3)
     finish("flower", .6, .5)
 
 
 def m_mushroom():
     red, wh = lin(0xe8303a), lin(0xfff4e2)
     for x, z, s, seed in ((0, 0, 1, 1), (.75, .35, .62, 2), (-.55, .5, .5, 3)):
-        lathe(x, 0, z, [(.0, 0), (.24 * s, 0), (.17 * s, .35 * s), (.16 * s, .8 * s), (0, .82 * s)], 0xf3e4c8, 9, deg=60)
+        lathe(x, 0, z, [(.0, 0), (.24 * s, 0), (.17 * s, .35 * s), (.16 * s, .8 * s), (0, .82 * s)], 0xf3e4c8, 7, deg=60)
 
         def cap(p, n, x=x, z=z, s=s):
             if n.y < -.05:
                 return wh * .8
             v = noise.voronoi(Vector(((p.x - x) / s * 2.6 + seed, p.y / s * 2.6, (p.z - z) / s * 2.6)))[0][0]
             return mix(wh, red, smooth(.17, .24, v))
-        lathe(x, 0, z, [(.1 * s, .72 * s), (.62 * s, .66 * s), (.66 * s, .76 * s), (.5 * s, 1.08 * s), (.26 * s, 1.26 * s), (0, 1.31 * s)], cap, 14, deg=60)
+        lathe(x, 0, z, [(.1 * s, .72 * s), (.62 * s, .66 * s), (.66 * s, .76 * s), (.5 * s, 1.08 * s), (.26 * s, 1.26 * s), (0, 1.31 * s)], cap, 11, deg=60)
     finish("mushroom", .9, .75)
 
 
@@ -531,7 +551,7 @@ def tile_roof(x0, x1, zc, half, y_eave, y_ridge, cols, rnd, over=1.2, rows=8, tw
                 yy = y_ridge - math.sin(ang) * t + .12
                 zz = zc + s * math.cos(ang) * t
                 c = lin(cols[rnd.randrange(len(cols))]) * rnd.uniform(.86, 1.1)
-                cube(xx - w * .48, yy - .1, zz - rl * .6, xx + w * .48, yy + .12, zz + rl * .6, (lambda p, nn, c=c: c), .07, rot=(s * (ang - .1), 0, 0))
+                cube(xx - w * .48, yy - .1, zz - rl * .6, xx + w * .48, yy + .12, zz + rl * .6, (lambda p, nn, c=c: c), 0, rot=(s * (ang - .1), 0, 0))
     k = 0
     p = x0 - .2
     while p < x1:
@@ -623,6 +643,8 @@ def lantern(x, y, z):
 
 
 def m_house():
+    global SMALL
+    SMALL = .8
     rnd = random.Random(5)
     w, d, h = 10, 9, 12
     plaster, pl2 = lin(0xfff0d2), lin(0xe8cc9a)
@@ -725,9 +747,12 @@ def m_house():
     crate(8.4, d + 1.4, 1.7, .25)
     crate(8.5, d + 1.35, 1.1, -.3, 1.7)
     finish("house", 4.2, .8, True, .3)
+    SMALL = 0.0
 
 
 def stall(name, a, b, egg):
+    global SMALL
+    SMALL = .8
     rnd = random.Random(3 if egg else 8)
     dk = wood_col(0x7a4a26, 2)
     for x in (-7.5, 7.5):
@@ -750,7 +775,7 @@ def stall(name, a, b, egg):
             c = [0xff5a7a, 0x4ad6ff, 0xffc21a, 0x7dff9b, 0xb46bff, 0xff8a3a, 0xffffff][(i + int(y)) % 7]
             x = -5.4 + i * 1.8
             if egg:
-                ico(.55, 2, M(x, y + .95, 2.95, 0, 0, 0, .8, 1.15, .8), (lambda p, n, c=lin(c), q=i: mix(c, np.array([1, 1, 1.]), smooth(.62, .68, nz(p, 2.6, q)))))
+                ico(.55, 1, M(x, y + .95, 2.95, 0, 0, 0, .8, 1.15, .8), (lambda p, n, c=lin(c), q=i: mix(c, np.array([1, 1, 1.]), smooth(.62, .68, nz(p, 2.6, q)))))
             elif i % 2:
                 lathe(x, y + .25, 2.95, [(0, 0), (.42, 0), (.5, .35), (.44, .75), (.16, 1.0), (.16, 1.25), (.24, 1.3), (0, 1.32)], c, 10, "std")
             else:
@@ -772,7 +797,7 @@ def stall(name, a, b, egg):
         for i, c in enumerate((0xfff4e0, 0xffd23c, 0x7ad7ff, 0xc77dff, 0xff7ab8, 0x8dffa0)):
             x = -6 + i * 2.4
             lathe(x, 3.85, -3.6, [(0, .1), (.5, 0), (.85, .3), (.9, .5), (.7, .42), (0, .3)], lambda p, n: lin(0xd8a452) * (.7 + .5 * nz(p, 7)), 12)
-            ico(.82, 3, M(x, 5.05, -3.6, 0, 0, 0, .86, 1.2, .86), (lambda p, n, c=lin(c), q=i: mix(c, c * .45 if q % 2 else np.array([1, 1, 1.]), smooth(.6, .64, nz(p, 1.9, q * 3 + 1)))))
+            ico(.82, 2, M(x, 5.05, -3.6, 0, 0, 0, .86, 1.2, .86), (lambda p, n, c=lin(c), q=i: mix(c, c * .45 if q % 2 else np.array([1, 1, 1.]), smooth(.6, .64, nz(p, 1.9, q * 3 + 1)))))
     else:
         for i in range(6):
             x = -6 + i * 2.4
@@ -788,6 +813,7 @@ def stall(name, a, b, egg):
     crate(9.6, 2.4, 1.7, .3)
     barrel(9.7, -.2, .9, 0, 0xff4a5e if not egg else 0xfff4e0)
     finish(name, 3.4, .78, True, .3)
+    SMALL = 0.0
 
 
 def m_stallShop():
@@ -909,14 +935,1066 @@ def m_statue():
     finish("statue", 3.0, .7)
 
 
+def chunk(x, y, z, sx, sy, sz, seed, tris, col=None, cuts=13):
+    """Kantiger Felsbrocken"""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
+    rnd = random.Random(seed)
+    pl = [(Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized(), rnd.uniform(.62, .84)) for _ in range(cuts)]
+    for v in bm.verts:
+        for d, k in pl:
+            e = v.co.dot(d) - k
+            if e > 0:
+                v.co -= d * e * .97
+        v.co *= 1 + noise.noise(v.co * 3 + Vector((seed, 0, 0))) * .05
+    me = bpy.data.meshes.new("r")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("r", me)
+    bpy.context.collection.objects.link(ob)
+    dm = ob.modifiers.new("d", "DECIMATE")
+    dm.ratio = min(1, tris / 1280)
+    bpy.context.view_layer.update()
+    b2 = bmesh.new()
+    b2.from_mesh(bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())))
+    bpy.data.objects.remove(ob)
+    bmesh.ops.transform(b2, matrix=M(x, y, z, 0, 0, 0, sx * 1.25, sy * 1.25, sz * 1.25), verts=b2.verts[:])
+    a, b, hi, moss = lin(0x6e6880), lin(0x3e3a4c), lin(0xa8a0b8), lin(0x5a9a34)
+
+    def dc(p, n):
+        c = mix(b, a, nz(p, 1.6, seed) * .9 + max(0, n.y) * .4)
+        c = mix(c, hi, smooth(.6, .8, nz((p.x, p.y * 3, p.z), 2.0, seed + 4)) * .4)
+        return mix(c, moss, smooth(.7, .95, n.y + (nz(p, 3, seed) - .5) * .6) * .8)
+    add(b2, col or dc, "std", 24)
+
+
+def spike(x, y, z, r, h, rx, rz, col, mat="glow"):
+    cyl(x, y, z, r, r * .12, h, col, 5, mat, rot=(rx, 0, rz), deg=5)
+
+
+LAVA = 0xff7a1a
+
+
+def m_golemBody():
+    """Steinriese: Bauch und Brust, Drehpunkt an der Hüfte"""
+    chunk(0, .55, 0, 1.15, .8, .85, 1, 260)
+    chunk(0, 2.0, 0, 1.75, 1.35, 1.15, 2, 420)
+    chunk(-1.35, 2.95, -.1, .95, .75, .9, 3, 220)
+    chunk(1.35, 2.95, -.1, .95, .75, .9, 4, 220)
+    chunk(0, 3.0, -.6, 1.2, .7, .8, 5, 220)
+    ico(.42, 1, M(0, 2.15, 1.16, 0, 0, 0, 1, 1.15, .6), lambda p, n: mix(lin(LAVA), lin(0xffe27a), max(0, n.z)), "glow", 5)
+    for a in range(6):
+        t = a / 6 * 6.283 + .3
+        cube(math.cos(t) * .8 - .34, 2.15 + math.sin(t) * .8 - .05, 1.12, math.cos(t) * .8 + .34, 2.15 + math.sin(t) * .8 + .05, 1.3, LAVA, 0, "glow", rot=(0, 0, t))
+    for x, y, z, r, h, rx, rz in ((-.5, 3.4, -.7, .3, 1.5, -.5, .25), (.55, 3.35, -.75, .34, 1.9, -.55, -.2), (0, 3.4, -.95, .26, 1.2, -.9, 0), (-1.6, 3.4, -.2, .26, 1.1, -.2, .6), (1.65, 3.4, -.2, .28, 1.3, -.2, -.6)):
+        spike(x, y, z, r, h, rx, rz, 0x6adcff)
+    finish("golemBody", 1.6, .7, False)
+
+
+def m_golemHead():
+    chunk(0, .55, .1, .85, .72, .8, 11, 300)
+    chunk(0, .12, .35, .72, .34, .62, 12, 160)
+    chunk(0, .95, .45, .82, .22, .5, 13, 140)
+    for x in (-.36, .36):
+        ico(.17, 1, M(x, .62, .86, 0, 0, x * -.6, 1.25, .7, .6), 0xffd23a, "glow", 5)
+    for i in range(4):
+        cube(-.4 + i * .24, .16, .86, -.28 + i * .24, .36, 1.0, 0xe8dcc0, .02)
+    for x in (-1, 1):
+        spike(x * .55, 1.0, -.1, .2, .9, -.2, -x * .5, 0x6adcff)
+    finish("golemHead", 1.0, .65, False)
+
+
+def golem_arm(name, sd):
+    chunk(0, -.75, 0, .55, .95, .55, sd, 200)
+    chunk(0, -1.9, .08, .72, .8, .72, sd + 1, 240)
+    chunk(0, -2.85, .16, .92, .82, .92, sd + 2, 300)
+    for i in range(3):
+        chunk(-.5 + i * .5, -3.35, .62, .28, .3, .34, sd + 5 + i, 70)
+    cube(-.5, -1.35, -.5, .5, -1.27, .52, LAVA, 0, "glow")
+    cube(-.62, -2.36, -.55, .62, -2.27, .68, LAVA, 0, "glow")
+    finish(name, 1.2, .65, False)
+
+
+def m_golemArmL():
+    golem_arm("golemArmL", 21)
+
+
+def m_golemArmR():
+    golem_arm("golemArmR", 41)
+
+
+def m_golemLeg():
+    chunk(0, -.5, 0, .62, .7, .66, 61, 200)
+    chunk(0, -1.5, .1, .8, .7, .86, 62, 240)
+    cube(-.5, -.98, -.5, .5, -.9, .55, LAVA, 0, "glow")
+    finish("golemLeg", 1.2, .65, False)
+
+
 def m_lamp():
     dk = 0x3c3648
-    lathe(0, 0, 0, [(0, 0), (.75, 0), (.75, .35), (.45, .6), (.26, 1.1), (.2, 6.4), (.36, 6.6), (.2, 6.9), (0, 6.9)], dk, 10, "metal", 50)
+    lathe(0, 0, 0, [(0, 0), (.75, 0), (.75, .35), (.45, .6), (.26, 1.1), (.2, 6.4), (.36, 6.6), (.2, 6.9), (0, 6.9)], dk, 8, "metal", 50)
     for s in (-1, 1):
-        cube(s * .8 - .75, 6.45, -.08, s * .8 + .75, 6.65, .08, dk, .04, "metal")
+        cube(s * .8 - .75, 6.45, -.08, s * .8 + .75, 6.65, .08, dk, 0, "metal")
         lantern(s * 1.45, 5.55, 0)
-    ico(.26, 2, M(0, 7.05, 0), 0xffc21a, "metal")
+    ico(.26, 1, M(0, 7.05, 0), 0xffc21a, "metal")
     finish("lamp", 1.4, .6)
+
+
+# ---------------------------------------------------------------- Menschen (Teile für M.human)
+# Alle Teile sitzen im Koordinatensystem des Rigs (Torso, Schulter, Hüfte, Kopf).
+# Teil "std"/"gloss" wird im Spiel eingefärbt, "fix" (matt), "metal" und "glow" behalten ihre Farbe.
+LOD = 0
+WH_ = 0xffffff
+
+
+def NN(a, b):
+    return a if LOD == 0 else b
+
+
+def rb(cx, cy, cz, sx, sy, sz, r, n, color=WH_, fn=None, mat="std", rot=(0, 0, 0), ao=1.0, deg=62):
+    """Abgerundete Kiste: Mitte, Größe, Rundung r, n Unterteilungen je Kante"""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    if r < .15 and n == 1:
+        n = 0
+    if LOD and n > 0:
+        n -= 1
+    if n > 0:
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=n, use_grid_fill=True)
+    hx, hy, hz = sx / 2 - r, sy / 2 - r, sz / 2 - r
+    R = Euler(rot).to_matrix()
+    for v in bm.verts:
+        p = Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz))
+        q = Vector((max(-hx, min(hx, p.x)), max(-hy, min(hy, p.y)), max(-hz, min(hz, p.z))))
+        d = p - q
+        if d.length > 1e-6:
+            p = q + d.normalized() * r
+        if fn:
+            p = fn(p)
+        v.co = R @ p + Vector((cx, cy, cz))
+    add(bm, color, mat, deg, ao)
+
+
+def blob(cx, cy, cz, r, sy=1.0, color=WH_, sub=0, mat="std", sx=1.0, sz=1.0, deg=180):
+    ico(r, sub, M(cx, cy, cz, 0, 0, 0, sx, sy, sz), color, mat, deg)
+
+
+def cone5(x, y, z, r, h, rx, rz, seg=5, mat="std", col=WH_):
+    cyl(x, y, z, r, r * .12, h, col, seg, mat, rot=(rx, 0, rz), deg=40)
+
+
+def dome(cx, cy, cz, rx, ry, rz, seg, y0=0.0, mat="gloss", rings=3):
+    """Halbkugel als Drehkörper (Oberseite), y0 = unterer Rand relativ zum Mittelpunkt"""
+    prof = [(rx, y0)]
+    for i in range(1, rings + 1):
+        t = i / rings * math.pi / 2
+        prof.append((math.cos(t) * rx, y0 + math.sin(t) * ry))
+    prof[-1] = (0, y0 + ry)
+    bm = bmesh.new()
+    rings_ = []
+    for r, yy in prof:
+        if r < 1e-4:
+            rings_.append([bm.verts.new((cx, cy + yy, cz))])
+        else:
+            rings_.append([bm.verts.new((cx + math.cos(i / seg * 2 * math.pi) * r, cy + yy, cz + math.sin(i / seg * 2 * math.pi) * r * rz / rx)) for i in range(seg)])
+    for a, b in zip(rings_, rings_[1:]):
+        for i in range(seg):
+            j = (i + 1) % seg
+            if len(b) == 1:
+                bm.faces.new((a[i], a[j], b[0]))
+            else:
+                bm.faces.new((a[i], a[j], b[j], b[i]))
+    bot = bm.verts.new((cx, cy + y0, cz))
+    for i in range(seg):
+        bm.faces.new((bot, rings_[0][(i + 1) % seg], rings_[0][i]))
+    add(bm, WH_, mat, 70)
+
+
+def hfinish(name):
+    global parts
+    if not parts:
+        return
+    finish(name + ("_l" if LOD else ""), .9, .55, False, .5)
+
+
+def human_parts():
+    f = lambda a, b: NN(a, b)
+    # ---- Kopf
+    rb(0, .75, 0, 1.5, 1.5, 1.5, .36, f(2, 2), WH_, None, "std", deg=70)
+    if not LOD:
+        rb(.8, .72, 0, .2, .42, .3, .08, 1)
+        rb(-.8, .72, 0, .2, .42, .3, .08, 1)
+    rb(0, .58, .8, .24, .27, .18, .08, 1)
+    cyl(0, -.14, 0, .34, .34, .24, WH_, f(10, 6), deg=60)
+    hfinish("h_head")
+    # ---- Torso (Taille leicht schmaler)
+    def tor(p):
+        t = max(0, min(1, (p.y - 2.0) / 2.02))
+        k = .9 + .1 * math.sin(t * math.pi / 2)
+        return Vector((p.x * k, p.y, p.z * (.9 + .1 * t)))
+    rb(0, 3.01, 0, 2, 2.02, 1, .32, f(2, 2), WH_, lambda p: tor(Vector((p.x, p.y + 3.01, p.z))) - Vector((0, 3.01, 0)))
+    hfinish("h_torso")
+    rb(0, 2.1, 0, 2.06, .24, 1.04, .1, 1)
+    hfinish("h_belt")
+    rb(0, 2.1, .53, .36, .2, .07, .03, 1, 0xffd34a, None, "metal")
+    hfinish("h_buckle")
+    # Latzhose
+    rb(0, 2.8, .54, 1.5, 1.3, .1, .06, 1)
+    rb(-.52, 3.6, .53, .26, 1.0, .1, .05, 1)
+    rb(.52, 3.6, .53, .26, 1.0, .1, .05, 1)
+    rb(-.52, 3.6, -.53, .26, 1.0, .1, .05, 1)
+    rb(.52, 3.6, -.53, .26, 1.0, .1, .05, 1)
+    rb(0, 2.65, .62, .62, .4, .07, .03, 1)
+    hfinish("h_bib")
+    for sx in (-1, 1):
+        blob(sx * .52, 3.18, .62, .13, .6, 0xffd34a, 0, "metal", 1, .5)
+    hfinish("h_bibBtn")
+    # Weste mit Reflexstreifen
+    rb(-.53, 3.05, 0, .86, 1.8, 1.1, .1, 1)
+    rb(.53, 3.05, 0, .86, 1.8, 1.1, .1, 1)
+    rb(0, 3.05, -.52, 2.06, 1.8, .1, .06, 1)
+    hfinish("h_vest")
+    rb(0, 2.72, 0, 2.1, .17, 1.15, .05, 1, WH_, None, "fix")
+    rb(0, 3.45, 0, 2.1, .17, 1.15, .05, 1, WH_, None, "fix")
+    hfinish("h_vstripe")
+    rb(0, 2.22, 0, 2.14, .22, 1.16, .07, 1, WH_, None, "fix")
+    for sx in (-1, 1):
+        rb(sx * .75, 1.95, .5, .5, .5, .3, .08, 1, WH_, None, "fix")
+    rb(.1, 1.9, -.58, .5, .5, .3, .08, 1, WH_, None, "fix")
+    hfinish("h_toolbelt")
+    # Anzug
+    for sx in (-1, 1):
+        rb(sx * .42, 3.35, .52, .3, 1.35, .09, .04, 1, WH_, None, "std", (0, 0, -sx * .35))
+    hfinish("h_lapel")
+    rb(0, 3.1, .5, .66, 1.85, .06, .03, 1)
+    hfinish("h_shirtfront")
+    rb(0, 3.2, .56, .22, 1.3, .06, .03, 1, WH_, None, "gloss")
+    rb(0, 3.88, .56, .3, .26, .1, .05, 1, WH_, None, "gloss")
+    hfinish("h_tie")
+    for yy in (2.6, 2.95):
+        blob(.55, yy, .55, .1, .6, 0xffd34a, 0, "metal", 1, .5)
+    hfinish("h_suitBtn")
+    # Kapuzenpulli
+    rb(0, 3.95, -.62, 1.8, .75, .55, .26, 1)
+    rb(0, 2.45, .56, 1.4, .62, .1, .05, 1)
+    hfinish("h_hood")
+    for sx in (-1, 1):
+        rb(sx * .27, 3.45, .54, .07, .7, .06, .03, 1, WH_, None, "fix")
+    hfinish("h_cord")
+    # Rüstung (Mythisch)
+    rb(0, 3.1, 0, 2.12, 1.7, 1.1, .26, f(2, 1), 0xf0c040, None, "metal")
+    rb(0, 2.38, .0, 2.14, .26, 1.14, .08, 1, 0xffe27a, None, "metal")
+    blob(0, 3.3, .58, .3, 1.2, 0xff5ad2, 1, "glow", 1, .5)
+    hfinish("h_plate")
+    rb(0, 3.97, 0, 2.3, .34, 1.32, .16, 1, WH_, None, "fix")
+    hfinish("h_collar")
+    # Schulterpolster
+    rb(0, .02, 0, 1.2, .3, 1.15, .14, 1, 0xffd34a, None, "metal")
+    for i in range(6):
+        a = i / 6 * math.pi * 2
+        cyl(math.cos(a) * .5, -.2, math.sin(a) * .5 + .0, .06, .06, .32, 0xffd34a, 4, "metal")
+    hfinish("h_epaulet")
+    rb(0, .05, 0, 1.3, .34, 1.2, .16, 1, 0xf0c040, None, "metal")
+    cone5(0, .1, 0, .3, 1.0, 0, 0, 5, "glow", 0x6adcff)
+    cone5(.35, .1, .15, .2, .7, .5, -.5, 5, "glow", 0xff7ae0)
+    cone5(-.35, .1, -.1, .2, .6, -.4, .5, 5, "glow", 0x9a8aff)
+    hfinish("h_crystalPad")
+    # Umhang
+    for i, (yy, zz, rxx) in enumerate(((3.45, -.7, .08), (2.45, -.8, .16), (1.55, -.95, .26))):
+        rb(0, yy, zz, 2.3 + i * .15, 1.15, .12, .05, 1, WH_, None, "std", (rxx, 0, 0))
+    hfinish("h_cape")
+    for sx in (-1, 1):
+        blob(sx * .95, 3.98, -.6, .2, .8, 0xffd34a, 1, "metal")
+    hfinish("h_clasp")
+    # ---- Arme (Schulter-Rahmen)
+    rb(0, -.43, 0, .98, .98, .98, .26, 1)
+    hfinish("h_sleeveS")
+    rb(0, -.785, 0, .96, 1.7, .96, .26, 1)
+    hfinish("h_sleeveL")
+    rb(0, -1.55, 0, 1.02, .2, 1.02, .08, 1)
+    hfinish("h_cuff")
+    rb(0, -1.2, 0, .86, .92, .86, .22, 1)
+    hfinish("h_forearm")
+    for nm_, sd in (("h_handL", -1), ("h_handR", 1)):
+        rb(0, -1.78, 0, .88, .58, .88, .26, 1)
+        if not LOD:
+            rb(-sd * .38, -1.7, .3, .22, .34, .26, .1, 1)
+        hfinish(nm_)
+    # ---- Beine (Hüft-Rahmen)
+    rb(0, -.76, 0, .98, 1.72, .98, .26, 1)
+    hfinish("h_leg")
+    rb(0, -1.74, .1, 1.04, .52, 1.22, .24, 1)
+    hfinish("h_shoe")
+    rb(0, -1.93, .09, 1.08, .14, 1.26, .06, 1)
+    hfinish("h_sole")
+    # ---- Haare (Kopf-Rahmen)
+    rb(0, .98, -.7, 1.66, 1.0, .3, .13, 1)
+    rb(.8, 1.1, -.25, .16, .84, .96, .07, 1)
+    rb(-.8, 1.1, -.25, .16, .84, .96, .07, 1)
+    hfinish("h_hairBase")
+    rb(0, 1.56, 0, 1.72, .36, 1.72, .16, f(2, 1))
+    rb(.05, 1.42, .76, 1.6, .2, .14, .07, 1)
+    rb(-.42, 1.35, .79, .7, .3, .1, .05, 1, WH_, None, "std", (0, 0, .2))
+    hfinish("h_hairShort")
+    rb(0, 1.56, 0, 1.72, .3, 1.72, .16, 1)
+    for i in range(7):
+        a = i / 7 * math.pi * 2 + .3
+        rr = .5 if i else 0
+        cone5(math.sin(a) * rr, 1.62, math.cos(a) * rr - .05, .28, .7 + .15 * (i % 3), math.cos(a) * .5, -math.sin(a) * .5)
+    hfinish("h_hairSpiky")
+    rb(0, 1.55, 0, 1.72, .3, 1.72, .16, 1)
+    for i in range(9):
+        a = i / 9 * math.pi * 2
+        blob(math.sin(a) * .62, 1.7, math.cos(a) * .62, .36, .85, WH_, f(1, 0))
+    blob(0, 1.82, 0, .6, .6, WH_, f(1, 0))
+    hfinish("h_hairCurly")
+    rb(0, 1.56, 0, 1.72, .3, 1.72, .16, 1)
+    rb(0, 2.05, -.1, .34, .85, 1.5, .12, 1)
+    hfinish("h_hairMohawk")
+    rb(0, 1.56, 0, 1.72, .32, 1.72, .16, 1)
+    rb(0, 1.42, .76, 1.6, .2, .14, .07, 1)
+    blob(0, 1.9, -.4, .42, 1.0, WH_, f(2, 1))
+    hfinish("h_hairBun")
+    rb(.84, .8, -.1, .2, 1.3, 1.0, .08, 1)
+    rb(-.84, .8, -.1, .2, 1.3, 1.0, .08, 1)
+    rb(0, .82, -.8, 1.84, 1.3, .22, .09, 1)
+    hfinish("h_tailBob")
+    rb(.86, .55, -.25, .22, 1.9, .9, .09, 1)
+    rb(-.86, .55, -.25, .22, 1.9, .9, .09, 1)
+    rb(0, .4, -.84, 1.9, 2.1, .24, .1, 1)
+    hfinish("h_tailLong")
+    rb(0, .55, -1.0, .38, 1.3, .3, .13, 1, WH_, None, "std", (.18, 0, 0))
+    hfinish("h_tailPony")
+    rb(0, 1.2, -.86, .44, .18, .22, .06, 1, 0xff4f8b, None, "fix")
+    hfinish("h_ponyTie")
+    # ---- Hüte
+    dome(0, 1.25, 0, 1.0, .75, 1.0, f(14, 9), 0, "gloss", f(3, 2))
+    rb(0, 1.28, .9, 1.1, .1, .6, .04, 1, WH_, None, "gloss")
+    rb(0, 2.0, 0, .22, .1, 1.5, .05, 1, WH_, None, "gloss")
+    rb(0, 1.7, .86, .5, .34, .22, .07, 1, 0x3a3a3a, None, "metal")
+    rb(0, 1.7, 1.0, .36, .24, .06, .02, 1, 0xfff2a8, None, "glow")
+    hfinish("h_helmet")
+    dome(0, 1.3, 0, .95, .62, .95, f(14, 9), 0, "gloss", f(3, 2))
+    rb(0, 1.35, .98, 1.3, .1, .8, .05, 1, WH_, None, "gloss")
+    blob(0, 1.93, 0, .1, .8, WH_, 0, "fix")
+    hfinish("h_cap")
+    dome(0, 1.28, 0, .94, .95, .94, f(14, 9), 0, "gloss", f(3, 2))
+    cyl(0, 1.2, 0, .98, .98, .3, WH_, f(14, 9), "gloss", deg=60)
+    blob(0, 2.27, 0, .26, 1.0, WH_, f(1, 0), "fix")
+    hfinish("h_beanie")
+    cyl(0, 1.45, 0, 1.0, 1.0, .1, WH_, f(16, 10), "gloss", bev=0)
+    cyl(0, 1.5, 0, .62, .62, 1.2, WH_, f(14, 10), "gloss", deg=60)
+    cyl(0, 1.5, 0, .65, .65, .24, 0xd81a3a, f(14, 10), "fix", deg=60)
+    hfinish("h_tophat")
+    lathe(0, 1.46, 0, [(0, .0), (1.35, 0), (1.45, .22), (1.4, .26), (.7, .08), (.0, .06)], 0x8a5a2a, f(16, 10), "fix", 60)
+    lathe(0, 1.48, 0, [(.66, 0), (.62, .55), (.4, .72), (.2, .64), (0, .62)], 0x8a5a2a, f(14, 9), "fix", 60)
+    cyl(0, 1.5, 0, .68, .68, .2, 0x3a2414, f(14, 9), "fix", deg=60)
+    hfinish("h_cowboy")
+    cyl(0, 1.5, 0, .8, .8, .42, 0xffd34a, f(10, 8), "metal", deg=50)
+    for i in range(8):
+        a = i / 8 * math.pi * 2
+        cyl(math.sin(a) * .74, 1.88, math.cos(a) * .74, .17, .02, .5, 0xffd34a, 4, "metal", deg=30)
+        blob(math.sin(a) * .8, 1.66, math.cos(a) * .8, .1, 1, 0xff2a5a if i % 2 else 0x3ac8ff, 0, "glow")
+    hfinish("h_crown")
+    # Bart: nur Wangen und Kinn, der Mund bleibt frei
+    rb(0, .08, .7, 1.3, .3, .32, .12, 1)
+    rb(.58, .42, .66, .3, .62, .34, .1, 1)
+    rb(-.58, .42, .66, .3, .62, .34, .1, 1)
+    rb(.72, .25, .2, .16, .5, .9, .07, 1)
+    rb(-.72, .25, .2, .16, .5, .9, .07, 1)
+    hfinish("h_beard")
+
+
+def m_human():
+    global LOD
+    for LOD in (0, 1):
+        human_parts()
+    LOD = 0
+
+
+# ---------------------------------------------------------------- Laufband-Tunnel
+def tunnel_parts():
+    """Mini-Berg mit Minen-Eingang. Ursprung: Bodenmitte der Öffnung, Öffnung nach +x, Tiefe nach -x (15)."""
+    a, b, hi, moss, dark = lin(0x8d8a98), lin(0x5a5668), lin(0xc4bfd0), lin(0x4f8a2c), lin(0x07060c)
+    wood = lin(0x7a4a26)
+
+    def rock(p, n):
+        # Innenraum der Öffnung fast schwarz
+        if p.x < 0.5 and abs(p.z) < 5.7 and p.y < 11.4:
+            return dark * (.6 + .4 * smooth(-14, 0, p.x))
+        c = mix(b, a, nz(p, .35, 3) * .8 + max(0, n.y) * .35)
+        c = mix(c, hi, smooth(.6, .85, nz((p.x, p.y * 2, p.z), .8, 7)) * .35)
+        return mix(c, moss, smooth(.55, .9, n.y + (nz(p, .5, 2) - .5) * .5) * .85)
+
+    def wob(seed):
+        return lambda q: Vector((q.x, q.y, q.z)) + Vector((noise.noise(q * .35 + Vector((seed, 0, 0))), noise.noise(q * .35 + Vector((0, seed, 0))), noise.noise(q * .35 + Vector((0, 0, seed))))) * 1.5
+
+    def chunk(cx, cy, cz, sx, sy, sz, seed, tone):
+        rb(cx, cy, cz, sx, sy, sz, min(sx, sy, sz) * .36, 1 if LOD else 2, lambda p, n: rock(p, n) * tone, wob(seed))
+    # Felsbrocken: unten breit, oben schmal, links und rechts der Öffnung
+    for sd, sg in enumerate((-1, 1)):
+        k = sd * 20
+        chunk(-7, 3.6, sg * 8.2, 15.5, 7.4, 6.6, 1 + k, 1.0 - .08 * sd)
+        chunk(-4, 9.4, sg * 8.6, 10.5, 6.2, 5.6, 2 + k, .9 + .1 * sd)
+        chunk(-10.5, 10.5, sg * 7.8, 9.5, 8.5, 6.0, 3 + k, 1.05)
+        chunk(-1.8, 5.2, sg * 10.0, 6.4, 8.6, 3.8, 4 + k, .8 + .12 * sd)
+        chunk(-8.5, 15.2, sg * 6.0, 9.0, 5.0, 7.5, 5 + k, .95)
+    chunk(-7.5, 13.6, 0, 14.5, 4.6, 12.5, 11, 1.0)
+    chunk(-6, 16.2, 0, 10.5, 4.0, 10.5, 12, .88)
+    chunk(-13, 14.2, 0, 7.5, 5.0, 11, 13, 1.08)
+    rb(-15.5, 7.8, 0, 1.4, 15.6, 22, .6, 1, rock)
+    # Bogen-Ecken über der Öffnung
+    for sz in (-1, 1):
+        rb(-7.5, 10.3, sz * 4.4, 15.2, 2.6, 2.4, .9, 1, rock, None, "std", (sz * .6, 0, 0))
+    # Boden innen
+    rb(-7.5, .1, 0, 15, .24, 10.8, .08, 1, lambda p, n: dark * .8)
+    # Graskappe: gewölbt, mit hängenden Rändern
+    gr = lambda p, n: mix(moss, lin(0x86bf44), nz(p, .6, 1))
+    ico(1, 2 if not LOD else 1, M(-6.5, 17.2, 0, 0, 0, 0, 8.6, 1.5, 8.2), gr, "std", 180)
+    for i in range(0 if LOD else 12):
+        ang = i / 12 * 2 * math.pi
+        blob(-6.5 + math.cos(ang) * 8.4, 16.4 - .3 * (i % 3), math.sin(ang) * 8.0, .9, 1.2, gr, 1)
+    # Efeu an den Felsen
+    if not LOD:
+        for i in range(14):
+            sg = 1 if i % 2 else -1
+            blob(-3 - (i // 2) * 1.6, 9.5 - (i % 5) * 1.3, sg * (10.9 - .15 * (i % 3)), .55, .8, lambda p, n: mix(lin(0x2f6a22), lin(0x5aa030), nz(p, 2, 3)), 1, "std", 1, .5)
+    if not LOD:
+        for i in range(12):
+            ang = i * 2.4
+            blob(-3 - 6 * (i % 4) * .8 + math.cos(ang) * 2, 18.6 + .1 * (i % 3), math.sin(ang) * 6, .22, 1, [0xff5a7a, 0xffd23a, 0xffffff, 0xb784ff][i % 4], 0)
+    # Holzrahmen
+    wc = lambda p, n: wood * (.8 + .35 * nz((p.x * 2, p.y * .5, p.z * 2), 1.5, 4))
+    for sz in (-1, 1):
+        rb(.3, 5.7, sz * 5.7, 1.3, 11.4, 1.3, .25, 1, wc)
+        rb(.5, .35, sz * 5.7, 1.9, .7, 1.9, .3, 1, lambda p, n: lin(0x8d8a98))
+    rb(.3, 11.25, 0, 1.4, 1.2, 13.6, .3, 1, wc)
+    rb(.15, 10.3, 0, .6, .5, 11.4, .15, 1, wc)
+    for sz in (-1, 1):
+        rb(.3, 9.9, sz * 4.2, .5, .5, 3.2, .15, 1, wc, None, "std", (0, 0, sz * .7))
+    # Brett für die Schrift (leer)
+    rb(.45, 13.2, 0, .9, 2.8, 12, .15, 1, lambda p, n: lin(0x9a6a3c) * (.85 + .25 * nz((p.x, p.y * 3, p.z * .4), 1.2, 2)))
+    rb(.55, 13.2, 0, .5, 3.1, 12.6, .15, 1, wc)
+    # Goldbeschläge
+    for sz in (-1, 1):
+        rb(.98, 11.25, sz * 5.7, .22, 1.7, 1.5, .08, 1, 0xffc21a, None, "metal")
+        rb(.98, 1.2, sz * 5.7, .22, 1.2, 1.5, .08, 1, 0xffc21a, None, "metal")
+        for yy in (() if LOD else (12.1, 14.3)):
+            blob(1.0, yy, sz * 5.7, .25, 1, 0xffd34a, 0, "metal", .5, 1)
+    # Laternen
+    for sz in (-1, 1):
+        cyl(1.1, 10.1, sz * 3.2, .06, .06, .8, 0x3c3648, 4, "metal")
+        lantern(1.1, 9.0, sz * 3.2)
+    # Kristalle
+    cols = [0xff5ad2, 0x5ae6ff, 0xb46bff, 0x7dff9b, 0xff8a3a]
+    for i, (z, h, tz) in enumerate(((7.6, 3.4, .5), (9.2, 2.4, .8), (10.2, 4.0, -.3), (-7.8, 2.8, -.4), (-9.4, 3.8, -.7), (-10.4, 2.2, .3))):
+        if LOD and i % 2:
+            continue
+        cone5(1.2, 0, z, .75, h, tz, 0, 5, "glow", cols[i % 5])
+        cone5(2.0, 0, z * .96, .5, h * .6, tz * 1.5, .3, 5, "glow", cols[(i + 2) % 5])
+
+
+def m_beltTunnel():
+    global LOD
+    for LOD in (0, 1):
+        tunnel_parts()
+        finish("beltTunnel" + ("_l" if LOD else ""), 3.0, .7, True, .3)
+    LOD = 0
+
+
+# ---------------------------------------------------------------- Sparvarianten (_l) für niedrige Stufen / Ferne
+def m_lowveg():
+    tree("oak_l", OAK, (0x1b431a, 0x35802a, 0x93d04c), 1.3, 330, False)
+    tree("oak2_l", OAK2, (0x25481a, 0x4b8a2a, 0xb2dc54), 4.2, 330, False)
+    tree("blossom_l", OAK, (0x84305f, 0xe064a4, 0xffd0e6), 7.7, 330, False)
+    pine("pine_l", [(4.5, 4.4, 1.7), (3.9, 4.2, 4.0), (3.2, 3.9, 6.3), (2.4, 3.5, 8.5), (1.55, 3.2, 10.6)], 8)
+    crown([(0, 1.1, 0, 1.5, .85), (1.25, .8, .3, 1.1, .85), (-1.1, .85, -.2, 1.15, .85), (.2, .8, 1.1, 1.0, .85), (-.3, .8, -1.1, .95, .85)], .3, 110, 0x1c4519, 0x45872c, 0xa6d856, .2, 1.5, 3, .3, .6, 0, 2.6)
+    finish("bush_l", 1.6, .8)
+    rock("rock_l", 3, 44)
+    rock("rock2_l", 11, 44, 1.05)
+    st = lin(0x3f8a2a)
+    yel = lin(0xffc21a)
+    for i, (x, z, h) in enumerate(((0, 0, .9), (.5, .3, .65))):
+        cyl(x, 0, z, .05, .04, h, lambda p, n: st, 3)
+        bm = bmesh.new()
+        top = bm.verts.new((0, .1, 0))
+        ring = [bm.verts.new((math.cos(k / 6 * 6.2832) * (.36 if k % 2 == 0 else .2), 0, math.sin(k / 6 * 6.2832) * (.36 if k % 2 == 0 else .2))) for k in range(6)]
+        for k in range(6):
+            bm.faces.new((top, ring[k], ring[(k + 1) % 6]))
+        bmesh.ops.transform(bm, matrix=M(x, h, z, .2 * i, i, .2 * i), verts=bm.verts[:])
+        add(bm, lambda p, n, x=x, z=z: mix(yel, np.array([1., 1., 1.]), smooth(.03, .13, math.hypot(p.x - x, p.z - z))), "std", 80, .3)
+    finish("flower_l", .6, .5)
+
+
+# ---------------------------------------------------------------- Requisiten
+def m_headframe():
+    """Förderturm: Holzgerüst mit großem Seilrad, Hütte am Fuß"""
+    wc = wood_col(0x7a4a26, 3)
+    gc = lambda p, n: lin(0x5a5f6e)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cube(sx * 4.2 - .4, 0, sz * 3 - .4, sx * 4.2 + .4, 15, sz * 3 + .4, wc, .1, rot=None)
+    # Schrägstreben
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cube(sx * 2.6 - .3, 7, sz * 3 - .3, sx * 2.6 + .3, 22, sz * 3 + .3, wc, .08, rot=(0, 0, -sx * .22))
+    for y in (3.5, 8, 12.5):
+        cube(-4.6, y, -3.4, 4.6, y + .5, -2.6, wc, .06)
+        cube(-4.6, y, 2.6, 4.6, y + .5, 3.4, wc, .06)
+        cube(-4.6, y, -3.4, -3.8, y + .5, 3.4, wc, .06)
+        cube(3.8, y, -3.4, 4.6, y + .5, 3.4, wc, .06)
+    # Seilrad
+    cyl(0, 21.5, 0, 4.6, 4.6, .8, 0x4a4f5e, 18, "metal", rot=(0, 0, math.pi / 2) if False else (math.pi / 2, 0, 0), bev=.1)
+    cyl(0, 21.5, 0, 1.0, 1.0, 1.6, 0xffc21a, 10, "metal", rot=(math.pi / 2, 0, 0))
+    for i in range(8):
+        a = i / 8 * math.pi * 2
+        cube(-.2, 17.5, -.2, .2, 25.5, .2, 0x4a4f5e, 0, "metal", rot=(0, 0, a))
+    for i in range(1):
+        cube(-.5, 21, -.3, .5, 21.9, .3, 0x4a4f5e, 0, "metal")
+    # Seil
+    cyl(0, 0, 0, .12, .12, 17.5, 0x2a2a30, 5)
+    # Hütte
+    cube(-5.5, 0, -6, 5.5, 4.5, -3, wood_col(0xb98246, 2), .08)
+    cube(-6, 4.4, -6.4, 6, 5.4, -2.6, 0xb03c30, .1)
+    finish("headframe", 3.5, .75)
+
+
+def m_archway():
+    """Holzbogen mit leerem Schild und Laternen, Pfosten bei z=+-5.2"""
+    wc = wood_col(0x7a4a26, 5)
+    for sz in (-1, 1):
+        cube(-.7, 0, sz * 5.2 - .7, .7, 10, sz * 5.2 + .7, wc, .12)
+        cube(-1.1, 0, sz * 5.2 - 1.1, 1.1, .8, sz * 5.2 + 1.1, 0x8d8a92, .15)
+        cube(-.75, 9, sz * 5.2 - .75, .75, 10.2, sz * 5.2 + .75, 0xffc21a, .1, "metal")
+        cube(-.4, 7.2, sz * 3.9 - 1.2, .4, 8, sz * 3.9 + 1.2, wc, .08, rot=(sz * .7, 0, 0))
+    cube(-.8, 9.6, -6.4, .8, 10.8, 6.4, wc, .15)
+    cube(-.4, 10.8, -5.2, .4, 13.2, 5.2, wood_col(0x9a6a3c, 8), .12)
+    for sz in (-1, 1):
+        cyl(.9, 8.4, sz * 2.4, .05, .05, 1.2, 0x3c3648, 4, "metal")
+        lantern(.9, 7.5, sz * 2.4)
+    finish("archway", 3.0, .75)
+
+
+def m_signpost():
+    """Wegweiser mit drei Pfeilbrettern: Mine (-z), Manager (+z), Arena (-135/+162), Beschriftung in scenery3d"""
+    wc = wood_col(0x7a4a26, 2)
+    cyl(0, 0, 0, .45, .4, 8.6, wc, 7, deg=60)
+    ico(.55, 1, M(0, 8.7, 0), 0xffc21a, "metal")
+    for i, (y, a) in enumerate(((7.2, math.pi / 2), (5.6, -math.pi / 2), (4.0, -2.27))):
+        bm = bmesh.new()
+        pts = [(-.9, -.55), (4.4, -.55), (5.8, 0), (4.4, .55), (-.9, .55)]
+        A = [bm.verts.new((x, y_, .22)) for x, y_ in pts]
+        B = [bm.verts.new((x, y_, -.22)) for x, y_ in pts]
+        bm.faces.new(A)
+        bm.faces.new(B[::-1])
+        for k in range(5):
+            bm.faces.new((A[k], A[(k + 1) % 5], B[(k + 1) % 5], B[k]))
+        bmesh.ops.transform(bm, matrix=M(0, y, 0, 0, a, 0), verts=bm.verts[:])
+        add(bm, wood_col([0xb98246, 0xa8703c, 0xc08a4c][i], i), "std", 30)
+    finish("signpost", 2.0, .75)
+
+
+def m_orePile():
+    """Erzhaufen mit Loren-Wagen"""
+    rnd = random.Random(7)
+    rk = lambda p, n: mix(lin(0x57535e), lin(0x8d8a92), nz(p, 1.5, 3))
+    ico(1, 2, M(0, .6, 0, 0, 0, 0, 3.4, 1.7, 3.0), rk, "std", 40)
+    for i in range(18):
+        a = rnd.uniform(0, 6.28)
+        r = rnd.uniform(.5, 2.8)
+        c = [0xffc21a, 0xff5ad2, 0x5ae6ff, 0xffffff][i % 4]
+        ico(rnd.uniform(.4, .65), 0, M(math.cos(a) * r * .8, 2.0 * (1 - r / 3.3) + 1.25, math.sin(a) * r * .7), c, "metal" if i % 4 == 0 else "glow", 30)
+    # Lore
+    ox, oz = 6.5, 0
+    cube(ox - 1.9, .9, oz - 1.4, ox + 1.9, 2.6, oz + 1.4, 0x5a5f6e, .15, "metal")
+    cube(ox - 1.7, 2.4, oz - 1.2, ox + 1.7, 2.9, oz + 1.2, 0x7a4a26, .08)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cyl(ox + sx * 1.2, .45, oz + sz * 1.55, .5, .5, .25, 0x2a2a30, 10, "metal", rot=(math.pi / 2, 0, 0))
+    ico(1, 1, M(ox, 2.9, oz, 0, 0, 0, 1.6, .7, 1.1), rk, "std", 40)
+    for i in range(5):
+        ico(.3, 0, M(ox - 1 + i * .5, 3.3, oz + (i % 2) * .4 - .2), [0xffc21a, 0x5ae6ff, 0xff5ad2][i % 3], "glow")
+    finish("orePile", 3.0, .7)
+
+
+def m_windmill():
+    """Windmühle für die Ferne"""
+    st = lambda p, n: mix(lin(0xe8dcc0), lin(0xcdbf9c), nz(p, .8, 2))
+    lathe(0, 0, 0, [(0, 0), (6.2, 0), (6.0, 1.2), (4.6, 18), (3.9, 19), (0, 19)], st, 14, deg=50)
+    lathe(0, 18.5, 0, [(5.3, 0), (4.9, .5), (2.4, 4.4), (.3, 6.6), (0, 6.8)], 0xb03c30, 14, "std", 50)
+    cube(-1.1, 0, 5.6, 1.1, 3.6, 6.4, wood_col(0x7a4a26, 1), .1)
+    for y in (6, 11):
+        for sx in (-1, 1):
+            cube(sx * 3 - .6, y, 4.6, sx * 3 + .6, y + 1.8, 5.1, wood_col(0x7a4a26, 1), .08)
+    cyl(0, 17.2, 5.0, 1.0, 1.0, 1.6, 0x4a3a2a, 8, rot=(math.pi / 2, 0, 0))
+    for i in range(4):
+        a = i * math.pi / 2 + .4
+        cube(-.35, 1.2, 5.7, .35, 15.5, 6.1, wood_col(0x6a4020, 4), .05, rot=(0, 0, a - 0)) if False else None
+        # Flügel um die Nabe bei (0,17.2,6.2)
+        m = M(0, 17.2, 6.4, 0, 0, a)
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1)
+        bmesh.ops.transform(bm, matrix=m @ Matrix.Translation((0, 6.8, 0)) @ Matrix.Diagonal((.5, 13.6, .22, 1)), verts=bm.verts[:])
+        add(bm, wood_col(0x6a4020, 4), "std", 20)
+        bm2 = bmesh.new()
+        bmesh.ops.create_cube(bm2, size=1)
+        bmesh.ops.transform(bm2, matrix=m @ Matrix.Translation((1.3, 9.0, .1)) @ Matrix.Diagonal((2.4, 8.4, .12, 1)), verts=bm2.verts[:])
+        add(bm2, 0xf4ecd8, "std", 20)
+    ico(.9, 1, M(0, 17.2, 6.6), 0xffc21a, "metal")
+    finish("windmill", 4.0, .7)
+
+
+# ---------------------------------------------------------------- Brainrot-Teile
+def m_brparts():
+    """Auge (Radius .5, blickt nach +z) mit Pupille, Glanzpunkt und Lidrand; weicher Turnschuh (Zehen +z)"""
+    global LOD
+    for LOD in (0, 1):
+        sub = 1 if not LOD else 0
+        ico(.5, sub, M(0, 0, 0), lambda p, n: np.array([.98, .98, 1.0]) * (.8 + .2 * max(0, n.z)), "fix", 180)
+        ico(.26, 1 if not LOD else 0, M(0, -.03, .4, 0, 0, 0, 1, 1.1, .5), 0x101018, "fix", 180)
+        if not LOD:
+            ico(.09, 0, M(-.1, .13, .47, 0, 0, 0, 1, 1, .5), 0xffffff, "glow", 180)
+            # Lidrand: oberer Halbring
+            bm = bmesh.new()
+            n_ = 10
+            A = [bm.verts.new((math.cos(t) * .53, math.sin(t) * .53, .0)) for t in np.linspace(.15, math.pi - .15, n_)]
+            B = [bm.verts.new((math.cos(t) * .53, math.sin(t) * .53 - .0, .2)) for t in np.linspace(.15, math.pi - .15, n_)]
+            C = [bm.verts.new((math.cos(t) * .42, math.sin(t) * .42, .33)) for t in np.linspace(.15, math.pi - .15, n_)]
+            for i in range(n_ - 1):
+                bm.faces.new((A[i], A[i + 1], B[i + 1], B[i]))
+                bm.faces.new((B[i], B[i + 1], C[i + 1], C[i]))
+            add(bm, 0x2a2430, "fix", 60)
+        finish("br_eye" + ("_l" if LOD else ""), .5, .3, False, .7)
+        rb(0, .28, .12, 1.0, .58, 1.3, .26, 1 if not LOD else 0)
+        finish("br_shoe" + ("_l" if LOD else ""), .8, .5, False, .5)
+        rb(0, .06, .12, 1.06, .14, 1.36, .06, 0, 0xffffff, None, "fix")
+        finish("br_sole" + ("_l" if LOD else ""), .8, .3, False, .7)
+    LOD = 0
+
+
+# ---------------------------------------------------------------- Mine
+# Zellen-Koordinaten: x -21..21 (Welt -4..38), y 0 = Boden der Ebene, z 0 = Rückwand, 12 = vorne.
+# Fels, Erz und Haufen sind neutral grau und werden im Spiel je Ebene eingefärbt.
+LAMPS = [(-9, 8.6, 8.2), (11, 8.6, 8.2)]
+
+
+def rock_strip(P, nu, seed, amp, tone, lo=-.1):
+    """Felsfläche aus Punktgitter P[j][i] = (Punkt, Normale, Stärke); kantig, mit eingebackenem Lampenlicht"""
+    bm = bmesh.new()
+    rows = []
+    for row in P:
+        r = []
+        for q, n, k in row:
+            q, n = Vector(q), Vector(n)
+            s = q + Vector((seed * 7.3, 0, seed * 3.1))
+            d = noise.noise(s * .16) * .9 + noise.noise(s * .42) * .55
+            v = noise.voronoi(s * .33)[0]
+            d += (v[1] - v[0]) * .55
+            r.append(bm.verts.new(q + n * (max(lo, d) * amp * k)))
+        rows.append(r)
+    rnd = random.Random(seed)
+    for a, b in zip(rows, rows[1:]):
+        for i in range(len(a) - 1):
+            if rnd.random() < .5:
+                bm.faces.new((a[i], a[i + 1], b[i + 1]))
+                bm.faces.new((a[i], b[i + 1], b[i]))
+            else:
+                bm.faces.new((a[i], a[i + 1], b[i]))
+                bm.faces.new((a[i + 1], b[i + 1], b[i]))
+    n0 = Vector(P[len(P) // 2][len(P[0]) // 2][1])
+    # Ausrichtung selbst festlegen: offene Fläche, Automatik rät sonst falsch
+    bm.normal_update()
+    if sum(f.normal.dot(n0) for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    parts.append(dict(bm=bm, color=tone, mat="std", deg=20, ao=1.0, nfn=None))
+
+
+def lamp_light(p, n):
+    e = 0.0
+    for l in LAMPS:
+        d = Vector(l) - p
+        L = d.length
+        e += max(0.0, .35 + .65 * n.dot(d / max(L, .01))) * 1 / (1 + (L / 4.2) ** 2)
+    return e
+
+
+def rock_tone(seed, lit=True, base=.40):
+    warm = np.array([1.0, .72, .42])
+
+    def f(p, n):
+        v = base * (.62 + .55 * nz(p, .55, seed) + .18 * max(0, n.y))
+        band = math.sin(p.y * 1.5 + nz(p, .22, seed + 3) * 7)
+        v *= 1 + .16 * smooth(.55, .8, band) - .14 * smooth(.6, .9, -band)
+        c = np.array([v, v, v])
+        if lit:
+            c = c + warm * v * lamp_light(p, n) * 1.15
+        return np.minimum(c, 1)
+    return f
+
+
+def grid(us, vs, fn):
+    return [[fn(u, v) for u in us] for v in vs]
+
+
+def m_mineShell():
+    """Unterseite + Vorderkante der Ebene, Boden, Rückwand und Stück hinter dem Aufzug"""
+    us = np.linspace(-21, 21, 34)
+    # Decke der Ebene darunter + Kante
+    prof = [((-2.0, z), (0, -1, 0), 1 if 0 < z < 11 else .35) for z in (0, 2, 4, 6, 8, 10)] + [((-1.9, 11.6), (0, -.7, .7), .4), ((-1.0, 12.0), (0, 0, 1), .35), ((-.05, 11.95), (0, .3, .9), .1)]
+    rock_strip([[((u, y, z), n, k) for u in us] for (y, z), n, k in prof], 34, 3, .75, rock_tone(3, False, .30))
+    # Boden + Wand
+    prof = [((.03, 6.2), (0, 1, 0), 0), ((.03, 4.4), (0, 1, 0), .12), ((.05, 2.6), (0, 1, .1), .12), ((.25, 1.2), (0, .7, .7), .5), ((1.4, .35), (0, .2, 1), .9)]
+    prof += [((y, .3), (0, 0, 1), 1) for y in (2.7, 4, 5.3, 6.6, 7.9, 9.2, 10.4)] + [((11.4, .5), (0, -.3, 1), .8), ((12.05, .9), (0, -.5, 1), .5)]
+    rock_strip([[((u, y, z), n, k) for u in us] for (y, z), n, k in prof], 34, 5, 1.15, rock_tone(5))
+    # hinter dem Aufzug
+    rock_strip([[((u, y, .2), (0, 0, 1), .7 if y > -2 else .2) for u in np.linspace(-27, -21, 6)] for y in np.linspace(-2, 12, 10)], 6, 9, .8, rock_tone(9, False, .32))
+    for i, (x, z, r) in enumerate(((-6.5, 1.5, .8), (-5.2, 1.2, .5), (3.4, 1.4, .9), (13.2, 1.3, .7), (14.6, 1.6, .45), (-17.6, 1.3, .8))):
+        chunk(x, r * .3, z, r, r * .75, r * .8, i + 2, 60, rock_tone(i + 20))
+    finish("mineShell", 3.5, .7, False, .22)
+
+
+def m_mineSide():
+    """Seitenwand der Grube: z -13..13, y -2..12, blickt nach +x"""
+    P = [[((.12, y, z), (1, 0, 0), (.3 if abs(z) > 12.9 or y < -1.9 or y > 11.9 else 1)) for z in np.linspace(-13, 13, 17)] for y in np.linspace(-2, 12, 10)]
+    rock_strip(P, 17, 14, .85, rock_tone(14, False, .36), .12)
+    finish("mineSide", 3.0, .7, False, .3)
+
+
+def m_mineTimber():
+    """Bohlenboden, Türstöcke, Streben, Schienen und Laternen einer Ebene"""
+    rnd = random.Random(4)
+    x = -21.0
+    while x < 20.99:
+        w = min(rnd.uniform(1.15, 1.75), 21 - x)
+        t = .2 - rnd.uniform(0, .05)
+        base = wood_col([0xa8703c, 0x9a6434, 0xb57c46][rnd.randrange(3)], rnd.uniform(0, 50))
+        lit = (lambda p, n, b=base: np.minimum(b(p, n) * (1 + 1.1 * lamp_light(p, n) * np.array([1, .8, .55])), 1))
+        cube(x + .03, .0, 5.7 + rnd.uniform(-.2, .15), x + w - .03, t, 12.0 + rnd.uniform(-.1, .22), lit, 0)
+        x += w
+    wc = wood_col(0x8a5a2e, 3)
+    wl = lambda p, n: np.minimum(wc(p, n) * (1 + 1.0 * lamp_light(p, n) * np.array([1, .8, .55])), 1)
+    for i, x in enumerate((-20, 1, 20)):
+        cube(x - .5, .1, 10.5, x + .5, 11.2, 11.5, wl, .1)
+        cube(x - .45, .0, 1.3, x + .45, 11.2, 2.2, wl, .1)
+        cube(x - .55, 10.95, .9, x + .55, 11.95, 12.0, wl, .1)
+        cube(x - .7, .15, 10.3, x + .7, .75, 11.7, 0x55505f, .08, "metal")
+        cube(x - .62, 10.2, 10.38, x + .62, 10.75, 11.62, 0x55505f, .06, "metal")
+        for sx in (-1, 1):
+            ico(.13, 0, M(x + sx * .34, 10.47, 11.66), 0xe0b040, "metal")
+    cube(-21, 11.0, 10.62, 21, 11.9, 11.38, wl, .08)
+    for x, sg in ((-20, 1), (1, -1), (1, 1), (20, -1)):
+        cube(x + sg * 1.7 - .28, 7.7, 10.75, x + sg * 1.7 + .28, 11.7, 11.25, wl, .06, rot=(0, 0, -sg * .78))
+    # Laternen an Ketten
+    for lx, ly, lz in LAMPS:
+        cyl(lx, ly + 1.2, lz, .05, .05, 2.4, 0x2a2a30, 4, "metal")
+        cyl(lx, ly - .75, lz, .52, .6, .16, 0x3a3440, 8, "metal")
+        cyl(lx, ly - .6, lz, .4, .46, .95, 0xffd070, 8, "glow")
+        cyl(lx, ly + .35, lz, .74, .14, .5, 0x3a3440, 8, "metal")
+        for a in range(4):
+            c, s_ = math.cos(a * math.pi / 2 + .4) * .52, math.sin(a * math.pi / 2 + .4) * .52
+            cyl(lx + c, ly - .6, lz + s_, .045, .045, .95, 0x3a3440, 4, "metal")
+        cube(lx - .3, 10.95, 1.0, lx + .3, 11.6, 11.0, wl, .05)
+    # Schienen
+    for i in range(18):
+        x = -12.6 + i * 1.85
+        cube(x - .38, .02, 1.75, x + .38, .24, 4.75, wood_col(0x6e4522, i), 0, rot=(0, rnd.uniform(-.06, .06), 0))
+    for z in (2.35, 4.05):
+        cube(-13.4, .24, z - .09, 20.4, .5, z + .09, 0xaab0c0, 0, "metal")
+        cube(-13.4, .2, z - .2, 20.4, .28, z + .2, 0x6a6e80, 0, "metal")
+    # Prellbock
+    cube(20.0, .1, 1.9, 20.5, 1.5, 4.5, wood_col(0xb03c30, 2), .06)
+    finish("mineTimber", 3.0, .62, False, .3)
+
+
+def m_mineCart():
+    """Lore, Räder auf y=0, Fahrtrichtung x, Spur 1.7"""
+    def tub(w0, d0, w1, d1, y0, y1, c, mat):
+        bm = bmesh.new()
+        A = [bm.verts.new((sx * w0, y0, sz * d0)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        B = [bm.verts.new((sx * w1, y1, sz * d1)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        C = [bm.verts.new((sx * (w1 - .16), y1, sz * (d1 - .16))) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        D = [bm.verts.new((sx * (w0 - .1), y0 + .3, sz * (d0 - .1))) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        bm.faces.new(A)
+        bm.faces.new(D)
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((A[i], A[j], B[j], B[i]))
+            bm.faces.new((B[i], B[j], C[j], C[i]))
+            bm.faces.new((C[i], C[j], D[j], D[i]))
+        add(bm, c, mat, 20)
+    ms = lambda p, n: mix(lin(0x5d6678), lin(0x8a5a40), smooth(.55, .8, nz(p, 1.6, 4)) * .6)
+    tub(1.35, .85, 1.95, 1.35, .75, 2.55, ms, "metal")
+    for sz in (-1, 1):
+        cube(-2.05, 2.42, sz * 1.32 - .12, 2.05, 2.68, sz * 1.32 + .12, 0x3c4252, .04, "metal")
+        for x in (-1.1, 0, 1.1):
+            cube(x - .1, .85, sz * 1.12 - .1, x + .1, 2.5, sz * 1.12 + .1, 0x3c4252, 0, "metal", rot=(sz * .27, 0, 0))
+    for sx in (-1, 1):
+        cube(sx * 1.92 - .12, 2.42, -1.4, sx * 1.92 + .12, 2.68, 1.4, 0x3c4252, .04, "metal")
+        cube(sx * 1.7 - .3, .62, -.25, sx * 1.7 + .3, .9, .25, 0x2a2a30, .04, "metal")
+    cube(-1.5, .5, -.8, 1.5, .78, .8, wood_col(0x6e4522, 1), .04)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cyl(sx * .95, .42, sz * .85 - .1, .44, .44, .2, 0x2f3340, 12, "metal", rot=(math.pi / 2, 0, 0))
+            cyl(sx * .95, .42, sz * 1.0 - .1, .16, .16, .24, 0xe0b040, 6, "metal", rot=(math.pi / 2, 0, 0))
+    finish("mineCart", 2.0, .6, True, .3)
+
+
+def lump(x, y, z, r, seed, sy=.85, tris=24, v=.8, mat="std"):
+    chunk(x, y, z, r, r * sy, r, seed, tris, lambda p, n: np.array([1, 1, 1]) * v * (.72 + .4 * nz(p, 1.3, seed)), 9)
+    parts[-1]["mat"] = mat
+    parts[-1]["deg"] = 5
+
+
+def m_mineHeap():
+    """Erzhaufen in Einheitsgröße: x/z -.5..5, y -.5..5 (wird gestreckt)"""
+    rnd = random.Random(12)
+    cyl(0, -.5, 0, .5 * 1.38, .30, .62, lambda p, n: np.array([.42, .42, .42]), 4, rot=(0, math.pi / 4, 0), deg=5)
+    for i in range(17):
+        a, r = i * 2.4, math.sqrt((i + .5) / 17) * .42
+        lump(math.cos(a) * r, .16 - r * .7 + rnd.uniform(-.03, .05), math.sin(a) * r, rnd.uniform(.105, .15), i, .9, 20, rnd.uniform(.6, 1.0))
+    finish("mineHeap", .5, .6, False, .3)
+
+
+def m_mineOre():
+    """Erzbrocken im Fels (Rückseite z=0)"""
+    rnd = random.Random(2)
+    for i in range(7):
+        a, r = i * 2.4, math.sqrt(i / 7) * .85
+        lump(math.cos(a) * r, math.sin(a) * r * .8, .08 - r * .15, .52 - r * .22 + rnd.uniform(0, .1), i + 3, 1, 34, rnd.uniform(.7, 1))
+    finish("mineOre", 1.0, .55, False, .35)
+
+
+def m_mineGem():
+    """Edelstein-Druse im Fels (Rückseite z=0, wächst nach +z)"""
+    rnd = random.Random(8)
+    for i in range(9):
+        a, r = i * 2.4, math.sqrt(i / 9) * .7
+        h, w = 1.75 - r * 1.1 + rnd.uniform(-.2, .2), .3 - r * .12
+        bm = bmesh.new()
+        prof = [(w * .8, -.3), (w, h * .68), (0, h)]
+        R1 = [bm.verts.new((math.cos(k * math.pi / 3) * prof[0][0], math.sin(k * math.pi / 3) * prof[0][0], prof[0][1])) for k in range(6)]
+        R2 = [bm.verts.new((math.cos(k * math.pi / 3) * prof[1][0], math.sin(k * math.pi / 3) * prof[1][0], prof[1][1])) for k in range(6)]
+        T = bm.verts.new((0, 0, h))
+        for k in range(6):
+            j = (k + 1) % 6
+            bm.faces.new((R1[k], R1[j], R2[j], R2[k]))
+            bm.faces.new((R2[k], R2[j], T))
+        bmesh.ops.transform(bm, matrix=M(math.cos(a) * r, math.sin(a) * r, 0, -math.sin(a) * r * .95, math.cos(a) * r * .95, a), verts=bm.verts[:])
+        add(bm, lambda p, n, h=h: np.array([1, 1, 1]) * (.42 + .58 * smooth(-.1, h, p.z)), "std", 5)
+    finish("mineGem", 1.0, .35, False, .5)
+
+
+def m_mineCrate():
+    """offene Kiste 4 x 3 x 4, Boden y=0"""
+    rnd = random.Random(3)
+    cube(-1.9, 0, -1.9, 1.9, .25, 1.9, wood_col(0x7d5228, 2), 0)
+    for k in range(3):
+        y0, y1 = .06 + k * .96, .06 + k * .96 + .9
+        for i, (x0, z0, x1, z1) in enumerate(((-1.85, 1.65, 1.85, 1.87), (-1.85, -1.87, 1.85, -1.65), (1.65, -1.85, 1.87, 1.85), (-1.87, -1.85, -1.65, 1.85))):
+            cube(x0, y0, z0, x1, y1, z1, wood_col([0xb98246, 0xc48c4e, 0xa8743c][(k + i) % 3], k * 5 + i), .03)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cube(sx * 1.8 - .22, 0, sz * 1.8 - .22, sx * 1.8 + .22, 3, sz * 1.8 + .22, wood_col(0x7d5228, sx + sz * 3), .05)
+            for y in (.35, 2.4):
+                cube(sx * 1.8 - .26, y, sz * 1.8 - .26, sx * 1.8 + .26, y + .28, sz * 1.8 + .26, 0x55505f, .03, "metal")
+    finish("mineCrate", 2.5, .65, True, .3)
+
+
+def m_mineProps():
+    """Fässer, Kiste, Schaufel"""
+    barrel(-1.1, 0, 1.25)
+    barrel(.7, -.5, 1.0)
+    crate(-.2, 1.5, 1.3, .3)
+    cyl(1.5, .1, .4, .07, .07, 3.4, wood_col(0xb98246, 1), 5, rot=(0, 0, .28))
+    cube(.98 + .42, -.05, .1, 1.62 + .42, .8, .3, 0x8a90a0, .05, "metal")
+    finish("mineProps", 2.0, .6, True, .3)
+
+
+def m_mineProps2():
+    """Säcke, TNT-Kiste, Spitzhacke"""
+    for i, (x, y, z, r) in enumerate(((-1.0, .5, 0, .85), (.5, .45, -.2, .8), (-.2, 1.2, -.1, .72))):
+        sack = lambda p, n, i=i: lin([0xc9a878, 0xbf9c6c, 0xd4b484][i]) * (.8 + .3 * nz(p, 2, i))
+        ico(r, 2, M(x, y, z, 0, i, 0, 1.05, .72, .85), sack, "std", 180)
+        cyl(x, y + r * .6, z, .16, .24, .3, sack, 7)
+    cube(-.8, 0, 1.0, .9, 1.1, 2.2, 0xc8302a, .05)
+    for y in (.12, .78):
+        cube(-.86, y, .95, .96, y + .2, 2.25, 0x7d5228, .02)
+    for i in range(3):
+        cyl(-.5 + i * .52, 1.05, 1.6, .2, .2, .55, 0xe8443a, 8)
+        cyl(-.5 + i * .52, 1.55, 1.6, .03, .03, .35, 0xf4e0b0, 4, rot=(.3, 0, .2))
+    cyl(1.5, .1, .2, .08, .08, 3.2, wood_col(0xb98246, 1), 5, rot=(0, 0, .22))
+    cube(.0, 2.95, .1, 1.7, 3.2, .32, 0x8a90a0, .05, "metal", rot=(0, 0, .22))
+    finish("mineProps2", 2.0, .6, True, .3)
+
+
+def m_elevSeg():
+    """Aufzugsgerüst, 14 hoch, Pfosten +-3, offen nach vorn (+z) und rechts (+x)"""
+    st = lambda p, n: mix(lin(0x39465e), lin(0x5b6a86), nz(p, .8, 2)) * (1 - .25 * smooth(.7, .85, nz(p, 1.7, 6)))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cube(sx * 3 - .32, 0, sz * 3 - .32, sx * 3 + .32, 14, sz * 3 + .32, st, .06, "metal")
+            for y in (0.02, 7):
+                cube(sx * 3 - .45, y, sz * 3 - .45, sx * 3 + .45, y + .5, sz * 3 + .45, 0xe0a030, .05, "metal")
+    for y in (0, 7):
+        cube(-3, y + .1, -3.15, 3, y + .45, -2.85, st, 0, "metal")
+        cube(-3.15, y + .1, -3, -2.85, y + .45, 3, st, 0, "metal")
+        for sg in (-1, 1):
+            L = math.hypot(6, 6.6)
+            cube(-L / 2, y + 3.72 - .1, -3.1, L / 2, y + 3.72 + .1, -2.95, st, 0, "metal", rot=(0, 0, sg * math.atan2(6.6, 6)))
+            bm = bmesh.new()
+            bmesh.ops.create_cube(bm, size=1)
+            bmesh.ops.transform(bm, matrix=M(-3.02, y + 3.72, 0, sg * math.atan2(6.6, 6), 0, 0) @ Matrix.Diagonal((.15, .2, L, 1)), verts=bm.verts[:])
+            add(bm, st, "metal", 20)
+    # Führungsschiene
+    cube(-2.95, 0, -.14, -2.65, 14, .14, 0xaab0c0, 0, "metal")
+    finish("elevSeg", 2.0, .5, False, .4)
+
+
+def m_elevTop():
+    """Kopf des Aufzugs: Bühne, Böcke, Dach. y=0 = Oberkante Gerüst, Achse des Rads bei y=3.3"""
+    st = lambda p, n: mix(lin(0x39465e), lin(0x5b6a86), nz(p, .8, 2))
+    wc = wood_col(0x8a5a2e, 5)
+    for i in range(6):
+        cube(-3.8 + i * 1.28, 0, -3.8, -3.8 + i * 1.28 + 1.2, .35, 3.8, wood_col([0xa8703c, 0x9a6434][i % 2], i), .04)
+    for z in (-3.7, 3.45):
+        cube(-3.9, -.4, z, 3.9, .1, z + .3, st, .04, "metal")
+    for sx in (-1, 1):
+        for sg in (-1, 1):
+            cube(sx * 1.2 - .22, .2, -.25, sx * 1.2 + .22, 4.0, .25, st, .04, "metal", rot=(sg * .42, 0, 0))
+        cube(sx * 1.2 - .4, 2.95, -.4, sx * 1.2 + .4, 3.65, .4, 0xe0a030, .08, "metal")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cube(sx * 3.4 - .25, .2, sz * 3.4 - .25, sx * 3.4 + .25, 6.9, sz * 3.4 + .25, wc, .05)
+    rnd = random.Random(5)
+    tile_roof(-4.2, 4.2, 0, 3.6, 6.7, 9.6, [0xc8452e, 0xd65a38, 0xb53a28, 0xe07048], rnd, 1.0, 6, 1.2)
+    for sx in (-1, 1):
+        bm = bmesh.new()
+        T = [bm.verts.new((sx * 3.4 + d, y, z)) for d in (-.12, .12) for y, z in ((6.8, -3.6), (6.8, 3.6), (9.3, 0))]
+        for f in ((0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)):
+            bm.faces.new([T[k] for k in f])
+        add(bm, wood_col(0xc08a4c, 3), "std", 20)
+    finish("elevTop", 3.0, .6, False, .35)
+
+
+def m_elevWheel():
+    """Seilscheibe, Achse x, Radius 2.6"""
+    bm = bmesh.new()
+    N = 28
+    pr = [(2.6, .42), (2.35, .22), (2.6 - .3, 0), (2.35, -.22), (2.6, -.42), (2.1, -.42), (2.1, .42)]
+    R = [[bm.verts.new((x, math.cos(i / N * 2 * math.pi) * r, math.sin(i / N * 2 * math.pi) * r)) for r, x in pr] for i in range(N)]
+    for i in range(N):
+        for k in range(len(pr)):
+            j, m = (i + 1) % N, (k + 1) % len(pr)
+            bm.faces.new((R[i][k], R[j][k], R[j][m], R[i][m]))
+    add(bm, 0xf0b02a, "metal", 30)
+    for i in range(6):
+        a = i * math.pi / 3
+        cube(-.14, -.16, .3, .14, .16, 2.2, 0xd8902a, 0, "metal")
+        bmesh.ops.transform(parts[-1]["bm"], matrix=M(0, 0, 0, a, 0, 0), verts=parts[-1]["bm"].verts[:])
+    cyl(-.6, 0, 0, .55, .55, 1.2, 0x4a5266, 12, "metal", rot=(0, 0, -math.pi / 2), bev=0)
+    P = [v.co.x for v in parts[-1]["bm"].verts]
+    off = -(min(P) + max(P)) / 2
+    bmesh.ops.transform(parts[-1]["bm"], matrix=Matrix.Translation((off, 0, 0)), verts=parts[-1]["bm"].verts[:])
+    for ax in (1, 2):
+        Q = [v.co[ax] for v in parts[-1]["bm"].verts]
+        t = [0, 0, 0]
+        t[ax] = -(min(Q) + max(Q)) / 2
+        bmesh.ops.transform(parts[-1]["bm"], matrix=Matrix.Translation(t), verts=parts[-1]["bm"].verts[:])
+    finish("elevWheel", 1.5, .5, False, .4)
+
+
+def m_elevCabin():
+    """Förderkorb 5 x 6 x 5, offen nach vorn und rechts"""
+    for i in range(5):
+        cube(-2.45 + i * .98, .05, -2.45, -2.45 + i * .98 + .94, .4, 2.45, wood_col([0xa8703c, 0x9a6434, 0xb57c46][i % 3], i), 0)
+    cube(-2.55, 0, -2.55, 2.55, .2, 2.55, 0x4a5266, .05, "metal")
+    g = 0xf0b02a
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cube(sx * 2.35 - .2, .1, sz * 2.35 - .2, sx * 2.35 + .2, 5.7, sz * 2.35 + .2, g, .06, "metal")
+    cube(-2.7, 5.5, -2.7, 2.7, 5.85, 2.7, g, .08, "metal")
+    lathe(0, 5.8, 0, [(2.5, 0), (1.0, .55), (.35, .7), (.35, 1.1), (0, 1.1)], 0x4a5266, 4, "metal", 20)
+    parts[-1]["bm"].verts.ensure_lookup_table()
+    bmesh.ops.transform(parts[-1]["bm"], matrix=Matrix.Translation((0, 5.8, 0)) @ Matrix.Rotation(math.pi / 4, 4, "Y") @ Matrix.Translation((0, -5.8, 0)), verts=parts[-1]["bm"].verts[:])
+    for i in range(6):
+        t = -1.95 + i * .78
+        cyl(t, .4, -2.35, .06, .06, 2.2, 0x5b6a86, 5, "metal")
+        cyl(-2.35, .4, t, .06, .06, 2.2, 0x5b6a86, 5, "metal")
+    for y in (1.4, 2.55):
+        cube(-2.3, y, -2.45, 2.3, y + .16, -2.25, g, 0, "metal")
+        cube(-2.45, y, -2.3, -2.25, y + .16, 2.3, g, 0, "metal")
+    cyl(0, 4.55, 0, .3, .36, .6, 0xffd070, 7, "glow")
+    cyl(0, 5.1, 0, .5, .12, .35, 0x3a3440, 7, "metal")
+    finish("elevCabin", 2.5, .55, False, .35)
+
+
+def m_mineLadder():
+    """Leiterstück 14 hoch, x -4..4"""
+    for sx in (-1, 1):
+        cyl(sx * 3.7, 0, 0, .3, .3, 14, 0xf0b02a, 7, "metal", deg=60)
+        for y in (1.5, 8.5):
+            cyl(sx * 3.7, y, 0, .38, .38, .4, 0x8a5a2e, 7, "metal", deg=60)
+            cube(sx * 3.7 - .12, y + .1, -.0, sx * 3.7 + .12, y + .3, 1.2, 0x5b6a86, 0, "metal")
+    for i in range(7):
+        cyl(-3.6, 1 + i * 2, 0, .17, .17, 7.2, wood_col(0xd69a50, i), 6, rot=(0, 0, -math.pi / 2), deg=60)
+        bm = parts[-1]["bm"]
+        for ax, want in ((0, 0), (1, 1 + i * 2), (2, 0)):
+            Q = [v.co[ax] for v in bm.verts]
+            t = [0, 0, 0]
+            t[ax] = want - (min(Q) + max(Q)) / 2
+            bmesh.ops.transform(bm, matrix=Matrix.Translation(t), verts=bm.verts[:])
+    finish("mineLadder", 1.5, .4, False, .5)
+
+
+def m_mineSteg():
+    """Steg zur Leiter: x 0..8, z 0..10.8, Oberkante y=0, Geländer links"""
+    rnd = random.Random(6)
+    z = 0.0
+    while z < 10.79:
+        w = min(rnd.uniform(.95, 1.35), 10.8 - z)
+        cube(rnd.uniform(-.15, .05), -.3 - rnd.uniform(0, .04), z + .03, 8, 0, z + w - .03, wood_col([0xa8703c, 0x9a6434, 0xb57c46][rnd.randrange(3)], rnd.uniform(0, 50)), 0)
+        z += w
+    wc = wood_col(0x7a4a26, 2)
+    for x in (.6, 4, 7.4):
+        cube(x - .3, -.95, 0, x + .3, -.28, 10.8, wc, .05)
+    for z in (.4, 5.4, 10.4):
+        cube(-.35, -.9, z - .25, .15, 3.1, z + .25, wc, .06)
+        ico(.3, 0, M(-.1, 3.2, z), 0xe0a030, "metal")
+    for y in (1.3, 2.6):
+        cube(-.22, y, .2, .02, y + .32, 10.6, wood_col(0xb98246, y), .04)
+    for z in (1.2, 6.5):
+        cube(-.2, -4.2, z - .25, .3, .0, z + .25, wc, .04, rot=(0, 0, -.0))
+    finish("mineSteg", 2.5, .6, False, .3)
+
+
+def m_mineFence():
+    """Zaunstück am Grubenrand, x 0..6, mittig z=0"""
+    wc = wood_col(0x7a4a26, 7)
+    cube(-.32, -.6, -.32, .32, 3.5, .32, wc, .08)
+    lathe(0, 3.45, 0, [(.42, 0), (.42, .18), (0, .5)], 0xe0a030, 6, "metal", 30)
+    cube(-.1, 2.55, -.14, 6.1, 3.05, .14, wood_col(0xb98246, 1), .06, rot=(0, 0, .012))
+    cube(-.1, 1.35, -.12, 6.1, 1.8, .12, wood_col(0xa8743c, 6), .06, rot=(0, 0, -.015))
+    cube(-.42, -.05, -.42, .42, .4, .42, 0x8d8a92, .1)
+    finish("mineFence", 2.0, .6, True, .35)
+
+
+def m_mineBoards():
+    """Vernagelte Ebene: Bretter vor dem Stollen, Ketten, Warnlampen"""
+    rnd = random.Random(9)
+    for i in range(6):
+        y = 1.3 + i * 1.95
+        a = [.03, -.045, .02, -.02, .05, -.03][i]
+        x0, x1 = -21 + rnd.uniform(0, .3), 21 - rnd.uniform(0, .3)
+        for k, (u, v) in enumerate(((x0, rnd.uniform(-3, 3)), (0, x1))):
+            v = v if k else u + 21 + rnd.uniform(-2, 2)
+            u = u if not k else x1 - 21 + rnd.uniform(-2, 0)
+            cube(u, y - .62, 10.8 + k * .22, v, y + .62, 11.05 + k * .22, wood_col([0xa8703c, 0x9a6434, 0xb57c46, 0x8a5a2e][(i * 2 + k) % 4], i * 3 + k), .05, rot=(0, 0, a * .5))
+            for x in (u + .7, v - .7):
+                ico(.16, 0, M(x, y + (x - (u + v) / 2) * a * .5, 11.1 + k * .22), 0x3c3648, "metal")
+    for x in (-20.3, 0, 20.3):
+        cube(x - .5, 0, 10.3, x + .5, 12, 11.0, wood_col(0x7a4a26, x), .1)
+    finish("mineBoards", 2.5, .6, False, .3)
 
 
 ALL = [k[2:] for k in list(globals()) if k.startswith("m_")]

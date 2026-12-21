@@ -1,0 +1,275 @@
+/* ==========================================================================
+   account.css – Anmelde-Bildschirm und Konto-Karte (Look wie gui3.css)
+   Liegt über dem Spiel, aber unter dem "Gerät drehen"-Hinweis (z-index 200).
+   ========================================================================== */
+.acc-gate {
+  --acc-gold: #ffcf33;
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  display: flex;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 25%, rgba(122, 70, 240, 0.5), transparent 70%),
+    linear-gradient(180deg, rgba(24, 12, 62, 0.74), rgba(14, 6, 38, 0.9));
+  font-family: var(--font, "Fredoka", system-ui, sans-serif);
+  color: #fff;
+  animation: accIn 0.35s ease-out;
+}
+.acc-gate.out { opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+@keyframes accIn { from { opacity: 0; } to { opacity: 1; } }
+
+.acc-wrap {
+  margin: auto;
+  width: 100%;
+  max-width: 460px;
+  display: grid;
+  gap: 14px;
+  grid-template-areas: "hero" "card" "notes";
+}
+.acc-hero { grid-area: hero; text-align: center; }
+.acc-card { grid-area: card; }
+.acc-notes { grid-area: notes; }
+
+.acc-logo {
+  font-size: 46px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 0 var(--ink, #150a2c));
+  animation: accBob 2.6s ease-in-out infinite;
+}
+@keyframes accBob { 50% { transform: translateY(-5px) rotate(-6deg); } }
+.acc-hero h1 {
+  margin: 4px 0 2px;
+  font-family: var(--disp, "Lilita One", "Fredoka", sans-serif);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: 1.05;
+  letter-spacing: 0.6px;
+  color: var(--acc-gold);
+  text-shadow: var(--ol, 0 3px 0 #150a2c);
+}
+.acc-tag { margin: 0; font-size: 17px; font-weight: 700; color: #fff4d8; text-shadow: 0 2px 0 rgba(40, 20, 5, 0.85); line-height: 1.3; }
+
+/* ---- Karte ---- */
+.acc-card {
+  border: 4px solid var(--ink, #150a2c);
+  border-radius: 26px;
+  background: var(--panel-grad, linear-gradient(180deg, #2f2370, #160f3c));
+  box-shadow: 0 0 0 4px var(--acc-gold), 0 10px 0 4px var(--ink, #150a2c), 0 0 60px rgba(120, 70, 255, 0.45);
+  padding: 14px 16px 18px;
+  animation: accPop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+@keyframes accPop { from { transform: scale(0.92); opacity: 0; } }
+
+.acc-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 5px;
+  border-radius: 18px;
+  background: var(--track, #130a30);
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+.acc-tab {
+  min-height: 46px;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--muted, #c9c2f5);
+  font-family: var(--disp, "Lilita One", sans-serif);
+  font-size: 19px;
+  letter-spacing: 0.35px;
+  cursor: pointer;
+}
+.acc-tab.on {
+  border-color: var(--ink, #150a2c);
+  background: linear-gradient(180deg, #ffe45c, #ffae00);
+  color: #fff;
+  text-shadow: var(--ol1, 0 2px 0 #150a2c);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.42), 0 3px 0 var(--ink, #150a2c);
+}
+.acc-tab:disabled { opacity: 0.7; }
+
+.acc-form[hidden], .acc-done[hidden], .acc-tabs[hidden], .acc-warn[hidden] { display: none !important; }
+.acc-form { display: flex; flex-direction: column; gap: 10px; }
+.acc-field { display: block; }
+.acc-lbl {
+  display: block;
+  margin: 0 0 4px 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted, #c9c2f5);
+}
+.acc-in {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 14px;
+  border: 3px solid var(--ink, #150a2c);
+  border-radius: 15px;
+  background: #fbf9ff;
+  color: #1c1240;
+  font-family: var(--font, "Fredoka", system-ui, sans-serif);
+  font-size: 18px; /* mind. 16px, sonst zoomt iOS */
+  font-weight: 600;
+  box-shadow: inset 0 3px 0 rgba(60, 30, 140, 0.16);
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  text-shadow: none;
+}
+.acc-in::placeholder { color: #8a7fb8; font-weight: 500; }
+.acc-in:focus { border-color: var(--acc-gold); box-shadow: 0 0 0 3px rgba(255, 207, 51, 0.45), inset 0 3px 0 rgba(60, 30, 140, 0.16); }
+.acc-in[readonly] { opacity: 0.75; }
+.acc-pw { position: relative; display: block; }
+.acc-pw .acc-in { padding-right: 56px; }
+.acc-eye {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  filter: grayscale(1) opacity(0.6);
+}
+.acc-eye.on { filter: none; background: rgba(255, 207, 51, 0.35); }
+
+.acc-msg {
+  min-height: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.acc-msg:empty { display: none; }
+.acc-msg.err {
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: #ffe1e1;
+  border: 2.5px solid #d6293e;
+  color: #9a1026;
+}
+.acc-msg.ok { color: #1b7a2b; }
+.acc-retry { margin-top: 6px; min-height: 44px; }
+
+.acc-go { position: relative; min-height: 56px; width: 100%; margin-top: 2px; cursor: pointer; }
+.acc-go:disabled { cursor: progress; }
+.acc-spin {
+  display: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+  vertical-align: -4px;
+  border: 4px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: accSpin 0.7s linear infinite;
+}
+.busy .acc-spin { display: inline-block; }
+@keyframes accSpin { to { transform: rotate(360deg); } }
+
+.acc-done { text-align: center; padding: 6px 0 2px; }
+.acc-done-ic { font-size: 44px; }
+.acc-done-t { margin: 6px 0 14px; font-size: 18px; font-weight: 700; line-height: 1.35; color: #4b2a10; }
+
+/* ---- Hinweise ---- */
+.acc-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 3px solid #3a1d0b;
+  border-radius: 16px;
+  background: rgba(50, 26, 8, 0.8);
+  box-shadow: 0 3px 0 #3a1d0b;
+}
+.acc-notes p { margin: 0; }
+.acc-warn { font-size: 15px; font-weight: 700; line-height: 1.35; color: #ffe27a; }
+.acc-small { font-size: 14px; font-weight: 600; line-height: 1.3; color: #fff4d8; }
+
+/* ---- breit: links Titel + Hinweise, rechts Karte ---- */
+@media (min-width: 600px) {
+  .acc-wrap {
+    max-width: 900px;
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 420px);
+    grid-template-areas: "hero card" "notes card";
+    grid-template-rows: auto 1fr;
+    column-gap: 36px;
+    align-items: start;
+  }
+  .acc-hero { text-align: left; align-self: end; }
+  .acc-notes { align-self: start; }
+  .acc-hero h1 { font-size: 56px; }
+  .acc-logo { font-size: 60px; }
+}
+/* ---- niedrig (Handy quer): alles enger, Beschriftungen weg ---- */
+@media (max-height: 560px) {
+  .acc-gate { padding: 10px 14px; }
+  .acc-wrap { gap: 8px; column-gap: 24px; }
+  .acc-logo { font-size: 38px; }
+  .acc-hero h1 { font-size: 38px; margin: 0; }
+  .acc-tag { font-size: 15px; }
+  .acc-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
+  .acc-gate .acc-card { padding: 6px 8px 8px; border-radius: 22px; }
+  .acc-tabs { margin-bottom: 6px; }
+  .acc-tab { min-height: 44px; font-size: 18px; }
+  .acc-form { gap: 6px; }
+  .acc-form[data-m="register"] { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+  .acc-form[data-m="register"] > .acc-field:first-child, .acc-form[data-m="register"] > .acc-msg, .acc-form[data-m="register"] > .acc-go { grid-column: 1 / -1; }
+  .acc-form[data-m="register"][hidden] { display: none !important; }
+  .acc-pw .acc-in { padding-right: 48px; }
+  .acc-msg { font-size: 15px; }
+  .acc-msg.err { padding: 5px 8px; }
+  .acc-notes { padding: 7px 10px; }
+  .acc-in { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+  .acc-go { min-height: 50px; }
+  .acc-go.btn-big { font-size: 20px; padding-top: 6px; padding-bottom: 8px; }
+  .acc-warn { font-size: 13px; }
+  .acc-small { font-size: 12.5px; }
+  .acc-notes { gap: 3px; }
+}
+@media (max-height: 560px) and (max-width: 599px) {
+  .acc-hero { display: none; }
+  .acc-wrap { grid-template-areas: "card" "notes"; }
+}
+
+/* ---- Konto-Karte im Menü ---- */
+.acc-pcard {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 3px solid var(--ink, #150a2c);
+  border-radius: 18px;
+  background: var(--card-grad, linear-gradient(180deg, #4a3aa8, #35297f));
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.2), 0 4px 0 var(--ink, #150a2c);
+}
+.acc-pname {
+  font-family: var(--disp, "Lilita One", sans-serif);
+  font-size: 24px;
+  letter-spacing: 0.35px;
+  color: var(--txt, #4b2a10);
+  text-shadow: none;
+  word-break: break-all;
+}
+.acc-pstat { margin: 4px 0 10px; font-size: 16px; font-weight: 700; color: #7d5732; text-shadow: none; }
+.acc-pstat.ok { color: #1b7a2b; }
+.acc-pstat.sync { color: #a86400; }
+.acc-pstat.off, .acc-pstat.warn { color: #b3470a; }
+.acc-pbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.acc-pbtns .btn { min-height: 44px; }
+.acc-psmall { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: #7d5732; text-shadow: none; line-height: 1.3; }
+.acc-popup .note { font-size: 16px; opacity: 0.9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .acc-gate, .acc-card, .acc-logo { animation: none; }
+}
