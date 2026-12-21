@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#2a1470" />
+    <meta name="description" content="Idle Miner Tycoon im Browser: Baue deine Mine aus, kaufe Manager am Laufband, finde Brainrots und mache Rebirths." />
+    <title>Idle Miner</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⛏️%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <noscript>
+      <div class="noscript">Bitte JavaScript aktivieren, um Idle Miner zu spielen.</div>
+    </noscript>
+
+    <!-- 3D-Welt (wie im Roblox-Spiel) -->
+    <div id="world3d" class="world3d">
+      <div class="labels" id="labels"></div>
+      <div class="pp" id="prompt" hidden>
+        <div class="pp-key"><span id="ppKey">E</span></div>
+        <div class="pp-text"><div class="pp-obj" id="ppObj"></div><div class="pp-act" id="ppAct"></div></div>
+      </div>
+    </div>
+
+    <div id="app" class="app">
+      <!-- HUD oben -->
+      <header class="hud" id="hud">
+        <div class="hud-row">
+          <div class="pill pill-rebirth" id="hudRebirth" data-action="panel" data-arg="rebirth" title="Rebirth-Multiplikator">⭐ x1</div>
+          <div class="pill pill-cash">
+            <span class="pill-icon">💰</span>
+            <div class="pill-stack">
+              <span class="cash" id="hudCash">$0</span>
+              <span class="income" id="hudIncome">+$0/s</span>
+            </div>
+          </div>
+          <div class="pill pill-gems" id="hudGems" data-action="panel" data-arg="shop" title="Gems">💎 0</div>
+        </div>
+        <div class="chips" id="hudChips"></div>
+      </header>
+
+      <main class="main">
+        <!-- Manager-Laufband -->
+        <section class="conveyor" id="conveyor" aria-label="Manager-Laufband">
+          <div class="conveyor-title">👔 Manager-Laufband <span class="conveyor-hint">Tippe einen Manager an, um ihn zu kaufen</span></div>
+          <div class="conveyor-belt" id="belt">
+            <div class="belt-stripes"></div>
+          </div>
+        </section>
+
+        <!-- Mine -->
+        <section class="mine-wrap" id="mineWrap" aria-label="Mine">
+          <div class="mine" id="mine"></div>
+          <div class="section-nav" id="sectionNav">
+            <button class="btn btn-small btn-blue" data-action="section" data-arg="-1" id="secPrev">◀</button>
+            <span id="secLabel">Ebenen 1-10</span>
+            <button class="btn btn-small btn-blue" data-action="section" data-arg="1" id="secNext">▶</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- Menü-Leiste -->
+      <nav class="sidebar" id="sidebar" aria-label="Menü">
+        <button class="menu-btn mb-gold" data-action="panel" data-arg="upgrades"><span class="mb-icon">⬆️</span><span class="mb-text">Upgrades</span></button>
+        <button class="menu-btn mb-blue" data-action="panel" data-arg="managers"><span class="mb-icon">👔</span><span class="mb-text">Manager</span></button>
+        <button class="menu-btn mb-purple" data-action="panel" data-arg="rebirth"><span class="mb-icon">⭐</span><span class="mb-text">Rebirth</span><span class="dot" id="dotRebirth" hidden>!</span></button>
+        <button class="menu-btn mb-pink" data-action="panel" data-arg="shop"><span class="mb-icon">🛒</span><span class="mb-text">Shop</span></button>
+        <button class="menu-btn mb-green" data-action="panel" data-arg="daily"><span class="mb-icon">🎁</span><span class="mb-text">Täglich</span><span class="dot" id="dotDaily" hidden>!</span></button>
+        <button class="menu-btn mb-orange" data-action="panel" data-arg="pets"><span class="mb-icon">🐾</span><span class="mb-text">Pets</span></button>
+        <button class="menu-btn mb-cyan" data-action="panel" data-arg="menu"><span class="mb-icon">⚙️</span><span class="mb-text">Menü</span></button>
+        <button class="menu-btn mb-red" data-action="panel" data-arg="admin" id="adminBtn" hidden><span class="mb-icon">🛠️</span><span class="mb-text">Admin</span></button>
+      </nav>
+
+      <div class="actions" id="actions">
+        <button class="btn btn-purple btn-mv" data-action="mineView" id="mineViewBtn">🎥 Minenansicht</button>
+        <button class="btn btn-gold btn-boost" data-action="boostAll">⚡ Alle boosten</button>
+      </div>
+
+      <!-- Minenansicht (Querschnitt durch die Grube) -->
+      <div class="mv-ui" id="mineViewUi" hidden>
+        <button class="btn btn-blue" data-action="mvScroll" data-arg="1" aria-label="Nach oben">▲</button>
+        <button class="btn btn-blue" data-action="mvScroll" data-arg="-1" aria-label="Nach unten">▼</button>
+        <button class="btn btn-blue" data-action="section" data-arg="-1" id="mvPrev" aria-label="Vorheriger Abschnitt">◀</button>
+        <span class="mv-label" id="mvLabel"></span>
+        <button class="btn btn-blue" data-action="section" data-arg="1" id="mvNext" aria-label="Nächster Abschnitt">▶</button>
+        <button class="btn btn-red" data-action="mineView">❌ Schließen</button>
+      </div>
+
+      <!-- Touch-Steuerung (Handy / iPad) -->
+      <div class="touch-ui" id="touchUi" hidden>
+        <div class="joy" id="joy" aria-label="Joystick"><div class="joy-knob" id="joyKnob"></div></div>
+        <button class="tbtn tbtn-sprint" id="sprintBtn" aria-label="Sprinten">🏃</button>
+        <button class="tbtn tbtn-jump" id="jumpBtn" aria-label="Springen">⤒</button>
+      </div>
+    </div>
+
+    <!-- Fenster -->
+    <div class="overlay" id="overlay" hidden>
+      <div class="panel" id="panel" role="dialog" aria-modal="true">
+        <div class="panel-head">
+          <h2 id="panelTitle">Titel</h2>
+          <button class="close" data-action="close" aria-label="Schließen">✕</button>
+        </div>
+        <div class="panel-body" id="panelBody"></div>
+      </div>
+    </div>
+
+    <!-- Popups (Manager, Eier, Offline, Bestätigung) -->
+    <div class="popup-layer" id="popupLayer"></div>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <div class="floaters" id="floaters"></div>
+    <div class="banner" id="banner" hidden></div>
+
+    <script src="js/bignum.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/formulas.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/vendor/three.min.js"></script>
+    <script src="js/world3d.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>

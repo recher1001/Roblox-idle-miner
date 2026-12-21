@@ -1,0 +1,98 @@
+/*
+  main.js - startet das Spiel
+  ===========================
+  Spiellogik läuft 10x pro Sekunde, die Anzeige mit requestAnimationFrame.
+  Gespeichert wird automatisch, beim Wegklicken des Tabs und beim Schließen.
+*/
+(function (root) {
+  "use strict";
+  var IM = root.IM;
+  var G = IM.Game;
+  var U = IM.UI;
+  var C = IM.Config;
+  var doc = root.document;
+
+  var errorShown = false;
+  function reportError(err) {
+    if (root.console) root.console.error(err);
+    if (!errorShown && U && U.toast) {
+      errorShown = true;
+      U.toast("Hoppla, ein Fehler ist aufgetreten. Dein Spielstand ist sicher.", "warn");
+    }
+  }
+
+  function boot() {
+    G.on(U.onGame);
+    U.init();
+    // 3D-Welt starten; ohne WebGL bleibt die 2D-Ansicht
+    var is3d = false;
+    try {
+      is3d = !!(IM.World && IM.World.init());
+    } catch (err) {
+      if (root.console) root.console.error(err);
+      is3d = false;
+      if (IM.World) IM.World.ok = false;
+    }
+    doc.body.classList.toggle("mode3d", is3d);
+    var touchCapable = (root.matchMedia && root.matchMedia("(any-pointer: coarse)").matches) || (root.navigator && root.navigator.maxTouchPoints > 0);
+    if (touchCapable) U.setTouch(true);
+    G.start();
+    if (G.saveFailed) {
+      U.toast("⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?)", "warn");
+    }
+    if (G.isNewPlayer) U.welcome();
+
+    // Spiellogik
+    root.setInterval(function () {
+      try {
+        G.tick();
+      } catch (err) {
+        reportError(err);
+      }
+    }, C.World.TickInterval * 1000);
+
+    // Anzeige
+    var loop = function () {
+      try {
+        U.frame();
+      } catch (err) {
+        reportError(err);
+      }
+      root.requestAnimationFrame(loop);
+    };
+    root.requestAnimationFrame(loop);
+
+    // Automatisch speichern
+    root.setInterval(function () {
+      if (!doc.hidden) G.save();
+    }, C.Data.AutosaveInterval * 1000);
+
+    // Tab versteckt / wieder da (Handy: App gewechselt, Bildschirm aus)
+    doc.addEventListener("visibilitychange", function () {
+      try {
+        if (doc.hidden) G.onHidden();
+        else G.onVisible();
+      } catch (err) {
+        reportError(err);
+      }
+    });
+    root.addEventListener("pagehide", function () {
+      G.onUnload();
+    });
+    root.addEventListener("beforeunload", function () {
+      G.onUnload();
+    });
+    // Speicher eines anderen Tabs nicht überschreiben: Hinweis
+    root.addEventListener("storage", function (e) {
+      if (e.key === C.Data.StorageKey && e.newValue && !doc.hidden) {
+        U.toast("Das Spiel ist in einem anderen Tab offen – bitte nur in einem Tab spielen.", "warn");
+      }
+    });
+  }
+
+  if (doc.readyState === "loading") {
+    doc.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})(window);
