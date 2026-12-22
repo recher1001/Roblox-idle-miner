@@ -492,13 +492,51 @@
   // ------------------------------------------------------------------
   // Beschriftungen (wie BillboardGuis)
   // ------------------------------------------------------------------
+  // Schilder an Orten und Ständen: weichen einander aus und bleiben ganz im Bild
+  var CALM = /\bwl-(st|sign|tag|npc|base|ped)\b/;
+  var crowdAt = 0;
+  function uncrowd() {
+    var n = Date.now();
+    if (n - crowdAt < 180) return;
+    crowdAt = n;
+    var c = [];
+    for (var i = 0; i < labels.length; i++) {
+      var L = labels[i];
+      if (!L.calm || !L.vis) {
+        L.crowd = false;
+        continue;
+      }
+      if (L.shown) {
+        L.w = L.el.offsetWidth;
+        L.h = L.el.offsetHeight;
+      }
+      c.push(L);
+    }
+    if (W.mineView) {
+      for (i = 0; i < c.length; i++) c[i].crowd = false;
+      return;
+    }
+    // das nächste Schild gewinnt; ein sichtbares hat etwas Vorrang, damit nichts flackert
+    c.sort(function (a, b) {
+      return a.dist * (a.crowd ? 1 : 0.85) - b.dist * (b.crowd ? 1 : 0.85);
+    });
+    for (i = 0; i < c.length; i++) {
+      var A = c[i];
+      var pad = A.crowd ? 4 : -5;
+      A.crowd = false;
+      for (var j = 0; j < i && !A.crowd; j++) {
+        var B = c[j];
+        if (!B.crowd && Math.abs(A.sx - B.sx) < (A.w + B.w) / 2 + pad && A.sy - A.h < B.sy + pad && B.sy - B.h < A.sy + pad) A.crowd = true;
+      }
+    }
+  }
   function addLabel(cls, html, x, y, z, maxDist) {
     var el = doc.createElement("div");
     el.className = "wl " + cls;
     el.innerHTML = html;
     el.style.display = "none";
     labelsLayer.appendChild(el);
-    var L = { el: el, pos: new THREE.Vector3(x, y, z), maxDist: maxDist, shown: false, occluded: false, html: html, z: -1, mvOnly: false, always: false };
+    var L = { el: el, pos: new THREE.Vector3(x, y, z), maxDist: maxDist, shown: false, occluded: false, html: html, z: -1, mvOnly: false, always: false, calm: CALM.test(cls), crowd: false, vis: false, sx: 0, sy: 0 };
     labels.push(L);
     return L;
   }
@@ -557,20 +595,35 @@
         if (projV.z > 1 || projV.z < -1 || projV.x < -1.25 || projV.x > 1.25 || projV.y < -1.3 || projV.y > 1.4) show = false;
         x = ((projV.x + 1) / 2) * w;
         y = ((1 - projV.y) / 2) * h;
+        if (L.calm && !W.mineView && show) {
+          // am Rand nach innen schieben, statt halb aus dem Bild zu ragen
+          var hw = (L.w || 90) / 2 + 6;
+          if (x < -hw * 0.3 || x > w + hw * 0.3) show = false;
+          x = Math.max(hw, Math.min(w - hw, x));
+        }
         if (y < topBand) show = false;
         else if (!W.mineView)
           for (var zi0 = 0; zi0 < labelZones.length; zi0++) {
             var Z = labelZones[zi0];
-            if (x > Z.l && x < Z.r && y > Z.t && y - (L.h || 30) < Z.b) {
+            var zw = L.calm ? Math.max(0, (L.w || 90) / 2 - 40) : 0;
+            if (x > Z.l - zw && x < Z.r + zw && y > Z.t && y - (L.h || 30) < Z.b) {
               show = false;
               break;
             }
           }
       }
+      L.vis = show;
+      L.sx = x;
+      L.sy = y;
+      L.dist = dist;
+      if (L.crowd) show = false;
       if (show !== L.shown) {
         L.shown = show;
         L.el.style.display = show ? "" : "none";
-        if (show && !L.h) L.h = L.el.offsetHeight;
+        if (show && !L.h) {
+          L.h = L.el.offsetHeight;
+          L.w = L.el.offsetWidth;
+        }
       }
       if (show) {
         L.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-100%)";
@@ -578,6 +631,7 @@
         if (L.el.style.zIndex !== zi) L.el.style.zIndex = zi;
       }
     }
+    uncrowd();
   }
   function updateOcclusion() {
     var cp = camera.position;
