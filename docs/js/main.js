@@ -41,19 +41,22 @@
       return broken(err);
     }
     var i = 0;
+    var wait = 0;
     (function next() {
       var n = W.initSteps.length;
       if (i >= n) return go(true);
-      bar(60 + (i / n) * 34);
+      bar(60 + (i / n) * 34 + 3 * (1 - Math.exp(-wait / 25)));
       // erst malen lassen, dann weiterbauen
       root.setTimeout(function () {
         try {
-          W.initSteps[i++]();
+          // true = noch nicht fertig (Shader): gleich noch einmal fragen
+          if (W.initSteps[i]()) wait++;
+          else i++;
         } catch (err) {
           return broken(err);
         }
         next();
-      }, 0);
+      }, wait ? 50 : 0);
     })();
   }
   function go(is3d) {

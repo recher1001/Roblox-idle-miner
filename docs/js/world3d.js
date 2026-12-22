@@ -2810,6 +2810,8 @@
       renderer = null;
       return false;
     }
+    // Fehlerprüfung zwingt den Browser, auf jeden Shader einzeln zu warten
+    renderer.debug.checkShaderErrors = /[?&]shaderlog\b/.test(root.location.search);
     host.insertBefore(canvas, host.firstChild);
     labelsLayer = $("labels");
     promptEl = $("prompt");
@@ -2927,6 +2929,27 @@
     W.ok = true;
     resize();
   }
+  // Alle Shader auf einmal anstoßen und warten, bis die Grafikkarte sie nebenbei übersetzt hat
+  // (sonst steht das erste Bild sekundenlang). Gibt true zurück, solange noch etwas fehlt.
+  var comp = null;
+  function initShaders() {
+    if (!comp) {
+      var gl = renderer.getContext();
+      comp = { gl: gl, ext: gl.getExtension("KHR_parallel_shader_compile"), t: Date.now() };
+      scene.updateMatrixWorld();
+      // genau wie beim echten Bild: gleiches Ziel (sonst andere Shader), nur was sichtbar ist
+      if (post) renderer.setRenderTarget(post.scene);
+      scene.traverse = scene.traverseVisible;
+      renderer.compile(scene, camera);
+      delete scene.traverse;
+      renderer.setRenderTarget(null);
+      return !!comp.ext;
+    }
+    if (!comp.ext || Date.now() - comp.t > 12000) return false;
+    var l = renderer.info.programs;
+    for (var i = 0; i < l.length; i++) if (!comp.gl.getProgramParameter(l[i].program, comp.ext.COMPLETION_STATUS_KHR)) return true;
+    return false;
+  }
   var extrasBroken = false;
   function extra(fn) {
     return function () {
@@ -2964,6 +2987,7 @@
     extra(function () {
       if (IM.Brawl) IM.Brawl.init();
     }),
+    initShaders,
   ];
 
   // ==================================================================
