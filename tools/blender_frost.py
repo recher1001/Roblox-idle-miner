@@ -9,7 +9,7 @@ from mathutils import Euler, Matrix, Vector, noise
 import blender_assets as B
 from blender_assets import add, cube, cyl, lathe, ico, remeshed, rb, blob, sweep, torus, plate, chunk, eye, bark_col, finish, write_pack, lin, mix, smooth, nz, M
 
-SNOW_A, SNOW_B = lin(0xb9d3ee), lin(0xffffff)
+SNOW_A, SNOW_B = lin(0x9dbce2), lin(0xdfeaf8)
 ICE_A, ICE_B, ICE_C = lin(0x2f8fd8), lin(0x7fd4f6), lin(0xecfbff)
 WOOD = bark_col(0x6b4427, 0xa9743f)
 DARKW = bark_col(0x4a2e1b, 0x7a4e2c)
@@ -157,7 +157,7 @@ def m_fBell():
         for z in (-1, 1):
             sweep([(s * 2.3, 0, z * 1.3), (s * 1.9, 6.2, 0)], [.3, .24], WOOD, 7)
         cube(s * 2.15 - .16, 1.6, -1.05, s * 2.15 + .16, 1.95, 1.05, WOOD, .05)
-        plate([(0, 0), (3.6, 0), (3.6, .3), (0, .3)], -1.5, 1.5, snowy(0xc0522f, .5, .8), m=M(0, 8.0, 0, 0, 0 if s > 0 else math.pi, -.46))
+        plate([(0, 0), (3.6, 0), (3.6, .3), (0, .3)], -1.5, 1.5, snowy(0xc0522f, .5, .8), m=M(0, 8.0, 0, 0, 0, -.46) @ M() if s > 0 else M(0, 8.0, 0, 0, 0, .46) @ M(0, 0, 0, 0, math.pi, 0))
     cyl(-2.8, 6.2, 0, .27, .27, 5.6, WOOD, 8, rot=(0, 0, -math.pi / 2))
     cyl(0, 6.2, 0, .12, .12, 1.9, DARKW, 6)
     finish("fBell", 2, .65)
@@ -327,7 +327,7 @@ def m_fArch():
 
 # ---------------------------------------------------------------- Eisriese
 def fur(p, n):
-    return mix(lin(0x9cc4ea), SNOW_B, .3 + .7 * smooth(-.2, .5, n.y + (nz(p, .9) - .5) * .8))
+    return mix(lin(0x4f93dc), SNOW_B, .12 + .7 * smooth(.0, .7, n.y + (nz(p, .9) - .5) * .8))
 
 
 def crystals(pts):
