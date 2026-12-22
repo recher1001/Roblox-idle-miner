@@ -128,3 +128,39 @@ body.digging #joy, body.digging #labels, body.digging #toasts, body.partying #jo
 body.partying .hud, body.digging .hud { opacity: 0; pointer-events: none; }
 .dn-top { top: calc(env(safe-area-inset-top) + 18px); } .dg-x { top: calc(env(safe-area-inset-top) + 18px); }
 .dn-top small { display: block; }
+
+/* ---- Anleitung: Finger zeigt beim ersten Mal, wo und wann man tippt ---- */
+.tap-hand { display: none; position: absolute; font-size: 58px; line-height: 1; filter: drop-shadow(0 4px 0 rgba(21, 10, 44, .55)); pointer-events: none; }
+.now > .tap-hand { display: block; animation: tapHand .5s ease-in-out infinite alternate; }
+.dg-ring > .tap-hand { left: -29px; top: 30px; }
+.dg-ring.now .dg-in { animation: ringNow .5s ease-in-out infinite alternate; }
+@keyframes ringNow { to { box-shadow: 0 0 0 5px #fff, 0 0 40px 8px #ffd83a; } }
+@keyframes tapHand { from { transform: translateY(16px); } to { transform: translateY(-4px) scale(1.08); } }
+.dg-tip.hot { background: linear-gradient(180deg, #ffe97a, #ffb400); color: #3a1c00; font-size: 26px; animation: tipHot .4s ease-in-out infinite alternate; }
+@keyframes tipHot { to { transform: scale(1.07); } }
+.dn-pad { position: relative; }
+.dn-pad > .tap-hand { left: 50%; margin-left: -29px; top: 12px; }
+.dn-pad.now { outline: 5px solid #fff; outline-offset: 2px; }
+.dn-tip { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); padding: 7px 20px 8px; border-radius: 16px; background: rgba(28, 12, 68, .85); border: 3px solid #fff; color: #fff; font-size: 24px; white-space: nowrap; }
+.dn-tip[hidden] { display: none; }
+/* Film: dieselben Ringe und Noten wie im Spiel */
+.cn-dig, .cn-dnc { position: absolute; inset: 0; font-family: var(--disp); }
+.cn-dnc { --w: min(34vw, 400px); }
+.cn-dnc .dn-road, .cn-dnc .dn-pads { left: 78%; }
+.cn-dnc .dn-road { height: 56vh; bottom: calc(8.5vh + 50px); }
+.cn-dnc .dn-pads { bottom: calc(8.5vh + 8px); }
+.cn-dnc .dn-word { left: 58%; right: 2%; top: 34%; }
+.ts-new, .fc-new { font-style: normal; font-weight: 400; padding: 1px 9px 2px; border-radius: 10px; background: linear-gradient(180deg, #ff7ab8, #e0267a); color: #fff; }
+.ts-new { margin-left: 6px; font-size: .75em; }
+.film-card .fc-tx .fc-new { display: inline; font-size: inherit; padding: 0 7px 1px; }
+.fc-bt { display: flex; flex-direction: column; gap: 7px; }
+.q.tour:not(.done) { background: linear-gradient(180deg, #a07aff, #6a3ae0); }
+@media (max-height: 480px) {
+  .tap-hand { font-size: 42px; } .dg-ring > .tap-hand { left: -21px; top: 22px; } .dn-pad > .tap-hand { margin-left: -21px; top: 6px; }
+  .dg-tip.hot { font-size: 19px; } .dn-tip { font-size: 17px; top: 16%; padding: 4px 13px 5px; }
+}
+/* Fenster und Minispiele haben Vorrang vor Meldungen */
+#banner, .ach-pop, #toasts .toast { transition: opacity .2s; }
+body.popped #toasts .toast:not(.warn), body.popped #banner, body.popped .ach-pop,
+body.digging #toasts .toast:not(.warn), body.digging #banner, body.digging .ach-pop,
+body.partying #toasts .toast:not(.warn), body.partying #banner, body.partying .ach-pop { opacity: 0 !important; animation: none; }

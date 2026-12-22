@@ -85,6 +85,11 @@
   }
   T.close = close;
   function place() {
+    if (!doc.body.contains(cur.target)) {
+      // Knopf wurde neu gezeichnet
+      cur.target = cur.tip.target();
+      if (cur.target) cur.target.classList.add("tip-glow");
+    }
     var r = rectOf(cur.target);
     if (!r) return close();
     var el = cur.el;
@@ -161,6 +166,19 @@
     wait = 8;
   }, 500);
 
+  T.add({
+    id: "tour",
+    icon: "🧭",
+    title: "Entdecker-Tour",
+    text: "Tippe auf die Aufgabe! Der gelbe Pfeil führt dich zu den neuen Orten.",
+    when: function () {
+      var q = IM.Progress && IM.Progress.tourQuest();
+      return !!q && !q.Done;
+    },
+    target: function () {
+      return doc.querySelector("#quests .q.tour:not(.hide)");
+    },
+  });
   T.add({
     id: "view2d",
     icon: "🗺️",

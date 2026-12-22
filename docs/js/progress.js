@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss"];
+  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -47,6 +47,10 @@
     Duel: { Icon: "⚔️", Counter: "Duel", Seconds: 150 },
     Raid: { Icon: "🥷", Counter: "Raid", Seconds: 180 },
     Boss: { Icon: "🐲", Counter: "Boss", Seconds: 240 },
+    Crystal: { Icon: "🏝️", Counter: "Crystal", Seconds: 180 },
+    Dress: { Icon: "👕", Counter: "Dress", Seconds: 90 },
+    Dance: { Icon: "🪩", Counter: "Dance", Seconds: 180 },
+    Vein: { Icon: "🌟", Counter: "Vein", Seconds: 180 },
     Earn: { Icon: "💵", Seconds: 60 },
     Level: { Icon: "📈", Seconds: 100 },
     Unlock: { Icon: "⛏️", Seconds: 150 },
@@ -63,6 +67,50 @@
     { Type: "Level", Target: 10, Key: "Shaft:1" },
     { Type: "Chest", Target: 1 },
   ];
+
+  // Danach zeigt die Entdecker-Tour die besonderen Orte (auch bei alten Spielständen).
+  // Sh = Kristallsplitter; had = schon vor der Tour geschafft, dann gleich abholen
+  var TOUR = [
+    { Type: "Crystal", Target: 1, Sh: 8, had: function (e) { return e.S.crystal > 0; } },
+    { Type: "Dress", Target: 1, Sh: 5, had: function (e) { return !!e.Look; } },
+    { Type: "Dance", Target: 1, Sh: 8, had: function (e) { return e.S.party > 0; } },
+    { Type: "Vein", Target: 1, Sh: 8, had: function (e) { return e.S.vein > 0; } },
+  ];
+  P.TOUR = TOUR;
+  function world3d() {
+    return !!(IM.World && IM.World.ok && IM.Isles && IM.Dance && IM.Dig);
+  }
+  function tourOn(d) {
+    return (d.TutorialStep || 0) >= TUTORIAL.length && (d.TourStep || 0) < TOUR.length && world3d();
+  }
+  function slots(d) {
+    return (d.TutorialStep || 0) < TUTORIAL.length ? 1 : PC.QuestSlots + (tourOn(d) ? 1 : 0);
+  }
+  /** läuft gerade eine Aufgabe dieser Art? */
+  P.wants = function (type) {
+    return !!G.data && G.data.Quests.some(function (q) {
+      return q.Type === type && !q.Done;
+    });
+  };
+  P.tourQuest = function () {
+    return (G.data && G.data.Quests.filter(function (q) {
+      return q.Tour;
+    })[0]) || null;
+  };
+  P.restartTour = function () {
+    var d = G.data;
+    if (!world3d() || P.inTutorial()) return [false, "Erst die Anleitung fertig machen"];
+    d.TourStep = 0;
+    d.Quests = d.Quests.filter(function (q) {
+      return !q.Tour;
+    });
+    var q = makeQuest(d, TOUR[0]);
+    q.Tour = true;
+    q.Sh = TOUR[0].Sh;
+    d.Quests.push(q);
+    G.save();
+    return [true, "🧭 Entdecker-Tour beginnt von vorn"];
+  };
 
   function counter(d, name) {
     return d.Counters[name] || 0;
@@ -109,6 +157,14 @@
         return n === 1 ? "Stiehl 1 Manager" : "Stiehl " + n + " Manager";
       case "Boss":
         return "Kämpfe gegen den Weltboss";
+      case "Crystal":
+        return n === 1 ? "Hacke 1 Himmelskristall auf" : "Hacke " + n + " Himmelskristalle auf";
+      case "Dress":
+        return "Zieh dir etwas Neues an";
+      case "Dance":
+        return n === 1 ? "Spiele 1x das Tanzspiel" : "Spiele " + n + "x das Tanzspiel";
+      case "Vein":
+        return n === 1 ? "Hacke 1 Goldader auf" : "Hacke " + n + " Goldadern auf";
       case "Earn":
         return "Verdiene " + F.money(B.from(q.TargetBig));
       case "Level":
@@ -197,6 +253,11 @@
     if (lv >= 3) list.push({ Type: "Duel", Target: Math.min(3, 1 + Math.floor(lv / 12)), W: 2 });
     if (lv >= 4 && d.Managers.length >= 2) list.push({ Type: "Raid", Target: lv >= 15 ? 2 : 1, W: 2 });
     if (lv >= 5) list.push({ Type: "Boss", Target: 1, W: 1 });
+    if (world3d() && (d.TourStep || 0) >= TOUR.length) {
+      list.push({ Type: "Crystal", Target: 2, W: 1 });
+      list.push({ Type: "Dance", Target: 1, W: 1 });
+      list.push({ Type: "Vein", Target: 1, W: 1 });
+    }
     if (d.Shafts.length >= 2) list.push({ Type: "Egg", Target: Math.min(3, 1 + Math.floor(lv / 8)), W: 1 });
     if (F.nextShaftCost(d)) list.push({ Type: "Unlock", Target: d.Shafts.length + 1, W: 3 });
     // Erzwert einer Ebene auf den nächsten 10er bringen
@@ -224,6 +285,16 @@
       tq.Tut = true;
       if (questValid(d, tq) && !questComplete(d, tq)) return tq;
       d.TutorialStep = (d.TutorialStep || 0) + 1;
+    }
+    // Entdecker-Tour: genau eine Aufgabe davon ist immer dabei
+    if (tourOn(d) && !d.Quests.some(function (q) { return q.Tour; })) {
+      var st = TOUR[d.TourStep || 0];
+      var oq = makeQuest(d, st);
+      oq.Tour = true;
+      oq.Sh = st.Sh;
+      oq.Gems = 0;
+      if (st.had(IM.Extra.data())) oq.Done = true;
+      return oq;
     }
     var list = candidates(d).filter(function (c) {
       return !used[c.Type];
@@ -255,8 +326,7 @@
       }
     }
     var guard = 0;
-    var slots = P.inTutorial() ? 1 : PC.QuestSlots;
-    while (d.Quests.length < slots && guard++ < 10) {
+    while (d.Quests.length < slots(d) && guard++ < 10) {
       d.Quests.push(newQuest(d));
       changed = true;
     }
@@ -282,14 +352,17 @@
     d.QuestsDone += 1;
     var wasTutorial = !!q.Tut;
     if (q.Tut) d.TutorialStep = (d.TutorialStep || 0) + 1;
+    if (q.Tour) d.TourStep = (d.TourStep || 0) + 1;
+    if (q.Sh && IM.Extra) IM.Extra.shards(q.Sh);
     G.addCash(rw.Cash);
     if (rw.Gems) G.addGems(rw.Gems);
     G.emit("effect", "QuestClaim", { Text: P.questText(q), Amount: rw.Cash, Gems: rw.Gems, Xp: rw.Xp });
     if (rw.Gems) G.emit("effect", "Gems", { Amount: rw.Gems });
     P.addXp(rw.Xp);
-    d.Quests.splice(idx, 0, newQuest(d));
+    if (d.Quests.length < slots(d)) d.Quests.splice(idx, 0, newQuest(d));
     P.ensureQuests();
     if (wasTutorial && !P.inTutorial()) G.emit("effect", "TutorialDone", {});
+    if (q.Tour) G.emit("effect", d.TourStep >= TOUR.length ? "TourDone" : "TourNext", { Shards: q.Sh });
     G.save();
     return [true, null];
   };
@@ -321,6 +394,14 @@
         return { kind: "egg", hint: "Lauf zum Eier-Stand und öffne ein Ei!" };
       case "Ability":
         return { kind: "button", button: "boost", hint: "Drücke ⚡ Alle boosten!" };
+      case "Crystal":
+        return IM.Isles && IM.Isles.up() ? { kind: "hint", hint: "Geh zu einem glitzernden Kristall und hacke ihn auf!" } : { kind: "place", place: "isles", hint: "Lauf durchs Portal hoch zu den Himmelsinseln!" };
+      case "Dress":
+        return IM.Isles && IM.Isles.up() ? { kind: "hint", hint: "Der Kleiderschrank steht hier oben neben dem Portal!" } : { kind: "place", place: "ward", hint: "Lauf zum Kleiderschrank!" };
+      case "Dance":
+        return { kind: "place", place: "dance", hint: "Lauf zur Tanzfläche und starte das Tanzspiel!" };
+      case "Vein":
+        return IM.Dig && IM.Dig.vein() ? { kind: "place", place: "vein", hint: "Lauf in die Mine zur Goldader!" } : { kind: "hint", hint: "Gleich glitzert eine Goldader in der Mine – der Pfeil zeigt sie dir!" };
     }
     return null;
   };
@@ -433,6 +514,7 @@
     d.TutorialStep = int(raw.TutorialStep, 0, 0, TUTORIAL.length);
     // alte Spielstände (vor den Aufgaben) überspringen die Anleitung
     if (typeof raw.TutorialStep !== "number" && (d.Shafts.length >= 3 || d.Rebirths > 0 || d.Managers.length > 0)) d.TutorialStep = TUTORIAL.length;
+    d.TourStep = int(raw.TourStep, 0, 0, TOUR.length);
     d.ChestsOpened = int(raw.ChestsOpened, 0, 0, 1e9);
     d.PlayerName = typeof raw.PlayerName === "string" ? P.cleanName(raw.PlayerName) : "";
     d.Counters = {};
@@ -442,7 +524,7 @@
     d.Quests = [];
     if (Array.isArray(raw.Quests)) {
       raw.Quests.forEach(function (q) {
-        if (d.Quests.length >= PC.QuestSlots || !isObj(q) || !TYPES[q.Type] || typeof q.Id !== "string") return;
+        if (d.Quests.length >= PC.QuestSlots + 1 || !isObj(q) || !TYPES[q.Type] || typeof q.Id !== "string") return;
         var c = {
           Id: q.Id.slice(0, 20),
           Type: q.Type,
@@ -453,6 +535,10 @@
           Done: q.Done === true,
           Tut: q.Tut === true,
         };
+        if (q.Tour === true) {
+          c.Tour = true;
+          c.Sh = int(q.Sh, 0, 0, 10);
+        }
         if (q.Type === "Earn") {
           c.BaseBig = B.serialize(B.clampPositive(B.from(q.BaseBig)));
           c.TargetBig = B.serialize(B.clampPositive(B.from(q.TargetBig)));

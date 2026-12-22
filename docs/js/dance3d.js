@@ -61,6 +61,11 @@
   };
   // Takt: aus dem laufenden Lied, sonst aus der Uhr
   function beat() {
+    // im Film im Takt der Filmmusik
+    if (IM.Cinema && IM.Cinema.active()) {
+      var fb = A.beats();
+      return fb === null ? (epoch() % 100000) * 2.1 : fb;
+    }
     var bpm = A.PARTY[songIndex()].T.bpm;
     var pos = A.playing() && /^party/.test(A.playing()) ? A.songPos() : null;
     if (pos === null) pos = epoch() % 100000;
@@ -214,11 +219,12 @@
     if (!tiles) return;
     var P = X.player.p;
     var d = Math.hypot(P.x - C[0], P.z - C[1]);
+    if (IM.Cinema && IM.Cinema.active()) d = Math.hypot(X.camera.position.x - C[0], X.camera.position.z - C[1]);
     if (d > 190 && !gm) {
       if (near) hush();
       return;
     }
-    var b = gm ? (gm.pos * gm.bpm) / 60 : beat();
+    var b = gm && !gm.learn ? (gm.pos * gm.bpm) / 60 : beat();
     b = Math.max(0, b);
     var f = b - Math.floor(b);
     // ruhiger zeichnen, wenn weit weg
@@ -328,15 +334,12 @@
     P.face = Math.PI;
     P.speed = 0;
     gm = { i: i, bpm: A.PARTY[i].T.bpm, notes: c.notes, len: c.len, pos: -0.6, max: c.notes.length * 300, next: 0, pts: 0, combo: 0, best: 0, hit: 0, perf: 0, fever: 0, hot: {}, st: "play", t: 0, dance: 0, cp: null };
-    A.music(null);
-    A.music(A.PARTY[i].Id, 3);
-    A.partyVol(1);
     var el = doc.createElement("div");
     el.id = "danceHud";
     el.innerHTML =
       '<div class="dn-road"><div class="dn-in">' + [0, 1, 2].map(function (l) { return '<div class="dn-lane" style="--c:' + LANE[l] + '"></div>'; }).join("") + '<div class="dn-notes"></div></div></div>' +
-      '<div class="dn-pads">' + [0, 1, 2].map(function (l) { return '<div class="dn-pad" style="--c:' + LANE[l] + '"><i>' + ["A", "S", "D"][l] + "</i></div>"; }).join("") + "</div>" +
-      '<div class="dn-word"></div><div class="dn-top"><b class="dn-pts">0</b><span class="dn-combo"></span><div class="dn-bar"><i></i><u style="left:45%"></u><u style="left:70%"></u><u style="left:90%"></u></div><small>' + A.PARTY[i].T.Icon + " " + A.PARTY[i].T.Name + '</small></div><button class="btn btn-small btn-red dg-x">✖</button><div class="dg-end"></div>';
+      '<div class="dn-pads">' + [0, 1, 2].map(function (l) { return '<div class="dn-pad" style="--c:' + LANE[l] + '"><i>' + ["A", "S", "D"][l] + '</i><span class="tap-hand">👆</span></div>'; }).join("") + "</div>" +
+      '<div class="dn-tip" hidden></div><div class="dn-word"></div><div class="dn-top"><b class="dn-pts">0</b><span class="dn-combo"></span><div class="dn-bar"><i></i><u style="left:45%"></u><u style="left:70%"></u><u style="left:90%"></u></div><small>' + A.PARTY[i].T.Icon + " " + A.PARTY[i].T.Name + '</small></div><button class="btn btn-small btn-red dg-x">✖</button><div class="dg-end"></div>';
     doc.getElementById("app").appendChild(el);
     el.querySelector(".dg-x").addEventListener("click", stop);
     gm.el = el;
@@ -346,6 +349,19 @@
     doc.body.classList.add("partying");
     Pl.setMode({ id: "dance", code: 10, clean: true, abort: stop, step: step, cam: cam, pose: pose });
     Pl.mode().code = 10;
+    if (Pl.seen("dancetut")) music();
+    else {
+      // beim ersten Mal: drei Noten in Ruhe üben, dann erst die Musik
+      gm.learn = { l: 0, p: 0, el: null };
+      A.partyVol(0.3);
+    }
+  }
+  function music() {
+    A.music(null);
+    A.music(A.PARTY[gm.i].Id, 3);
+    A.partyVol(1);
+    gm.pos = -0.6;
+    gm.last = 0;
     say(root.matchMedia && root.matchMedia("(pointer: coarse)").matches ? "Tippe die Bahnen im Takt!" : "Tasten A · S · D im Takt!", "info");
   }
   function stop() {
@@ -358,6 +374,51 @@
     A.music(null);
   }
   D.stop = stop;
+  function hint(t) {
+    var e = gm.el.querySelector(".dn-tip");
+    if (e.textContent !== t) e.textContent = t;
+    e.hidden = !t;
+  }
+  function learnStep(dt) {
+    var L = gm.learn;
+    if (!L.el) {
+      L.el = doc.createElement("div");
+      L.el.className = "dn-n";
+      L.el.style.cssText = "left:" + L.l * 33.333 + "%;--c:" + LANE[L.l];
+      L.el.innerHTML = "<i></i>";
+      gm.box.appendChild(L.el);
+      if (!L.l) hint("Gleich kommt eine Note unten an …");
+    }
+    L.p = Math.min(1, L.p + dt / 1.7);
+    L.el.style.transform = "translate3d(0," + (L.p * gm.box.clientHeight).toFixed(1) + "px,0)";
+    if (L.p >= 1 && !L.now) {
+      L.now = true;
+      gm.pads[L.l].classList.add("now");
+      hint(IM.UI.touch ? "JETZT hier tippen!" : "JETZT Taste " + ["A", "S", "D"][L.l] + " drücken!");
+    }
+  }
+  function learnPress(l) {
+    var L = gm.learn;
+    if (l !== L.l || L.p < 0.93) {
+      if (l !== L.l && L.now) hint("Tippe auf das Feld mit dem Finger!");
+      return;
+    }
+    gm.pads[l].classList.remove("now");
+    gm.box.removeChild(L.el);
+    splash(l, 2);
+    sfx("coins", 0.4);
+    say("PERFEKT", "q2");
+    if (l < 2) {
+      gm.learn = { l: l + 1, p: 0, el: null };
+      hint(l ? "Und noch eine!" : "Super! Weiter so …");
+      return;
+    }
+    gm.learn = null;
+    hint("");
+    Pl.note("dancetut");
+    music();
+    say("Jetzt mit Musik!", "info");
+  }
   function say(t, c) {
     var w = gm.word;
     w.textContent = t;
@@ -367,7 +428,7 @@
   }
   function pose() {
     if (gm.st === "end") return { mode: gm.stars ? "victory" : "talk", t: gm.t };
-    var b = Math.max(0, (gm.pos * gm.bpm) / 60);
+    var b = gm.learn ? beat() : Math.max(0, (gm.pos * gm.bpm) / 60);
     return { mode: Pl.DANCES[gm.dance].Id, t: b * DK[gm.dance] };
   }
   function press(l) {
@@ -380,6 +441,7 @@
     pad.classList.remove("hit");
     void pad.offsetWidth;
     pad.classList.add("hit");
+    if (gm.learn) return learnPress(l);
     var best = null;
     var bd = 0.19;
     for (var k = gm.next; k < gm.notes.length && gm.notes[k].t < gm.pos + 0.25; k++) {
@@ -395,6 +457,10 @@
     if (best) score(best, bd < 0.085 ? 2 : 1);
   }
   D.press = press;
+  /** im Film sofort im neuen Takt zeichnen */
+  D.wake = function () {
+    ptT = 0;
+  };
   function score(n, q) {
     n.done = true;
     if (n.el) {
@@ -453,6 +519,7 @@
     });
     o.rings = (o.rings || []).filter(function (r) { return r.r < r.m; });
     if (o.st === "end") return;
+    if (o.learn) return learnStep(dt);
     // Zeit: echte Uhr, sanft an die Musik angeglichen
     var now = root.performance.now() / 1000;
     var real = o.last ? Math.min(0.25, now - o.last) : 0;
@@ -506,6 +573,8 @@
       var fair = Pl.fair("dance", 45);
       txt = E.give({ sec: Math.round((40 + 160 * k) * fair), shards: fair === 1 ? [0, 1, 2, 4][stars] + (full ? 2 : 0) : 0, xp: Math.round((4 + stars * 4) * fair) });
     } else txt = "Beim nächsten Mal klappt es!";
+    IM.Progress.addCounter("Dance");
+    IM.Progress.ensureQuests();
     IM.Game.save();
     var s = "";
     for (var i = 0; i < 3; i++) s += '<i class="' + (i < stars ? "on" : "") + '" style="animation-delay:' + (0.15 + i * 0.18) + 's">★</i>';

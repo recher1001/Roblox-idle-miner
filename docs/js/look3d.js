@@ -486,6 +486,11 @@
     G.save();
     if (IM.Net && IM.Net.pushState) IM.Net.pushState();
   }
+  /** Aufgabe "Zieh dir etwas Neues an" */
+  function dressed() {
+    IM.Progress.addCounter("Dress");
+    IM.Progress.ensureQuests();
+  }
   function cheer(big) {
     st.turn = big ? 1.1 : 0;
     st.pose = { m: big ? "gFlex" : "gLook", t: 0, d: big ? 1.7 : 0.9 };
@@ -526,6 +531,7 @@
         cheer(false);
       } else {
         save();
+        dressed();
         sfx(s.cols ? "tick" : "whoosh", 0.5);
         if (s.list && i) cheer(s.list[i].Cost || s.list[i].Need);
       }
@@ -541,6 +547,7 @@
       d.Own[w.slot + ":" + w.it.Id] = 1;
       st.want = null;
       save();
+      dressed();
       sfx("coins", 0.8);
       sfx("sparkle", 0.7);
       cheer(true);

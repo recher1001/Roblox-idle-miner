@@ -26,7 +26,7 @@
     if (raw && typeof raw === "object") {
       if (raw.music === false) opts.music = false;
       if (raw.wmusic === false) opts.wmusic = false;
-      if (raw.film) opts.film = 1;
+      if (raw.film) opts.film = raw.film === 2 ? 2 : 1; // 2 = kennt auch die neuen Kapitel
       if (raw.voice === false) opts.voice = false;
       if (raw.lock === false) opts.lock = false;
       if (raw.cuts === 0 || raw.cuts === 1 || raw.cuts === 2) opts.cuts = raw.cuts;
@@ -435,6 +435,11 @@
     mus.vol = v;
     musicBus.gain.cancelScheduledValues(ctx.currentTime);
     musicBus.gain.setTargetAtTime(0.4 * v, ctx.currentTime, 0.12);
+  };
+  /** Schläge seit Beginn der laufenden Musik (für Filme) */
+  A.beats = function () {
+    var p = A.songPos();
+    return p === null ? null : (p * mus.T.bpm) / 60;
   };
   /** Stelle im Lied in Sekunden (null = es läuft nichts Hörbares) */
   A.songPos = function () {

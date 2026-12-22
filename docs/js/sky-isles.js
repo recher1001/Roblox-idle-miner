@@ -364,6 +364,8 @@
       },
       reward: function (stars, score) {
         E.count("crystal");
+        IM.Progress.addCounter("Crystal");
+        IM.Progress.ensureQuests();
         n.v = 0;
         E.data().CrT[n.i] = Math.floor(now() + k.wait);
         var got = E.give({ sec: Math.round(k.sec * (0.4 + score)), shards: Math.max(1, Math.round(k.sh * (0.5 + score * 0.75))), xp: 4 + stars * 3 });
@@ -462,6 +464,10 @@
     tick: tick,
     prompt: prompt,
   });
+  /** steht man gerade oben? */
+  Is.up = function () {
+    return !!(X && X.player && X.player.p.y > C[1] - 12 && Math.hypot(X.player.p.x - C[0], X.player.p.z - C[2]) < 150);
+  };
   Is.reset = function () {
     E.data().CrT = {};
     IM.Game.save();

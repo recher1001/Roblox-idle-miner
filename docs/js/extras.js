@@ -332,6 +332,12 @@
     if (!bOn) nextBanner();
   };
   function nextBanner() {
+    if (bq.length && !IM.UI.calm()) {
+      // nach dem Fenster, Film oder Minispiel
+      bOn = true;
+      setTimeout(nextBanner, 500);
+      return;
+    }
     var b = bq.shift();
     if (!b) {
       bOn = false;

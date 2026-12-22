@@ -42,7 +42,7 @@
     X = Pl.X;
     T = X.THREE;
     if (!pv) pv = new T.Vector3();
-    o = { c: cfg, i: 0, t: -0.7, dur: cfg.slow, sum: 0, perf: 0, combo: 0, res: [], sw: 1, st: "play", kick: 0, off: [0, 0], cp: null, tap: false };
+    o = { c: cfg, i: 0, t: -0.7, dur: cfg.slow, sum: 0, perf: 0, combo: 0, res: [], sw: 1, st: "play", kick: 0, off: [0, 0], cp: null, tap: false, learn: Pl.seen("digtut") ? 0 : 2 };
     var P = X.player;
     P.p.set(cfg.px, cfg.py, cfg.pz);
     P.v.set(0, 0, 0);
@@ -57,13 +57,14 @@
     el.id = "digHud";
     var pips = "";
     for (var i = 0; i < cfg.hits; i++) pips += "<i></i>";
-    el.innerHTML = '<div class="dg-ring"><div class="dg-in"></div><div class="dg-out"></div><b></b></div><div class="dg-bot"><div class="dg-tip">Tippe, wenn sich die Ringe treffen!</div><div class="dg-pips">' + pips + '</div></div><button class="btn btn-small btn-red dg-x">✖</button><div class="dg-end"></div>';
+    el.innerHTML = '<div class="dg-ring"><div class="dg-in"></div><div class="dg-out"></div><b></b><span class="tap-hand">👆</span></div><div class="dg-bot"><div class="dg-tip">Tippe, wenn sich die Ringe treffen!</div><div class="dg-pips">' + pips + '</div></div><button class="btn btn-small btn-red dg-x">✖</button><div class="dg-end"></div>';
     doc.getElementById("app").appendChild(el);
     el.querySelector(".dg-x").addEventListener("click", stop);
     o.el = el;
     o.ring = el.querySelector(".dg-ring");
     o.out = el.querySelector(".dg-out");
     o.word = el.querySelector(".dg-ring b");
+    if (o.learn) tip("Der weiße Ring wird kleiner. Warte, bis er genau passt …");
     aim();
     Pl.setMode({ id: "dig", code: 9, clean: true, abort: stop, step: step, cam: cam, pose: pose });
     doc.body.classList.add("digging");
@@ -85,6 +86,11 @@
   Dg.active = function () {
     return !!o;
   };
+  function tip(t, hot) {
+    var e = o.el.querySelector(".dg-tip");
+    if (e.textContent !== t) e.textContent = t;
+    e.classList.toggle("hot", !!hot);
+  }
   /** nächste Trefferstelle */
   function aim() {
     var c = o.c;
@@ -127,7 +133,12 @@
     var pip = o.el.querySelectorAll(".dg-pips i")[o.i];
     if (pip) pip.className = "q" + q;
     o.last = q;
-    IM.Play.X.clock();
+    if (o.learn) {
+      o.learn--;
+      o.ring.classList.remove("now");
+      tip(o.learn ? "Super! Und noch einmal …" : "Perfekt! Jetzt ohne Hilfe.");
+      if (!o.learn) Pl.note("digtut");
+    } else if (o.i === 3) tip("Tippe, wenn sich die Ringe treffen!");
     root.setTimeout(function () {
       if (!o) return;
       if (V && q) {
@@ -181,6 +192,18 @@
         aim();
         o.ring.classList.add("on");
         o.ring.classList.remove("ok");
+      }
+      // beim allerersten Mal bleibt der Ring stehen, bis man tippt
+      if (o.learn) {
+        if (o.tap && o.t < o.dur) {
+          o.tap = false;
+          tip("Noch nicht! Warte, bis der Ring genau passt …");
+        }
+        if (o.t >= o.dur) {
+          o.t = o.dur;
+          o.ring.classList.add("now");
+          tip(IM.UI.touch ? "JETZT TIPPEN!" : "JETZT KLICKEN!", true);
+        }
       }
       var k = Math.max(0, o.t) / o.dur; // 1 = genau auf dem Kreis
       var s = k < 1 ? 1 + 2.1 * (1 - k) : Math.max(0.35, 1 - (k - 1) * 1.8);
@@ -334,6 +357,7 @@
       IM.UI.toast("🌟 Eine Goldader glitzert auf Ebene " + idx + "! Geh hin und hack sie auf", "gold");
       sfx("sparkle", 0.5);
     }
+    if (IM.Progress.wants("Vein") && !Pl.guide()) Pl.guideTo("vein");
     return true;
   }
   Dg.vein = function () {
@@ -356,6 +380,8 @@
       },
       reward: function (stars, score) {
         E.count("vein");
+        IM.Progress.addCounter("Vein");
+        IM.Progress.ensureQuests();
         var r = E.give({ sec: Math.round(60 + 240 * score), shards: stars + 1, xp: 6 + stars * 4, item: stars === 3 && Math.random() < 0.5 ? 1 : 0 });
         IM.Game.save();
         drop();
@@ -372,6 +398,7 @@
     X = Pl.X;
     if (!vein) {
       if (IM.Progress.inTutorial()) return;
+      if (IM.Progress.wants("Vein")) next = Math.min(next, 5);
       next -= dt;
       if (next <= 0) {
         next = 30;

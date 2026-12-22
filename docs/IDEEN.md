@@ -1,4 +1,4 @@
-# 36 Ideen für Idle Miner
+# 52 Ideen für Idle Miner
 
 ✅ = schon im Spiel · 🔜 = Idee für später
 
@@ -59,3 +59,7 @@
 46. ✅ Zeitlupe bei großen Treffern im Film
 47. ✅ Film: Ankunft auf den Himmelsinseln
 48. ✅ Kristallsplitter 💠 als Sammelwährung nur für Kleidung
+49. ✅ Video-Anleitung mit vier neuen Kapiteln: Goldader, Himmelsinseln, Kleiderschrank, Tanzfläche
+50. ✅ Entdecker-Tour: vier Aufgaben mit Pfeil führen nach der Anleitung zu den neuen Orten
+51. ✅ Üben beim ersten Mal: Hack-Spiel und Tanzspiel warten, bis man richtig tippt
+52. ✅ Meldungen warten, solange ein Fenster, ein Film oder ein Minispiel offen ist

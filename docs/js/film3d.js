@@ -1206,40 +1206,553 @@
         st.train.s = st.sStart;
       },
     });
-    // Tanzparty
+    // ==================================================================
+    // GOLDADER - das Hack-Spiel: tippen, wenn der Ring passt
+    // ==================================================================
+    var DAY = 0.3;
+    function daytime(v) {
+      var q = Cn._cur();
+      if (q) q.film.day = v;
+    }
+    function gun(c, tg, t) {
+      // Finger bleibt am Ziel und tippt genau bei t
+      c.at(t, function () {
+        var f = c.finger();
+        f.tg = tg;
+        f.dn = 0.2;
+        f.d.classList.remove("dn");
+        void f.d.offsetWidth;
+        f.d.classList.add("dn");
+      });
+    }
+    /** Ringe wie im Hack-Spiel: hits = Zeiten, at() = Stelle in der Welt */
+    function ringGame(c, hits, spot, color, onHit) {
+      var el = c.el("cn-dig", '<div class="dg-ring"><div class="dg-in"></div><div class="dg-out"></div><b></b></div>');
+      var ring = el.firstChild;
+      var out = ring.querySelector(".dg-out");
+      var word = ring.querySelector("b");
+      c.at(0.2, function () {
+        c.finger().tg = spot;
+      });
+      hits.forEach(function (T, i) {
+        gun(c, spot, T);
+        c.at(T, function () {
+          word.textContent = i ? "PERFEKT x" + (i + 1) : "PERFEKT!";
+          word.className = "q2";
+          void word.offsetWidth;
+          word.className = "q2 go";
+          ring.classList.add("ok");
+          Vx.sparks(spot.x, spot.y, spot.z, 30, [0xffffff, color], { speed: 13, up: 7, life: 0.6 });
+          Vx.flare(spot.x, spot.y, spot.z, 7, { color: color, life: 0.28 });
+          Vx.debris(spot.x, spot.y, spot.z, 9, { color: color, em: color, ei: 0.35, size: 0.42, speed: 9, up: 14, floor: spot.floor, life: 1.2 });
+          Vx.shake(0.32);
+          sfx("block", 0.8);
+          sfx("coins", 0.45);
+          onHit(i);
+        });
+      });
+      return function (t) {
+        var q = c.where(spot);
+        if (q) ring.style.transform = "translate(" + q.x.toFixed(1) + "px," + q.y.toFixed(1) + "px)";
+        var n = -1;
+        for (var i = 0; i < hits.length; i++)
+          if (t < hits[i]) {
+            n = i;
+            break;
+          }
+        var lead = 0.72;
+        var on = n >= 0 && hits[n] - t < lead && (!n || t - hits[n - 1] > 0.12);
+        ring.classList.toggle("on", on);
+        if (on) {
+          ring.classList.remove("ok");
+          var k = 1 - (hits[n] - t) / lead;
+          out.style.transform = "scale(" + (1 + 2.1 * (1 - k)).toFixed(3) + ")";
+          out.style.opacity = Math.min(1, k * 5).toFixed(2);
+        } else if (n < 0 && t > hits[hits.length - 1] + 0.25) ring.classList.remove("ok");
+      };
+    }
+    // Hacke schlägt genau bei den Treffern ein
+    function swing(h, hits, t) {
+      var u = 0.65;
+      for (var i = 0; i < hits.length; i++) {
+        var sw = t - hits[i] + 0.07;
+        if (sw < 0) break;
+        u = sw < 0.07 ? -0.16 + (sw / 0.07) * 0.16 : sw < 0.16 ? 0 : sw < 0.42 ? ((sw - 0.16) / 0.26) * 0.65 : 0.65;
+      }
+      h.speed = 0;
+      h.t = (HP / 2 + u * HP * 2) / 1.6 / 5;
+    }
+
+    (function () {
+      var vx = 10.5;
+      var spot = { x: vx, y: lvY + 4.4, z: -36.6, floor: lvY + 0.1 };
+      var HIT = [BAR * 1.25, BAR * 1.75, BAR * 2.25];
+      var END = BAR * 2.42;
+      shots.push({
+        ch: "Goldader",
+        dur: BAR * 3.5,
+        tr: "wipe",
+        level: 2,
+        cam: function (k, t, o, p, l) {
+          var a = EASE.out(clamp(t / (BAR * 0.95), 0, 1));
+          var b = EASE.io(clamp((t - END) / 0.9, 0, 1));
+          p.set(lerp(lerp(vx + 1, vx + 5.4, a), vx + 2.6, b), lvY + lerp(lerp(4.6, 5.8, a), 4.6, b), lerp(lerp(-31.5, -26.4, a), -26.2, b));
+          l.set(lerp(vx, vx - 0.7, a), lvY + lerp(lerp(4.4, 4.0, a), 3.7, b), -36);
+          o.fov = lerp(lerp(40, 56, a), 50, b);
+        },
+        cap: { no: 12, t: "Finde die Goldader", s: (touch ? "Tippe" : "Klicke") + " genau dann, wenn der <b>Ring passt</b>!" },
+        say: "Glitzert es in der Mine? Eine Goldader! Triff sie genau im richtigen Moment.",
+        sayO: BRUNO,
+        enter: function (c) {
+          var v = IM.Play.model("goldVein");
+          v.scale.setScalar(0.92);
+          v.position.set(vx, lvY + 4.2, -38.1);
+          c.add(v);
+          c.v = v;
+          c.bump = 0;
+          var h = c.hero(vx - 1.2, lvY + 0.05, -34.9, HP - 0.28);
+          Cn.hold(h.g, Vx.pickaxe(1), 0.6);
+          h.mode = "dig";
+          c.h = h;
+          var pet = hammy(c, vx - 5.4, lvY + 0.05, -32.6, 2.4);
+          c.ring = ringGame(c, HIT, spot, 0xffc22a, function (i) {
+            c.bump = 1;
+            v.scale.setScalar(0.92 - i * 0.05);
+            pet.joy = true;
+          });
+          sfx("sparkle", 0.8);
+          for (var i = 0; i < 9; i++)
+            c.at(i * 0.27, function () {
+              Vx.sparks(vx + (Math.random() - 0.5) * 6, lvY + 2.6 + Math.random() * 3.6, -36.4, 3, [0xffe07a, 0xffffff], { speed: 2, up: 3, life: 0.8 });
+            });
+          c.at(END, function () {
+            v.visible = false;
+            h.done = true;
+            h.speed = 1;
+            h.t = 0;
+            h.mode = "victory";
+            h.g.rotation.y = 0.3;
+            Mdl.mood(h.g, "happy", "grin");
+            c.noFinger(END);
+            Vx.debris(vx, lvY + 4.4, -36.6, 26, { color: 0xffc22a, em: 0xffa000, ei: 0.4, size: 0.75, speed: 14, up: 19, floor: lvY + 0.1, life: 1.8 });
+            Vx.sparks(vx, lvY + 4.6, -36.2, 60, [0xffffff, 0xffd23a, 0xff9a1a], { speed: 16, up: 11, life: 1.2 });
+            Vx.shock(vx, -36.4, 12, 0xffd23a, 0.7, lvY + 0.12);
+            Vx.shake(0.75);
+            Cn.slam("GOLD!", "gold big", 1500);
+            sfx("boom", 0.8);
+            sfx("fanfare", 0.8);
+          });
+        },
+        upd: function (c, t, k, dt) {
+          c.ring(t);
+          c.bump = Math.max(0, c.bump - dt * 5);
+          c.v.position.x = vx + Math.sin(t * 70) * 0.1 * c.bump;
+          if (!c.h.done) swing(c.h, HIT, t);
+        },
+      });
+    })();
+
+    // ==================================================================
+    // HIMMELSINSELN
+    // ==================================================================
+    var IC = IM.Isles.C;
+    var GP = S.SPOTS.portal;
     shots.push({
-      dur: BAR * 2.3,
+      ch: "Inseln",
+      dur: BAR * 1.7,
+      tr: "iris",
+      level: 1,
+      cam: function (k, t, o, p, l) {
+        var e = EASE.io(k);
+        p.set(GP[0] - lerp(27, 17, e), lerp(3.4, 5.4, e), GP[1] + lerp(13, 5.5, e));
+        l.set(GP[0] - lerp(6, 1, e), lerp(6.4, 6, e), GP[1]);
+        o.fov = lerp(60, 50, e);
+      },
+      cap: { no: 13, t: "Ab durchs Portal!", s: "Es steht gleich neben dem Startplatz." },
+      say: "Dieses Portal bringt dich hoch zu den Himmelsinseln!",
+      sayO: BRUNO,
+      enter: function (c) {
+        var h = c.hero(GP[0] - 20, 0.05, GP[1], HP / 2);
+        h.mode = "run";
+        h.speed = 1.3;
+        c.h = h;
+        c.p1 = hammy(c, GP[0] - 23, 0.05, GP[1] + 1.8, HP / 2);
+        c.p1.sp = 1.2;
+        sfx("riser", 0.6);
+        c.at(BAR * 1.5, function () {
+          h.g.visible = false;
+          Vx.flare(GP[0], 6, GP[1], 15, { color: 0x8af0ff, life: 0.4 });
+          Vx.sparks(GP[0] - 0.6, 5, GP[1], 50, [0xffffff, 0x4ae8ff, 0xb07aff], { speed: 13, up: 8, life: 0.9 });
+          Cn.flash("rgba(190,240,255,.95)", 420);
+          sfx("bigwhoosh");
+        });
+      },
+      upd: function (c, t) {
+        [c.h, c.p1].forEach(function (a, i) {
+          var x = GP[0] - 20 - i * 3 + clamp(t / (BAR * 1.5), 0, 1) * 20;
+          var d = GP[0] - x;
+          a.g.position.x = x;
+          a.g.position.y = d < 4.6 ? 1.22 : d < 5.5 ? 0.8 : d < 6.4 ? 0.38 : 0.05;
+        });
+      },
+    });
+    // oben: Rundflug, dann von Stein zu Stein
+    (function () {
+      var T1 = BAR * 1.15;
+      // Sprungstellen: Rand der Insel, zwei Trittsteine, nächste Insel
+      var HOP = [[4.6, 0.03, -19.6], [7, 2.02, -28.5], [9, 4.02, -34.8], [9.6, 6.03, -42.6]];
+      var J0 = T1 + 0.25;
+      var JD = 0.62;
+      shots.push({
+        dur: BAR * 2.9,
+        flash: "rgba(190,240,255,.95)",
+        flashMs: 600,
+        level: 3,
+        cam: function (k, t, o, p, l) {
+          if (t < T1) {
+            var e = EASE.io(t / T1);
+            p.set(IC[0] + lerp(-74, -46, e), IC[1] + lerp(-16, 22, e), IC[2] + lerp(70, 72, e));
+            l.set(IC[0], IC[1] + lerp(0, 5, e), IC[2] - 6);
+            o.fov = lerp(64, 56, e);
+            o.roll = lerp(-0.12, 0, e);
+          } else {
+            var f = (t - T1) / (BAR * 2.9 - T1);
+            p.set(IC[0] + lerp(23, 25, f), IC[1] + lerp(4.4, 9.6, f), IC[2] + lerp(-20, -36, f));
+            l.set(IC[0] + lerp(5, 9, f), IC[1] + lerp(3, 8, f), IC[2] + lerp(-23, -41, f));
+            o.fov = 58;
+          }
+        },
+        cap: { t: "Die Himmelsinseln", s: "Spring von Stein zu Stein und such die <b>Kristalle</b>!" },
+        enter: function (c) {
+          var h = c.hero(IC[0] + HOP[0][0], IC[1] + HOP[0][1], IC[2] + HOP[0][2], HP - 0.26);
+          Cn.hold(h.g, Vx.pickaxe(1), 0.5);
+          c.h = h;
+          sfx("sparkle", 0.7);
+          c.at(T1, function () {
+            Cn.flash("rgba(255,255,255,.7)", 200);
+          });
+          for (var i = 0; i < 3; i++)
+            (function (i) {
+              c.at(J0 + i * JD, function () {
+                h.play(i === 1 ? "flip" : "jump", JD - 0.1);
+                sfx("whoosh", 0.6);
+              });
+              c.at(J0 + (i + 1) * JD - 0.12, function () {
+                var q = HOP[i + 1];
+                Vx.shock(IC[0] + q[0], IC[2] + q[2], 3.6, 0x8af0ff, 0.35, IC[1] + q[1] + 0.1);
+                Vx.sparks(IC[0] + q[0], IC[1] + q[1] + 0.4, IC[2] + q[2], 14, [0xffffff, 0x8af0ff, 0xffd23a], { speed: 6, up: 5, life: 0.5 });
+                sfx("tick", 0.7);
+              });
+            })(i);
+          c.at(J0 + JD * 3, function () {
+            h.mode = "victory";
+            Mdl.mood(h.g, "happy", "grin");
+          });
+        },
+        upd: function (c, t) {
+          var i = clamp(Math.floor((t - J0) / JD), 0, 2);
+          var k = clamp((t - J0 - i * JD) / (JD - 0.12), 0, 1);
+          var a = HOP[i];
+          var b = HOP[i + 1];
+          c.h.g.position.set(IC[0] + lerp(a[0], b[0], k), IC[1] + lerp(a[1], b[1], k) + Math.sin(k * HP) * 3.1, IC[2] + lerp(a[2], b[2], k));
+        },
+      });
+    })();
+    // Riesenkristall: Splitter regnen
+    (function () {
+      var HIT = [BAR * 0.62, BAR * 0.98, BAR * 1.34];
+      var END = BAR * 1.5;
+      shots.push({
+        dur: BAR * 2.6,
+        tr: "wipe",
+        cam: function (k, t, o, p, l) {
+          var n = this.n;
+          if (!n) return;
+          var e = EASE.io(k);
+          p.set(n.x + lerp(12.5, 10.4, e), n.y + lerp(7, 5, e), n.z + lerp(-7.5, -4.6, e));
+          l.set(n.x + 1.2, n.y + 3.9, n.z + 0.9);
+          o.fov = lerp(60, 54, e);
+        },
+        cap: { t: "💠 Hol dir Kristallsplitter", s: "Damit kaufst du <b>Hüte und Flügel</b>." },
+        say: "Kristalle geben dir Splitter. Damit kaufst du dir coole Sachen!",
+        sayO: BRUNO,
+        enter: function (c, s) {
+          var L = IM.Isles._().nodes;
+          var n = (s.n = L[L.length - 1]);
+          var spot = { x: n.x, y: n.y + 3.7, z: n.z + 0.4, floor: n.y + 0.1 };
+          c.n = n;
+          // eigener Kristall, der echte wartet so lange
+          n.g.visible = false;
+          var g = n.g.clone();
+          g.visible = true;
+          g.scale.setScalar(n.s);
+          c.add(g);
+          var f = Math.atan2(-3.4, -2.4);
+          var h = c.hero(n.x + 3.6, n.y + 0.03, n.z + 2.6, f);
+          Cn.hold(h.g, Vx.pickaxe(1), 0.6);
+          h.mode = "dig";
+          c.h = h;
+          c.g = g;
+          c.bump = 0;
+          c.ring = ringGame(c, HIT, spot, 0xffd23a, function (i) {
+            c.bump = 1;
+            g.scale.setScalar(n.s * (1 - (i + 1) * 0.07));
+          });
+          c.bits = [];
+          c.at(END, function () {
+            g.visible = false;
+            h.done = true;
+            h.speed = 1;
+            h.t = 0;
+            h.mode = "victory";
+            h.g.rotation.y = 2.4;
+            Mdl.mood(h.g, "happy", "grin");
+            c.noFinger(END);
+            for (var i = 0; i < 14; i++) {
+              var m = gemMesh(c, [0x5ae0ff, 0xffd23a, 0xff7ad8, 0xb07aff][i % 4], 0.42 + (i % 3) * 0.12);
+              m.position.set(n.x, n.y + 3.4, n.z);
+              c.bits.push({ m: m, a: i * 2.4, r: 2.6 + (i % 5) * 0.5, d: i * 0.03 });
+            }
+            Vx.sparks(n.x, n.y + 4, n.z, 70, [0xffffff, 0xffd23a, 0x8af0ff], { speed: 16, up: 12, life: 1.3 });
+            Vx.shock(n.x, n.z, 13, 0xffd23a, 0.7, n.y + 0.12);
+            Vx.shake(0.7);
+            Cn.slam("+14 💠", "up", 1700);
+            sfx("shatter", 0.8);
+            sfx("fanfare", 0.7);
+          });
+        },
+        upd: function (c, t, k, dt) {
+          c.ring(t);
+          c.bump = Math.max(0, c.bump - dt * 5);
+          c.g.rotation.z = Math.sin(t * 60) * 0.03 * c.bump;
+          if (!c.h.done) swing(c.h, HIT, t);
+          c.bits.forEach(function (b) {
+            // aufsteigen und um die Figur kreisen
+            var q = clamp((t - END - b.d) / 0.8, 0, 1);
+            var e = EASE.out(q);
+            var a = b.a + t * 1.6;
+            b.m.position.set(lerp(c.n.x, c.n.x + 3 + Math.cos(a) * b.r, e), c.n.y + 3.4 + Math.sin(q * HP) * 3 + Math.sin(t * 3 + b.a) * 0.6, lerp(c.n.z, c.n.z + 2 + Math.sin(a) * b.r, e));
+            b.m.rotation.set(t * 2 + b.a, t * 3, 0);
+          });
+        },
+        exit: function (c) {
+          if (c.n) c.n.g.visible = true;
+        },
+      });
+    })();
+
+    // ==================================================================
+    // KLEIDERSCHRANK - im Takt umziehen
+    // ==================================================================
+    function wear(o) {
+      var Lk = IM.Look;
+      var code = Lk.SLOTS.map(function (s) {
+        if (o[s.k] === undefined) return "-";
+        if (!s.list) return o[s.k].toString(36);
+        for (var i = 0; i < s.list.length; i++) if (s.list[i].Id === o[s.k]) return i.toString(36);
+        return "-";
+      }).join("");
+      return Lk.of(name, Lk.clean(code));
+    }
+    var WP = S.SPOTS.wardrobe;
+    shots.push({
+      ch: "Stil",
+      dur: BAR * 3.2,
+      tr: "wipe",
+      level: 2,
+      cam: function (k, t, o, p, l) {
+        var e = EASE.io(k);
+        // zwischen Torbogen und Wegweiser durch
+        p.set(WP[0] - lerp(11.6, 13.4, e), lerp(5.4, 4.3, e), WP[1] - lerp(3.9, 6.4, e));
+        l.set(WP[0] - lerp(3.6, 4.6, e), 4.1, WP[1] + 0.4);
+        o.fov = lerp(62, 52, e);
+      },
+      cap: { no: 14, t: "Zieh an, was du willst", s: "Hüte, Flügel, Brillen am <b>Kleiderschrank</b> – alle sehen deinen Look!", mid: true },
+      say: "Am Kleiderschrank ziehst du dich um. Schau mal, wie cool!",
+      sayO: BRUNO,
+      enter: function (c) {
+        var set = [
+          null,
+          { hat: "cowboy", fit: "vest", topC: 3, legC: 8, glass: "round" },
+          { hat: "frog", fit: "overalls", topC: 5, back: "pack" },
+          { hat: "wizard", fit: "hoodie", topC: 9, back: "bat", glass: "star" },
+          { hat: "tophat", fit: "suit", topC: 1, glass: "mono", back: "cape" },
+          { hat: "ice", fit: "royal", topC: 7, back: "angel" },
+        ];
+        var men = set.map(function (o) {
+          var L = o ? wear(o) : IM.Look.mine();
+          L.pickaxe = false;
+          var a = c.actor(Mdl.human(L), WP[0] - 6.4, 0.05, WP[1] + 0.4, -HP / 2);
+          a.g.visible = !o;
+          a.mode = "idle";
+          return a;
+        });
+        c.men = men;
+        c.cur = 0;
+        c.turn = 9;
+        c.at(0.35, function () {
+          men[0].mode = "gWave";
+        });
+        for (var i = 1; i < men.length; i++)
+          (function (i) {
+            c.at(BAR * (0.75 + (i - 1) * 0.375), function () {
+              men[c.cur].g.visible = false;
+              c.cur = i;
+              c.turn = 0;
+              men[i].g.visible = true;
+              men[i].mode = i === 5 ? "victory" : ["gWave", "danceA", "talk", "victory"][i % 4];
+              Mdl.mood(men[i].g, "happy", "grin");
+              var last = i === 5;
+              Vx.flare(WP[0] - 7.2, 4, WP[1] + 0.4, last ? 13 : 8, { color: ORE[i % 4], life: 0.28 });
+              Vx.sparks(WP[0] - 6.6, 3.6, WP[1] + 0.4, last ? 70 : 26, [0xffffff, ORE[i % 4], 0xffd34a], { speed: last ? 13 : 9, up: 7, life: last ? 1.2 : 0.6 });
+              sfx("whoosh", 0.7);
+              sfx(last ? "fanfare" : "coins", 0.5);
+              if (last) {
+                Vx.shock(WP[0] - 6.4, WP[1] + 0.4, 9, 0xffd24a, 0.6);
+                Vx.shake(0.3);
+                S.cheer(1);
+              }
+            });
+          })(i);
+      },
+      upd: function (c, t, k, dt) {
+        // kurzer Dreher beim Umziehen
+        c.turn += dt;
+        var q = clamp(c.turn / 0.36, 0, 1);
+        c.men[c.cur].g.rotation.y = -HP / 2 - 0.62 + (1 - EASE.out(q)) * -HP * 1.6;
+        var s = 1 + Math.sin(q * HP) * 0.1;
+        c.men[c.cur].g.scale.set(2 - s, s, 2 - s);
+      },
+      exit: function () {
+        S.cheer(0);
+      },
+    });
+
+    // ==================================================================
+    // TANZEN - Abendparty auf der Tanzfläche, Noten im Takt
+    // ==================================================================
+    var DP = S.SPOTS.dance;
+    var DKA = 0.383; // danceA im Takt
+    function party(c, front) {
+      daytime(0.6);
+      IM.Dance.wake();
+      var L = [];
+      function put(a, mode) {
+        a.mode = mode || "danceA";
+        a.speed = 0;
+        L.push(a);
+        return a;
+      }
+      var h = put(c.hero(DP[0], 0.62, DP[1] - 5 + (front || 0), HP));
+      Mdl.mood(h.g, "happy", "grin");
+      var br = put(bruno(c, DP[0] - 4.6, 0.62, DP[1] - 3.4, HP));
+      Mdl.mood(br.g, "happy", "open");
+      [["Rare", 4.8, -3.2], ["Legendary", -8.6, -1], ["Mythic", 9, -0.6]].forEach(function (q, i) {
+        put(c.human(Mdl.hash("film" + [1, 3, 4][i]), q[0], {}, DP[0] + q[1], 0.62, DP[1] + q[2], HP));
+      });
+      [["Hamster", -2.4, -8.2], ["Penguin", 2.6, -8], ["Unicorn", 6.6, -7.4], ["Fox", -6.6, -7.2]].forEach(function (q) {
+        c.pet(q[0], DP[0] + q[1], 0.62, DP[1] + q[2], HP, 1).joy = true;
+      });
+      c.party = function (t) {
+        var b = A.beats();
+        if (b === null) b = (t / BAR) * 4;
+        L.forEach(function (a) {
+          a.t = b * DKA;
+        });
+      };
+      for (var i = 0; i < 7; i++)
+        c.at(0.4 + i * 0.7, function () {
+          Vx.firework(DP[0] - 24 + Math.random() * 48, 24 + Math.random() * 10, DP[1] + 26 + Math.random() * 10);
+        });
+    }
+    shots.push({
+      ch: "Tanzen",
+      dur: BAR * 3.1,
+      tr: "iris",
+      level: 3,
+      cam: function (k, t, o, p, l) {
+        var a = lerp(-0.3, 0.14, EASE.io(k));
+        p.set(DP[0] + Math.sin(a) * 19, lerp(11, 6, EASE.out(k)), DP[1] - Math.cos(a) * 18.5);
+        l.set(DP[0] - 3.4, lerp(6.4, 5, k), DP[1]);
+        o.fov = lerp(68, 62, EASE.out(k));
+      },
+      cap: { no: 15, t: "Tanz im Takt", s: touch ? "Tippe, wenn die Noten <b>unten ankommen</b>." : "Drücke <b>A S D</b>, wenn die Noten unten sind." },
+      say: "Und auf der Tanzfläche geht die Party ab! Tippe im Takt.",
+      sayO: BRUNO,
+      enter: function (c) {
+        party(c);
+        var COL = ["#ff4a8a", "#ffd23a", "#3ad8ff"];
+        var el = c.el(
+          "cn-dnc",
+          '<div class="dn-road"><div class="dn-in">' + COL.map(function (q) { return '<div class="dn-lane" style="--c:' + q + '"></div>'; }).join("") + '<div class="dn-notes"></div></div></div><div class="dn-pads">' +
+            COL.map(function (q, i) { return '<div class="dn-pad" style="--c:' + q + '"><i>' + ["A", "S", "D"][i] + "</i></div>"; }).join("") + '</div><div class="dn-word"></div>'
+        );
+        var box = el.querySelector(".dn-notes");
+        var pads = el.querySelectorAll(".dn-pad");
+        var word = el.querySelector(".dn-word");
+        c.notes = [];
+        c.box = box;
+        [0, 1, 2, 1, 0, 2, 1].forEach(function (l, i) {
+          var T = BAR * (0.9 + i * 0.25);
+          var n = root.document.createElement("div");
+          n.className = "dn-n";
+          n.style.cssText = "left:" + l * 33.333 + "%;--c:" + COL[l];
+          n.innerHTML = "<i></i>";
+          box.appendChild(n);
+          c.notes.push({ e: n, T: T });
+          c.at(i ? T - BAR * 0.22 : 0.3, function () {
+            c.finger().tg = pads[l];
+          });
+          gun(c, pads[l], T);
+          c.at(T, function () {
+            n.className = "dn-n pop";
+            pads[l].classList.remove("hit");
+            void pads[l].offsetWidth;
+            pads[l].classList.add("hit");
+            word.textContent = i > 1 ? "PERFEKT x" + (i + 1) : "PERFEKT!";
+            word.className = "dn-word q2";
+            void word.offsetWidth;
+            word.className = "dn-word q2 go";
+            sfx("tick", 0.7);
+          });
+        });
+      },
+      upd: function (c, t) {
+        c.party(t);
+        var H = c.box.clientHeight;
+        c.notes.forEach(function (n) {
+          var q = clamp(1 - (n.T - t) / 1.25, 0, 1);
+          n.e.style.opacity = q > 0 ? 1 : 0;
+          n.e.style.transform = "translate3d(0," + (q * H).toFixed(1) + "px,0)";
+        });
+      },
+      exit: function () {
+        daytime(DAY);
+      },
+    });
+    shots.push({
+      dur: BAR * 2.4,
       tr: "wipe",
       letter: false,
       cam: function (k, t, o, p, l) {
-        var a = -0.32 + k * 0.64;
-        p.set(-26 + Math.sin(a) * 17.5, lerp(7, 5, k), 41 + Math.cos(a) * 17.5);
-        l.set(-26, 3.9, 40);
-        o.fov = lerp(60, 52, EASE.out(k));
+        var a = 0.4 - k * 0.7;
+        p.set(DP[0] + Math.sin(a) * 16, lerp(8, 5.4, k), DP[1] - 2.5 - Math.cos(a) * 16);
+        l.set(DP[0], 4.6, DP[1] - 3);
+        o.fov = lerp(66, 60, EASE.out(k));
       },
-      cap: { t: "🎒 Alles findest du unter „Extras“", s: "Glücksrad, Reittiere, Tänze, Erfolge und Pfeile zu jedem Ort.", mid: true },
+      cap: { t: "🎒 Alles findest du unter „Extras“", s: "Pfeile zu jedem Ort, Glücksrad, Reittiere, Tänze und Erfolge.", mid: true },
+      say: "Alle Orte findest du unter Extras. Der Pfeil zeigt dir den Weg.",
+      sayO: BRUNO,
       enter: function (c) {
-        var b = c.hud('#sidebar [data-arg="extras"]');
-        c.tap(b, 1.1, null);
-        var h = c.hero(-26, 0.05, 43, 0);
-        var br = bruno(c, -31, 0.05, 41.4, 0.1);
-        Mdl.mood(h.g, "happy", "grin");
-        Mdl.mood(br.g, "happy", "open");
-        h.mode = br.mode = "danceA";
-        [["Rare", 5, 112.4], ["Legendary", -9.6, 110], ["Mythic", 9.6, 110]].forEach(function (q, i) {
-          var m = c.human(Mdl.hash("film" + [1, 3, 4][i]), q[0], {}, q[1] - 26, 0.05, q[2] - 71, 0);
-          m.mode = "danceA";
-          m.t = h.t;
-        });
-        br.t = h.t;
-        [["Hamster", -2.5, 116.4], ["Penguin", 2.7, 116.2], ["Unicorn", 7.4, 114.6], ["Fox", -7.4, 114.6]].forEach(function (q) {
-          c.pet(q[0], q[1] - 26, 0.05, q[2] - 71, 0, 1).joy = true;
-        });
-        for (var i = 0; i < 7; i++)
-          c.at(0.2 + i * 0.5, function () {
-            Vx.firework(-46 + Math.random() * 40, 15 + Math.random() * 9, 14 + Math.random() * 8);
-          });
-        sfx("fanfare", 0.7);
+        party(c, -1);
+        c.tap(c.hud('#sidebar [data-arg="extras"]'), 1.2, null);
+        sfx("fanfare", 0.6);
+      },
+      upd: function (c, t) {
+        c.party(t);
+      },
+      exit: function () {
+        daytime(DAY);
       },
     });
 

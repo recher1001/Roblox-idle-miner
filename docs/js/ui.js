@@ -142,14 +142,47 @@
   // ------------------------------------------------------------------
   // Meldungen
   // ------------------------------------------------------------------
+  // Meldungen warten, solange ein Fenster, ein Film oder ein Minispiel offen ist
+  var held = [];
+  var heldT = 0;
+  U.calm = function () {
+    if (popupOpen || (IM.Cinema && IM.Cinema.active && IM.Cinema.active())) return false;
+    var m = IM.Play && IM.Play.mode && IM.Play.mode();
+    return !(m && (m.id === "dig" || m.id === "dance"));
+  };
+  function hold(key, fn) {
+    held = held.filter(function (h) {
+      return h.key !== key;
+    });
+    held.push({ key: key, fn: fn });
+    if (held.length > 4) held.shift();
+    if (!heldT) heldT = setInterval(release, 350);
+  }
+  function release() {
+    if (!U.calm()) return;
+    var h = held.shift();
+    if (h) h.fn();
+    if (!held.length) {
+      clearInterval(heldT);
+      heldT = 0;
+    }
+  }
   U.toast = function (text, kind) {
     var box = $("toasts");
     if (!box) return;
+    if (kind !== "warn" && !U.calm()) {
+      hold(text, function () {
+        U.toast(text, kind);
+      });
+      return;
+    }
+    // dieselbe Meldung nicht doppelt zeigen
+    for (var i = box.children.length - 1; i >= 0; i--) if (box.children[i].textContent === text) box.removeChild(box.children[i]);
     var t = doc.createElement("div");
     t.className = "toast " + (kind || "info");
     t.textContent = text;
     box.appendChild(t);
-    while (box.children.length > 5) box.removeChild(box.firstChild);
+    while (box.children.length > 3) box.removeChild(box.firstChild);
     setTimeout(function () {
       t.classList.add("out");
       setTimeout(function () {
@@ -232,6 +265,12 @@
 
   var bannerTimer = null;
   U.banner = function (title, sub) {
+    if (!U.calm()) {
+      hold("b" + title, function () {
+        U.banner(title, sub);
+      });
+      return;
+    }
     var b = $("banner");
     b.innerHTML = esc(title) + (sub ? "<small>" + esc(sub) + "</small>" : "");
     b.hidden = false;
@@ -257,6 +296,7 @@
     if (popupOpen || popupQueue.length === 0) {
       if (!popupOpen) {
         layer.classList.remove("has");
+        doc.body.classList.remove("popped");
         layer.innerHTML = "";
       }
       return;
@@ -264,6 +304,7 @@
     popupOpen = popupQueue.shift();
     layer.innerHTML = popupOpen.html;
     layer.classList.add("has");
+    doc.body.classList.add("popped");
     if (popupOpen.sound) play(popupOpen.sound);
     if (popupOpen.onShow) {
       try {
@@ -443,7 +484,7 @@ var rebirthPop = function () {
         }
       } else if (a === "QuestDone") {
         play("quest");
-        U.toast("✅ Aufgabe geschafft! Tippe auf sie, um die Belohnung abzuholen.", "success");
+        U.toast("✅ Aufgabe geschafft! Hol dir die Belohnung ab.", "success");
         questSig = "";
       } else if (a === "QuestClaim") {
         var qb = $("quests");
@@ -452,8 +493,20 @@ var rebirthPop = function () {
         U.confetti(30, r0 ? r0.left + r0.width / 2 : undefined, r0 ? r0.top + 20 : undefined);
         play("claim");
         questSig = "";
+      } else if (a === "TourNext") {
+        // gleich weiter zum nächsten Ort (nicht, wenn gerade etwas anderes offen ist)
+        setTimeout(function () {
+          var nq = IM.Progress.tourQuest();
+          if (nq && !nq.Done && U.calm() && !(IM.Fight && IM.Fight.active())) U.ACTIONS.quest(nq.Id);
+        }, 1500);
+      } else if (a === "TourDone") {
+        if (IM.Extra) IM.Extra.shards(25);
+        G.save();
+        U.popup('<div class="popup" style="--rc:#8a5aff"><h2>🧭 Entdecker-Tour geschafft!</h2><div class="face">🏝️</div><div class="big-number">+25 💠</div><p>Du kennst jetzt alle besonderen Orte. Mit den <b>Kristallsplittern</b> kannst du dir im <b>Kleiderschrank</b> etwas Schickes kaufen!</p><p class="note">Pfeile zu jedem Ort findest du unter 🎒 Extras → 🗺️ Orte.</p><div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + "</div></div>", { sound: "rebirth" });
+        U.confetti(90);
       } else if (a === "TutorialDone") {
-        U.popup('<div class="popup" style="--rc:var(--gold)"><h2>🎉 Anleitung geschafft!</h2><div class="face">🏆</div><p>Super gemacht! Ab jetzt hast du immer <b>3 Aufgaben</b> gleichzeitig.</p><p class="note">Sammle XP für <b>Level-Ups</b> (jedes Level = mehr Einkommen), suche <b>Schatztruhen</b> 🎁, kaufe seltene <b>Manager</b> und finde <b>Brainrots</b>!</p><div class="btns">' + btn("btn-green btn-big", "Weiter geht's!", "popupClose") + "</div></div>", { sound: "rebirth" });
+        var P2 = !!IM.Progress.tourQuest();
+        U.popup('<div class="popup" style="--rc:var(--gold)"><h2>🎉 Anleitung geschafft!</h2><div class="face">🏆</div><p>Super gemacht! Ab jetzt hast du immer <b>3 Aufgaben</b> gleichzeitig.</p>' + (P2 ? '<p class="note">🧭 Und jetzt kommt die <b>Entdecker-Tour</b>: Himmelsinseln 🏝️, Kleiderschrank 👕, Tanzfläche 🪩 und Goldader 🌟 – mit Kristallsplittern 💠 als Belohnung!</p>' : '<p class="note">Sammle XP für <b>Level-Ups</b>, suche <b>Schatztruhen</b> 🎁 und kaufe seltene <b>Manager</b>!</p>') + '<div class="btns">' + (P2 ? btn("btn-gold btn-big", "🧭 Zeig mir den Weg!", "tourGo") : "") + btn("btn-green btn-big", "Weiter geht's!", "popupClose") + "</div></div>", { sound: "rebirth" });
         U.confetti(70);
       } else if (a === "ChestSpawn") {
         play("chest");
@@ -637,7 +690,7 @@ var rebirthPop = function () {
       return q.Done;
     }).length;
     var list = d.Quests.slice().sort(function (x, y) {
-      return (y.Done ? 2 : P.questProgress(y).ratio) - (x.Done ? 2 : P.questProgress(x).ratio);
+      return (y.Done ? 2 : y.Tour ? 1.5 : P.questProgress(y).ratio) - (x.Done ? 2 : x.Tour ? 1.5 : P.questProgress(x).ratio);
     });
     if (!open) list = list.slice(0, 1);
     if (box.hidden !== tut) box.hidden = tut;
@@ -647,11 +700,11 @@ var rebirthPop = function () {
       var t = P.TYPES[q.Type] || { Icon: "📋" };
       var pct = Math.round(pr.ratio * 100);
       html +=
-        '<button class="q' + (q.Done ? " done" : "") + '" data-action="quest" data-arg="' + esc(q.Id) + '">' +
+        '<button class="q' + (q.Done ? " done" : "") + (q.Tour ? " tour" : "") + '" data-action="quest" data-arg="' + esc(q.Id) + '">' +
         '<span class="q-ic">' + (q.Done ? "🎁" : t.Icon) + "</span>" +
         '<span class="q-body"><span class="q-t">' + esc(U.touch ? P.questText(q).replace(/\bKlicke\b/g, "Tippe") : P.questText(q)) + "</span>" +
         '<span class="q-bar"><span style="width:' + pct + '%"></span></span>' +
-        '<span class="q-p">' + (q.Done ? "Abholen!" : esc(pr.text)) + (q.Gems ? " · 💎" + q.Gems : "") + "</span></span></button>";
+        '<span class="q-p">' + (q.Done ? "Abholen!" : esc(pr.text)) + (q.Gems ? " · 💎" + q.Gems : "") + (q.Sh ? " · 💠" + q.Sh : "") + "</span></span></button>";
     });
     if (html !== questSig) {
       questSig = html;
@@ -1491,7 +1544,7 @@ var rebirthPop = function () {
     if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
     if (t === "set") {
       if (w3m && IM.Cinema) {
-        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in etwa 1½ Minuten, wie alles geht. Du kannst jedes Kapitel einzeln ansehen.</span></div>' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + "</div>";
+        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in gut 2 Minuten, wie alles geht. <b class="fc-new">NEU:</b> Goldader, Himmelsinseln, Kleiderschrank und Tanzfläche!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Goldader") + "</div></div>";
       }
       html += '<div class="set-list">';
       html += setRow("🔊 Sound", "", btn(d.Settings.Sound ? "btn-green btn-small" : "btn-red btn-small", d.Settings.Sound ? "🔊 Sound: an" : "🔇 Sound: aus", "sound"));
@@ -1707,7 +1760,7 @@ var rebirthPop = function () {
           }).join("") + "</div>";
           html += '<div class="note">🎒 Extras:</div><div class="grid-actions">' + [["spin", "🎡 +5 Drehs"], ["jackpot", "👑 Jackpot drehen"], ["pass", "🎫 +5 Pass-Stufen"], ["fish", "🐟 Album füllen"], ["all", "🔓 Alles freischalten"], ["reset", "♻️ Extras zurücksetzen"]].map(function (t) {
             return btn("btn-pink btn-small", t[1], "ad", "extra", t[0]);
-          }).join("") + [["chicken", "🐔 Goldhuhn jetzt"], ["ghost", "👻 Geisterstunde"], ["nugget", "✨ Nuggets neu"], ["hai", "🦈 Nächster Fisch: Hai"], ["mond", "🐳 Nächster Fisch: Mondwal"], ["fever", "🔥 Fieber jetzt"], ["park", "🎬 Film: Mega-Park"], ["night", "🎬 Film: Erste Nacht"], ["filmisles", "🎬 Film: Himmelsinseln"], ["fireworks", "🎆 Feuerwerk"], ["map", "🗺️ Schatzsuche"], ["weekend", "🎉 Wochenende an/aus"], ["vein", "🌟 Goldader jetzt"], ["crystals", "💠 Kristalle nachwachsen"], ["isles", "🏝️ Hoch zu den Inseln"], ["dance", "🪩 Tanzspiel starten"], ["shards", "💠 +100 Splitter"], ["clothes", "👕 Alle Kleidung"], ["noclothes", "👕 Schrank leeren"], ["ward", "👕 Kleiderschrank"]].map(function (t) {
+          }).join("") + [["chicken", "🐔 Goldhuhn jetzt"], ["ghost", "👻 Geisterstunde"], ["nugget", "✨ Nuggets neu"], ["hai", "🦈 Nächster Fisch: Hai"], ["mond", "🐳 Nächster Fisch: Mondwal"], ["fever", "🔥 Fieber jetzt"], ["park", "🎬 Film: Mega-Park"], ["night", "🎬 Film: Erste Nacht"], ["filmisles", "🎬 Film: Himmelsinseln"], ["filmneu", "🎬 Video: nur das Neue"], ["tour", "🧭 Tour von vorn"], ["tournext", "🧭 Tour: Schritt fertig"], ["learn", "👆 Üben wieder an"], ["fireworks", "🎆 Feuerwerk"], ["map", "🗺️ Schatzsuche"], ["weekend", "🎉 Wochenende an/aus"], ["vein", "🌟 Goldader jetzt"], ["crystals", "💠 Kristalle nachwachsen"], ["isles", "🏝️ Hoch zu den Inseln"], ["dance", "🪩 Tanzspiel starten"], ["shards", "💠 +100 Splitter"], ["clothes", "👕 Alle Kleidung"], ["noclothes", "👕 Schrank leeren"], ["ward", "👕 Kleiderschrank"]].map(function (t) {
             return btn("btn-cyan btn-small", t[1], "ad", "fun", t[0]);
           }).join("") + "</div>";
         }
@@ -1874,7 +1927,7 @@ var rebirthPop = function () {
       case "bossagain": r = IM.Boss.admin.again(); break;
       case "meteor": r = IM.Meteor.admin.call(arg); break;
       case "goplace": r = IM.Play.admin.go(arg); if (r[0]) U.closePanel(); break;
-      case "fun": if (arg === "vein") { r = IM.Dig.admin(); } else if (arg === "crystals") r = IM.Isles.reset(); else if (arg === "isles") r = IM.Isles.go(true); else if (arg === "dance") r = IM.Dance.start(); else if (arg === "shards") r = IM.Look.admin("shards"); else if (arg === "clothes") r = IM.Look.admin("all"); else if (arg === "noclothes") r = IM.Look.admin("reset"); else if (arg === "ward") r = IM.Look.admin("open"); else if (arg === "map") { r = IM.More.startHunt(true); if (r[0]) U.closePanel(); } else if (arg === "weekend") { IM.More.force = !IM.More.force; r = [true, IM.More.weekend() ? "🎉 Wochenend-Bonus an" : "Wochenend-Bonus aus"]; } else if (arg === "fever") r = IM.Show.fever(); else if (arg === "filmisles") r = IM.Show.film("isles"); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
+      case "fun": if (arg === "vein") { r = IM.Dig.admin(); } else if (arg === "crystals") r = IM.Isles.reset(); else if (arg === "isles") r = IM.Isles.go(true); else if (arg === "dance") r = IM.Dance.start(); else if (arg === "shards") r = IM.Look.admin("shards"); else if (arg === "clothes") r = IM.Look.admin("all"); else if (arg === "noclothes") r = IM.Look.admin("reset"); else if (arg === "ward") r = IM.Look.admin("open"); else if (arg === "map") { r = IM.More.startHunt(true); if (r[0]) U.closePanel(); } else if (arg === "weekend") { IM.More.force = !IM.More.force; r = [true, IM.More.weekend() ? "🎉 Wochenend-Bonus an" : "Wochenend-Bonus aus"]; } else if (arg === "fever") r = IM.Show.fever(); else if (arg === "filmneu") { U.closePanel(); r = [IM.Cinema.intro(null, "Goldader"), "🎬 Video: das Neue"]; } else if (arg === "tour") r = IM.Progress.restartTour(); else if (arg === "tournext") { var tq0 = IM.Progress.tourQuest(); r = tq0 ? [true, "🧭 Schritt fertig – jetzt abholen!"] : [false, "Die Tour läuft gerade nicht"]; if (tq0) tq0.Done = true; } else if (arg === "learn") { delete IM.Extra.data().Seen.digtut; delete IM.Extra.data().Seen.dancetut; r = [true, "👆 Hack-Spiel und Tanzspiel zeigen wieder, wie es geht"]; } else if (arg === "filmisles") r = IM.Show.film("isles"); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
       case "extra": r = IM.Extra.admin.run(arg); break;
       case "skytime": r = IM.Sky.admin.time(arg); break;
       case "skyweather": r = IM.Sky.admin.weather(arg); break;
@@ -2114,10 +2167,10 @@ var rebirthPop = function () {
     players: function () {
       U.openPanel("players");
     },
-    introFilm: function () {
+    introFilm: function (from) {
       U.closePanel();
       ensureAudio();
-      if (!IM.Cinema || !IM.Cinema.intro(null)) U.toast("Das Video kann gerade nicht laufen.", "warn");
+      if (!IM.Cinema || !IM.Cinema.intro(null, from)) U.toast("Das Video kann gerade nicht laufen.", "warn");
     },
     menuTab: function (t) {
       U.ps.menuTab = t;
@@ -2291,6 +2344,12 @@ var rebirthPop = function () {
       var q = G.data.Quests[0];
       if (q && q.Done) U.ACTIONS.quest(q.Id);
     },
+    /** Pfeil zur aktuellen Station der Entdecker-Tour */
+    tourGo: function () {
+      U.closePopup();
+      var q = IM.Progress.tourQuest();
+      if (q && !q.Done) U.ACTIONS.quest(q.Id);
+    },
     quest: function (id) {
       var P = IM.Progress;
       var r = P.claimQuest(id);
@@ -2300,7 +2359,9 @@ var rebirthPop = function () {
           if (x.Id === id) q = x;
         });
         var g = q ? P.guideFor(q) : null;
-        U.toast(g ? "👉 " + g.hint : r[1], "info");
+        if (q && q.Tour && IM.Tips) IM.Tips.done("tour");
+        if (g && g.kind === "place" && IM.Play && IM.Play.ready()) IM.Play.guideTo(g.place);
+        else U.toast(g ? "👉 " + g.hint : r[1], "info");
       }
     },
     levelInfo: function () {
