@@ -17,6 +17,10 @@
     for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
     return a.buffer;
   }
+  /** weitere Modelle nachladen (assets_<name>.js, siehe tools/blender_assets.py: PACK) */
+  As.merge = function (more) {
+    for (var k in more) DATA[k] = more[k];
+  };
   As.has = function (name) {
     return !!(DATA && DATA[name]);
   };

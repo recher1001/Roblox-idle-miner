@@ -172,6 +172,13 @@ for i in range(56):
     DIRS.append(Vector((r * math.cos(a), r * math.sin(a), z)))
 
 
+def write_pack(name):
+    """Alles bisher Gebaute als eigenes Paket docs/js/assets_<name>.js schreiben (nach assets3d.js laden)"""
+    path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "assets_%s.js" % name)
+    open(path, "w").write("/* Blender-Modelle, erzeugt mit tools/blender_%s.py - nicht von Hand ändern */\nIM.Assets.merge(%s);\n" % (name, json.dumps(MODELS, separators=(",", ":"))))
+    print("geschrieben:", path, os.path.getsize(path) // 1024, "KB")
+
+
 def finish(name, dist=3.0, strength=0.75, ground=True, floor=0.25):
     """AO backen und Modell nach Material zusammenfassen"""
     global parts
