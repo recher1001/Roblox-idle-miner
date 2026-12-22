@@ -67,7 +67,11 @@
 ## Abenteuer (neu)
 - ✅ Kämpfen beim Herumlaufen: normale Schläge gegen Raufbolde und andere Spieler (abschaltbar in den Einstellungen)
 - ✅ Rivalental hinter dem Reise-Tor: Manager aus fremden Basen heraustragen, auch bei Mitspielern
-- 🔜 Flüsterwald, Nebelküste, Frostgipfel mit Missionen
+- ✅ Flüsterwald: Waldlager, Pilzhain, Ruine, Rehe und der Waldkönig
+- ✅ Nebelküste: Strand, Hafen, Schiffswrack, Leuchtturm und die Königskrabbe
+- ✅ Frostgipfel: Zeltlager, Eishöhle, Berg zum Hochklettern, Rodelbahn und der Eisriese
+- ✅ Geschichte vom Sonnenstein mit Opa Bruno: immer nur ein Ziel, ohne Zeitdruck, abschaltbar
+- ✅ Film-Kapitel „Abenteuer“ und Reisekarte mit Bildern
 - ✅ Figuren neu aus Blender: gleicher einfacher Stil, aber rund, mit Frisuren aus Strähnen, Stoffkanten, Turnschuhen und schöneren Gesichtern
 
 ## Schönere Welt (neu)
@@ -75,5 +79,9 @@
 - ✅ Dichter Wald auf allen Hängen, ohne dass es langsamer wird
 - ✅ Dichte Wiese, die im Wind Wellen schlägt und sich unter den Füßen biegt
 - ✅ Echte Wolken, warmes Licht mit langen Schatten, Dunst in der Ferne
-- ✅ Wasser, das den Himmel spiegelt
+- ✅ Wasser, in dem sich Berge, Wald und Wolken spiegeln
+- ✅ Blumenwiesen in Rot, Weiß, Lila und Gelb und ein Wald von Hellgrün bis Gold
+- ✅ Bäume zwischen Kamera und Figur werden durchsichtig
+- ✅ Zuschauer in der Arena hüpfen und reißen die Arme hoch
+- ✅ Klang der Welt: Wind, Vögel, Grillen, Wasser, Schritte je nach Boden, eigene Musik je Gebiet
 - ✅ Freundliches Murmeln statt Roboter-Stimme (Vorlesen geht weiter in den Einstellungen)
