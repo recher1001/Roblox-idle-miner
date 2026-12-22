@@ -102,11 +102,11 @@
     return h;
   }
   var base = Zs.painter({ a: 0x5f9e2c, b: 0x9cc845, dry: 0xc0c050, dryAt: 50, seed: 6 });
-  var SAND = Zs.lin(0xffe2ac);
-  var WAY = Zs.lin(0xf0cc8c);
-  var SEA1 = Zs.lin(0x8fe0c4);
-  var SEA2 = Zs.lin(0x1f8fa0);
-  var ROCK = Zs.lin(0xf2bf86);
+  var SAND = Zs.lin(0xe2bd80);
+  var WAY = Zs.lin(0xcfa264);
+  var SEA1 = Zs.lin(0x5cc0a4);
+  var SEA2 = Zs.lin(0x147888);
+  var ROCK = Zs.lin(0xd0935c);
   function mixTo(c, d, k) {
     for (var i = 0; i < 3; i++) c[i] += (d[i] - c[i]) * k;
   }
@@ -156,13 +156,13 @@
       var code =
         "vec2 du = (vWP.xz - vec2(" + (z.x0 - 2).toFixed(1) + "," + (z.z0 - 2).toFixed(1) + "))/" + wide.toFixed(1) + ";\n" +
         "float dep = 8.0 - (texture2D(uDep, du).r*8.0 + 2.0); if (du.x<0.004||du.y<0.004||du.x>0.996||du.y>0.996) dep = 7.0;\n" +
-        "vec3 dc = mix(vec3(0.34,0.86,0.76), vec3(0.03,0.52,0.60), smoothstep(0.1,2.6,dep)); dc = mix(dc, vec3(0.012,0.21,0.42), smoothstep(2.6,6.0,dep));\n" +
+        "vec3 dc = mix(vec3(0.10,0.56,0.50), vec3(0.0,0.30,0.40), smoothstep(0.1,2.6,dep)); dc = mix(dc, vec3(0.0,0.115,0.29), smoothstep(2.4,5.6,dep));\n" +
         "float nn = wvh(vWP.xz*0.035 + uTime*0.012); float n2 = wvh(vWP.xz*0.13 - uTime*0.02);\n" +
-        "float ph = dep*0.62 + uTime*0.16 + nn*1.1; float b = fract(ph); foam = smoothstep(0.80,0.97,b)*(1.0-smoothstep(0.985,1.0,b));\n" +
+        "float ph = dep*0.62 + uTime*0.16 + nn*1.1; float b = fract(ph); foam = smoothstep(0.86,0.97,b)*(1.0-smoothstep(0.985,1.0,b));\n" +
         "foam *= smoothstep(2.9,0.5,dep)*smoothstep(0.30,0.52,n2+0.12*(1.0-dep)); foam = max(foam, smoothstep(0.34,0.04,dep - 0.12*sin(uTime*0.9+nn*9.0))*smoothstep(0.28,0.5,n2+0.12));\n" +
-        "diffuseColor.rgb = mix(dc, vec3(0.95,0.99,1.0), foam); diffuseColor.a = max(mix(0.22, 0.93, smoothstep(0.0,2.6,dep)), foam*0.92);\n";
+        "diffuseColor.rgb = mix(dc, vec3(0.80,0.88,0.90), foam); diffuseColor.a = max(mix(0.3, 0.95, smoothstep(0.0,2.2,dep)), foam*0.92);\n";
       sh.fragmentShader = sh.fragmentShader.replace("void main() {", "uniform sampler2D uDep;\nfloat foam = 0.0;\nvoid main() {");
-      if (/fr2\);\n/.test(sh.fragmentShader)) sh.fragmentShader = sh.fragmentShader.replace("diffuseColor.a = mix(0.74, 0.98, fr2);\n", "diffuseColor.a = mix(0.74, 0.98, fr2);\n" + code).replace("clamp(fz, 0.0, 0.9)); }", "clamp(fz, 0.0, 0.62)*(1.0-foam)); }");
+      if (/fr2\);\n/.test(sh.fragmentShader)) sh.fragmentShader = sh.fragmentShader.replace("diffuseColor.a = mix(0.74, 0.98, fr2);\n", "diffuseColor.a = mix(0.74, 0.98, fr2);\n" + code).replace("clamp(fz, 0.0, 0.9)); }", "clamp(fz, 0.0, 0.34)*(1.0-foam)); }");
       else sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + code);
     };
     m.customProgramCacheKey = function () {
@@ -277,7 +277,7 @@
     lamp = { g: g, core: core, piv: piv, m: bm };
     z.prompts.push(function (P) {
       var d = Math.hypot(P.x - OX - x, P.z - OZ - c);
-      return d < 6.5 && P.y > top - 2 ? { id: "leuchtfeuer", action: lit ? "Blinken lassen" : "Anzünden", object: "🔥 Leuchtfeuer", hold: lit ? 0 : 0.8, x: x + OX, y: top + 3, z: c + OZ, d: d - 3, run: ignite } : null;
+      return d < 9.8 && P.y > top - 2 ? { id: "leuchtfeuer", action: lit ? "Blinken lassen" : "Anzünden", object: "🔥 Leuchtfeuer", hold: lit ? 0 : 0.8, x: x + OX, y: top + 3, z: c + OZ, d: d * 0.5, run: ignite } : null;
     });
   }
   function schiff(z) {
@@ -832,12 +832,12 @@
   function tickFog(dt, clock) {
     clear += clamp((lit ? 1 : 0) - clear, -dt * 0.5, dt * 0.28);
     var f = Z.def.fog;
-    f[1] = 0.0021 - clear * 0.0013;
-    f[2] = 0.5 - clear * 0.3;
+    f[1] = 0.0015 - clear * 0.0008;
+    f[2] = 0.6 - clear * 0.2;
     for (var i = 0; i < fogs.length; i++) {
       var o = fogs[i];
       o.s.position.x = o.x + Math.sin(clock * 0.05 + o.i) * 14;
-      o.s.material.opacity = (0.62 - clear * 0.62) * (IM.Sky && IM.Sky.o ? 1 - 0.7 * IM.Sky.o.night : 1);
+      o.s.material.opacity = (0.5 - clear * 0.5) * (IM.Sky && IM.Sky.o ? 1 - 0.7 * IM.Sky.o.night : 1);
       o.s.visible = clear < 0.98;
     }
     lamp.blink = Math.max(0, (lamp.blink || 0) - dt);
@@ -890,7 +890,7 @@
       });
     });
     king = Br.mob({
-      id: "koenigskrabbe", zone: "kueste", kind: "koenigskrabbe", name: "Königskrabbe", icon: "👑", boss: true, x: BAY[0] + OX, z: BAY[1] + OZ, lv: 12, hp: 1250, dmg: 16, speed: 9, see: 26, hostile: true, leash: 52, r: 4.2, h: 8.6, roam: 5, stay: true, respawn: 90, sec: 0, xp: 40, shout: "WER STÖRT DEN KÖNIG?!", make: makeKing, anim: kingAnim, think: kingThink, onKo: kingKo,
+      id: "koenigskrabbe", zone: "kueste", kind: "koenigskrabbe", name: "Königskrabbe", icon: "👑", boss: true, x: BAY[0] + OX, z: BAY[1] + OZ, lv: 12, hp: 1250, dmg: 16, speed: 9, see: 26, hostile: true, leash: 52, r: 4.2, h: 8.6, roam: 5, stay: true, respawn: 90, sec: 0, xp: 40, shout: "WER STÖRT DEN KÖNIG?!", scale: 1.15, make: makeKing, anim: kingAnim, think: kingThink, onKo: kingKo,
     });
   }
   var king = null;
@@ -1240,7 +1240,7 @@
     height: height,
     paint: paint,
     spawn: [0, -32, 0],
-    fog: [0xcfeaf6, 0.0021, 0.5],
+    fog: [0x8fd4f0, 0.0015, 0.6],
     water: { y: WY, deep: 0x0a7fae, shallow: 0x35d8d0 },
     npcs: NPCS,
     build: build,
