@@ -187,10 +187,10 @@
         // Karten von hinten nicht dunkler machen
         .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 geometryNormal = normal;")
         // Sonne scheint durch die Blätter
-        .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n{ float tr = pow(max(0.0, dot(normalize(-vViewPosition), normalize((viewMatrix*vec4(uSunV,0.0)).xyz))), 3.0); reflectedLight.directDiffuse *= 1.0 + tr*0.9; reflectedLight.directDiffuse += diffuseColor.rgb*vec3(0.5,0.55,0.2)*tr*0.35*uSunV.y; }");
+        .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.12;\n{ float tr = pow(max(0.0, dot(normalize(-vViewPosition), normalize((viewMatrix*vec4(uSunV,0.0)).xyz))), 3.0); reflectedLight.directDiffuse *= 1.0 + tr*0.9; reflectedLight.directDiffuse += diffuseColor.rgb*vec3(0.42,0.6,0.12)*tr*0.4*uSunV.y; }");
     };
     m.customProgramCacheKey = function () {
-      return "leaf2" + amount;
+      return "leaf3" + amount;
     };
     mats[k] = m;
     return m;
@@ -318,7 +318,7 @@
           "#include <begin_vertex>",
           "vec3 toC = cameraPosition - iA.xyz; vec3 fw = normalize(vec3(toC.x, 0.0, toC.z)); vec3 rt = vec3(fw.z, 0.0, -fw.x);\n" +
             "vec3 transformed = iA.xyz + rt*position.x*" + BOXW.toFixed(1) + "*iA.w + vec3(0.0, position.y*" + BOXH.toFixed(1) + "*iA.w - 0.4, 0.0);\n" +
-            "vI = vec2((iB.x + 0.5 + (uv.x - 0.5)*iB.y*0.98)*0.25, uv.y); vR = rt; vF = fw; vFl = iB.y; vK = vec3(iB.z*(1.0 + iB.w*0.35), iB.z, iB.z*(1.0 - iB.w*0.3));"
+            "vI = vec2((iB.x + 0.5 + (uv.x - 0.5)*iB.y*0.98)*0.25, uv.y); vR = rt; vF = fw; vFl = iB.y; vK = iB.z*vec3(1.0 + iB.w*0.42, 1.0 + max(iB.w, 0.0)*0.10, max(0.25, 1.0 - iB.w*0.3));"
         );
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\nuniform sampler2D uC;\nuniform sampler2D uN;\nuniform float uSnow;\nuniform vec3 uSunV;\nvarying vec2 vI;\nvarying vec3 vK;\nvarying vec3 vR;\nvarying vec3 vF;\nvarying float vFl;")
@@ -331,7 +331,7 @@
         .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(mat3(viewMatrix)*nn);\nvec3 geometryNormal = normal;");
     };
     m.customProgramCacheKey = function () {
-      return "impostor1";
+      return "impostor2";
     };
     var mesh = new T.Mesh(geo, m);
     mesh.frustumCulled = false;

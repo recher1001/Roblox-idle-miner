@@ -102,6 +102,7 @@
     wat.rotation.x = -Math.PI / 2;
     wat.position.set(PO[0], WY, PO[1]);
     X.scene.add(wat);
+    IM.Scenery.POND = [PO[0], PO[1]];
     var bed = new T.Mesh(new T.CircleGeometry(PR, 32), new T.MeshBasicMaterial({ color: 0x174a68 }));
     bed.rotation.x = -Math.PI / 2;
     bed.position.set(PO[0], 0.2, PO[1]);

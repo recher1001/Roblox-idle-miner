@@ -715,7 +715,7 @@
       L.shirt = opts.color || pick(r, [0xff7a00, 0x2a8cff, 0xe83a6a, 0x2ec27a, 0x8a4aff]);
       L.pants = 0x2c3e8c;
       L.sleeves = "long";
-      L.shoes = 0xffffff;
+      L.shoes = 0xdfe4ec;
       L.hat = r() < 0.4 ? "cap" : "none";
       L.hatColor = lerpHex(L.shirt, 0x000000, 0.25);
       L.face.mouth = "grin";
@@ -815,7 +815,6 @@
     if (st === "bob") mg.asset(hn("h_tailBob"), 0, 0, 0, h);
     else if (st === "long") mg.asset(hn("h_tailLong"), 0, 0, 0, h);
     else if (st === "ponytail") {
-      mg.asset(hn("h_tailPony"), 0, 0, 0, h);
       mg.asset(hn("h_ponyTie"), 0, 0, 0, 0xffffff);
     }
   }
@@ -1310,6 +1309,16 @@
       cm.box(-1.15, 3.85, -0.8, 1.15, 4.1, -0.55, 0xffd34a, "metal");
     }
   }
+  // Teil an ein eigenes Gelenk hängen, damit es wehen kann (anim3d.js, sway).
+  // Der Knochen sitzt zurückversetzt im Gelenk: die Maße im Teil bleiben dieselben.
+  function hang(part, parent, x, y, z, fn) {
+    var o = pivot(-x, -y, -z);
+    part(o, fn);
+    var pv = pivot(x, y, z);
+    pv.add(o);
+    parent.add(pv);
+    return pv;
+  }
   M.human = function (L, opts) {
     opts = opts || {};
     // eigene Kopie: die einfache/feine Stufe wird vielleicht erst später gebaut
@@ -1347,7 +1356,6 @@
     rt.add(hipR);
     part(upper, function (mg) {
       buildTorso(mg, L);
-      capeFor(mg, L);
     });
     var shL = pivot(-1.5, 3.95, 0);
     var shR = pivot(1.5, 3.95, 0);
@@ -1412,10 +1420,23 @@
     g.userData.face = { m: face, f: L.face, t: 1 + Math.random() * 4, talk: 0, mood: null, now: "" };
     head.add(face);
     upper.add(head);
+    var tails = [];
+    if (L.cape) {
+      var cape = hang(part, upper, 0, 3.95, -0.5, function (mg) {
+        capeFor(mg, L);
+      });
+      tails.push({ g: cape, x0: 0, min: -0.02, max: 1.35, k: 1, w: 3.1, b: 0.035, u: 0 });
+    }
+    if (hasH() && L.hairStyle === "ponytail" && L.hat !== "frog") {
+      var tail = hang(part, head, 0, 1.12, -0.86, function (mg) {
+        mg.asset(hn("h_tailPony"), 0, 0, 0, L.hair);
+      });
+      tails.push({ g: tail, x0: 0, min: -0.12, max: 0.9, k: 0.75, w: 2.3, b: 0.03, u: 0.4 });
+    }
     wearParts(g, L, upper, head, part);
     assemble(g, parts, "h|" + (opts.mutation || "") + "|" + lookKey(L), !!opts.hi);
     if (L.scale !== 1) g.scale.setScalar(L.scale);
-    g.userData.limbs = { root: rt, hipL: hipL, hipR: hipR, knL: knL, knR: knR, shL: shL, shR: shR, elL: elL, elR: elR, loL: loL, loR: loR, wrR: wrR, head: head, upper: upper };
+    g.userData.limbs = { root: rt, hipL: hipL, hipR: hipR, knL: knL, knR: knR, shL: shL, shR: shR, elL: elL, elR: elR, loL: loL, loR: loR, wrR: wrR, head: head, upper: upper, tails: tails.length ? tails : null };
     g.userData.kind = "human";
     return g;
   };
