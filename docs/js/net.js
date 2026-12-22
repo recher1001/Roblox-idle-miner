@@ -137,7 +137,7 @@
       p.y = fnum(m.y, -400, 200, p.y);
       p.z = fnum(m.z, -400, 400, p.z);
       p.face = fnum(m.f, -100, 100, 0);
-      p.anim = fnum(m.a, 0, 3, 0) | 0;
+      p.anim = fnum(m.a, 0, 39, 0) | 0;
     } else if (m.t === "state" || m.t === "hello") {
       var nm = P.cleanName(str(m.name, 24));
       var wasNew = !p.name;

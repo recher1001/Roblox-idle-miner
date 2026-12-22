@@ -690,6 +690,7 @@ var rebirthPop = function () {
       duel: all || lv >= 2,
       daily: all || lv >= 2,
       rebirth: all || lv >= 5,
+      extras: all || lv >= 2,
     };
     var first = !shown;
     if (first) shown = {};
@@ -715,7 +716,7 @@ var rebirthPop = function () {
     };
     set(doc.querySelector(".btn-boost"), have);
     set($("mineViewBtn"), all || d.Shafts.length > 1 || lv >= 2);
-    set($("chatBtn"), !!(IM.Net && IM.Net.count() > 0));
+    set($("chatBtn"), !!(IM.Net && (IM.Net.count() > 0 || (world() && lv >= 2))));
   }
 
   // Querformat erzwingen (Handy/iPad hochkant -> Hinweis)
@@ -776,6 +777,8 @@ var rebirthPop = function () {
       var mc = IM.Meteor.chip();
       if (mc) chips = mc + chips.replace(/<(button|span) class="chip chip-boss.*?<\/\1>/, "");
     }
+    if (IM.Fun && IM.Fun.chip && !(IM.Fight && IM.Fight.active()) && chips.indexOf("chip-boss") < 0) chips = IM.Fun.chip() + chips;
+    if (IM.Show && !(IM.Fight && IM.Fight.active())) chips = IM.Show.chip() + chips;
     if (chips !== chipCache) {
       chipCache = chips;
       $("hudChips").innerHTML = chips;
@@ -1474,6 +1477,7 @@ var rebirthPop = function () {
       if (IM.Audio && w3m) {
         var ao = IM.Audio.opts;
         html += setRow("🎵 Musik", "", setTab("music", 1, ao.music, "An") + setTab("music", 0, !ao.music, "Aus"));
+        if (ao.music) html += setRow("🎶 Musik beim Laufen", "Leise Musik für Tag und Nacht", setTab("wmusic", 1, ao.wmusic, "An") + setTab("wmusic", 0, !ao.wmusic, "Aus"));
         html += setRow("🎬 Szenen", "Kleine Filme bei besonderen Momenten", setTab("cuts", 2, ao.cuts === 2, "Alle") + setTab("cuts", 1, ao.cuts === 1, "Nur wichtige") + setTab("cuts", 0, ao.cuts === 0, "Aus"));
         html += setRow("🎯 Kampf-Kamera", "Dreht sich von selbst zum Gegner", setTab("lock", 1, ao.lock !== false, "An") + setTab("lock", 0, ao.lock === false, "Aus"));
       }
@@ -1527,7 +1531,7 @@ var rebirthPop = function () {
       if (rd) rows.push(["Manager gestohlen", rd.Stolen], ["Überfälle abgewehrt", rd.Defended], ["Weltbosse besiegt", rd.BossWins]);
       html += kvHtml(rows);
     } else if (t === "help") {
-      if (w3m) html += kvHtml([["WASD / Pfeile", "Laufen"], ["Leertaste", "Springen"], ["Shift", "Langsam gehen"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["Klick", "Ebene / Aufzug / Händler arbeiten lassen"], ["E", "Kaufen am Laufband, Stände, Leiter"], ["1 – 0", "Ebene 1–10 abbauen"], ["Q · H", "Aufzug · Händler"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["C", "🗺️ 2D-Ansicht an/aus"], ["U · M · R · G · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"], ["⚔️ Im Kampf", "Klick / F schlagen · Z X C V Kräfte · Q ausweichen · R blocken"], ["📱 Touch", "Joystick links, wischen = Kamera, ⤒ = springen, 🐢 = langsam gehen, Knopf antippen = kaufen"]]);
+      if (w3m) html += kvHtml([["WASD / Pfeile", "Laufen"], ["Leertaste", "Springen"], ["Shift", "Langsam gehen"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["Klick", "Ebene / Aufzug / Händler arbeiten lassen"], ["E", "Kaufen am Laufband, Stände, Leiter"], ["1 – 0", "Ebene 1–10 abbauen"], ["Q · H", "Aufzug · Händler"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["Leertaste in der Luft", "Noch mal drücken = Salto, halten = gleiten"], ["Y", "Auf dein Reittier steigen"], ["C", "🗺️ 2D-Ansicht an/aus"], ["U · M · R · G · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"], ["⚔️ Im Kampf", "Klick / F schlagen · Z X C V Kräfte · Q ausweichen · R blocken"], ["📱 Touch", "Joystick links, wischen = Kamera, ⤒ = springen, 🐢 = langsam gehen, Knopf antippen = kaufen"], ["📱 In der Luft", "⤒ noch mal = Salto, ⤒ halten = gleiten, 🐷 = reiten"], ["🎣 Angeln", "Tippen, wenn der Schwimmer untergeht, dann halten und loslassen"]]);
       else html += kvHtml([["1 – 0", "Ebene 1–10 im Bild abbauen"], ["Leertaste", "Alles im Bild arbeiten lassen"], ["E", "Aufzug fahren"], ["H", "Beim Händler verkaufen"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["◀ ▶", "Abschnitt wechseln"], ["U · M · R · S · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Tab + Enter", "Alles auswählen und antippen"], ["Esc", "Fenster schließen"]]);
     } else {
       html += "<h3>🛠️ Admin</h3>";
@@ -1674,6 +1678,16 @@ var rebirthPop = function () {
           html += '<div class="note">🌦️ Wetter (nur bei dir, ohne Bonus):</div><div class="grid-actions">' + IM.Sky.KINDS.map(function (k) {
             return btn("btn-cyan btn-small", k.Icon + " " + k.Name, "ad", "skyweather", k.Id);
           }).join("") + btn("btn-cyan btn-small", "🔁 Wie bei allen", "ad", "skyweather", "echt") + "</div>";
+        }
+        if (IM.Play && IM.Play.ready()) {
+          html += '<div class="note">🗺️ Zu einem Ort springen:</div><div class="grid-actions">' + IM.Play.places().map(function (p) {
+            return btn("btn-green btn-small", p.icon + " " + p.name, "ad", "goplace", p.id);
+          }).join("") + "</div>";
+          html += '<div class="note">🎒 Extras:</div><div class="grid-actions">' + [["spin", "🎡 +5 Drehs"], ["jackpot", "👑 Jackpot drehen"], ["pass", "🎫 +5 Pass-Stufen"], ["fish", "🐟 Album füllen"], ["all", "🔓 Alles freischalten"], ["reset", "♻️ Extras zurücksetzen"]].map(function (t) {
+            return btn("btn-pink btn-small", t[1], "ad", "extra", t[0]);
+          }).join("") + [["chicken", "🐔 Goldhuhn jetzt"], ["ghost", "👻 Geisterstunde"], ["nugget", "✨ Nuggets neu"], ["hai", "🦈 Nächster Fisch: Hai"], ["mond", "🐳 Nächster Fisch: Mondwal"], ["fever", "🔥 Fieber jetzt"], ["park", "🎬 Film: Mega-Park"], ["night", "🎬 Film: Erste Nacht"], ["fireworks", "🎆 Feuerwerk"]].map(function (t) {
+            return btn("btn-cyan btn-small", t[1], "ad", "fun", t[0]);
+          }).join("") + "</div>";
         }
         html += '<div class="note">Teppich testen – so lang wie bei … Spielern:</div><div class="grid-actions">' + [1, 2, 4, 6, 8].map(function (n) {
           return btn("btn-red btn-small", "👥 " + n, "ad", "belttest", String(n));
@@ -1829,6 +1843,9 @@ var rebirthPop = function () {
         break;
       case "bossagain": r = IM.Boss.admin.again(); break;
       case "meteor": r = IM.Meteor.admin.call(arg); break;
+      case "goplace": r = IM.Play.admin.go(arg); if (r[0]) U.closePanel(); break;
+      case "fun": if (arg === "fever") r = IM.Show.fever(); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
+      case "extra": r = IM.Extra.admin.run(arg); break;
       case "skytime": r = IM.Sky.admin.time(arg); break;
       case "skyweather": r = IM.Sky.admin.weather(arg); break;
       case "belttest":
@@ -1876,6 +1893,10 @@ var rebirthPop = function () {
     IM.Net.EMOTES.forEach(function (e, i) {
       html += '<button class="btn btn-small btn-gold" data-action="emote" data-arg="' + i + '">' + e + "</button>";
     });
+    if (IM.Play && IM.Play.ready())
+      IM.Play.DANCES.forEach(function (d, i) {
+        html += '<button class="btn btn-small btn-pink" title="' + esc(d.Name) + '" data-action="dance" data-arg="' + i + '">' + d.Icon + "</button>";
+      });
     html += '</div><div class="chat-list">';
     IM.Net.PHRASES.forEach(function (ph, i) {
       html += '<button class="btn btn-small btn-cyan" data-action="chatSay" data-arg="' + i + '">' + esc(ph) + "</button>";
@@ -2353,11 +2374,12 @@ var rebirthPop = function () {
     var hudEl = $("hud");
     // Seitenleiste: erst oben links versuchen, bei Platzmangel als Raster
     sb.style.top = "";
-    sb.classList.remove("sb-grid", "sb-grid3");
+    sb.classList.remove("sb-grid", "sb-grid3", "sb-4");
     var r = sb.getBoundingClientRect();
     if (r.top + sb.offsetHeight > bottomLimit) {
       sb.classList.add("sb-grid");
       if (r.top + sb.offsetHeight > bottomLimit) sb.classList.add("sb-grid3");
+      sb.classList.toggle("sb-4", r.top + sb.offsetHeight > bottomLimit);
       r = sb.getBoundingClientRect();
     }
     act.style.top = "";

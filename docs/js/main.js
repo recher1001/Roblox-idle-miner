@@ -72,6 +72,8 @@
       afterAccount();
     }
 
+    if (IM.Extra) IM.Extra.init();
+
     // Spiellogik
     root.setInterval(function () {
       try {

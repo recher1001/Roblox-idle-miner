@@ -534,6 +534,223 @@
       o[AIR] = 1;
     },
   };
+  // ---- Spaß-Bewegungen (play3d.js) ----
+  LIVE.flip = function (o, t) {
+    // Vorwärtssalto: eng zusammenrollen, um die Körpermitte drehen
+    zero(o);
+    var k = sin(Math.min(1, t) * PI);
+    var a = Math.min(1, t) * PI * 2;
+    o[HL] = o[HR] = -0.3 - 1.7 * k;
+    o[HL + 2] = o[HR + 2] = 0.4 + 1.7 * k;
+    o[HL + 1] = o[HR + 1] = 0.08;
+    arms(o, -0.4 - 0.7 * k, 0.3 * k, 0.5 - 0.35 * k, 0.4 + 1.2 * k);
+    o[U] = 0.55 * k;
+    o[H] = 0.4 * k;
+    o[R] = a;
+    o[P + 1] = 2.7 * (1 - cos(a));
+    o[P + 2] = -2.7 * sin(a);
+    o[AIR] = 1;
+  };
+  LIVE.glide = function (o, t) {
+    zero(o);
+    var w = sin(t * 2.2);
+    arms(o, -2.95, 0, 0.12, 0.18);
+    o[HL] = 0.35 + w * 0.12;
+    o[HR] = 0.2 - w * 0.12;
+    o[HL + 2] = 0.55 + w * 0.15;
+    o[HR + 2] = 0.75 - w * 0.15;
+    o[HL + 1] = o[HR + 1] = 0.07;
+    o[U] = 0.12;
+    o[H] = -0.12;
+    o[R] = 0.22 + w * 0.05;
+    o[R + 2] = w * 0.06;
+    o[AIR] = 1;
+  };
+  LIVE.hero = function (o) {
+    // Landung: ein Knie und eine Faust am Boden
+    zero(o);
+    o[HL] = -1.5;
+    o[HL + 2] = 1.75;
+    o[HL + 1] = 0.2;
+    o[HR] = 0.25;
+    o[HR + 2] = 1.75;
+    o[HR + 1] = 0.2;
+    o[AR] = -0.35;
+    o[AR + 1] = 0.3;
+    o[AR + 3] = 0.1;
+    o[AL] = 0.7;
+    o[AL + 2] = 0.9;
+    o[AL + 3] = 0.3;
+    o[U] = 0.85;
+    o[H] = -0.55;
+  };
+  LIVE.dive = function (o, t) {
+    // Superheld: gestreckt fliegen
+    zero(o);
+    arms(o, -3.0, 0, 0.1, 0.05);
+    o[AL] = 0.25;
+    o[AL + 2] = 0.18;
+    o[HL] = 0.12 + sin(t * 9) * 0.05;
+    o[HR] = 0.05 - sin(t * 9) * 0.05;
+    o[HR + 2] = 0.35;
+    o[H] = -0.6;
+    o[AIR] = 1;
+  };
+  LIVE.ride = function (o, t) {
+    zero(o);
+    var b = sin(t);
+    o[HL] = o[HR] = -1.3;
+    o[HL + 1] = o[HR + 1] = 0.62;
+    o[HL + 2] = o[HR + 2] = 1.25;
+    arms(o, -0.95 + b * 0.05, 0.25, 0.05, 0.55);
+    o[U] = 0.14 + b * 0.05;
+    o[H] = -0.08 - b * 0.04;
+    o[AIR] = 1;
+  };
+  LIVE.coaster = function (o, t) {
+    // Arme hoch, wenn es bergab geht (t = 0..1)
+    LIVE.ride(o, t * 20);
+    o[HL + 1] = o[HR + 1] = 0.12;
+    var k = Math.max(0, Math.min(1, t));
+    o[AL] = -0.95 - 1.9 * k;
+    o[AR] = -0.95 - 1.9 * k;
+    o[AL + 2] = o[AR + 2] = 0.05 + 0.35 * k;
+    o[AL + 3] = o[AR + 3] = 0.6 - 0.45 * k;
+  };
+  LIVE.fishing = function (o, t, a) {
+    // a: 1 = warten, 2 = Fisch zieht
+    zero(o);
+    if (a === 1.5) {
+      // Fang hochhalten
+      arms(o, -1.35 + sin(t * 3) * 0.05, 0.25, 0.1, 0.35);
+      o[HL + 1] = o[HR + 1] = 0.12;
+      o[U] = -0.12;
+      o[H] = 0.12;
+      return;
+    }
+    var p = a > 1 ? 1 : 0;
+    var b = sin(t * (p ? 14 : 1.6));
+    o[HL] = -0.35 - 0.2 * p;
+    o[HL + 2] = 0.4 + 0.3 * p;
+    o[HR] = 0.2 + 0.2 * p;
+    o[HR + 2] = 0.25 + 0.2 * p;
+    o[HL + 1] = o[HR + 1] = 0.14;
+    o[AR] = -0.85 - 0.6 * p + b * 0.05;
+    o[AR + 1] = 0.3;
+    o[AR + 3] = 0.75;
+    o[AL] = -0.75 - 0.5 * p + b * (p ? 0.12 : 0.03);
+    o[AL + 1] = 0.75;
+    o[AL + 3] = 0.95;
+    o[U] = 0.06 - 0.35 * p + b * 0.02;
+    o[H] = 0.05;
+  };
+  LIVE.sit = function (o, t) {
+    zero(o);
+    o[HL] = o[HR] = -1.45;
+    o[HL + 1] = o[HR + 1] = 0.75;
+    o[HL + 2] = o[HR + 2] = 2.0;
+    arms(o, -0.45 + sin(t * 1.4) * 0.03, 0.2, 0.25, 0.5);
+    o[U] = 0.03 + sin(t * 1.4) * 0.02;
+    o[P + 1] = -1.45;
+    o[AIR] = 1;
+  };
+  LIVE.danceA = function (o, t) {
+    // Hopser mit Pump-Armen
+    zero(o);
+    var q = t * 8.2;
+    var s = sin(q);
+    var j = Math.abs(sin(q));
+    var side2 = sin(q / 4) > 0 ? 1 : -1;
+    o[HL] = -0.2 - 0.9 * Math.max(0, s);
+    o[HR] = -0.2 - 0.9 * Math.max(0, -s);
+    o[HL + 2] = 0.3 + 1.2 * Math.max(0, s);
+    o[HR + 2] = 0.3 + 1.2 * Math.max(0, -s);
+    o[HL + 1] = o[HR + 1] = 0.14;
+    arms(o, -2.3 + 0.5 * s, 0, 0.35, 0.9 + 0.5 * s);
+    o[U + 1] = 0.35 * s;
+    o[U + 2] = 0.16 * side2 * j;
+    o[H + 2] = -0.14 * s;
+    o[P + 1] = 0.5 * j;
+    o[P] = side2 * 0.25 * s;
+    o[AIR] = j > 0.3 ? 1 : 0;
+  };
+  LIVE.danceB = function (o, t) {
+    // Drehen mit Windmühlen-Armen
+    zero(o);
+    var q = t * 7;
+    o[AL] = -q;
+    o[AR] = -q - PI;
+    o[AL + 2] = o[AR + 2] = 0.35;
+    o[AL + 3] = o[AR + 3] = 0.15;
+    o[HL] = -0.25 + sin(q) * 0.45;
+    o[HR] = -0.25 - sin(q) * 0.45;
+    o[HL + 2] = 0.45 + 0.4 * Math.max(0, -sin(q));
+    o[HR + 2] = 0.45 + 0.4 * Math.max(0, sin(q));
+    o[HL + 1] = o[HR + 1] = 0.18;
+    o[R + 1] = t * 3.4;
+    o[U] = 0.12;
+  };
+  LIVE.danceC = function (o, t) {
+    // Roboter: ruckartig von Haltung zu Haltung
+    zero(o);
+    var n = Math.floor(t * 2.6);
+    var k = Math.min(1, (t * 2.6 - n) * 5);
+    function pose(i, j) {
+      var A = [[-1.55, 0.05, 0.1, 1.55, 0.5], [-0.05, -1.55, 1.55, 0.1, -0.5], [-1.55, -1.55, 1.55, 1.55, 0], [-2.9, -0.1, 0.05, 1.2, 0.35], [-0.1, -2.9, 1.2, 0.05, -0.35], [-1.5, -1.5, 0.05, 0.05, 0]][((i % 6) + 6) % 6];
+      return A[j];
+    }
+    function v(j) {
+      return pose(n - 1, j) + (pose(n, j) - pose(n - 1, j)) * k;
+    }
+    o[AL] = v(0);
+    o[AR] = v(1);
+    o[AL + 3] = v(2);
+    o[AR + 3] = v(3);
+    o[AL + 2] = o[AR + 2] = 0.12;
+    o[U + 1] = v(4);
+    o[H + 1] = -v(4) * 1.3;
+    o[HL + 1] = o[HR + 1] = 0.1;
+    o[HL + 2] = o[HR + 2] = 0.15 + 0.2 * (1 - k);
+    o[HL] = o[HR] = -0.08 - 0.1 * (1 - k);
+  };
+  LIVE.danceD = function (o, t) {
+    // Hacke, Spitze, seitlich wippen
+    zero(o);
+    var q = t * 6.4;
+    var s = sin(q);
+    var c = cos(q);
+    o[HL] = -0.75 * Math.max(0, s);
+    o[HR] = -0.75 * Math.max(0, -s);
+    o[HL + 1] = 0.12 + 0.35 * Math.max(0, s);
+    o[HR + 1] = 0.12 + 0.35 * Math.max(0, -s);
+    o[HL + 2] = 0.2 + 0.3 * Math.max(0, -c);
+    o[HR + 2] = 0.2 + 0.3 * Math.max(0, c);
+    o[AL] = 0.35;
+    o[AR] = 0.35;
+    o[AL + 1] = o[AR + 1] = 1.0;
+    o[AL + 2] = o[AR + 2] = 0.75;
+    o[AL + 3] = o[AR + 3] = 1.75;
+    o[U + 2] = 0.14 * s;
+    o[H + 2] = -0.18 * s;
+    o[P + 1] = 0.22 * Math.abs(c);
+    o[P] = 0.2 * s;
+  };
+  LIVE.danceE = function (o, t) {
+    // Welle: läuft von einer Hand zur anderen
+    zero(o);
+    var q = t * 4.2;
+    o[AL + 2] = 1.45 + 0.45 * sin(q);
+    o[AR + 2] = 1.45 + 0.45 * sin(q - 2.2);
+    o[AL + 3] = 0.35 + 0.35 * sin(q + 0.7);
+    o[AR + 3] = 0.35 + 0.35 * sin(q - 2.9);
+    o[U + 2] = 0.2 * sin(q - 1.1);
+    o[U + 1] = 0.15 * cos(q);
+    o[H + 2] = -0.2 * sin(q - 1.1);
+    o[HL] = o[HR] = -0.3 - 0.15 * sin(q * 2);
+    o[HL + 2] = o[HR + 2] = 0.55 + 0.3 * sin(q * 2);
+    o[HL + 1] = o[HR + 1] = 0.16;
+    o[P] = 0.35 * sin(q - 1.1);
+  };
   LIVE.dig = function (o, t) {
     // Aufprall bei sin(t * 1.6) = 1
     var q = (t * 1.6 - PI / 2) / (PI * 2);

@@ -1,0 +1,109 @@
+/* extras.css – Fenster „Extras“, Glücksrad, Pass, Album, kleine Fahnen */
+.panel[data-p="extras"] { --h1: #9be07a; --h2: #3f9a3a; width: min(860px, 94vw); }
+.tdot { display: inline-block; min-width: 17px; padding: 0 4px; border-radius: 9px; background: #f03a3a; color: #fff; font-size: 13px; line-height: 17px; }
+.ach-pop {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 86px); z-index: 60; transform: translateX(-50%);
+  padding: 8px 22px 9px; border: 4px solid var(--ink); border-radius: 16px; text-align: center; pointer-events: none;
+  background: linear-gradient(180deg, #fff2b8, #ffc93a); box-shadow: inset 0 3px 0 rgba(255,255,255,.6), 0 5px 0 var(--ink);
+  color: #5b2c08; font-family: var(--disp); animation: achIn .45s cubic-bezier(.3,1.7,.5,1);
+}
+.ach-pop b { display: block; font-size: 21px; font-weight: 400; }
+.ach-pop span { font-size: 15px; opacity: .85; }
+.ach-pop.out { opacity: 0; transform: translate(-50%, -30px); transition: all .35s; }
+@keyframes achIn { from { opacity: 0; transform: translate(-50%, -50px) scale(.6); } }
+@media (max-height: 599px) { .ach-pop { top: 74px; padding: 5px 16px 6px; } .ach-pop b { font-size: 17px; } .ach-pop span { font-size: 13px; } }
+
+/* Glücksrad */
+.wh-row { display: flex; gap: 22px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.wh-box { position: relative; width: min(330px, 58vh); aspect-ratio: 1; flex: none; margin: 14px 0 6px; }
+.wh { position: absolute; inset: 0; border-radius: 50%; border: 9px solid #5a3418; box-shadow: 0 0 0 4px #ffc93a, 0 0 0 8px var(--ink), 0 12px 0 4px rgba(58,29,11,.35), inset 0 0 26px rgba(0,0,0,.25); will-change: transform; }
+.wh-s { position: absolute; left: 50%; top: 0; width: 84px; margin-left: -42px; height: 50%; transform-origin: 50% 100%; text-align: center; padding-top: 7px; color: #fff; font-family: var(--disp); text-shadow: var(--ol); }
+.wh-s b { display: block; font-size: 29px; line-height: 1.1; }
+.wh-s span { display: block; font-size: 13px; line-height: 1.05; }
+.wh-s.big b { animation: whBig .8s ease-in-out infinite alternate; }
+@keyframes whBig { to { transform: scale(1.18); } }
+.wh-hub { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px; border-radius: 50%; border: 4px solid var(--ink); background: radial-gradient(circle at 40% 30%, #fff3c4, #ffb92a); display: grid; place-items: center; font-size: 28px; box-shadow: 0 4px 0 rgba(58,29,11,.6); }
+.wh-pin { position: absolute; left: 50%; top: -14px; z-index: 2; width: 0; height: 0; margin-left: -17px; border: 17px solid transparent; border-top: 32px solid #f03a3a; border-bottom: 0; filter: drop-shadow(0 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)); }
+.wh-side { flex: 1 1 210px; max-width: 320px; text-align: center; }
+.wh-last { margin-top: 12px; color: var(--muted); }
+
+/* Minenpass */
+.ps-head { display: flex; align-items: center; gap: 12px; margin: 8px 0 10px; }
+.ps-head b { font-family: var(--disp); font-weight: 400; font-size: 22px; color: #6a3510; white-space: nowrap; }
+.ps-head .bar { flex: 1; }
+.ps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 10px; }
+.ps-it { position: relative; padding: 20px 6px 8px; min-height: 70px; border: 3px solid var(--ink); border-radius: 13px; background: #fff9e8; text-align: center; font-size: 14px; line-height: 1.15; opacity: .72; }
+.ps-it u { position: absolute; left: 6px; top: 2px; text-decoration: none; font-family: var(--disp); color: #a8743c; }
+.ps-it i { position: absolute; right: 4px; top: 0; font-style: normal; }
+.ps-it.big { background: linear-gradient(180deg, #fff0b0, #ffd45a); opacity: .9; }
+.ps-it.rdy { opacity: 1; background: linear-gradient(180deg, #d8ffc0, #8be06a); animation: whBig .7s ease-in-out infinite alternate; animation-name: psR; }
+.ps-it.got { opacity: 1; filter: saturate(.55); }
+@keyframes psR { to { box-shadow: 0 0 14px 3px rgba(90, 210, 60, .8); } }
+
+/* Erfolge, Album, Reittiere */
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 9px; }
+.ach { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 3px solid var(--ink); border-radius: 14px; background: #fff9e8; }
+.ach.rdy { background: linear-gradient(180deg, #e4ffd0, #b4f090); }
+.ach.got { background: linear-gradient(180deg, #fff0b0, #ffdc6a); }
+.ach-i { font-size: 31px; flex: none; width: 40px; text-align: center; }
+.ach-t { flex: 1; min-width: 0; }
+.ach-t b { display: block; font-family: var(--disp); font-weight: 400; color: #4b2a10; }
+.ach-t small { color: var(--muted); font-size: 13px; }
+.ach .bar { height: 10px; margin: 3px 0; }
+.fs-grid, .lk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 9px; }
+.fs, .lk { padding: 8px 6px 9px; border: 3px solid var(--ink); border-radius: 14px; background: #fff9e8; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.fs { border-bottom: 7px solid var(--rc); }
+.fs-i, .lk-i { font-size: 40px; line-height: 1.15; }
+.fs b, .lk b { font-family: var(--disp); font-weight: 400; color: #4b2a10; line-height: 1.1; }
+.fs small, .lk small { color: var(--muted); font-size: 13px; line-height: 1.15; flex: 1; }
+.fs em { font-style: normal; font-size: 12px; color: var(--rc); font-weight: 700; }
+.fs.no .fs-i, .lk.no .lk-i { filter: grayscale(1) brightness(.6); opacity: .45; }
+.lk.no { background: #efe3c8; }
+.lk.on { background: linear-gradient(180deg, #fff0b0, #ffdc6a); }
+.lk .btn { margin-top: 5px; }
+.wl-place { opacity: .92; }
+.tbtn-mount { display: none; }
+body.touch .tbtn-mount:not([hidden]) { display: grid; place-items: center; }
+/* Knöpfe in kleinen Spielen (Angeln …) */
+.fun-hud { position: fixed; z-index: 30; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 22px); transform: translateX(-50%); text-align: center; pointer-events: none; }
+.fun-num { display: inline-block; padding: 5px 20px 7px; border: 4px solid var(--ink); border-radius: 18px; background: rgba(40, 22, 8, .78); color: #ffe27a; font-family: var(--disp); font-size: 27px; text-shadow: var(--ol); }
+.fun-num em { font-style: normal; color: #7dff8a; font-size: 20px; }
+.fun-hud .btn { pointer-events: auto; vertical-align: middle; }
+.fish-tip { display: inline-block; padding: 5px 16px; border-radius: 13px; background: rgba(40, 22, 8, .72); color: #fff; font-size: 17px; }
+.fish-bite { font-family: var(--disp); font-size: 42px; color: #fff; text-shadow: var(--ol); background: linear-gradient(180deg, #ff6a4a, #e02a2a); border: 4px solid var(--ink); border-radius: 20px; padding: 6px 26px 9px; animation: fiB .22s infinite alternate; }
+@keyframes fiB { to { transform: scale(1.1) rotate(-1.5deg); } }
+.fish-bar { position: relative; width: min(520px, 62vw); height: 54px; margin: 8px auto 6px; border: 4px solid var(--ink); border-radius: 17px; background: linear-gradient(180deg, #2a78b0, #1a4c7c); overflow: hidden; }
+.fish-bar i { position: absolute; top: 4px; bottom: 4px; border-radius: 11px; background: rgba(255, 210, 70, .75); box-shadow: inset 0 0 0 3px #ffe9a0; }
+.fish-bar.ok i { background: rgba(110, 230, 90, .85); box-shadow: inset 0 0 0 3px #d6ffc0; }
+.fish-bar b { position: absolute; top: 50%; font-size: 32px; transform: translate(-50%, -50%) scaleX(-1); }
+.fish-prog { width: min(520px, 62vw); height: 17px; margin: 0 auto 7px; border: 3px solid var(--ink); border-radius: 9px; background: #3a2412; overflow: hidden; }
+.fish-prog i { display: block; height: 100%; background: linear-gradient(180deg, #a8ff7a, #4ac83a); }
+.fish-card { display: inline-block; margin-bottom: 8px; padding: 9px 30px 12px; border: 4px solid var(--ink); border-radius: 20px; background: #fff9e8; box-shadow: inset 0 0 0 5px var(--rc); color: #4b2a10; animation: achPop .4s cubic-bezier(.3, 1.8, .5, 1); }
+.fish-card em { display: block; font-style: normal; font-weight: 700; color: var(--rc); font-size: 15px; }
+.fish-card b { display: block; font-family: var(--disp); font-weight: 400; font-size: 28px; }
+.fish-card span { font-size: 17px; }
+@keyframes achPop { from { transform: scale(.4); opacity: 0; } }
+#fishHud .fish-x, .ride-hud .fun-x { display: inline-block; margin-top: 6px; }
+@media (max-height: 599px) {
+  .fun-hud { bottom: calc(env(safe-area-inset-bottom) + 10px); }
+  .fun-num { font-size: 20px; padding: 2px 14px 4px; }
+  .fish-tip { font-size: 14px; } .fish-bite { font-size: 28px; }
+  .fish-bar { height: 42px; width: 44vw; } .fish-prog { width: 44vw; height: 13px; }
+  .fish-card b { font-size: 21px; } .fish-card { padding: 5px 20px 7px; } .fish-card span { font-size: 14px; }
+}
+body.riding .tbtn-jump { display: none !important; }
+@media (max-height: 599px) {
+  .panel[data-p="extras"] .tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .panel[data-p="extras"] .tab { padding: 4px 9px; font-size: 14px; white-space: nowrap; }
+  .wh-box { width: min(250px, 56vh); margin: 12px 0 4px; }
+  .wh-s span { display: none; } .wh-s b { font-size: 30px; padding-top: 6px; }
+  .wh-hub { width: 46px; height: 46px; margin: -23px; font-size: 21px; }
+}
+/* Fieber */
+.chip-fever { background: linear-gradient(90deg, #ff7a1e var(--h, 0%), #6a3a20 var(--h, 0%)); color: #fff; }
+.chip-fever.on { background: linear-gradient(90deg, #ffb52a, #ff4a1e); animation: psF .4s infinite alternate; }
+@keyframes psF { to { transform: scale(1.07); } }
+.fever-edge { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .4s; box-shadow: inset 0 0 90px 22px rgba(255, 110, 20, .75), inset 0 0 26px 7px rgba(255, 210, 80, .8); }
+.fever-edge.on { opacity: 1; animation: fevE .55s infinite alternate; }
+@keyframes fevE { to { opacity: .6; } }
+@media (max-height: 560px) { body.mode3d .sidebar.sb-4 { width: 232px !important; grid-template-columns: repeat(8, 1fr) !important; } }

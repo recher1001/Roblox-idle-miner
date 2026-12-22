@@ -1709,6 +1709,9 @@
     var V = player.v;
     var mvIn = W.mineView || W.cine ? { f: 0, s: 0 } : readMove();
     var speed = WALK * (walkingSlow() ? SLOW_MULT : RUN_MULT);
+    var Pl = IM.Play;
+    if (Pl && Pl.takeover(dt)) return;
+    if (Pl) speed *= Pl.speed();
     if (player.ladderCooldown > 0) player.ladderCooldown -= dt;
     if (!player.climbing && player.ladderCooldown <= 0 && ladderZone(P)) {
       player.climbing = true;
@@ -1772,6 +1775,8 @@
       player.airT = 1;
       input.jumpLatch = true;
     }
+    if (Pl && !W.mineView) Pl.air(dt, wantsJump() && !input.jumpLatch, wantsJump());
+    if (wantsJump() && !player.onGround) input.jumpLatch = true;
     if (!wantsJump()) input.jumpLatch = false;
     V.y -= GRAV * dt;
     if (V.y < -120) V.y = -120;
@@ -1780,6 +1785,8 @@
     var h = dt / n;
     // Ein Teilschritt mit Bodenkontakt reicht (sonst geht Springen beim Rennen nicht)
     var touch = false;
+    var fallV = -V.y;
+    var wasG = player.airT === 0;
     for (var k = 0; k < n; k++) {
       moveAxis(0, V.x * h);
       moveAxis(2, V.z * h);
@@ -1788,6 +1795,7 @@
       touch = touch || player.onGround;
     }
     player.onGround = touch;
+    if (Pl && touch && !wasG) Pl.land(fallV);
     var hs = Math.sqrt(wx * wx + wz * wz);
     if (hs > 0.5) {
       var want = Math.atan2(wx, wz);
@@ -1894,6 +1902,13 @@
       bestD = mp.d;
       best = mp;
     }
+    var plp = IM.Play && IM.Play.ready() ? IM.Play.prompt(P) : null;
+    if (plp && plp.none) return null;
+    if (plp && (plp.d === undefined || plp.d < bestD)) {
+      bestD = plp.d || 0;
+      best = plp;
+    }
+    if (IM.Play && IM.Play.mode()) return best;
     if (chestNear()) {
       var ck = IM.Progress.chestKind(G.chest.Kind);
       best = { id: "chest" + G.chest.Uid, action: "Öffnen", object: "🎁 " + (ck ? ck.Name : "Truhe"), hold: 0.5, x: chestObj.x, y: 5, z: chestObj.z, run: function () { U.ACTIONS.chest(); } };
@@ -2078,7 +2093,8 @@
     }
     cam.kick = (cam.kick || 0) * Math.exp(-dt * 7);
     if (Math.abs(cam.kick) < 0.05) cam.kick = 0;
-    setFov(baseFov() + cam.kick);
+    if (IM.Play && IM.Play.mode() && !fightOn() && IM.Play.camera(camera, dt, setFov, baseFov())) return;
+    setFov(baseFov() + cam.kick + (cam.run || 0));
     setNear(W.mineView ? 19.2 : 0.3);
     if (W.mineView) {
       var lim = mvLimits();
@@ -2701,6 +2717,7 @@
     if (IM.Fight && IM.Fight.onWorldReady) {
       try {
         IM.Fight.onWorldReady();
+        if (IM.Play) IM.Play.onWorldReady();
       } catch (err) {
         if (root.console) root.console.error(err);
       }
@@ -3243,6 +3260,17 @@
     }
   }
   W.emit = emitParticles;
+  W.addSolid = function (x0, y0, z0, x1, y1, z1, o) {
+    return solid(solidsStatic, x0, y0, z0, x1, y1, z1, o);
+  };
+  W.readMove = readMove;
+  W.wantsJump = wantsJump;
+  W.groundBelow = function () {
+    return findGroundBelow();
+  };
+  W.pixelHeight = function () {
+    return renderer.domElement.height;
+  };
   function updateParticles(dt) {
     if (!pColor) pColor = new THREE.Color();
     Object.keys(PART).forEach(function (k) {
@@ -3420,6 +3448,8 @@
     guide = g;
   };
   function guideTarget() {
+    var go = IM.Play && IM.Play.guide();
+    if (go) return go;
     var mt = IM.Meteor && IM.Meteor.guide();
     if (mt) return mt;
     if (!guide) return null;
@@ -3450,7 +3480,7 @@
   function updateGuide() {
     if (!guideObj) return;
     var t = guideTarget();
-    var show = !!t && !W.mineView && !(IM.Fight && IM.Fight.active && IM.Fight.active()) && !(W.cine && W.cine.block);
+    var show = !!t && !W.mineView && !(IM.Play && IM.Play.mode()) && !(IM.Fight && IM.Fight.active && IM.Fight.active()) && !(W.cine && W.cine.block);
     guideObj.visible = show;
     if (!show) {
       guideGround.visible = false;
@@ -3688,6 +3718,7 @@
         dynGroup.remove(r.g);
         disposeTree(r.g);
         removeLabel(r.label);
+        if (IM.Play) IM.Play.remoteGone(r);
         delete remote[id];
       }
     });
@@ -3749,7 +3780,9 @@
       r.g.rotation.y += da * k;
       var moving = Math.sqrt(dx * dx + dz * dz) > 0.08 || p.anim === 1;
       r.phase += dt * (moving ? 12 : 1);
-      if (p.anim === 2) Mdl.animHuman(r.g, r.phase, "climb", 0.8);
+      if (IM.Play && IM.Play.ready() && IM.Play.remote(r, p, dt, clock)) {
+        /* Tänze, Gleiter, Reittiere */
+      } else if (p.anim === 2) Mdl.animHuman(r.g, r.phase, "climb", 0.8);
       else if (p.anim === 3) Mdl.animHuman(r.g, r.phase, "jump", 1);
       else if (moving) Mdl.animHuman(r.g, r.phase, "walk", 1);
       else Mdl.animHuman(r.g, clock + i, p.chatUntil > t ? "cheer" : "idle", 0);
@@ -3769,7 +3802,8 @@
       removeLabel(selfBubble);
       selfBubble = null;
     }
-    var anim = player.climbing ? 2 : !player.onGround ? 3 : player.speed > 0.05 ? 1 : 0;
+    var pc = IM.Play && IM.Play.ready() ? IM.Play.code() : -1;
+    var anim = pc >= 0 ? pc : player.climbing ? 2 : !player.onGround ? 3 : player.speed > 0.05 ? 1 : 0;
     N.tick(dt, { x: player.p.x, y: player.p.y, z: player.p.z, face: player.face, anim: anim });
   }
   W.remoteCount = function () {
@@ -3859,12 +3893,15 @@
       M.position.copy(player.p);
       M.rotation.y = player.face;
       player.phase += dt * (6 + 8 * Math.min(1.6, player.speed));
-      if (player.climbing) animFigure(M, player.phase, player.speed > 0 ? 0.8 : 0.0, false, "climb");
+      var pp = IM.Play && IM.Play.ready() ? IM.Play.pose() : null;
+      if (pp) animFigure(M, pp.t, pp.amt === undefined ? 1 : pp.amt, false, pp.mode);
+      else if (player.climbing) animFigure(M, player.phase, player.speed > 0 ? 0.8 : 0.0, false, "climb");
       else if (!player.onGround) animFigure(M, player.phase, 1, false, "jump");
       else if (player.speed > 0.05) animFigure(M, player.phase, Math.min(1, player.speed), false);
       else if (W.playerAct) animFigure(M, clock * 8.5, 1, false, W.playerAct);
       else animFigure(M, clock, 0, false);
       if (M.userData.limbs) Mdl.blendHuman(M, dt, 18);
+      if (IM.Play && IM.Play.ready()) IM.Play.frame(M, dt);
     }
     // Schatten auf dem Boden darunter
     var groundY = findGroundBelow();
@@ -3872,6 +3909,7 @@
     if (groundY !== null) player.shadow.position.set(player.p.x, groundY + 0.05, player.p.z);
     IM.Belt.tick(dt, player);
     if (IM.Meteor) IM.Meteor.tick(dt, clock);
+    if (IM.Play) IM.Play.tick(dt, clock);
     syncMarket(now);
     syncPlayerLook();
     animateMine(now, dt);

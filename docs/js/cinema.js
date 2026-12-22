@@ -1161,6 +1161,7 @@
     return Cn.play({
       shots: introFilm(),
       music: "film",
+      day: 0.3,
       level: 1,
       cls: "film",
       endFlash: "rgba(255,255,255,.35)",
@@ -1195,6 +1196,7 @@
       skip: false,
       letter: false,
       cls: "titlec",
+      day: 0.3,
       music: "title",
       level: 1,
       endFlash: false,

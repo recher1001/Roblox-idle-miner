@@ -1407,6 +1407,16 @@
     // Rückstoß und Schwerkraft
     if (f.kx || f.kz) {
       var np = this.clampPoint(f.x + f.kx * dt, f.z + f.kz * dt, 1.2);
+      // mit Wucht gegen die Bande: Abpraller, kurz benommen
+      var wo = Math.hypot(f.x + f.kx * dt - np.x, f.z + f.kz * dt - np.z);
+      if (wo > 0.001 && f.kx * f.kx + f.kz * f.kz > 196 && !(f.wallT > this.t) && !f.ko) {
+        f.wallT = this.t + 2.5;
+        this.emit("wall", { id: f.id, x: np.x, y: f.y + 3, z: np.z });
+        f.kx *= -0.35;
+        f.kz *= -0.35;
+        f.vy = Math.max(f.vy, 14);
+        if (!f.remote && !this.fighters.some(function (o) { return o.remote; })) f.stunT = Math.max(f.stunT || 0, 0.45);
+      }
       f.x = np.x;
       f.z = np.z;
       var fr = Math.exp(-dt * (f.y > 0.05 ? 1.5 : 6));

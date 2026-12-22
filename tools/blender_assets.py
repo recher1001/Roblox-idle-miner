@@ -2022,6 +2022,433 @@ def m_mineBoards():
     finish("mineBoards", 2.5, .6, False, .3)
 
 
+# ---------------------------------------------------------------- Spaß-Modelle (Reittiere, Kanone, Achterbahn, Angelsee)
+# Vorne ist +z, Hufe/Füße auf y=0. Beine und Flügel sind eigene Teile mit Drehpunkt im Ursprung.
+def two(top, bot, y0, y1, amp=.06, f=1.4):
+    """Farbverlauf unten -> oben mit leichten Flecken"""
+    a, b = lin(bot), lin(top)
+    return lambda p, n: mix(a, b, smooth(y0, y1, p.y + (n.y) * .25)) * (1 - amp + 2 * amp * nz(p, f, 3))
+
+
+def eye(x, y, z, r, look=(0, 0, 1), iris=0x2a1a10):
+    d = Vector(look).normalized()
+    ico(r, 2, M(x, y, z), 0xffffff, "metal")
+    c = Vector((x, y, z)) + d * r * .52
+    ico(r * .62, 2, M(*c), iris, "metal")
+    h = Vector((x, y, z)) + d * r * .92 + Vector((-.25 * r, .38 * r, 0))
+    ico(r * .2, 1, M(*h), 0xffffff, "glow")
+
+
+def saddle(y, z, w, col=0xb8322a):
+    def bend(c):
+        c.y -= (c.x / w) ** 2 * w * .55
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=8, y_segments=5, size=1)
+    bmesh.ops.transform(bm, matrix=Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Diagonal((w, 1.05, 1, 1)), verts=bm.verts[:])
+    r = bmesh.ops.extrude_face_region(bm, geom=bm.faces[:])
+    bmesh.ops.translate(bm, vec=(0, .22, 0), verts=[v for v in r["geom"] if isinstance(v, bmesh.types.BMVert)])
+    for v in bm.verts:
+        bend(v.co)
+        v.co.y += max(0, abs(v.co.z) - .55) * .55
+        v.co += Vector((0, y, z))
+    add(bm, col, "std", 40)
+    for sz in (-1, 1):
+        cyl(-.55, y + .42, z + sz * .98, .11, .11, 1.1, 0xf0b02a, 8, "metal", rot=(0, 0, -math.pi / 2), deg=60)
+
+
+def m_pigBody():
+    pk = two(0xff9fb0, 0xf07f96, 1.2, 3.2)
+    ico(1, 3, M(0, 2.25, -.1, 0, 0, 0, 1.3, 1.2, 1.85), pk)
+    ico(1, 3, M(0, 2.7, 1.75, 0, 0, 0, 1.08, 1.0, .95), pk)
+    cyl(0, 2.5, 2.45, .5, .46, .55, 0xff8aa0, 18, rot=(math.pi / 2, 0, 0), bev=.08)
+    for s in (-1, 1):
+        ico(.13, 1, M(s * .19, 2.5, 3.0, 0, 0, 0, 1, 1.4, .5), 0x9a3a50)
+        eye(s * .55, 3.02, 2.42, .24, (s * .25, .05, 1))
+        cyl(s * .72, 3.45, 1.6, .38, .02, .75, 0xf07f96, 4, rot=(.55, 0, -s * .5), deg=20)
+        ico(.2, 1, M(s * .82, 2.45, 2.42, 0, 0, 0, 1, .7, .5), 0xff6a88)
+    # Ringelschwanz
+    for i in range(11):
+        a = i * .85
+        ico(.13 - i * .005, 1, M(math.cos(a) * .24, 2.7 + math.sin(a) * .24, -1.9 - i * .06), 0xf07f96)
+    # Fliegerbrille
+    for s in (-1, 1):
+        cyl(s * .42, 3.5, 2.05, .34, .34, .22, 0x6a4326, 14, rot=(math.pi / 2 - .5, 0, 0))
+        cyl(s * .42, 3.56, 2.16, .26, .26, .14, 0x7ad8ff, 14, "metal", rot=(math.pi / 2 - .5, 0, 0))
+    saddle(3.3, -.25, 1.0)
+    finish("pigBody", 2.5, .6, True, .35)
+
+
+def m_pigLeg():
+    cyl(0, -1.3, 0, .34, .44, 1.45, 0xf58ba0, 10, deg=60)
+    cyl(0, -1.5, .02, .4, .36, .34, 0x6a3a34, 10, "metal", bev=.05, deg=60)
+    finish("pigLeg", 1.2, .4, False, .5)
+
+
+def m_chickBody():
+    gd = two(0xffd23a, 0xe89a12, 1.4, 4.2, .05)
+    bm = remeshed([(0, 2.6, -.2, 1.45, .95), (0, 3.1, -1.2, .95, 1), (0, 3.6, .85, .95, 1.1), (0, 4.4, 1.05, .82, 1)], .16, 1500, .05, 1.2, 2)
+    add(bm, gd, "metal", 180)
+    for i, (a, l) in enumerate(((-.55, 1.2), (-.28, 1.5), (0, 1.7), (.28, 1.5), (.55, 1.2))):
+        ico(1, 2, M(math.sin(a) * .8, 3.9 + l * .25, -2.0, -.75, a * .6, -a * .6, .3, l * .62, .16), [0xffffff, 0xffe680][i % 2], "std")
+    for i, (z, h) in enumerate(((.65, .42), (1.05, .55), (1.45, .4))):
+        ico(1, 2, M(0, 5.2 + h * .3, z, 0, 0, 0, .15, h, .28), 0xe8322a)
+    cyl(0, 4.45, 1.75, .3, .02, .7, 0xff8a1a, 6, "metal", rot=(math.pi / 2 + .12, 0, 0), deg=30)
+    for s in (-1, 1):
+        ico(.18, 1, M(s * .12, 4.02, 1.85, 0, 0, 0, .8, 1.4, .6), 0xe8322a)
+        eye(s * .5, 4.72, 1.58, .22, (s * .55, 0, 1))
+        ico(1, 3, M(s * 1.36, 2.85, -.35, .25, 0, s * .12, .24, .78, 1.15), two(0xffe06a, 0xf0a820, 2, 3.6), "metal")
+    saddle(3.98, -.62, .8, 0x3a6ad8)
+    finish("chickBody", 2.5, .55, True, .4)
+
+
+def m_chickLeg():
+    o = 0xff8a1a
+    cyl(0, -1.5, 0, .13, .16, 1.6, o, 8, "metal", deg=60)
+    for a in (-.5, 0, .5):
+        cyl(0, -1.55, .05, .1, .06, .8, o, 6, "metal", rot=(math.pi / 2, a, 0), deg=60)
+    cyl(0, -1.55, 0, .1, .06, .45, o, 6, "metal", rot=(-math.pi / 2, 0, 0), deg=60)
+    finish("chickLeg", 1.0, .3, False, .6)
+
+
+def m_sharkBody():
+    bl = two(0x4f7fae, 0xe8f0f6, 1.75, 2.35, .04)
+    def shape(c):
+        t = c.z
+        k = 1 - .55 * smooth(-.2, -1.05, t) - .22 * smooth(.35, 1.0, t)
+        c.x *= k
+        c.y *= k
+        c.y += .12 * smooth(.3, 1, t)
+    ico(1, 4, M(0, 2.2, 0, 0, 0, 0, 1.12, 1.12, 2.9), bl, fn=shape)
+    ink = 0x4f7fae
+    def fin(x, y, z, rx, ry, rz, w, h, t=.12):
+        bm = bmesh.new()
+        A = [(-.0, 0), (1, 0), (.25, 1), (-.12, 1.02)]
+        f = [bm.verts.new((sx * t * (1 if a[1] < .5 else .25), a[1] * h, -a[0] * w)) for sx in (-1, 1) for a in A]
+        bm.faces.new(f[:4]); bm.faces.new(f[4:])
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((f[i], f[j], f[4 + j], f[4 + i]))
+        bmesh.ops.transform(bm, matrix=M(x, y, z, rx, ry, rz), verts=bm.verts[:])
+        add(bm, ink, "std", 30)
+    fin(0, 3.1, -.75, .15, 0, 0, 1.0, 1.35, .14)
+    for s in (-1, 1):
+        fin(s * .85, 1.8, .9, .5, 0, -s * 1.95, 1.2, 1.7)
+        eye(s * .78, 2.65, 1.75, .22, (s, .1, .5), 0x101820)
+        for i in range(3):
+            cube(s * 1.0 - .04, 2.0, .95 - i * .24, s * 1.0 + .04, 2.55, 1.0 - i * .24, 0x2f5578, 0, rot=(0, 0, s * .1))
+        for i in range(5):
+            cyl(s * (.12 + i * .15), 1.86 - i * .012, 2.55 - i * i * .035, .09, .0, .26, 0xffffff, 4, "metal", rot=(math.pi, 0, 0), deg=20)
+    ico(1, 3, M(0, 1.8, 2.15, 0, 0, 0, .7, .16, .62), 0xa83248)
+    saddle(3.12, .35, .72, 0xffb02a)
+    # Rollbrett darunter: ein Hai an Land braucht Räder
+    cube(-.8, .82, -1.7, .8, 1.0, 1.7, wood_col(0xb5793f, 2), .06)
+    for sz in (-1.2, 1.2):
+        cyl(-.95, .45, sz, .1, .1, 1.9, 0x8d95a3, 8, "metal", rot=(0, 0, -math.pi / 2))
+        for sx in (-1, 1):
+            cyl(sx * .86 - .15, .42, sz, .42, .42, .3, 0xe8483a, 14, "std", rot=(0, 0, -math.pi / 2), bev=.06)
+        cube(-.2, .45, sz - .15, .2, .85, sz + .15, 0x5b6470, 0, "metal")
+    finish("sharkBody", 2.5, .6, True, .35)
+
+
+def m_sharkTail():
+    """Schwanzflosse, Drehpunkt vorne im Ursprung, zeigt nach -z"""
+    cyl(0, 0, .1, .42, .16, 1.3, 0x4f7fae, 10, rot=(-math.pi / 2, 0, 0), deg=60)
+    for s, h in ((1, 1.7), (-1, 1.15)):
+        bm = bmesh.new()
+        A = [(-.6, 0), (-1.35, 0), (-2.05, s * h), (-1.75, s * h)]
+        f = [bm.verts.new((sx * (.13 if i < 2 else .03), a[1], a[0])) for sx in (-1, 1) for i, a in enumerate(A)]
+        bm.faces.new(f[:4]); bm.faces.new(f[4:])
+        for i in range(4):
+            bm.faces.new((f[i], f[(i + 1) % 4], f[4 + (i + 1) % 4], f[4 + i]))
+        add(bm, 0x4f7fae, "std", 30)
+    finish("sharkTail", 1.5, .4, False, .5)
+
+
+def m_cloudBody():
+    bm = remeshed([(0, 1.5, 0, 1.3, .8), (1.15, 1.35, .3, .95, .85), (-1.15, 1.4, .1, 1.0, .85), (.3, 1.45, 1.35, .95, .85), (-.4, 1.35, -1.4, .95, .85), (.8, 1.9, -.7, .8, .9), (-.7, 1.95, .8, .8, .9)], .17, 1300, .1, .9, 5)
+    add(bm, two(0xffffff, 0x9db4d8, .7, 2.4, .03), "std", 180)
+    for s in (-1, 1):
+        eye(s * .42, 1.7, 2.12, .24, (s * .15, .05, 1), 0x20304a)
+        ico(.2, 1, M(s * .85, 1.35, 1.98, 0, 0, 0, 1, .6, .4), 0xff9ab0)
+    ico(.16, 1, M(0, 1.36, 2.3, 0, 0, 0, 1.3, .7, .4), 0x3a2430)
+    # kleiner Blitz unten
+    for s in (-1, 1):
+        for i, (x0, y0) in enumerate(((0, .65), (.16, .3), (-.02, .05))):
+            cube(s * .9 + x0 - .09, y0 - .1, -.09, s * .9 + x0 + .09, y0 + .32, .09, 0xffe24a, 0, "glow", rot=(0, 0, .5 if i % 2 else -.4))
+    finish("cloudBody", 2.5, .45, False, .55)
+
+
+def m_dragonBody():
+    gr = two(0xd8423a, 0xffb84a, 1.7, 2.6, .07, 2.2)
+    bm = remeshed([(0, 2.5, -.2, 1.25, .95), (0, 2.45, .9, 1.05, .95), (0, 2.5, -1.3, .95, .95), (0, 3.2, 1.75, .62, 1), (0, 3.9, 2.15, .58, 1), (0, 4.6, 2.5, .72, .9), (0, 4.42, 3.2, .52, .8), (0, 2.45, -2.2, .6, .95), (0, 2.45, -3.0, .42, .95), (0, 2.6, -3.7, .28, .95)], .14, 2400, .04, 1.4, 3)
+    add(bm, gr, "std", 180)
+    for s in (-1, 1):
+        eye(s * .5, 4.95, 2.85, .22, (s * .5, .1, 1), 0x2a6a1a)
+        ico(.09, 1, M(s * .2, 4.6, 3.68), 0x5a1a16)
+        cyl(s * .38, 5.15, 2.2, .16, .02, 1.0, 0xfff0c8, 7, "metal", rot=(-.75, 0, -s * .25), deg=60)
+        cyl(s * .3, 4.1, 3.55, .06, .0, .2, 0xffffff, 5, "metal", rot=(math.pi, 0, 0))
+    # Zacken auf Hals und Schwanz
+    for i, (y, z, h) in enumerate(((5.35, 2.05, .5), (4.75, 1.68, .55), (4.05, 1.35, .6), (3.55, 1.05, .5), (3.5, -1.5, .55), (3.2, -2.1, .55), (3.0, -2.7, .45), (2.95, -3.3, .4))):
+        cyl(0, y - .15, z, .26, .0, h + .2, 0xffb02a, 4, "metal", rot=(-.55, 0, 0), deg=20)
+    cyl(0, 2.62, -3.85, .42, .0, .8, 0xffb02a, 4, "metal", rot=(-math.pi / 2, 0, 0), deg=20)
+    saddle(3.52, .0, .85, 0x2a4ab8)
+    finish("dragonBody", 2.6, .6, True, .35)
+
+
+def m_dragonLeg():
+    cyl(0, -1.55, 0, .36, .5, 1.7, two(0xd8423a, 0xb8322c, -1.5, 0), 9, deg=60)
+    ico(1, 2, M(0, -1.62, .18, 0, 0, 0, .46, .26, .6), 0xc8382f)
+    for x in (-.24, 0, .24):
+        cyl(x, -1.72, .62, .1, .0, .3, 0xfff0c8, 5, "metal", rot=(math.pi / 2 + .3, 0, 0))
+    finish("dragonLeg", 1.2, .4, False, .45)
+
+
+def m_dragonWing():
+    """rechter Flügel, Drehpunkt an der Schulter, zeigt nach +x"""
+    bone = 0xb8322c
+    tips = [(3.9, .9, -.1), (3.5, .1, -1.6), (2.5, -.25, -2.35), (1.2, -.2, -2.3)]
+    e = Vector((1.5, .95, .35))
+    def stick(a, b, r0, r1):
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        q = Vector((0, 1, 0)).rotation_difference(d.normalized())
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=7, radius1=r0, radius2=r1, depth=d.length)
+        bmesh.ops.transform(bm, matrix=Matrix.Translation((a + b) / 2) @ q.to_matrix().to_4x4() @ Matrix.Rotation(-math.pi / 2, 4, "X"), verts=bm.verts[:])
+        add(bm, bone, "std", 60)
+    stick((0, 0, 0), e, .24, .17)
+    for t in tips:
+        stick(e, t, .14, .04)
+    pts = [Vector((0, 0, 0))] + [Vector(t) for t in tips]
+    ring = [Vector((0, -.1, -1.3))]
+    for side in (1, -1):
+        bm = bmesh.new()
+        c = bm.verts.new(e + Vector((0, side * .03, 0)))
+        prev = [bm.verts.new(p + Vector((0, side * .03, 0))) for p in [Vector((.1, 0, -.1)), Vector((.1, -.1, -1.5))]]
+        bm.faces.new((c, prev[0], prev[1]))
+        last = prev[1]
+        for a, b in zip(tips[::-1], tips[::-1][1:] + [None]):
+            v = bm.verts.new(Vector(a) + Vector((0, side * .03, 0)))
+            mid = (last.co + v.co) / 2
+            m = bm.verts.new(mid.lerp(c.co, .22) + Vector((0, .1, 0)))
+            bm.faces.new((c, last, m))
+            bm.faces.new((c, m, v))
+            last = v
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        for f in bm.faces:
+            f.normal_update()
+            if f.normal.y * side < 0:
+                f.normal_flip()
+        parts.append(dict(bm=bm, color=lambda p, n: mix(lin(0xffc04a), lin(0xf07a2a), smooth(.5, 3.4, p.x)), mat="std", deg=60, ao=.4, nfn=None))
+    finish("dragonWing", 1.5, .35, False, .55)
+
+
+def m_coasterCar():
+    """Achterbahn-Lore, Räder auf y=0, fährt nach +z"""
+    red = lambda p, n: mix(lin(0xc8241c), lin(0xff5a3a), smooth(.5, 2.4, p.y))
+    prof = [(-1.15, -2.0), (1.15, -2.0), (1.3, .9), (.85, 2.1), (0, 2.5), (-.85, 2.1), (-1.3, .9)]
+    def shell(y0, y1, s0, s1, c, mat, cap0, cap1):
+        bm = bmesh.new()
+        A = [bm.verts.new((x * s0, y0, z * s0)) for x, z in prof]
+        B = [bm.verts.new((x * s1, y1, z * s1)) for x, z in prof]
+        n = len(prof)
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((A[i], A[j], B[j], B[i]))
+        if cap0: bm.faces.new(A)
+        if cap1: bm.faces.new(B)
+        add(bm, c, mat, 25)
+    shell(.55, 1.95, .86, 1.06, red, "metal", True, False)
+    shell(1.95, 2.25, 1.1, 1.1, 0xffc82a, "metal", True, True)
+    shell(2.26, 2.27, .94, .94, 0x3a2430, "std", True, True)
+    # Sitz und Bügel
+    cube(-.85, 2.2, -1.85, .85, 3.9, -1.45, 0x2f4a9a, .14, seg=2)
+    cube(-.85, 2.2, -1.5, .85, 2.55, -.4, 0x3a5ac0, .12, seg=2)
+    # Spitzhacken-Bug
+    cyl(0, 1.5, 2.3, .16, .16, 1.0, wood_col(0x9a6434), 7, rot=(math.pi / 2, 0, 0))
+    for s in (-1, 1):
+        cyl(0, 1.5, 3.05, .24, .02, 1.35, 0xc8d4e4, 6, "metal", rot=(0, 0, s * (math.pi / 2 - .32)), deg=30)
+        cyl(s * .78, 1.7, 2.02, .34, .3, .3, 0xffd070, 12, "metal", rot=(math.pi / 2, 0, s * .0))
+        ico(.26, 2, M(s * .78, 1.7, 2.32, 0, 0, 0, 1, 1, .5), 0xfff0b0, "glow")
+        # Flammen auf der Seite
+        for i in range(3):
+            cyl(s * 1.24, 1.25 + (i % 2) * .22, .2 - i * .6, .2, .0, 1.0, 0xffc82a, 4, "metal", rot=(-math.pi / 2, 0, 0), deg=20)
+        # Raketen hinten
+        cyl(s * .62, 1.3, -1.7, .3, .36, .9, 0x8d95a3, 12, "metal", rot=(-math.pi / 2, 0, 0), bev=.04)
+        ico(.24, 1, M(s * .62, 1.3, -2.58, 0, 0, 0, 1, 1, .3), 0xff9a3a, "glow")
+        for z in (-1.2, 1.2):
+            cyl(s * .85 - .12, .42, z, .42, .42, .24, 0x2f3340, 14, "metal", rot=(0, 0, -math.pi / 2), bev=.05)
+            cyl(s * .85 - .16, .42, z, .16, .16, .32, 0xffc82a, 8, "metal", rot=(0, 0, -math.pi / 2))
+    cube(-.8, .35, -1.4, .8, .6, 1.4, 0x3c4252, .05, "metal")
+    finish("coasterCar", 2.2, .55, True, .35)
+
+
+def m_cannonBase():
+    w = wood_col(0x8a5a2e, 3)
+    for s in (-1, 1):
+        cube(s * 1.55 - .28, .9, -2.4, s * 1.55 + .28, 2.1, 2.0, w, .1)
+        cube(s * 1.55 - .3, 2.0, -.9, s * 1.55 + .3, 3.6, .9, w, .12)
+        cyl(s * 1.95 - .22, 1.45, .6, 1.45, 1.45, .44, wood_col(0xa86a34, 6), 18, rot=(0, 0, -math.pi / 2))
+        cyl(s * 1.95 - .26, 1.45, .6, 1.52, 1.52, .2, 0x3c4252, 18, "metal", rot=(0, 0, -math.pi / 2))
+        cyl(s * 1.95 - .32, 1.45, .6, .42, .42, .64, 0xe0a030, 12, "metal", rot=(0, 0, -math.pi / 2), bev=.06)
+        cyl(s * 1.95 - .2, .75, -2.0, .75, .75, .4, wood_col(0xa86a34, 9), 14, rot=(0, 0, -math.pi / 2))
+    cube(-1.5, 1.1, -2.2, 1.5, 1.6, -1.5, w, .08)
+    cube(-1.5, 1.1, 1.0, 1.5, 1.6, 1.7, w, .08)
+    # Kugeln daneben
+    for x, y, z in ((3.6, .55, -1.2), (4.6, .55, -1.5), (3.9, .55, -2.2), (4.05, 1.4, -1.65)):
+        ico(.56, 2, M(x, y, z), 0x3a3f4c, "metal")
+    finish("cannonBase", 3.0, .7, True, .3)
+
+
+def m_cannonBarrel():
+    """Rohr, Drehpunkt im Ursprung, zeigt nach +z"""
+    prof = [(0, -2.3), (.45, -2.25), (.5, -1.95), (1.35, -1.75), (1.5, -1.2), (1.45, .2), (1.3, 2.6), (1.32, 3.3), (1.62, 3.45), (1.62, 4.0), (1.28, 4.05), (1.12, 3.9), (1.1, 1.0), (0, .9)]
+    bm = bmesh.new()
+    lathe(0, 0, 0, prof, lambda p, n: lin(0x2f6a9a) * (.75 + .5 * nz(p, .8, 2)), 24, "metal", 35)
+    bmesh.ops.transform(parts[-1]["bm"], matrix=Matrix.Rotation(math.pi / 2, 4, "X"), verts=parts[-1]["bm"].verts[:])
+    for y, r in ((-1.0, 1.56), (1.4, 1.46), (2.9, 1.38)):
+        lathe(0, 0, 0, [(r, y - .16), (r + .08, y - .1), (r + .08, y + .1), (r, y + .16)], 0xffc02a, 24, "metal", 35)
+        bmesh.ops.transform(parts[-1]["bm"], matrix=Matrix.Rotation(math.pi / 2, 4, "X"), verts=parts[-1]["bm"].verts[:])
+    ico(.5, 2, M(0, 0, -2.6), 0xffc02a, "metal")
+    for i in range(5):
+        a = i * 2 * math.pi / 5
+        ico(.2, 1, M(math.cos(a) * .32, 1.5 + math.sin(a) * .0, .5 + math.sin(a) * .32, 0, 0, 0, 1, .3, 1), 0xffe680, "metal")
+    cyl(-1.9, 0, 0, .3, .3, 3.8, 0x3c4252, 10, "metal", rot=(0, 0, -math.pi / 2))
+    finish("cannonBarrel", 2.2, .55, False, .35)
+
+
+def m_trampoline():
+    for i in range(8):
+        a = i * math.pi / 4 + .2
+        cyl(math.cos(a) * 3.3, 0, math.sin(a) * 3.3, .16, .16, 1.0, 0x8d95a3, 8, "metal")
+    cols = [0xff4a5a, 0xffc82a, 0x3ac86a, 0x3a9aff]
+    n = 32
+    for i in range(n):
+        a0, a1 = i / n * 2 * math.pi, (i + 1) / n * 2 * math.pi
+        bm = bmesh.new()
+        pr = [(2.75, .92), (2.85, 1.12), (3.35, 1.2), (3.75, 1.0), (3.7, .78), (3.0, .74)]
+        A = [bm.verts.new((math.cos(a0) * r, y, math.sin(a0) * r)) for r, y in pr]
+        B = [bm.verts.new((math.cos(a1) * r, y, math.sin(a1) * r)) for r, y in pr]
+        for k in range(len(pr)):
+            j = (k + 1) % len(pr)
+            bm.faces.new((A[k], A[j], B[j], B[k]))
+        add(bm, cols[i // 4 % 4], "std", 50)
+    finish("trampoline", 2.0, .55, True, .4)
+
+
+def m_ghost():
+    def hem(c):
+        a = math.atan2(c.x, c.z)
+        if c.y < .5:
+            c.y += math.sin(a * 6) * .16 * (1 - c.y / .5)
+    prof = [(1.18, 0), (1.08, .5), (.98, 1.1), (1.0, 1.7), (.92, 2.3), (.62, 2.78), (.25, 2.98), (0, 3.02)]
+    lathe(0, 0, 0, prof, 0xffffff, 26, "std", 180)
+    for v in parts[-1]["bm"].verts:
+        hem(v.co)
+    finish("ghost", 1.5, .25, False, .7)
+
+
+def m_nugget():
+    def lumpy(c):
+        c *= .75 + .5 * noise.noise(c * 1.7 + Vector((4, 2, 1)))
+    ico(.9, 2, M(0, .5, 0, 0, .4, 0, 1.15, .8, .95), 0xffc21a, "metal", 25, fn=lumpy)
+    ico(.45, 1, M(.75, .3, .35), 0xffd24a, "metal", 25)
+    finish("nugget", 1.2, .5, True, .5)
+
+
+def m_fish():
+    """Fisch zum Einfärben, 3 lang, schaut nach +z"""
+    def shape(c):
+        c.x *= 1 - .45 * smooth(.1, -1, c.z)
+        c.y *= 1 - .5 * smooth(-.1, -1, c.z)
+    ico(1, 3, M(0, 0, 0, 0, 0, 0, .42, .72, 1.25), lambda p, n: mix(lin(0xffffff), lin(0xb0b0b0), smooth(-.1, .5, p.y)) * (.8 + .4 * nz(p, 3.0, 2)), "std", fn=shape)
+    def fin(pts, t=.05, c=0xc8c8c8):
+        bm = bmesh.new()
+        L = [bm.verts.new((-t, y, z)) for y, z in pts]
+        Rr = [bm.verts.new((t, y, z)) for y, z in pts]
+        bm.faces.new(L); bm.faces.new(Rr)
+        for i in range(len(pts)):
+            j = (i + 1) % len(pts)
+            bm.faces.new((L[i], L[j], Rr[j], Rr[i]))
+        add(bm, c, "std", 30)
+    fin([(0, -1.0), (.75, -1.85), (.2, -1.6), (0, -1.5), (-.2, -1.6), (-.75, -1.85)])
+    fin([(.55, .5), (1.05, .0), (.95, -.5), (.5, -.55)])
+    fin([(-.5, .1), (-.95, -.25), (-.5, -.4)])
+    for s in (-1, 1):
+        cyl(s * .36, -.1, .45, .22, .04, .6, 0xc8c8c8, 4, rot=(-1.9, 0, s * .9), deg=20)
+        ico(.16, 2, M(s * .32, .18, .78), 0xffffff, "metal")
+        ico(.1, 1, M(s * .4, .18, .84), 0x101010, "metal")
+    finish("fish", 1.5, .35, False, .6)
+
+
+def m_pier():
+    """Angelsteg: x -3..3, z 0..15 (Land bei z=0), Oberkante y=.9"""
+    rnd = random.Random(12)
+    z = 0
+    while z < 14.9:
+        w = rnd.uniform(.8, 1.1)
+        cube(-3 + rnd.uniform(-.15, .1), .62, z + .04, 3 + rnd.uniform(-.1, .15), .9, min(15, z + w) - .04, wood_col([0xb57c46, 0xa8703c, 0xc08a52][rnd.randrange(3)], rnd.uniform(0, 50)), .04)
+        z += w
+    for z in (1.2, 7.5, 14.2):
+        for s in (-1, 1):
+            cyl(s * 2.9, -2.2, z, .34, .3, 5.0 if z > 3 else 3.3, wood_col(0x7a4a26, z), 8, deg=60)
+            ico(.34, 1, M(s * 2.9, 2.85 if z > 3 else 1.15, z), 0xe0a030, "metal")
+    for s in (-1, 1):
+        for i in range(8):
+            t = i / 7
+            cyl(s * 2.9, 2.4 - math.sin(t * math.pi) * .8, 7.6 + t * 6.5, .07, .07, .95, 0xd8c08a, 5, rot=(math.pi / 2 - math.cos(t * math.pi) * -.35, 0, 0), deg=60)
+    barrel(-2.1, 3.6, .62, .9)
+    crate(2.1, 4.6, 1.3, .3, .9)
+    # Ruten im Fass
+    for i in range(3):
+        cyl(-2.1 + i * .2, 1.6, 3.5, .06, .03, 4.2, 0x6a4326, 5, rot=(.1 * i - .1, 0, .12 * (i - 1)), deg=60)
+    lantern(2.9, 2.95, 14.2)
+    finish("pier", 2.5, .6, False, .35)
+
+
+def m_coasterStation():
+    """Bahnsteig der Achterbahn: Gleis läuft bei x=0 entlang z, Bahnsteig rechts x 2..9, z -9..9"""
+    rnd = random.Random(21)
+    z = -9
+    while z < 8.95:
+        w = rnd.uniform(1.0, 1.4)
+        cube(2, 1.55, z + .04, 9.2, 1.95, min(9, z + w) - .04, wood_col([0xb57c46, 0xa8703c, 0xc08a52][rnd.randrange(3)], rnd.uniform(0, 50)), .05)
+        z += w
+    for x in (2.5, 8.7):
+        for zz in (-8.4, -2.8, 2.8, 8.4):
+            cube(x - .3, 0, zz - .3, x + .3, 1.6, zz + .3, 0x7a4a26, .06)
+    for i in range(3):
+        cube(9.2 + i * .9, 0, -2.4, 10.1 + i * .9, 1.45 - i * .48, 2.4, wood_col(0x9a6434, i), .05)
+    # Dach auf Pfosten
+    for zz in (-7.8, 7.8):
+        for x in (2.7, 8.7):
+            cyl(x, 1.9, zz, .28, .24, 7.2, wood_col(0x7a4a26, x + zz), 8, deg=60)
+    for i in range(10):
+        a, b = (0xe83a3a, 0xfff4dc)[i % 2], None
+        x0 = .6 + i * .98
+        h = 9.1 + math.sin(i / 9 * math.pi) * 1.5
+        h2 = 9.1 + math.sin((i + 1) / 9 * math.pi if i < 9 else 0) * 1.5
+        bm = bmesh.new()
+        q = [(x0, h, -8.8), (x0 + .98, h2, -8.8), (x0 + .98, h2, 8.8), (x0, h, 8.8)]
+        T = [bm.verts.new(p) for p in q]
+        L = [bm.verts.new((p[0], p[1] - .22, p[2])) for p in q]
+        bm.faces.new(T); bm.faces.new(L)
+        for k in range(4):
+            bm.faces.new((T[k], T[(k + 1) % 4], L[(k + 1) % 4], L[k]))
+        add(bm, a, "std", 40)
+    # Schild
+    cube(1.2, 10.8, 8.3, 9.8, 13.4, 8.8, 0x5a3418, .12)
+    cube(1.5, 11.1, 8.78, 9.5, 13.1, 8.9, 0xffc82a, .06)
+    for i in range(9):
+        for y in (10.85, 13.35):
+            ico(.2, 1, M(1.5 + i, y, 8.9), [0xffe680, 0xff8a6a][i % 2], "glow")
+    for zz in (-6, 0, 6):
+        lantern(5.6, 8.0, zz)
+    crate(7.9, -7.6, 1.6, .2, 1.95)
+    barrel(7.7, 6.9, .9, 1.95)
+    finish("coasterStation", 3.5, .65, True, .3)
+
+
 ALL = [k[2:] for k in list(globals()) if k.startswith("m_")]
 if __name__ == "__main__":
     want = [a for a in sys.argv[1:] if not a.startswith("-")] or ALL

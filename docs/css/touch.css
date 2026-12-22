@@ -53,6 +53,18 @@ body.touch .tbtn-slow {
   font-size: calc(var(--u) * 27);
 }
 
+body.touch .tbtn-mount {
+  right: calc(var(--u) * 148 + var(--r));
+  bottom: calc(var(--u) * 100 + var(--b));
+  width: calc(var(--u) * 60);
+  height: calc(var(--u) * 60);
+  font-size: calc(var(--u) * 32);
+}
+body.touch .tbtn-mount.on { background: linear-gradient(180deg, #ffe27a, #f2a41c); }
+body.touch.infight .tbtn-mount, body.riding .tbtn-mount, body.riding .tbtn-slow { display: none; }
+/* Achterbahn & Co.: nur das Wichtigste bleibt stehen */
+body.riding .sidebar, body.riding .actions, body.riding #quests, body.riding .guide { opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+
 /* Aktions-Knopf ("Kaufen", "Klettern" ...): immer über dem Sprung-Knopf, direkt am Daumen */
 body.touch.mode3d:not(.infight) .pp {
   left: auto;

@@ -21,6 +21,25 @@
   var ARENA = { x: -112, z: 196, r: 34, wall: 41 };
   S.WALK = WALK;
   S.ARENA = ARENA;
+  // Spielplätze (play3d.js, ride3d.js, fun3d.js): hier wachsen keine Bäume
+  S.SPOTS = {
+    cannon: [6, 246],
+    tramps: [[58, 150], [70, 160, 1, 80], [82, 170, 1.15, 90], [-52, 40, 0.9]],
+    station: [136, -112],
+    obby: [-160, -96],
+    pond: [172, 226],
+  };
+  // Achterbahn: x, Höhe der Schiene, z (geschlossener Kreis, fährt nach -z los)
+  S.TRACK = [
+    [136, 1.6, -100], [136, 1.6, -118], [135, 3, -134], [126, 9, -152], [102, 22, -168], [66, 38, -176], [28, 53, -178], [-8, 63, -172],
+    [-36, 60, -154], [-56, 40, -128], [-72, 17, -100], [-84, 9, -70], [-92, 15, -40], [-99, 31, -4], [-102, 34, 30], [-99, 25, 66],
+    [-98, 21, 100], [-110, 30, 136], [-128, 40, 172], [-128, 38, 208], [-108, 26, 236], [-78, 14, 246], [-46, 9, 238], [-22, 12, 222],
+    [4, 15, 206], [30, 9, 196], [52, 5, 194],
+    "loop",
+    [92, 7, 194], [118, 13, 186], [142, 24, 166], [158, 34, 136], [166, 33, 104], [168, 25, 74], [160, 16, 46], [148, 22, 18],
+    [152, 26, -12], [170, 18, -34], [176, 11, -60], [160, 8, -78], [142, 4, -84],
+  ];
+  S.LOOP = { x: 72, y: 5, z: 194, r: 13 };
 
   var THREE = null;
   var api = null;
@@ -919,6 +938,21 @@
     if (near(ARENA.x, ARENA.z, ARENA.wall + 16)) return true;
     // großes Schild
     if (Math.abs(x) < 28 && z > 150 && z < 172) return true;
+    var Sp = S.SPOTS;
+    if (near(Sp.cannon[0], Sp.cannon[1], 19) || near(Sp.station[0] + 6, Sp.station[1], 22) || near(Sp.obby[0], Sp.obby[1], 40) || near(Sp.pond[0], Sp.pond[1], 28)) return true;
+    for (i = 0; i < Sp.tramps.length; i++) if (near(Sp.tramps[i][0], Sp.tramps[i][1], 8)) return true;
+    for (i = 0; i < S.TRACK.length; i++) {
+      // unter der Achterbahn ist Platz
+      var ta = S.TRACK[i];
+      var tb = S.TRACK[(i + 1) % S.TRACK.length];
+      if (ta === "loop") ta = [S.LOOP.x, 5, S.LOOP.z];
+      if (tb === "loop") tb = [S.LOOP.x, 5, S.LOOP.z];
+      if (Math.min(ta[1], tb[1]) > 24) continue;
+      var ux = tb[0] - ta[0];
+      var uz = tb[2] - ta[2];
+      var uk = Math.max(0, Math.min(1, ((x - ta[0]) * ux + (z - ta[2]) * uz) / (ux * ux + uz * uz)));
+      if (near(ta[0] + ux * uk, ta[2] + uz * uk, 7)) return true;
+    }
     var sp = splatAt(x, z);
     if (sp[0] + sp[1] + sp[2] > 0.05) return true;
     return false;

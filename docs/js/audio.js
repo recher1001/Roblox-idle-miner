@@ -20,11 +20,12 @@
 
   // Einstellungen, die nur dieses Gerät betreffen
   var OPT_KEY = "IdleMiner_Opts";
-  var opts = { music: true, cuts: 2, film: 0, lock: true };
+  var opts = { music: true, wmusic: true, cuts: 2, film: 0, lock: true };
   try {
     var raw = JSON.parse(root.localStorage.getItem(OPT_KEY) || "{}");
     if (raw && typeof raw === "object") {
       if (raw.music === false) opts.music = false;
+      if (raw.wmusic === false) opts.wmusic = false;
       if (raw.film) opts.film = 1;
       if (raw.lock === false) opts.lock = false;
       if (raw.cuts === 0 || raw.cuts === 1 || raw.cuts === 2) opts.cuts = raw.cuts;
@@ -244,6 +245,34 @@
       tone(b, t, "square", 1400, 900, 0.03, 0.05);
     },
   };
+  SFX.boing = function (b, t) {
+    tone(b, t, "sine", 150, 620, 0.16, 0.5, 0.01);
+    tone(b, t + 0.13, "sine", 560, 260, 0.22, 0.3, 0.01);
+    tone(b, t, "triangle", 300, 1240, 0.16, 0.14, 0.01);
+  };
+  SFX.oink = function (b, t) {
+    tone(b, t, "sawtooth", 210, 330, 0.09, 0.16, 0.01);
+    tone(b, t + 0.12, "sawtooth", 300, 170, 0.14, 0.18, 0.01);
+  };
+  SFX.cluck = function (b, t) {
+    [0, 0.12, 0.24].forEach(function (d, i) {
+      tone(b, t + d, "square", 520 + i * 90, 380 + i * 160, i === 2 ? 0.2 : 0.07, 0.09, 0.008);
+    });
+  };
+  SFX.roar = function (b, t) {
+    tone(b, t, "sawtooth", 170, 60, 0.7, 0.3, 0.05);
+    tone(b, t + 0.03, "sawtooth", 121, 48, 0.75, 0.26, 0.05);
+  };
+  SFX.splash = function (b, t) {
+    for (var i = 0; i < 7; i++) tone(b, t + i * 0.025, "sine", 900 - i * 90 + Math.random() * 200, 300 + Math.random() * 200, 0.1, 0.1, 0.005);
+  };
+  SFX.ghost = function (b, t) {
+    tone(b, t, "sine", 420, 700, 0.35, 0.16, 0.08);
+    tone(b, t + 0.3, "sine", 700, 330, 0.5, 0.16, 0.05);
+  };
+  SFX.reel = function (b, t) {
+    for (var i = 0; i < 5; i++) tone(b, t + i * 0.03, "square", 1500, 1200, 0.012, 0.06, 0.002);
+  };
   SFX.bird = function (b, t) {
     var f = 2300 + Math.random() * 1500;
     var n = 2 + Math.floor(Math.random() * 4);
@@ -325,12 +354,49 @@
     battle: { bpm: 152, chords: [[0, 3, 7], [0, 3, 7], [-4, 0, 3], [-2, 2, 5]], lead: [12, 12, 15, 12, 17, 15, 12, 10, 12, 12, 15, 19, 18, 17, 15, 10], root: 98 },
     title: { bpm: 96, chords: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], lead: [12, 16, 19, 24, 19, 16, 12, 7, 9, 12, 16, 21, 19, 16, 14, 11], root: 130.8 },
   };
+  // leise Musik beim Herumlaufen: warm am Tag, verträumt in der Nacht
+  TRACKS.day = { soft: 1, bpm: 84, chords: [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [7, 11, 14, 17]], lead: [12, 14, 16, 19, 16, 14, 12, 7, 9, 12, 14, 16, 19, 21, 19, 16], root: 130.8 };
+  TRACKS.night = { soft: 1, bpm: 62, chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 9]], lead: [12, 15, 19, 22, 19, 15, 14, 10, 12, 15, 17, 19, 24, 22, 19, 15], root: 123.5 };
+  function softStep(m, t) {
+    var T = m.T;
+    var i = m.i % 16;
+    var ch = T.chords[Math.floor(m.i / 16) % T.chords.length];
+    var b = musicBus;
+    var s16 = 60 / T.bpm / 4;
+    if (i === 0) {
+      ch.forEach(function (n) {
+        tone(b, t, "triangle", hz(T.root, n), 0, s16 * 17, 0.075, s16 * 4, 900);
+      });
+      tone(b, t, "sine", hz(T.root / 2, ch[0]), 0, s16 * 13, 0.15, 0.05);
+    }
+    // gezupfte Töne, jedes Mal ein bisschen anders
+    if (i % 2 === 0 && Math.random() < (i % 4 === 0 ? 0.62 : 0.34)) {
+      var n = Math.random() < 0.6 ? ch[Math.floor(Math.random() * ch.length)] + 12 : T.lead[(m.i / 2) % 16 | 0];
+      tone(b, t, "sine", hz(T.root * 2, n - 12), 0, s16 * 5, 0.11, 0.004);
+      tone(b, t + s16 * 3, "sine", hz(T.root * 2, n - 12), 0, s16 * 4, 0.035, 0.004);
+    }
+  }
+  /** von der Welt jede Sekunde gerufen: name = "day" / "night" / null */
+  A.worldMusic = function (name) {
+    if (mus && !mus.T.soft) return;
+    if (!name) {
+      if (mus) A.music(null);
+      return;
+    }
+    if (!opts.music || !opts.wmusic || (mus && mus.name === name)) {
+      if (mus && !opts.wmusic) A.music(null);
+      return;
+    }
+    if (mus) A.music(null);
+    A.music(name, 0);
+  };
   var mus = null;
   function hz(rootHz, semi) {
     return rootHz * Math.pow(2, semi / 12);
   }
   function step(m, t) {
     var T = m.T;
+    if (T.soft) return softStep(m, t);
     var i = m.i % 16;
     var bar = Math.floor(m.i / 16) % T.chords.length;
     var ch = T.chords[bar];

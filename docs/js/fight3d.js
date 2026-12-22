@@ -2587,6 +2587,17 @@
         break;
       case "whiff":
         break;
+      case "wall":
+        IM.Vfx.flare(e.x, e.y, e.z, 20, { color: 0xffffff, life: 0.26 });
+        IM.Vfx.shock(e.x, e.z, 8, 0xffe0a0, 0.4);
+        chips(e.x, e.y, e.z, 16, 0xb0a080, { speed: 14, up: 9 });
+        textAt(e.x, e.y + 2, e.z, "💥 BANDE!", "crit", 1);
+        st.stop = Math.max(st.stop, 0.13);
+        shake(0.7);
+        X.cam.kick = 8;
+        play("fHitBig");
+        if (S && S.cheer) S.cheer(1);
+        break;
       case "land":
         groundRing(e.x, e.z, 4, 0xd8c8a8, 0.35, { boost: 0.8 });
         chips(e.x, 0.3, e.z, 6, 0x8a7a60, { speed: 6, up: 5 });
