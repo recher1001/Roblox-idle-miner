@@ -298,6 +298,7 @@
           if (who !== "me" || !IM.Zones) return "";
           return row(IM.Zones.list().map(function (z) { return b("gold", z.icon + " " + z.name, "zone", z.id); }).join("") + b("cyan", "🏠 Zurück zur Mine", "zone", "home") + b("purple", "🔓 Alle Gebiete frei", "zone", "free", IM.Zones.free));
         }],
+        ["🏔️ Frostgipfel", function () { return who === "me" && IM.Frost ? row(IM.Frost.admin.list.map(function (x) { return b("cyan", x[1], "frost", x[0]); }).join("")) : ""; }],
         ["👥 Zu Spielern", function () { return who === "me" ? row(peers().map(function (p) { return b("purple", "➡️ " + esc(p.name), "goto", p.id); }).join("")) : row(b("purple", "🧲 Zu mir holen", "bring")); }],
       ];
     } },
