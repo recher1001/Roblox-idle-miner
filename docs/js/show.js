@@ -123,16 +123,15 @@
     var po = S.SPOTS.pond;
     var lo = S.LOOP;
     var st = IM.Ride._state();
-    var P = IM.World.internals().player;
     return Cn.play({
       music: "film",
+      me: false,
       level: 2,
       day: 0.3,
       cls: "film",
       tapSkip: false,
       endFlash: "rgba(255,255,255,.6)",
       onEnd: function () {
-        P.model.visible = true;
         st.train.run = false;
         st.train.s = st.sStart;
         if (after) after();
@@ -145,14 +144,12 @@
           cam: pan([34, 34, 262], [16, 84, 240], [14, 14, 180], [0, 10, 50], 62, 70),
           cap: { t: "Willkommen im Mega-Park!", s: "Rund um deine Mine gibt es jetzt ganz viel zu erleben." },
           enter: function () {
-            P.model.visible = false;
             A().sfx("bigwhoosh");
           },
         },
         {
           dur: 4.2,
-          flash: "#fff",
-          flashMs: 250,
+          tr: "wipe",
           cam: function (k, t, o, p, l) {
             var f = IM.Ride._frame(st.train.s);
             p.set(lo.x - 20 + k * 8, 15 + k * 5, lo.z - 36);
@@ -168,8 +165,7 @@
         },
         {
           dur: 3.4,
-          flash: "#fff",
-          flashMs: 250,
+          tr: "wipe",
           cam: function (k, t, o, p, l) {
             var a = 0.4 + k * 1.7;
             var y = mix(6, 66, e(k));
@@ -184,8 +180,7 @@
         },
         {
           dur: 3.2,
-          flash: "#fff",
-          flashMs: 250,
+          tr: "wipe",
           cam: pan([po[0] - 26, 14, po[1] - 26], [po[0] - 12, 6, po[1] - 24], [po[0], 1, po[1]], [po[0], 1.5, po[1] - 2], 58, 50),
           cap: { t: "🎣 Angelsee", s: "20 Fische – manche beißen nur nachts, bei Regen oder bei Gewitter." },
           enter: function () {
@@ -194,8 +189,7 @@
         },
         {
           dur: 3.2,
-          flash: "#fff",
-          flashMs: 250,
+          tr: "wipe",
           cam: pan([S.SPOTS.cannon[0] + 13, 5, S.SPOTS.cannon[1] + 12], [S.SPOTS.cannon[0] + 8, 3.5, S.SPOTS.cannon[1] + 10], [S.SPOTS.cannon[0], 4, S.SPOTS.cannon[1]], [S.SPOTS.cannon[0], 5, S.SPOTS.cannon[1] - 4], 60, 52),
           cap: { t: "💣 Kanone & Trampoline", s: "Doppelsprung = Salto. Sprung gedrückt halten = gleiten." },
           enter: function (c) {
@@ -206,8 +200,7 @@
         },
         {
           dur: 3.4,
-          flash: "#fff",
-          flashMs: 300,
+          tr: "iris",
           cam: pan([-9, 5, 95], [-6, 4, 100], [-1, 4.4, 111], [-1, 4, 111], 62, 50),
           cap: { t: "🎒 Alles findest du unter „Extras“", s: "Glücksrad, Minenpass, Erfolge, Reittiere – und Pfeile zu jedem Ort." },
           enter: function (c) {

@@ -84,10 +84,13 @@
     el.innerHTML =
       '<div class="cn-lines"></div><div class="cn-tint"></div>' +
       '<div class="cn-bar top"></div><div class="cn-bar bot"></div>' +
+      '<div class="cn-over"></div>' +
       '<div class="cn-slam"></div>' +
       '<div class="cn-cap"></div>' +
+      '<div class="cn-tr"><i></i><i></i><i></i></div>' +
       '<div class="cn-prog"><i></i></div>' +
-      '<button class="cn-skip" type="button">Überspringen <b>⏭</b></button>' +
+      '<div class="cn-top"><div class="cn-nav" hidden><button type="button" data-cn="voice" aria-label="Stimme an oder aus">🔊</button><button type="button" data-cn="prev" aria-label="Kapitel zurück">⏮</button><button type="button" data-cn="next" aria-label="Kapitel vor">⏭</button></div>' +
+      '<button class="cn-skip" type="button">Überspringen <b>⏭</b></button></div>' +
       '<div class="cn-flash"></div>';
     doc.body.appendChild(el);
     ui = {
@@ -99,7 +102,24 @@
       prog: el.querySelector(".cn-prog i"),
       skip: el.querySelector(".cn-skip"),
       flash: el.querySelector(".cn-flash"),
+      over: el.querySelector(".cn-over"),
+      tr: el.querySelector(".cn-tr"),
+      nav: el.querySelector(".cn-nav"),
+      bar: el.querySelector(".cn-prog"),
     };
+    ui.trs = ui.tr.children;
+    ui.nav.addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var w = b.getAttribute("data-cn");
+      if (w === "voice") {
+        A.setOpt("voice", !A.opts.voice);
+        if (!A.opts.voice) A.hush();
+        voiceBtn();
+      } else Cn.chapter(w === "next" ? 1 : -1);
+    });
     ui.skip.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -123,6 +143,11 @@
     );
     return ui;
   }
+  function voiceBtn() {
+    var b = ui.nav.querySelector("[data-cn=voice]");
+    b.textContent = A.opts.voice ? "🔊" : "🔇";
+    b.hidden = !A.hasVoice();
+  }
   Cn.flash = function (color, ms) {
     buildUi();
     var f = ui.flash;
@@ -133,12 +158,22 @@
     f.style.transition = "opacity " + (ms || 350) + "ms ease-out";
     f.style.opacity = "0";
   };
+  // Titel: Wörter springen einzeln ins Bild
+  function words(t) {
+    if (t.indexOf("<") >= 0) return t;
+    return t
+      .split(" ")
+      .map(function (w, i) {
+        return '<i class="w" style="--i:' + i + '">' + w + "</i>";
+      })
+      .join(" ");
+  }
   function capText(c) {
     var t = typeof c.s === "function" ? c.s() : c.s;
     return (
       '<div class="cn-box' + (c.mid ? " mid" : "") + '">' +
       (c.no ? '<span class="cn-no">' + c.no + "</span>" : "") +
-      '<div class="cn-txt"><b>' + c.t + "</b>" + (t ? "<span>" + t + "</span>" : "") + "</div></div>"
+      '<div class="cn-txt"><b>' + words(c.t) + "</b>" + (t ? "<span>" + t + "</span>" : "") + "</div></div>"
     );
   }
   Cn.caption = function (c) {
@@ -166,13 +201,19 @@
   // ------------------------------------------------------------------
   /*
     film: { shots, music, level, letter, skip (Text), tapSkip, onEnd, small }
-    shot: { dur, a, b, la, lb, ease, fov, roll, cam(k,t,o), cap, slam, enter(c), upd(c,t,k,dt), exit(c), flash, lines, focus }
+          { me: false = eigene Figur ausblenden, chapters: true = Kapitel-Knöpfe }
+    shot: { dur, a, b, la, lb, ease, fov, roll, cam(k,t,o), cap, slam, enter(c), upd(c,t,k,dt), exit(c), flash, lines, focus,
+            tr: "iris" | "wipe" | "fade" | "cut" (Übergang), ch: Kapitelname, say: Text für die Stimme, me, letter }
   */
   function Ctx() {
     this.objs = [];
     this.anims = [];
     this.evs = [];
     this.t = 0;
+    this.dom = [];
+    this.huds = [];
+    this.says = [];
+    this.fg = null;
   }
   Ctx.prototype.add = function (o) {
     X.scene.add(o);
@@ -205,8 +246,173 @@
     var name = (G.data && G.data.PlayerName) || "player";
     return this.human(Mdl.hash(name), null, { player: true }, x, y, z, face);
   };
-  Ctx.prototype.tick = function (dt) {
-    this.t += dt;
+  // ---- Bedienung zeigen: echte Knöpfe, Finger, Tasten, Sprechblasen ----
+  var pv = null;
+  function toScreen(x, y, z) {
+    if (!pv) pv = new THREE.Vector3();
+    pv.set(x, y, z).project(X.camera);
+    return { x: ((pv.x + 1) / 2) * root.innerWidth, y: ((1 - pv.y) / 2) * root.innerHeight, ok: pv.z < 1 };
+  }
+  Ctx.prototype.el = function (cls, html) {
+    var d = doc.createElement("div");
+    d.className = cls;
+    d.innerHTML = html || "";
+    ui.over.appendChild(d);
+    this.dom.push(d);
+    return d;
+  };
+  /** echten Knopf des Spiels im Film sichtbar machen */
+  Ctx.prototype.hud = function (sel, glow) {
+    var e = doc.querySelector(sel);
+    if (!e) return null;
+    if (!e.getBoundingClientRect().width) {
+      // am Anfang noch versteckt: nachgebauten Knopf zeigen
+      var ic = e.querySelector(".mb-icon");
+      if (!ic) return null;
+      return this.el("cn-btn", "<b>" + ic.textContent + "</b><span>" + e.querySelector(".mb-text").textContent + "</span>");
+    }
+    e.classList.add("cn-ui");
+    if (glow !== false) e.classList.add("cn-glow");
+    this.huds.push(e);
+    return e;
+  };
+  Ctx.prototype.where = function (tg) {
+    if (typeof tg === "function") tg = tg();
+    if (!tg) return null;
+    if (tg.nodeType) {
+      var r = tg.getBoundingClientRect();
+      return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    }
+    if (tg.z !== undefined) return toScreen(tg.x, tg.y, tg.z);
+    return tg;
+  };
+  /** Finger (iPad) oder Mauszeiger fährt hin und tippt bei t */
+  Ctx.prototype.finger = function () {
+    if (this.fg) return this.fg;
+    var d = this.el("cn-finger" + (U.touch ? "" : " mouse"), '<b class="fg-ring"></b>' + (U.touch ? HAND : ARROW));
+    this.fg = { d: d, x: root.innerWidth * 0.62, y: root.innerHeight * 1.1, tg: null, dn: 0 };
+    return this.fg;
+  };
+  Ctx.prototype.tap = function (tg, t, fn) {
+    var c = this;
+    if (typeof tg === "string") tg = doc.querySelector(tg);
+    c.at(Math.max(0, t - 0.6), function () {
+      c.finger().tg = tg;
+    });
+    c.at(t, function () {
+      var f = c.finger();
+      f.dn = 0.2;
+      f.d.classList.remove("dn");
+      void f.d.offsetWidth;
+      f.d.classList.add("dn");
+      if (tg && tg.classList) {
+        tg.classList.add("cn-press");
+        setTimeout(function () {
+          tg.classList.remove("cn-press");
+        }, 170);
+      }
+      sfx("tick", 0.8);
+      if (fn) fn();
+    });
+  };
+  Ctx.prototype.noFinger = function (t) {
+    var c = this;
+    c.at(t, function () {
+      if (c.fg) c.fg.tg = { x: root.innerWidth * 0.7, y: root.innerHeight * 1.25 };
+    });
+  };
+  /** Sprechblase über einer Figur, der Mund bewegt sich mit */
+  Ctx.prototype.say = function (a, text, t, dur, voice) {
+    var c = this;
+    c.at(t, function () {
+      c.says.forEach(function (s) {
+        if (s.a === a) s.end = 0;
+      });
+      var d = c.el("cn-say", words(text));
+      c.says.push({ a: a, d: d, end: c.t + dur });
+      if (Mdl.talk) Mdl.talk(a.g, Math.min(dur - 0.3, 0.4 + text.length * 0.055));
+      if (voice !== false) A.say(text, voice || {});
+    });
+  };
+  /** Tastatur-Bild: rows = [["", "W", ""], ["A", "S", "D"]] */
+  Ctx.prototype.keys = function (rows) {
+    var d = this.el(
+      "cn-keys",
+      rows
+        .map(function (r) {
+          return (
+            "<div>" +
+            r
+              .map(function (k) {
+                return k ? '<kbd data-k="' + k + '">' + k + "</kbd>" : "<s></s>";
+              })
+              .join("") +
+            "</div>"
+          );
+        })
+        .join("")
+    );
+    return function (k, on) {
+      var e = d.querySelector('[data-k="' + k + '"]');
+      if (e) e.classList.toggle("on", on);
+    };
+  };
+  /** Geld-Anzeige zählt hoch */
+  Ctx.prototype.money = function (list) {
+    var d = this.el("cn-cash", "💰 <b>$0</b>");
+    var b = d.querySelector("b");
+    this.cash = { list: list, b: b, d: d, v: "" };
+    return d;
+  };
+  Ctx.prototype.overlay = function (dt) {
+    var c = this;
+    c.says = c.says.filter(function (s) {
+      if (c.t < s.end) {
+        var p = s.a.g.position;
+        var q = toScreen(p.x, p.y + 7 * (s.a.g.scale.y || 1), p.z);
+        var w = s.d.offsetWidth;
+        var h = s.d.offsetHeight;
+        var x = clamp(q.x, w / 2 + 12, root.innerWidth - w / 2 - 12);
+        var y = clamp(q.y, h + root.innerHeight * 0.1, root.innerHeight * 0.82);
+        s.d.style.transform = "translate(" + (x - w / 2).toFixed(1) + "px," + (y - h).toFixed(1) + "px)";
+        s.d.style.setProperty("--tx", clamp(q.x - x + w / 2, 26, w - 26).toFixed(0) + "px");
+        s.d.style.opacity = q.ok ? 1 : 0;
+        return true;
+      }
+      s.d.remove();
+      return false;
+    });
+    var f = c.fg;
+    if (f) {
+      var to = f.tg ? c.where(f.tg) : null;
+      if (to) {
+        var off = f.off ? f.off(c.t) : null;
+        var k = f.off ? 1 : 1 - Math.exp(-dt * 11);
+        f.x += (to.x + (off ? off.x : 0) - f.x) * k;
+        f.y += (to.y + (off ? off.y : 0) - f.y) * k;
+      }
+      f.d.style.transform = "translate(" + f.x.toFixed(1) + "px," + f.y.toFixed(1) + "px)";
+    }
+    var m = c.cash;
+    if (m) {
+      var v = m.list[0][1];
+      for (var i = 1; i < m.list.length; i++) {
+        var p0 = m.list[i - 1];
+        var p1 = m.list[i];
+        if (c.t >= p0[0]) v = lerp(p0[1], p1[1], EASE.io(clamp((c.t - p0[0]) / (p1[0] - p0[0]), 0, 1)));
+      }
+      var txt = U.h.money(IM.BigNum.new(Math.max(0, Math.round(v))));
+      if (txt !== m.v) {
+        m.v = txt;
+        m.b.textContent = txt;
+        m.d.classList.toggle("bump");
+      }
+    }
+  };
+  // rt = echte Zeit (Ereignisse), dt = Spielzeit (in Zeitlupe kleiner)
+  Ctx.prototype.tick = function (rt, dt) {
+    if (dt === undefined) dt = rt;
+    this.t += rt;
     for (var i = 0; i < this.evs.length; i++) {
       var e = this.evs[i];
       if (!e.done && this.t >= e.t) {
@@ -214,8 +420,13 @@
         e.fn();
       }
     }
+    this.overlay(rt);
     this.anims.forEach(function (a) {
       a.t += dt * a.speed;
+      if (a.pet) {
+        IM.Pets3D.anim(a.g, a.t, a.sp || 0, dt, a.joy);
+        return;
+      }
       if (a.brain) {
         Mdl.animBrainrot(a.g, a.t, a.mode === "walk");
         return;
@@ -229,7 +440,7 @@
         }
         a.once = null;
       }
-      Mdl.animHuman(a.g, a.t * (a.mode === "walk" || a.mode === "run" ? 9 : a.mode === "dig" ? 5 : 1), a.mode, a.amt === undefined ? 1 : a.amt);
+      Mdl.animHuman(a.g, a.t * (a.mode === "walk" || a.mode === "run" || a.mode === "carry" || a.mode === "sneak" ? 9 : a.mode === "dig" ? 5 : 1), a.mode, a.amt === undefined ? 1 : a.amt);
       Mdl.blendHuman(a.g, dt, 14);
     });
   };
@@ -242,6 +453,31 @@
     this.objs = [];
     this.anims = [];
     this.evs = [];
+    this.dom.forEach(function (d) {
+      if (d.parentNode) d.parentNode.removeChild(d);
+    });
+    this.huds.forEach(function (e) {
+      e.classList.remove("cn-ui", "cn-glow", "cn-press");
+    });
+    this.dom = [];
+    this.huds = [];
+    this.says = [];
+    this.fg = this.cash = null;
+  };
+  /** Pet als 3D-Figur: a.sp = Tempo, a.joy = freut sich */
+  Ctx.prototype.pet = function (id, x, y, z, face, scale) {
+    var g = IM.Pets3D.make(id);
+    g.scale.setScalar(scale || 1);
+    var a = this.actor(g, x, y, z, face);
+    a.pet = true;
+    a.t = Math.random() * 3;
+    return a;
+  };
+  /** Zeitlupe: f = Tempo (0.2), sec = wie lange (echte Zeit) */
+  Cn.slow = function (f, sec) {
+    if (!cur || !W.cine) return;
+    W.cine.ts = f;
+    cur.slow = sec;
   };
   /** Gegenstand in die rechte Hand */
   Cn.hold = function (g, item, scale) {
@@ -272,11 +508,23 @@
     cur.i = i;
     cur.st = 0;
     cur.ctx = new Ctx();
-    if (s.flash !== false && (i > 0 || s.flash)) Cn.flash(s.flash || "rgba(255,255,255,.85)", s.flashMs || 260);
+    W.cine.ts = 1;
+    cur.slow = 0;
+    W.cine.hideMe = s.me === undefined ? cur.film.me === false : !s.me;
+    ui.root.classList.toggle("noletter", cur.film.letter === false || s.letter === false);
+    A.hush();
+    if (!s.tr && s.flash !== false && (i > 0 || s.flash)) Cn.flash(s.flash || "rgba(255,255,255,.85)", s.flashMs || 260);
     Cn.caption(s.cap || null);
     Cn.slam("");
     Cn.lines(!!s.lines, s.lines && s.lines !== true ? s.lines : "#fff");
     if (s.level !== undefined && A) A.level(s.level);
+    if (s.say) {
+      var sayIt = function () {
+        A.say(s.say, s.sayO);
+      };
+      if (s.sayAt === 0) sayIt();
+      else cur.ctx.at(s.sayAt || 0.25, sayIt);
+    }
     if (s.enter) {
       try {
         s.enter(cur.ctx, s);
@@ -298,8 +546,69 @@
     cur.ctx.clear();
     cur.ctx = null;
   }
-  function camStep(camera, dt, setFov, baseFov) {
+  // Übergänge: k = 1 ganz zu, opening = gerade am Öffnen
+  var trOn = false;
+  function drawTr(kind, k, opening, at) {
+    var e = ui.tr;
+    if (!kind || k <= 0) {
+      if (trOn) {
+        e.style.cssText = "display:none";
+        trOn = false;
+      }
+      return;
+    }
+    trOn = true;
+    var p = ui.trs;
+    if (kind === "wipe") {
+      e.style.cssText = "display:block";
+      for (var j = 0; j < 3; j++) {
+        var q = opening ? clamp((1 - k) * 1.5 - (2 - j) * 0.25, 0, 1) * 150 : -150 + 150 * clamp(k * 1.5 - j * 0.25, 0, 1);
+        p[j].style.cssText = "display:block;transform:translateX(" + q.toFixed(1) + "%) skewX(-16deg)";
+      }
+      return;
+    }
+    for (var i = 0; i < 3; i++) p[i].style.display = "none";
+    if (kind === "iris") {
+      var R = Math.hypot(root.innerWidth, root.innerHeight) * 0.6;
+      var rr = Math.max(0, R * Math.pow(1 - k, 1.5));
+      e.style.cssText = "display:block;background:radial-gradient(circle at " + (at ? at[0] : 50) + "% " + (at ? at[1] : 46) + "%,transparent " + rr.toFixed(0) + "px,#ffd23a " + (rr + 1).toFixed(0) + "px,#ff8a1a " + (rr + 13).toFixed(0) + "px,#150a2c " + (rr + 15).toFixed(0) + "px)";
+    } else e.style.cssText = "display:block;background:#0a0618;opacity:" + k.toFixed(3);
+  }
+  var COVER = { iris: 1, wipe: 1, fade: 1 };
+  function transStep() {
+    var L = cur.film.shots;
+    var s = L[cur.i];
+    var n = L[cur.i + 1];
+    if (COVER[s.tr] && cur.st < 0.38) drawTr(s.tr, 1 - cur.st / 0.38, true, s.trAt);
+    else if (n && COVER[n.tr] && s.dur - cur.st < 0.3) drawTr(n.tr, 1 - (s.dur - cur.st) / 0.3, false, n.trAt);
+    else drawTr(null);
+  }
+  // Kapitel für die Leiste unten
+  function chapters(film) {
+    var out = [];
+    var t = 0;
+    film.shots.forEach(function (s, i) {
+      if (s.ch || !i) out.push({ i: i, name: s.ch || "", t0: t, t1: 0 });
+      t += s.dur;
+      out[out.length - 1].t1 = t;
+    });
+    return out;
+  }
+  Cn.chapter = function (dir) {
+    if (!cur || !cur.chaps) return;
+    var c = cur.chaps;
+    var k = 0;
+    c.forEach(function (q, i) {
+      if (cur.t >= q.t0 - 0.01) k = i;
+    });
+    if (dir > 0) k++;
+    else if (cur.t - c[k].t0 < 1.6) k--;
+    if (k >= c.length) return finish(true);
+    Cn.seek(c[Math.max(0, k)].i);
+  };
+  function camStep(camera, sdt, setFov, baseFov) {
     if (!cur) return false;
+    var dt = W.cine.real === undefined ? sdt : W.cine.real;
     var rot = doc.getElementById("rotate");
     if (rot && !rot.hidden) dt = 0; // Gerät hochkant: Film wartet
     var s = cur.film.shots[cur.i];
@@ -318,8 +627,14 @@
     }
     var ctx = cur.ctx;
     var k = clamp(cur.st / s.dur, 0, 1);
-    ctx.tick(dt);
-    if (s.upd) s.upd(ctx, cur.st, k, dt);
+    if (cur.slow > 0) {
+      cur.slow -= dt;
+      if (cur.slow <= 0) W.cine.ts = 1;
+    }
+    if (!dt) sdt = 0;
+    ctx.tick(dt, sdt);
+    if (!cur) return false;
+    if (s.upd) s.upd(ctx, cur.st, k, sdt, dt);
     var o = { fov: 0, roll: 0 };
     var e = (EASE[s.ease] || EASE.io)(k);
     if (s.cam) {
@@ -348,7 +663,13 @@
     setFov(camera.aspect < 1.5 ? fv * lerp(1.25, 1, clamp((camera.aspect - 0.8) / 0.7, 0, 1)) : fv);
     focus.copy(look);
     if (s.focus) focus.set(s.focus[0], 0, s.focus[1]);
-    ui.prog.style.width = ((cur.t / cur.total) * 100).toFixed(1) + "%";
+    if (cur.chaps)
+      cur.chaps.forEach(function (q) {
+        var w = clamp((cur.t - q.t0) / (q.t1 - q.t0), 0, 1);
+        if (w !== q.w) q.e.style.transform = "scaleX(" + (q.w = w).toFixed(3) + ")";
+      });
+    else ui.prog.style.width = ((cur.t / cur.total) * 100).toFixed(1) + "%";
+    transStep();
     void baseFov;
     return true;
   }
@@ -375,6 +696,20 @@
     ui.skip.hidden = film.skip === false;
     ui.skip.innerHTML = film.skip || 'Überspringen <b>⏭</b>';
     doc.body.classList.add("incine");
+    ui.nav.hidden = !film.chapters;
+    ui.bar.innerHTML = film.chapters ? "" : "<i></i>";
+    ui.prog = ui.bar.firstChild;
+    if (film.chapters) {
+      cur.chaps = chapters(film);
+      cur.chaps.forEach(function (q) {
+        var d = doc.createElement("span");
+        d.style.flexGrow = (q.t1 - q.t0).toFixed(2);
+        d.innerHTML = "<i></i><em>" + q.name + "</em>";
+        ui.bar.appendChild(d);
+        q.e = d.firstChild;
+      });
+      voiceBtn();
+    }
     if (film.music && A) A.music(film.music, film.level === undefined ? 2 : film.level);
     startShot(0);
     return true;
@@ -383,6 +718,8 @@
     if (!cur) return;
     var f = cur.film;
     if (cur.ctx) endShot();
+    A.hush();
+    drawTr(null);
     cur = null;
     W.cine = null;
     X.cam.ab = 0;
@@ -504,6 +841,9 @@
     return s;
   }
   Cn.emojiSprite = emojiSprite;
+  // Zeigefinger (iPad) und Mauszeiger (Computer)
+  var HAND = '<svg viewBox="0 0 64 76"><path d="M23 6c4 0 7 3 7 7v18l3-1c4-1 7 1 8 4 4-1 7 1 8 4 5-1 9 2 9 7v11c0 11-8 19-19 19h-5c-6 0-10-2-14-7L6 53c-2-3-2-7 1-9s7-1 9 1V13c0-4 3-7 7-7z" fill="#ffe0bd" stroke="#150a2c" stroke-width="4.5" stroke-linejoin="round"/><path d="M33 33v10M42 36v8M50 40v6" stroke="#c98f62" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>';
+  var ARROW = '<svg viewBox="0 0 64 76"><path d="M10 5l40 36H33l10 22-10 5-10-23-13 12z" fill="#fff" stroke="#150a2c" stroke-width="5" stroke-linejoin="round"/></svg>';
   function eggMesh(col, spot) {
     var g = new THREE.Group();
     var geo = new THREE.SphereGeometry(1, 40, 28);
@@ -551,615 +891,24 @@
     return '<kbd class="cn-key">' + k + "</kbd>";
   }
 
-  // ------------------------------------------------------------------
-  // Der große Intro-Film
-  // ------------------------------------------------------------------
-  function introFilm() {
-    var touch = !!U.touch;
-    var HP = Math.PI;
-    var lvY = -14; // Ebene 1
-    var ax = S.ARENA.x;
-    var az = S.ARENA.z;
-    var name = IM.Net && IM.Net.myName ? IM.Net.myName() : "Minenboss";
-    var shots = [];
-
-    // --- Titel: Sturzflug aus den Wolken ---
-    shots.push({
-      dur: BAR * 4,
-      level: 1,
-      flash: "#000",
-      flashMs: 900,
-      cam: function (k, t, o, p, l) {
-        var e = EASE.io(k);
-        var a = lerp(1.15, 0.28, e);
-        var r = lerp(230, 66, EASE.out(k));
-        p.set(14 + Math.sin(a) * r, lerp(120, 30, EASE.out(k)), 10 + Math.cos(a) * r);
-        l.set(10, lerp(30, 6, e), -4);
-        o.fov = lerp(75, 52, e);
-        o.roll = lerp(0.22, 0, e);
-      },
-      enter: function (c) {
-        sfx("bigwhoosh");
-        c.at(BAR * 1.0, function () {
-          Cn.slam('<span class="lg">IDLE</span><span class="lg b">MINER</span>', "logo", BAR * 2600);
-          sfx("mega");
-          Vx.shake(0.7);
-          A.level(3);
-        });
-        c.at(BAR * 2.4, function () {
-          Cn.caption({ t: "Werde der reichste Minen-Boss der Welt!", mid: true });
-        });
-      },
-    });
-
-    // --- 1 Abbauen ---
-    shots.push({
-      dur: BAR * 3,
-      a: [4, lvY + 2.6, -21.5],
-      b: [8.2, lvY + 4.2, -24.5],
-      la: [14, lvY + 3, -33],
-      lb: [14.4, lvY + 3.4, -34],
-      ease: "out",
-      fov: [58, 44],
-      roll: [0.09, -0.03],
-      cap: { no: 1, t: "Bau Erz ab!", s: touch ? "Tippe unten auf eine Ebene – jeder Schlag bringt Erz." : "Klick unten auf eine Ebene – jeder Schlag bringt Erz." },
-      enter: function (c) {
-        var h = c.hero(14, lvY + 0.1, -32.2, HP);
-        Cn.hold(h.g, Vx.pickaxe(1), 0.55);
-        h.mode = "guard";
-        for (var i = 0; i < 6; i++) {
-          (function (i) {
-            var t0 = 0.12 + i * BAR * 0.5;
-            c.at(t0, function () {
-              h.play("slam", BAR * 0.48);
-              sfx("whoosh", 0.8);
-            });
-            c.at(t0 + BAR * 0.22, function () {
-              var big = i === 5;
-              Vx.explosion(14 + (i % 2) * 0.6, lvY + 2.6, -35.4, big ? 4.6 : 2.1, [0xffa030, 0x4fd8ff, 0xb06bff][i % 3], { air: true, life: 0.5 });
-              Vx.debris(14, lvY + 2.6, -34.6, big ? 16 : 7, { color: [0xffc21a, 0x4fd8ff, 0xb06bff][i % 3], em: [0x8a5000, 0x1a6a9a, 0x5a1a9a][i % 3], speed: 10, up: 15, size: 0.42, floor: lvY + 0.3, life: 1.4 });
-              Vx.shake(big ? 0.9 : 0.45);
-              sfx(big ? "boom" : "heavy", 0.8);
-            });
-          })(i);
-        }
-      },
-    });
-
-    // --- 2 Aufzug ---
-    shots.push({
-      dur: BAR * 2,
-      cam: function (k, t, o, p, l) {
-        var e = EASE.io(k);
-        var y = lerp(lvY + 4, 16, e);
-        p.set(lerp(4, 16, e), y, lerp(-20, -8, e));
-        l.set(-7, y - lerp(1, 6, e), -34);
-        o.fov = lerp(62, 66, e);
-        o.roll = lerp(-0.06, 0.03, e);
-      },
-      lines: "rgba(255,235,180,.9)",
-      cap: { no: 2, t: "Der Aufzug holt das Erz hoch", s: "Je besser der Aufzug, desto mehr Erz auf einmal." },
-      enter: function (c) {
-        sfx("riser", 0.8);
-        // Erz-Brocken fliegen mit nach oben
-        var parts = [];
-        for (var i = 0; i < 16; i++) {
-          var col = [0xffc21a, 0x4fd8ff, 0xb06bff, 0x7aff9a][i % 4];
-          var m = new THREE.Mesh(Vx.geo().octa, Vx.solid(col, { em: col, ei: 0.5, rough: 0.15, flat: true }));
-          m.userData.fxMat = true;
-          m.scale.setScalar(0.45 + (i % 3) * 0.2);
-          c.add(m);
-          parts.push({ m: m, a: i * 1.7, d: i * 0.12, r: 1.6 + (i % 4) * 0.5 });
-        }
-        c.parts = parts;
-      },
-      upd: function (c, t) {
-        c.parts.forEach(function (q) {
-          var tt = Math.max(0, t - q.d * 0.5) / (BAR * 1.7);
-          q.m.position.set(-7 + Math.sin(q.a + t * 2.4) * q.r, lerp(lvY + 1, 24, EASE.io(clamp(tt, 0, 1))), -33 + Math.cos(q.a + t * 2.4) * q.r);
-          q.m.rotation.set(t * 3 + q.a, t * 2, 0);
-        });
-      },
-    });
-
-    // --- 3 Händler: Geldregen ---
-    shots.push({
-      dur: BAR * 3,
-      a: [-30, 3.2, -10],
-      b: [-26, 7.5, -4],
-      la: [-42, 7, -28],
-      lb: [-42, 6, -28],
-      ease: "out",
-      fov: [66, 52],
-      cap: { no: 3, t: "Der Händler macht daraus Geld", s: "Erz verkaufen = 💵 Geld für deine Mine!" },
-      enter: function (c) {
-        var h = c.hero(-33, 0.05, -14, 0.5);
-        h.mode = "cheer";
-        for (var i = 0; i < 9; i++) {
-          c.at(0.15 + i * BAR * 0.33, function () {
-            Vx.sparks(-38, 6, -20, 22, 0xffffff, { pool: "coin", speed: 9, up: 24, life: 1.8, size: 1.15, gravity: 30, spread: 6 });
-            Vx.sparks(-38, 6, -20, 14, 0xffd34a, { speed: 9, up: 14, life: 0.8 });
-            sfx("coins", 0.8);
-          });
-        }
-        c.at(0.15, function () {
-          Vx.flare(-38, 7, -20, 40, { color: 0xffc83a, life: 0.6 });
-          sfx("sparkle");
-        });
-        var cs = [];
-        for (var j = 0; j < 14; j++) {
-          var g = coin(0.42 + (j % 3) * 0.14);
-          c.add(g);
-          cs.push({ g: g, a: j * 0.45, s: 0.6 + (j % 5) * 0.1 });
-        }
-        c.cs = cs;
-      },
-      upd: function (c, t) {
-        c.cs.forEach(function (q, i) {
-          var a = q.a + t * 1.6;
-          q.g.position.set(-33 + Math.cos(a) * 3.6, 1 + i * 0.5 + Math.sin(t * 3 + i) * 0.4, -14 + Math.sin(a) * 3.6);
-          q.g.rotation.y = t * 5 + i;
-        });
-      },
-    });
-
-    // --- 4 Upgrades + neue Ebenen ---
-    shots.push({
-      dur: BAR * 3,
-      cam: function (k, t, o, p, l) {
-        var e = EASE.io(k);
-        p.set(lerp(44, 22, e), lerp(26, -4, e), lerp(18, -16.5, e));
-        l.set(14, lerp(0, -15, e), lerp(-28, -34, e));
-        o.fov = lerp(62, 74, e);
-      },
-      cap: { no: 4, t: "Upgraden &amp; tiefer graben", s: "⬆️ macht alles schneller. Tiefere Ebenen bringen viel mehr Geld!" },
-      enter: function (c) {
-        [0, 1, 2].forEach(function (i) {
-          c.at(0.1 + i * BAR * 0.5, function () {
-            var x = [-7, 14, 30][i];
-            Vx.column(x, 0, [-34, -27, -20][i], 3, 34, { color: [0x4fd8ff, 0x7aff7a, 0xffc83a][i], core: 0xffffff, life: 1.1 });
-            Vx.sparks(x, 2, -26, 26, [0xffd34a, 0x7aff7a, 0xffffff], { speed: 7, up: 22, life: 1.1, gravity: 5 });
-            Cn.slam("⬆️ LEVEL " + [10, 25, 50][i], "up", 500);
-            sfx("sparkle");
-          });
-        });
-        c.at(BAR * 1.7, function () {
-          Cn.slam("");
-          sfx("riser", 0.6);
-        });
-        c.at(BAR * 2, function () {
-          Vx.explosion(14, -13, -26, 7, 0xffa030, { air: true });
-          Vx.debris(14, -12, -26, 20, { color: 0x8a6a4a, speed: 14, up: 30, floor: -28, life: 2 });
-          Vx.shake(1);
-          Cn.slam("NEUE EBENE!", "gold", 1400);
-        });
-      },
-    });
-
-    // --- 5 Manager am Laufband ---
-    shots.push({
-      dur: BAR * 3,
-      cam: function (k, t, o, p, l) {
-        var e = EASE.io(k);
-        p.set(lerp(-16, 9, e), lerp(3.4, 4.6, e), lerp(93, 92, e));
-        l.set(lerp(-4, 7, e), 4, 80);
-        o.fov = lerp(60, 46, e);
-      },
-      cap: { no: 5, t: "Kauf Manager am Laufband", s: "Sie arbeiten <b>ganz von allein</b> – sogar wenn du offline bist!" },
-      exit: function () {
-        W.hideMarket = false;
-      },
-      enter: function (c) {
-        W.hideMarket = true;
-        var R = ["Common", "Rare", "Epic", "Legendary", "Mythic"];
-        c.row = R.map(function (r, i) {
-          var a = c.human(Mdl.hash("film" + i), r, {}, -14 + i * 6.5, 0.35, 80, 0);
-          a.mode = "idle";
-          return a;
-        });
-        R.forEach(function (r, i) {
-          var d = F.rarityDef(r);
-          c.at(0.1 + i * BAR * 0.36, function () {
-            var a = c.row[i];
-            var cc = d ? parseCol(d.Color) : 0xffffff;
-            Vx.column(a.g.position.x, 1.2, 80, 1.9, 15, { color: cc, core: 0xffffff, life: 1.0 });
-            Vx.flare(a.g.position.x, 5, 80.5, 13, { color: cc, life: 0.45 });
-            Cn.slam(esc(d ? d.Name : r).toUpperCase(), "rar", 420);
-            ui.slam.style.setProperty("--sc", d ? d.Color : "#fff");
-            a.mode = "cheer";
-            Vx.shake(0.25 + i * 0.1);
-            sfx(i === 4 ? "ult" : "heavy", 0.7);
-          });
-        });
-        c.at(BAR * 2.2, function () {
-          Cn.slam("");
-          Vx.aura(function () {
-            return { x: 12, y: 1.3, z: 80 };
-          }, 0xff3a5a, { life: 3, h: 9 });
-        });
-      },
-    });
-
-    // --- 6 Brainrots ---
-    shots.push({
-      dur: BAR * 3,
-      flash: "#000",
-      cam: function (k, t, o, p, l) {
-        var i = Math.min(2, Math.floor(t / BAR));
-        var kk = t / BAR - i;
-        var a = [-0.5, 0.45, 0][i] + kk * 0.35 * (i % 2 ? -1 : 1);
-        var r = lerp(17, 12.5, EASE.out(kk));
-        p.set(Math.sin(a) * r, STAGE_Y + [2.2, 6, 3.5][i], Math.cos(a) * r);
-        l.set(0, STAGE_Y + 4.2, 0);
-        o.fov = lerp(58, 46, EASE.out(kk));
-        o.roll = [0.06, -0.06, 0][i];
-      },
-      cap: { no: 6, t: "Finde geheime Brainrots", s: "Mega selten – und sie bringen <b>riesige</b> Boni!" },
-      enter: function (c) {
-        c.stage(0xb040ff, 0x3a0aff);
-        var ids = ["Tralalero", "TungSahur", "StrawberryElephant"].map(function (id) {
-          return F.brainrotDef(id) ? id : null;
-        });
-        IM.Config.Brainrots.List.forEach(function (b) {
-          var j = ids.indexOf(null);
-          if (j >= 0 && ids.indexOf(b.Id) < 0) ids[j] = b.Id;
-        });
-        c.bs = ids.map(function (id, i) {
-          var a = c.actor(Mdl.brainrot(id, {}), 0, STAGE_Y, 0, 0);
-          a.brain = true;
-          a.g.visible = false;
-          a.g.scale.setScalar(1.15);
-          c.at(i * BAR + 0.02, function () {
-            c.bs.forEach(function (x) {
-              x.g.visible = x === a;
-            });
-            var d = F.brainrotDef(id);
-            c.stageU.uC.value.set([0xb040ff, 0xffb020, 0xff3a7a][i]);
-            Vx.flare(0, STAGE_Y + 4, -3, 46, { color: [0xb040ff, 0xffb020, 0xff3a7a][i], life: 0.5 });
-            Vx.shock(0, 0, 9, 0xffffff, 0.5, STAGE_Y + 0.1);
-            Cn.slam(esc(d ? d.Name : id), "brain", BAR * 800);
-            Cn.flash("rgba(255,255,255,.9)", 240);
-            Vx.shake(0.6);
-            sfx("heavy");
-          });
-          return a;
-        });
-      },
-      upd: function (c, t) {
-        c.bs.forEach(function (a, i) {
-          var kk = (t - i * BAR) / 0.3;
-          a.g.position.y = STAGE_Y + (kk < 1 && kk > 0 ? (1 - kk) * 7 : Math.abs(Math.sin(t * 6.6)) * 0.35);
-          a.g.rotation.y = Math.sin(t * 2) * 0.35;
-        });
-      },
-    });
-
-    // --- 7 Eier & Pets ---
-    shots.push({
-      dur: BAR * 3,
-      a: [5, STAGE_Y + 3, 13],
-      b: [-2, STAGE_Y + 5, 11],
-      la: [0, STAGE_Y + 3.6, 0],
-      lb: [0, STAGE_Y + 4, 0],
-      fov: [56, 46],
-      cap: { no: 7, t: "Brüte Eier aus", s: "🐾 Pets folgen dir und machen dich noch reicher." },
-      enter: function (c) {
-        c.stage(0xff5ab0, 0x5a2aff);
-        var e = eggMesh(0xffe0f0, 0xff4fa8);
-        e.scale.setScalar(2.5);
-        e.position.set(0, STAGE_Y + 2.7, 0);
-        c.add(e);
-        c.egg = e;
-        [0.35, 0.8, 1.2].forEach(function (b, i) {
-          c.at(b * BAR, function () {
-            sfx("block");
-            Vx.sparks(0, STAGE_Y + 4, 1.5, 12 + i * 8, [0xffffff, 0xff8ac8], { speed: 7, up: 8 });
-            Vx.shake(0.2 + i * 0.12);
-          });
-        });
-        c.at(BAR * 1.5, function () {
-          e.visible = false;
-          Vx.explosion(0, STAGE_Y + 3.4, 0, 5.5, 0xff5ab0, { air: true, hot: 0xffffff, dark: 0x7a2aff });
-          Vx.debris(0, STAGE_Y + 3, 0, 14, { color: 0xffe0f0, speed: 11, up: 16, size: 0.5, floor: STAGE_Y + 0.2 });
-          Vx.shock(0, 0, 12, 0xffffff, 0.6, STAGE_Y + 0.1);
-          Cn.flash("#fff", 420);
-          sfx("shatter");
-          sfx("sparkle");
-          var list = IM.Config.Pets.List;
-          c.pets = [list[list.length - 1], list[Math.floor(list.length / 2)], list[1], list[2], list[3]].filter(Boolean).map(function (d, i) {
-            var s = emojiSprite(d.Icon, i ? 2.4 : 4.6);
-            c.add(s);
-            return s;
-          });
-        });
-      },
-      upd: function (c, t) {
-        var k = t / (BAR * 1.5);
-        if (k < 1) {
-          var w = k * k * 0.32;
-          c.egg.rotation.z = Math.sin(t * 34) * w;
-          c.egg.scale.setScalar(2.5 * (1 + Math.sin(t * 21) * 0.03 * k));
-        }
-        if (c.pets) {
-          var tt = t - BAR * 1.5;
-          var g = EASE.out(clamp(tt / 0.5, 0, 1));
-          c.pets.forEach(function (s, i) {
-            if (!i) s.position.set(0, STAGE_Y + 4 + Math.sin(tt * 4) * 0.4, 0.5);
-            else {
-              var a = (i / 4) * 6.283 + tt * 1.8;
-              s.position.set(Math.cos(a) * 5.5 * g, STAGE_Y + 3.4 + Math.sin(tt * 5 + i) * 0.7, Math.sin(a) * 4 * g);
-            }
-          });
-        }
-      },
-    });
-
-    // --- 8 Rebirth ---
-    shots.push({
-      dur: BAR * 3,
-      cam: function (k, t, o, p, l) {
-        var a = 2.0 + k * 1.7; // am Wegweiser vorbei
-        var up = EASE.in(clamp((k - 0.45) / 0.55, 0, 1));
-        p.set(14 + Math.sin(a) * lerp(15, 20, k), lerp(3, 12, k) + up * 26, 30 + Math.cos(a) * lerp(15, 20, k));
-        l.set(14, 4 + up * 38, 30);
-        o.fov = lerp(52, 72, k);
-      },
-      cap: { no: 8, t: "Mach einen Rebirth ⭐", s: "Du startest neu – aber <b>für immer viel stärker</b>." },
-      enter: function (c) {
-        var h = c.hero(14, 0.05, 30, 0.4);
-        c.h = h;
-        h.mode = "victory";
-        Vx.dark(0.75, 0.6);
-        Vx.crack(14, 30, 8, 0xffd24a, BAR * 2.8);
-        Vx.aura(function () {
-          return h.g.position;
-        }, 0xffc83a, { life: BAR * 2.9, h: 11, r: 3, color2: 0xb06bff });
-        sfx("charge");
-        c.at(BAR * 1.2, function () {
-          Vx.column(14, 0, 30, 4.5, 140, { color: 0xffc83a, core: 0xfff6d0, life: BAR * 1.8 });
-          Vx.shock(14, 30, 24, 0xffd24a, 0.9);
-          Vx.debris(14, 0.5, 30, 18, { speed: 18, up: 28 });
-          Vx.shake(1);
-          sfx("ult");
-          Cn.slam("x2 GELD", "gold", BAR * 1500);
-        });
-      },
-      upd: function (c, t) {
-        var up = EASE.in(clamp((t / (BAR * 3) - 0.45) / 0.55, 0, 1));
-        c.h.g.position.y = 0.05 + up * 40 + (t > BAR * 0.6 ? Math.sin(t * 3) * 0.2 + 1 : 0);
-        c.h.g.rotation.y += up * 0.2;
-      },
-      exit: function () {
-        Vx.dark(0, 0);
-      },
-    });
-
-    // --- 9 Arena ---
-    function duo(c, d, noWeapon) {
-      var p = c.hero(ax - d, 0.05, az, HP / 2);
-      var en = c.human(Mdl.hash("liga|Film"), "Legendary", {}, ax + d, 0.05, az, -HP / 2);
-      p.mode = "guard";
-      en.mode = "guard";
-      if (!noWeapon) Cn.hold(p.g, Vx.pickaxe(1), 0.5);
-      return { p: p, e: en };
-    }
-    shots.push({
-      dur: BAR * 2,
-      cam: function (k, t, o, p, l) {
-        var second = t > BAR;
-        var kk = second ? t / BAR - 1 : t / BAR;
-        if (!second) {
-          p.set(ax + lerp(48, 30, EASE.out(kk)), lerp(30, 6, EASE.out(kk)), az + lerp(30, 14, EASE.out(kk)));
-          l.set(ax, 4, az);
-          o.fov = 62;
-        } else {
-          p.set(ax - 1, 3.4, az + lerp(17, 15, kk));
-          l.set(ax, 4, az);
-          o.fov = lerp(58, 52, kk);
-        }
-      },
-      cap: { no: 9, t: "Kämpfe in der Arena!", s: "Gegen Manager, Bosse – und <b>echte Spieler</b>." },
-      enter: function (c) {
-        c.d = duo(c, 9);
-        S.cheer(1);
-        sfx("crowd");
-        sfx("gong");
-        c.at(BAR, function () {
-          Cn.flash("#fff", 250);
-          Cn.slam('<span class="vsl">' + esc(name) + '</span><b class="vsx">VS</b><span class="vsr">BOSS</span>', "vs", BAR * 900);
-          sfx("mega", 0.8);
-          Vx.shake(0.8);
-          Vx.aura(function () {
-            return c.d.p.g.position;
-          }, 0xffb020, { life: 2 });
-          Vx.aura(function () {
-            return c.d.e.g.position;
-          }, 0xff2a4a, { life: 2 });
-        });
-      },
-    });
-    // Kombo
-    shots.push({
-      dur: BAR * 2,
-      cam: function (k, t, o, p, l) {
-        var a = -0.5 + k * 1.5;
-        p.set(ax + Math.sin(a) * 12, lerp(2.4, 4, k), az + Math.cos(a) * 12);
-        l.set(ax + 1, 3.4 + k * 1.6, az);
-        o.fov = lerp(60, 48, k);
-        o.roll = Math.sin(k * 5) * 0.08;
-      },
-      cap: { t: "Schlag-Kombo", s: touch ? "Tippe 👊 immer weiter – 4 Schläge hintereinander!" : "Klick immer weiter – 4 Schläge hintereinander!" },
-      lines: "rgba(255,255,255,.8)",
-      enter: function (c) {
-        var d = duo(c, 1.9);
-        c.d = d;
-        var modes = ["punchR", "punchL", "punchR", "upper"];
-        for (var i = 0; i < 4; i++) {
-          (function (i) {
-            var t0 = 0.1 + i * BAR * 0.32;
-            c.at(t0, function () {
-              d.p.play(modes[i], 0.42);
-              sfx("whoosh");
-              Vx.slash(ax - 1.4, 3.2, az, { yaw: HP / 2, tilt: [0.5, -0.5, 0.1, 1.5][i], r: i === 3 ? 7 : 5, color: 0xffb020, dir: i === 1 ? -1 : 1, dur: 0.3 });
-            });
-            c.at(t0 + 0.13, function () {
-              Vx.flare(ax + 1.2, 3.6, az, i === 3 ? 15 : 8, { color: 0xffc83a, life: 0.2 });
-              Vx.shock(ax + 1.4, az, i === 3 ? 9 : 4, 0xffd24a, 0.35);
-              Vx.sparks(ax + 1.4, 3.6, az, i === 3 ? 34 : 16, [0xffffff, 0xffc83a], { speed: 16, up: 7 });
-              Vx.shake(i === 3 ? 0.9 : 0.4);
-              sfx(i === 3 ? "heavy" : "punch");
-              d.e.play("stun", 0.5);
-              Cn.slam(i + 1 + (i ? " TREFFER" : ""), "hits", 350);
-              if (i === 3) c.fly = 0.0001;
-            });
-          })(i);
-        }
-      },
-      upd: function (c, t, k, dt) {
-        if (c.fly) {
-          c.fly += dt;
-          var f = c.fly;
-          c.d.e.g.position.set(ax + 1.9 + f * 9, 0.05 + Math.max(0, f * 17 - f * f * 14), az);
-          c.d.e.g.rotation.x = -f * 5;
-          c.d.e.mode = "ko";
-        } else c.d.e.g.position.x = ax + 1.9 + Math.min(0.8, t * 0.4);
-      },
-    });
-    // Ultimates
-    function ult(power, color, title, icon, sub, keyTxt) {
-      var P = IM.Combat.power(power);
-      return {
-        dur: BAR * 2,
-        cam: function (k, t, o, p, l) {
-          if (t < 0.85) {
-            var a = 2.2 - t * 1.5;
-            p.set(ax - 9 + Math.sin(a) * 5.4, 2 + t * 1.6, az + Math.cos(a) * 5.4);
-            l.set(ax - 9, 4, az);
-            o.fov = lerp(62, 40, EASE.out(t / 0.85));
-            o.roll = 0.14 - t * 0.12;
-          } else {
-            var kk = (t - 0.85) / (BAR * 2 - 0.85);
-            p.set(ax - 21, lerp(8, 13, kk), az + lerp(17, 24, kk));
-            l.set(ax + 5, lerp(8, 6, kk), az);
-            o.fov = lerp(68, 62, kk);
-          }
-        },
-        cap: { t: icon + " " + title, s: sub + (touch ? "" : " " + keyTxt) },
-        enter: function (c) {
-          var d = duo(c, 9, power !== "pick");
-          c.d = d;
-          d.e.g.position.x = ax + 7;
-          Vx.dark(0.85, 0.12);
-          Vx.aura(function () {
-            return d.p.g.position;
-          }, color, { life: 1.4, h: 11, r: 2.8 });
-          Vx.crack(ax - 9, az, 6, color, 2);
-          d.p.play("charge", 0.95);
-          sfx("charge");
-          Cn.lines(true, hexCss(color));
-          c.at(0.85, function () {
-            Cn.flash(hexCss(color), 260);
-            Cn.lines(false);
-            sfx("ult");
-            d.p.play(power === "crystal" ? "cast" : "castUp", 1.6);
-            Vx.ultimate(power, {
-              x: ax + 7,
-              z: az,
-              tx: ax + 7,
-              tz: az,
-              face: HP / 2,
-              color: P.Color,
-              target: function () {
-                return { x: ax + 7, y: 0, z: az };
-              },
-              get: function () {
-                return { x: ax - 9, y: 0, z: az, face: HP / 2 };
-              },
-            });
-          });
-          c.at(1.75, function () {
-            d.e.mode = "ko";
-            d.e.g.rotation.x = -1.4;
-          });
-        },
-        exit: function () {
-          Vx.dark(0, 0);
-        },
-      };
-    }
-    shots.push(ult("fire", 0xff5a14, "Inferno", "🔥", "Setz deine Ultimate ein!", key("V")));
-    shots.push(ult("bolt", 0xffe24a, "Gewitter", "⚡", "7 Kräfte mit je 4 Fähigkeiten", key("Z") + key("X") + key("C") + key("V")));
-    shots.push(ult("crystal", 0xd86bff, "Prisma-Strahl", "🌈", "Hol dir Pokale und steig in der Rangliste auf!", ""));
-
-    // --- 10 Steuerung ---
-    shots.push({
-      dur: BAR * 3.5,
-      cam: function (k, t, o, p, l) {
-        var a = 0.7 - k * 0.5;
-        p.set(14 + Math.sin(a) * 15, 6, 40 + Math.cos(a) * 15);
-        l.set(14, 5.4, 40);
-        o.fov = 50;
-      },
-      level: 2,
-      enter: function (c) {
-        var h = c.hero(14, 0.05, 40, 0.3);
-        h.mode = "walk";
-        Cn.slam(
-          touch
-            ? '<div class="ctl"><h4>So steuerst du</h4><div><i>🕹️</i>Joystick links<b>laufen</b></div><div><i>👆</i>rechts wischen<b>umschauen</b></div><div><i>⤒</i>Knopf<b>springen</b></div><div><i>✋</i>Knopf antippen<b>kaufen</b></div></div>'
-            : '<div class="ctl"><h4>So steuerst du</h4><div>' + key("W") + key("A") + key("S") + key("D") + "<b>laufen</b></div><div><i>🖱️</i>ziehen<b>umschauen</b></div><div>" + key("Leertaste") + "<b>springen</b></div><div>" + key("E") + "<b>kaufen</b></div></div>",
-          "ctlw"
-        );
-        sfx("whoosh");
-      },
-    });
-
-    // --- 11 Los geht's ---
-    shots.push({
-      dur: BAR * 3,
-      level: 3,
-      cam: function (k, t, o, p, l) {
-        // endet genau an der Spieler-Kamera
-        var e = EASE.io(k);
-        var pl = X.player.p;
-        var cp = Math.cos(X.cam.pitch);
-        var ex = pl.x + Math.sin(X.cam.yaw) * cp * X.cam.dist;
-        var ey = pl.y + 4.6 + Math.sin(X.cam.pitch) * X.cam.dist;
-        var ez = pl.z + Math.cos(X.cam.yaw) * cp * X.cam.dist;
-        p.set(lerp(-130, ex, e), lerp(95, ey, e), lerp(210, ez, e));
-        l.set(pl.x, pl.y + 4.6, pl.z);
-        o.fov = lerp(60, 70, e);
-        o.roll = lerp(-0.2, 0, e);
-      },
-      hand: 0,
-      enter: function (c) {
-        X.player.model.visible = true;
-        c.at(0.2, function () {
-          Cn.slam("LOS GEHT'S!", "gold big", BAR * 2200);
-          sfx("fanfare");
-          Vx.shake(0.4);
-        });
-        c.at(0.5, function () {
-          Cn.caption({ t: esc(name) + ", hol dir den Rekord!", s: "Folge dem gelben Pfeil – er zeigt dir den ersten Schritt.", mid: true });
-        });
-        for (var i = 0; i < 8; i++)
-          c.at(0.3 + i * 0.4, function () {
-            Vx.firework(14 + (Math.random() - 0.5) * 60, 28 + Math.random() * 16, -10 + (Math.random() - 0.5) * 40);
-          });
-      },
-    });
-    return shots;
-  }
+  /** Bausteine für film3d.js und scenes3d.js */
+  Cn.kit = function () {
+    if (!THREE && !libs()) return null;
+    return { X: X, T: THREE, W: W, U: U, G: G, F: F, Mdl: Mdl, S: S, Vx: Vx, A: A, BAR: BAR, EASE: EASE, STAGE_Y: STAGE_Y, lerp: lerp, clamp: clamp, sfx: sfx, esc: esc, hexCss: hexCss, parseCol: parseCol, coin: coin, key: key, slamVar: function (k, v) {
+      ui.slam.style.setProperty(k, v);
+    }, small: small };
+  };
 
   Cn.intro = function (onEnd) {
-    if (!libs()) return false;
+    if (!libs() || !Cn.introShots) return false;
     if (IM.Fight && IM.Fight.active && IM.Fight.active()) {
       U.toast("⚔️ Erst das Duell beenden, dann kannst du das Video ansehen.", "warn");
       return false;
     }
-    X.player.model.visible = false;
     return Cn.play({
-      shots: introFilm(),
+      shots: Cn.introShots(),
+      me: false,
+      chapters: true,
       music: "film",
       day: 0.3,
       level: 1,
@@ -1169,7 +918,6 @@
         S.cheer(0);
         Vx.dark(0, 0);
         W.hideMarket = false;
-        X.player.model.visible = true;
         if (A) A.setOpt("film", 1);
         if (onEnd) onEnd(skipped);
       },
@@ -1324,7 +1072,6 @@
             },
             lines: "#ffd24a",
             enter: function (c) {
-              X.player.model.visible = false;
               h = c.hero(P.x, P.y, P.z, 0.8);
               h.play("charge", 1.9);
               Vx.dark(0.9, 0.5);
@@ -1389,16 +1136,15 @@
                 });
             },
             exit: function () {
-              X.player.model.visible = true;
               Vx.dark(0, 0);
             },
           },
         ],
+        me: false,
         endFlash: "rgba(255,255,255,.4)",
       },
       true,
       function () {
-        X.player.model.visible = true;
         Vx.dark(0, 0);
         if (after) after();
       }
@@ -1455,11 +1201,14 @@
             flashMs: 520,
             a: [-3, STAGE_Y + 3, 10],
             b: [0, STAGE_Y + 4.2, 12],
-            la: [0, STAGE_Y + 4.4, 0],
+            la: [0, STAGE_Y + 5, 0],
             ease: "out",
-            fov: [70, 52],
+            fov: [70, 54],
             enter: function (c) {
               c.stage(best.Color || 0xffc83a, 0x1a0a4a);
+              c.at(0.1, function () {
+                Cn.slow(0.35, 0.4);
+              });
               Vx.explosion(0, STAGE_Y + 3.4, 0, 5.5, col, { air: true, hot: 0xffffff });
               Vx.debris(0, STAGE_Y + 3, 0, 14, { color: eggColor, speed: 11, up: 18, size: 0.5, floor: STAGE_Y + 0.2 });
               Vx.shock(0, 0, 12, col, 0.7, STAGE_Y + 0.1);
@@ -1468,21 +1217,31 @@
               sfx("ult", 0.8);
               sfx("sparkle");
               c.pets = list.slice(0, 5).map(function (p, i) {
-                var s = emojiSprite(p.Icon, i ? 2.6 : 5);
-                c.add(s);
-                return s;
+                if (!p.Id || !IM.Pets3D.has(p.Id)) {
+                  var s = emojiSprite(p.Icon, i ? 2.6 : 5);
+                  c.add(s);
+                  return { g: s, k: i ? 2.6 : 5, y: i ? 3.6 : 4.6 };
+                }
+                var a = c.pet(p.Id, 0, STAGE_Y + 0.05, 0, 0, 0.01);
+                a.joy = true;
+                return { g: a.g, a: a, k: i ? 0.8 : 1.75, y: 0.05 };
               });
-              Cn.slam('<span style="color:' + esc(best.Color || "#fff") + '">' + esc(best.RarityName || "") + "</span><br>" + esc(best.Name), "pet");
+              Cn.slam('<span style="color:' + esc(best.Color || "#fff") + '">' + esc(best.RarityName || "") + "</span><br>" + esc(best.Name), "loot wht");
             },
             upd: function (c, t) {
               var g = EASE.expo(clamp(t / 0.6, 0, 1));
               c.pets.forEach(function (s, i) {
+                s.g.scale.setScalar(s.k * g + 0.01);
                 if (!i) {
-                  s.position.set(0, STAGE_Y + 4.6 + Math.sin(t * 4) * 0.3, 0.5);
-                  s.scale.setScalar(5 * g + 0.01);
+                  s.g.position.set(0, STAGE_Y + s.y, 0.5);
+                  if (s.a) {
+                    s.a.joy = t < 1.5;
+                    s.g.rotation.y = (1 - EASE.out(clamp(t / 1.1, 0, 1))) * 9 + Math.sin(t * 2) * 0.25;
+                  }
                 } else {
-                  var a = (i / 4) * 6.283 + t * 1.5;
-                  s.position.set(Math.cos(a) * 6 * g, STAGE_Y + 3.6, Math.sin(a) * 4 * g);
+                  var a = (i / 4) * 6.283 + t * 1.2;
+                  s.g.position.set(Math.cos(a) * 6 * g, STAGE_Y + s.y, Math.sin(a) * 4 * g);
+                  s.g.rotation.y = -a;
                 }
               });
             },
@@ -1560,8 +1319,8 @@
               var a = -0.7 + EASE.out(k) * 1.1;
               var r = lerp(10, 14, EASE.out(k));
               p.set(Math.sin(a) * r, STAGE_Y + lerp(2, 5, k), Math.cos(a) * r);
-              l.set(0, STAGE_Y + 4.2, 0);
-              o.fov = lerp(70, 50, EASE.out(k));
+              l.set(0, STAGE_Y + 5.6, 0);
+              o.fov = lerp(70, 54, EASE.out(k));
             },
             enter: function (c) {
               c.stage(colS, 0x1a0a4a);
@@ -1571,6 +1330,9 @@
                 a.play("slam", 0.7);
                 a.mode = "victory";
               } else a.g.scale.setScalar(1.15);
+              c.at(0.12, function () {
+                Cn.slow(0.3, 0.45);
+              });
               Vx.explosion(0, STAGE_Y + 3, -1, 6, col, { air: true, hot: 0xffffff });
               Vx.shock(0, 0, 13, col, 0.8, STAGE_Y + 0.1);
               Vx.aura(function () {
@@ -1579,7 +1341,7 @@
               Vx.shake(1);
               sfx("ult");
               sfx("crowd");
-              Cn.slam('<span style="color:' + esc(colS) + '">' + esc(rd ? rd.Name : "") + "</span><br>" + esc(br ? br.Name : m.Name || "Manager"), "pet");
+              Cn.slam('<span style="color:' + esc(colS) + '">' + esc(rd ? rd.Name : "") + "</span><br>" + esc(br ? br.Name : m.Name || "Manager"), "loot wht");
               for (var i = 0; i < 5; i++)
                 c.at(0.3 + i * 0.35, function () {
                   Vx.sparks((Math.random() - 0.5) * 9, STAGE_Y + 9, (Math.random() - 0.5) * 5, 18, [col, 0xffffff, 0xffd34a], { speed: 5, up: 3, life: 1.4, gravity: 7, size: 0.4 });
@@ -1638,7 +1400,7 @@
               Vx.spikes(ax - 9, az, 5, 10, { size: 0.8, life: 1.7 });
               sfx("charge");
               sfx("riser");
-              Cn.slam("<small>NEUE KRAFT</small><br>" + P.Icon + " " + esc(P.Name), "pet", 1500);
+              Cn.slam("<small>NEUE KRAFT</small>" + P.Icon + " " + esc(P.Name), "loot wht", 1500);
               S.cheer(1);
             },
           },

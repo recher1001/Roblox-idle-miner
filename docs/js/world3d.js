@@ -1443,32 +1443,86 @@
     if (sig === petSig) return;
     petSig = sig;
     petSprites.forEach(function (s) {
-      dynGroup.remove(s);
+      dynGroup.remove(s.g);
     });
     petSprites = [];
-    eq.forEach(function (p) {
-      var def = F.petDef(p.Pet);
-      if (!def) return;
-      var s = emojiSprite(def.Icon, 2.4);
-      s.position.copy(player.p);
-      dynGroup.add(s);
-      petSprites.push(s);
+    eq.forEach(function (p, i) {
+      if (!F.petDef(p.Pet)) return;
+      var g = IM.Pets3D.make(p.Pet);
+      g.scale.setScalar(1.12);
+      g.position.copy(player.p);
+      if (Q >= 2)
+        g.traverse(function (o) {
+          if (o.isMesh) o.castShadow = o.userData.mat !== "glow";
+        });
+      dynGroup.add(g);
+      petSprites.push({ g: g, vx: 0, vz: 0, gy: player.p.y, ct: i * 0.05, sp: 0, face: player.face, joy: 0 });
     });
+  }
+  /** Pets freuen sich (Sekunden) */
+  W.petsJoy = function (sec) {
+    petSprites.forEach(function (s, i) {
+      s.joy = sec + i * 0.12;
+    });
+  };
+  // Boden unter einem Punkt (Pets stehen auf Stegen, Treppen, Plattformen)
+  function groundAt(x, y, z) {
+    var best = y > -1.5 ? 0 : -999;
+    [solidsStatic, solidsLevel].forEach(function (L) {
+      for (var i = 0; i < L.length; i++) {
+        var s = L[i];
+        if (s.noRay || x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
+        if (s.y1 <= y + 1.6 && s.y1 > best) best = s.y1;
+      }
+    });
+    return best < y - 12 ? y : best;
   }
   function updatePets(dt) {
     var n = petSprites.length;
+    if (!n) return;
+    var hide = !!(W.mineView || W.cine || (IM.Play && IM.Play.mode && IM.Play.mode()));
+    var stand = player.speed < 0.05;
     for (var k = 0; k < n; k++) {
       var s = petSprites[k];
-      var ang = player.face + Math.PI + (k - (n - 1) / 2) * 0.55;
-      var rad = 4 + Math.floor(k / 5) * 2;
+      var g = s.g;
+      g.visible = !hide;
+      if (hide) continue;
+      var row = Math.floor(k / 4);
+      var inRow = Math.min(4, n - row * 4);
+      var ang = player.face + Math.PI + ((k % 4) - (inRow - 1) / 2) * 0.72;
+      var rad = 4.6 + row * 2.8;
       var tx = player.p.x + Math.sin(ang) * rad;
       var tz = player.p.z + Math.cos(ang) * rad;
-      var ty = player.p.y + 2.2 + Math.sin(clock * 3 + k) * 0.35;
-      var a = Math.min(1, dt * 6);
-      s.position.x += (tx - s.position.x) * a;
-      s.position.y += (ty - s.position.y) * a;
-      s.position.z += (tz - s.position.z) * a;
-      if (s.position.distanceTo(player.p) > 60) s.position.set(tx, ty, tz);
+      var dx = tx - g.position.x;
+      var dz = tz - g.position.z;
+      var d = Math.hypot(dx, dz);
+      if (d > 45 || Math.abs(g.position.y - player.p.y) > 25) {
+        g.position.set(tx, player.p.y, tz);
+        s.gy = player.p.y;
+        d = 0;
+      }
+      // im Stehen nicht dauernd nachrücken
+      var want = d < (stand ? 1.4 : 0.25) ? 0 : Math.min(30, d * 5);
+      s.sp += (want - s.sp) * Math.min(1, dt * 9);
+      if (d > 0.01 && s.sp > 0.05) {
+        var st = Math.min(d, s.sp * dt);
+        g.position.x += (dx / d) * st;
+        g.position.z += (dz / d) * st;
+      }
+      var wf = s.sp > 1.2 ? Math.atan2(dx, dz) : Math.atan2(player.p.x - g.position.x, player.p.z - g.position.z);
+      var df = wf - g.rotation.y;
+      df = Math.atan2(Math.sin(df), Math.cos(df));
+      g.rotation.y += df * Math.min(1, dt * (s.sp > 1.2 ? 12 : 4));
+      s.ct -= dt;
+      if (s.ct < 0) {
+        s.ct = 0.12;
+        s.gy = groundAt(g.position.x, player.p.y, g.position.z);
+      }
+      // fliegt man selbst (Gleiter, Kanone), schweben sie mit
+      var ty = !player.onGround && player.p.y - s.gy > 5 ? player.p.y - 0.5 : s.gy;
+      g.position.y += (ty - g.position.y) * Math.min(1, dt * 11);
+      s.joy = Math.max(0, s.joy - dt);
+      IM.Pets3D.anim(g, clock, s.sp / 15, dt, s.joy > 0);
     }
   }
 
@@ -3354,11 +3408,15 @@
       var ux = up ? up.x : 14, uy = up ? up.y : -10, uz = up ? up.z : -27;
       emitParticles("spark", ux, uy, uz, 60, { color: [0xffd34a, 0xff4fa8, 0x4fd8ff, 0xffffff], speed: 14, up: 12, life: 1.6, size: 0.55, gravity: 6, spread: 8 });
     } else if (kind === "LevelUp") {
+      W.petsJoy(2.6);
+      W.gesture("gFlex", 2.2);
       for (var i = 0; i < 40; i++) {
         var a = (i / 40) * Math.PI * 2;
         emitParticles("spark", pp.x + Math.cos(a) * 2.5, pp.y + 0.5, pp.z + Math.sin(a) * 2.5, 1, { color: [0xffd34a, 0x7affff][i % 2], speed: 1, up: 14, life: 1.3, size: 0.5, gravity: 2, spread: 0.2 });
       }
     } else if (kind === "reveal" || kind === "QuestClaim") {
+      W.petsJoy(1.4);
+      if (kind === "QuestClaim") W.gesture("gHop", 1.6);
       emitParticles("spark", pp.x, pp.y + 3, pp.z, 40, { color: [0xffd34a, 0xff4fa8, 0x4fd8ff, 0x7aff7a], speed: 9, up: 10, life: 1.2, size: 0.45, gravity: 8, spread: 2 });
     } else if (kind === "Work") {
       var wp = stationWorldPos(p.Key);
@@ -3626,6 +3684,7 @@
       var active = !!(m && m.ActiveUntil > now);
       if (g.userData.kind === "brainrot") Mdl.animBrainrot(g, clock + key.length, active);
       else Mdl.animHuman(g, active ? clock * 3 : clock + key.length * 0.7, active ? "cheer" : "idle", 0);
+      if (g.userData.face) Mdl.faceTick(g, dt);
       if (g.userData.ring) g.userData.ring.rotation.z = clock * 0.8;
       if (doSpark && g.userData.mutation) {
         emitParticles("spark", g.position.x, g.position.y + 2 + Math.random() * 4, g.position.z, 1, { color: g.userData.mutColor || 0xffffff, speed: 1.5, up: 2, life: 1.0, size: 0.35, gravity: -1, spread: 3.5 });
@@ -3861,7 +3920,31 @@
     });
   }
 
+  // Wer herumsteht, macht kleine Gesten (umschauen, strecken, hüpfen ...)
+  var idle = { act: null, t: 0, dur: 2, wait: 7 };
+  function idleFigure(M, dt) {
+    if (idle.act) {
+      idle.t += dt / idle.dur;
+      if (idle.t < 1) {
+        Mdl.animHuman(M, idle.t, idle.act, 1);
+        return;
+      }
+      idle.act = null;
+      idle.wait = 6 + Math.random() * 7;
+    }
+    idle.wait -= dt;
+    if (idle.wait < 0 && Mdl.IDLE_ACTS && !W.cine) W.gesture(Mdl.IDLE_ACTS[Math.floor(Math.random() * Mdl.IDLE_ACTS.length)], 2.4);
+    animFigure(M, clock, 0, false);
+  }
+  /** Eigene Figur macht eine Geste (nur im Stehen) */
+  W.gesture = function (name, dur) {
+    idle.act = name;
+    idle.t = 0;
+    idle.dur = dur || 2;
+  };
+
   var occAt = 0;
+  var cineHid = false;
   function fightOn() {
     return !!(W.combatHook && W.combatHook.active());
   }
@@ -3872,6 +3955,10 @@
     lastFrame = nowMs;
     // langsame Geräte: bis 0,1 s pro Bild in kleinen Schritten rechnen
     dt = clamp(dt, 0, 0.1);
+    if (W.cine) {
+      W.cine.real = dt; // der Film selbst läuft in echter Zeit
+      dt *= W.cine.ts === undefined ? 1 : W.cine.ts; // Zeitlupe
+    }
     var host = canvas.parentNode;
     if (host && (host.clientWidth !== sizeW || host.clientHeight !== sizeH)) resize();
     clock += dt;
@@ -3905,7 +3992,11 @@
       else if (!player.onGround) animFigure(M, player.phase, 1, false, "jump");
       else if (player.speed > 0.05) animFigure(M, player.phase, Math.min(1, player.speed), false);
       else if (W.playerAct) animFigure(M, clock * 8.5, 1, false, W.playerAct);
-      else animFigure(M, clock, 0, false);
+      else idleFigure(M, dt);
+      if (player.speed > 0.05 || !player.onGround || pp) {
+        idle.act = null;
+        idle.wait = 7;
+      }
       if (M.userData.limbs) Mdl.blendHuman(M, dt, 18);
       if (IM.Play && IM.Play.ready()) IM.Play.frame(M, dt);
     }
@@ -3949,9 +4040,17 @@
       }
     }
     if (IM.Vfx) IM.Vfx.tick(dt);
+    // im Film spielt ein Double: die echte Figur samt Reittier ausblenden
+    var hideMe = !!(W.cine && W.cine.hideMe);
+    if (hideMe || cineHid) {
+      player.model.visible = !hideMe;
+      if (hideMe) player.shadow.visible = false;
+      if (IM.Play && IM.Play.hideMount) IM.Play.hideMount(hideMe);
+      cineHid = hideMe;
+    }
     applyDark(dt);
     updateSun();
-    if (!contextLost) {
+    if (!contextLost && !W.noDraw) {
       if (usePost) renderPost();
       else renderer.render(scene, camera);
       if (W.shot) {

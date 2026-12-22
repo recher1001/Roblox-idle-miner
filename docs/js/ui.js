@@ -360,6 +360,8 @@
       return false;
     }
   }
+  U.scene = scene;
+  var backWait = 0;
   function hatchList(h) {
     return h.Pets.slice()
       .sort(function (x, y) {
@@ -368,7 +370,7 @@
       .map(function (r) {
         var def = F.petDef(r.Pet);
         var rar = def ? F.petRarity(def.Rarity) : null;
-        return { Icon: def ? def.Icon : "🐾", Name: def ? def.Name : "Pet", Color: rar ? rar.Color : "#fff", RarityName: rar ? rar.Name : "" };
+        return { Id: r.Pet, Icon: def ? def.Icon : "🐾", Name: def ? def.Name : "Pet", Color: rar ? rar.Color : "#fff", RarityName: rar ? rar.Name : "" };
       });
   }
 
@@ -463,8 +465,12 @@ var rebirthPop = function () {
           U.banner("🎁 " + p.Name + "!", "+" + money(p.Amount));
           U.confetti(25);
         } else {
-          U.popup('<div class="popup" style="--rc:' + (p.Kind === "Diamond" ? "rgb(110,230,255)" : "var(--gold)") + '"><h2>🎁 ' + esc(p.Name) + "!</h2><div class=\"face\">" + (p.Kind === "Diamond" ? "💎" : "💰") + '</div><div class="big-number">+' + esc(money(p.Amount)) + "</div>" + (p.Gems ? "<p>+" + p.Gems + " 💎 Gems</p>" : "") + (boostTxt ? "<p>" + esc(boostTxt) + "</p>" : "") + '<div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + "</div></div>", { sound: "reveal" });
-          U.confetti(70);
+          var chestCard = function () {
+            U.popup('<div class="popup" style="--rc:' + (p.Kind === "Diamond" ? "rgb(110,230,255)" : "var(--gold)") + '"><h2>🎁 ' + esc(p.Name) + "!</h2><div class=\"face\">" + (p.Kind === "Diamond" ? "💎" : "💰") + '</div><div class="big-number">+' + esc(money(p.Amount)) + "</div>" + (p.Gems ? "<p>+" + p.Gems + " 💎 Gems</p>" : "") + (boostTxt ? "<p>" + esc(boostTxt) + "</p>" : "") + '<div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + "</div></div>", { sound: "reveal" });
+            U.confetti(70);
+          };
+          var ck = IM.Progress.chestKind(p.Kind);
+          if (!scene("chest", p.Kind === "Diamond", [p.Kind, ck ? ck.Color : "#ffd34a", money(p.Amount), p.Name], chestCard)) chestCard();
         }
         U.floater("+" + money(p.Amount), $("hudCash"));
       } else if (a === "ChestGone") {
@@ -484,7 +490,8 @@ var rebirthPop = function () {
         },
         });
       };
-      if (!bigR || !scene("reveal", true, [a], showCard)) showCard();
+      var first = !bigR && a.Name && G.data.Managers.length === 1 && G.data.Rebirths === 0 && IM.Progress.inTutorial();
+      if (first ? !scene("hire", false, [a], showCard) : !bigR || !scene("reveal", true, [a], showCard)) showCard();
     } else if (kind === "hatch") {
       var rare = 1;
       a.Pets.forEach(function (r) {
@@ -503,7 +510,21 @@ var rebirthPop = function () {
       };
       if (!bigEgg || !scene("hatch", rare <= 0.05, [eggD ? eggD.Color : "#ffffff", null, hatchList(a)], eggDone)) U.popup(hatchPopup(a), { onShow: hatchAnim(a) });
     } else if (kind === "offline") {
-      U.popup(offlinePopup(a), { sound: "coin", front: true, kind: "offline" });
+      var backCard = function () {
+        // zusammengerechneter Betrag, falls inzwischen mehr dazukam
+        if (G.offline) U.popup(offlinePopup(G.offline), { sound: "coin", front: true, kind: "offline" });
+      };
+      if (a.Seconds < 600 || !world() || !IM.Cinema.want(false)) backCard();
+      else if (!backWait) {
+        // erst nach Anmeldung, Startbildschirm und offenen Fenstern
+        backWait = setInterval(function () {
+          if (G.offline && (!U.started || doc.hidden || IM.Cinema.active() || U.popupIsOpen() || doc.body.classList.contains("infight"))) return;
+          clearInterval(backWait);
+          backWait = 0;
+          if (!G.offline) return;
+          if (!scene("back", false, [money(G.offline.Amount), F.formatDuration(G.offline.Seconds)], backCard)) backCard();
+        }, 400);
+      }
     } else if (kind === "serverEvent") {
       if (a.Started) {
         U.banner("🔥 " + a.Name, a.Description);
@@ -1470,7 +1491,7 @@ var rebirthPop = function () {
     if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
     if (t === "set") {
       if (w3m && IM.Cinema) {
-        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in einer Minute, wie alles geht.</span></div>' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + "</div>";
+        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in etwa 1½ Minuten, wie alles geht. Du kannst jedes Kapitel einzeln ansehen.</span></div>' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + "</div>";
       }
       html += '<div class="set-list">';
       html += setRow("🔊 Sound", "", btn(d.Settings.Sound ? "btn-green btn-small" : "btn-red btn-small", d.Settings.Sound ? "🔊 Sound: an" : "🔇 Sound: aus", "sound"));
@@ -1479,6 +1500,7 @@ var rebirthPop = function () {
         html += setRow("🎵 Musik", "", setTab("music", 1, ao.music, "An") + setTab("music", 0, !ao.music, "Aus"));
         if (ao.music) html += setRow("🎶 Musik beim Laufen", "Leise Musik für Tag und Nacht", setTab("wmusic", 1, ao.wmusic, "An") + setTab("wmusic", 0, !ao.wmusic, "Aus"));
         html += setRow("🎬 Szenen", "Kleine Filme bei besonderen Momenten", setTab("cuts", 2, ao.cuts === 2, "Alle") + setTab("cuts", 1, ao.cuts === 1, "Nur wichtige") + setTab("cuts", 0, ao.cuts === 0, "Aus"));
+        if (IM.Audio.hasVoice()) html += setRow("🗣️ Stimme", "Opa Bruno erzählt in der Video-Anleitung", setTab("voice", 1, ao.voice, "An") + setTab("voice", 0, !ao.voice, "Aus"));
         html += setRow("🎯 Kampf-Kamera", "Dreht sich von selbst zum Gegner", setTab("lock", 1, ao.lock !== false, "An") + setTab("lock", 0, ao.lock === false, "Aus"));
       }
       if (IM.Full && IM.Full.ipad) {
@@ -1696,7 +1718,7 @@ var rebirthPop = function () {
       }
       // Szenen
       if (IM.Cinema && world()) {
-        html += '<div class="admin-sec"><h3>🎬 Szenen ansehen</h3><div class="grid-actions">' + btn("btn-gold btn-small", "🎬 Anleitung", "ad", "scene", "intro") + btn("btn-gold btn-small", "🏠 Startbildschirm", "ad", "scene", "title") + btn("btn-purple btn-small", "⭐ Rebirth", "ad", "scene", "rebirth") + btn("btn-orange btn-small", "🥚 Ei", "ad", "scene", "hatch") + btn("btn-blue btn-small", "👔 Legendärer Manager", "ad", "scene", "manager") + btn("btn-pink btn-small", "🧠 Brainrot", "ad", "scene", "brainrot") + btn("btn-green btn-small", "⛏️ Neue Ebene", "ad", "scene", "level") + '</div><div class="note">Kräfte und ihre Ultimates:</div><div class="grid-actions">';
+        html += '<div class="admin-sec"><h3>🎬 Szenen ansehen</h3><div class="grid-actions">' + btn("btn-gold btn-small", "🎬 Anleitung", "ad", "scene", "intro") + btn("btn-gold btn-small", "🏠 Startbildschirm", "ad", "scene", "title") + btn("btn-purple btn-small", "⭐ Rebirth", "ad", "scene", "rebirth") + btn("btn-orange btn-small", "🥚 Ei", "ad", "scene", "hatch") + btn("btn-blue btn-small", "👔 Legendärer Manager", "ad", "scene", "manager") + btn("btn-pink btn-small", "🧠 Brainrot", "ad", "scene", "brainrot") + btn("btn-green btn-small", "⛏️ Neue Ebene", "ad", "scene", "level") + btn("btn-gold btn-small", "🎁 Goldtruhe", "ad", "scene", "chest:Gold") + btn("btn-cyan btn-small", "💎 Diamanttruhe", "ad", "scene", "chest:Diamond") + btn("btn-green btn-small", "⏰ Willkommen zurück", "ad", "scene", "back") + btn("btn-blue btn-small", "🤝 Erster Manager", "ad", "scene", "hire") + btn("btn-red btn-small", "🚨 Bestohlen", "ad", "scene", "robbed") + btn("btn-purple btn-small", "🥷 Beute", "ad", "scene", "heist") + btn("btn-gold btn-small", "👑 Jackpot", "ad", "scene", "jackpot") + '</div><div class="note">Kräfte und ihre Ultimates:</div><div class="grid-actions">';
         Cb.POWERS.forEach(function (p) {
           html += btn("btn-red btn-small", p.Icon + " " + p.Name, "ad", "scene", "power:" + p.Id);
         });
@@ -1737,7 +1759,15 @@ var rebirthPop = function () {
       var bl = C.Brainrots.List;
       var br = bl[Math.floor(Math.random() * bl.length)];
       ok = Cn.reveal({ Id: "m0", Name: br.Name, Rarity: br.Rarity, Brainrot: br.Id, Area: "Shaft", Uid: 1 }, null);
-    } else if (id.indexOf("power:") === 0) ok = Cn.power(id.slice(6), null);
+    } else if (id.indexOf("chest:") === 0) {
+      var ck = IM.Progress.chestKind(id.slice(6));
+      ok = Cn.chest(ck.Id || id.slice(6), ck.Color, money(B.new(1234567)), ck.Name, null);
+    } else if (id === "back") ok = Cn.back(money(B.new(1234567)), F.formatDuration(28800), null);
+    else if (id === "hire" || id === "robbed" || id === "heist") {
+      var tm = G.data.Managers[0] || { Id: "m0", Name: "Test-Manager", Rarity: "Epic", Area: "Shaft", Look: Math.floor(Math.random() * 1e6) };
+      ok = id === "hire" ? Cn.hire(tm, null) : id === "robbed" ? Cn.robbed("Diebes-Dora", tm, null) : Cn.heist(tm, false, null);
+    } else if (id === "jackpot") ok = Cn.jackpot("1 Stunde Geld + 5 💎", null);
+    else if (id.indexOf("power:") === 0) ok = Cn.power(id.slice(6), null);
     return ok === false ? [false, "Die Szene kann gerade nicht laufen"] : [true, null];
   }
 

@@ -800,6 +800,133 @@
     L.root.rotation.set(o[R], o[R + 1], o[R + 2]);
   }
 
+  // ------------------------------------------------------------------
+  // Kleine Einlagen (t = 0..1): der Stand läuft weiter, darüber die Geste
+  // ------------------------------------------------------------------
+  var tmpI = new Float32Array(N);
+  function gesture(fn) {
+    return function (o, t) {
+      LIVE.idle(o, t * 2.4);
+      tmpI.set(o);
+      fn(o, t);
+      var k = Math.min(1, t / 0.16, (1 - t) / 0.18);
+      k = k <= 0 ? 0 : k * k * (3 - 2 * k);
+      for (var i = 0; i < N; i++) o[i] = tmpI[i] + (o[i] - tmpI[i]) * k;
+    };
+  }
+  // Hand über die Augen, Umschau halten
+  LIVE.gLook = gesture(function (o, t) {
+    o[AR] = -2.25;
+    o[AR + 1] = 0.75;
+    o[AR + 2] = 0.1;
+    o[AR + 3] = 1.95;
+    o[H + 1] = sin(t * 7) * 0.75;
+    o[H] = -0.05;
+    o[U + 1] = sin(t * 7 - 0.4) * 0.28;
+  });
+  // strecken
+  LIVE.gStretch = gesture(function (o, t) {
+    var s = sin(t * PI);
+    o[AL] = o[AR] = -2.95;
+    o[AL + 2] = o[AR + 2] = 0.22 + sin(t * 9) * 0.05;
+    o[AL + 3] = o[AR + 3] = 0.25;
+    o[U] = -0.2 * s;
+    o[U + 2] = sin(t * 8) * 0.16;
+    o[H] = -0.3 * s;
+    o[HL + 2] = o[HR + 2] = 0;
+  });
+  // winken
+  LIVE.gWave = gesture(function (o, t) {
+    o[AR] = -2.7;
+    o[AR + 2] = 0.42 + sin(t * 26) * 0.3;
+    o[AR + 3] = 0.45 + sin(t * 26 + 0.6) * 0.32;
+    o[U + 2] = -0.06;
+    o[H + 2] = 0.12;
+  });
+  // auf der Stelle hüpfen
+  LIVE.gHop = gesture(function (o, t) {
+    var h = Math.abs(sin(t * PI * 3));
+    o[P + 1] = h * 0.85;
+    o[AIR] = 1;
+    o[HL + 2] = o[HR + 2] = 0.55 * (1 - h);
+    o[HL] = o[HR] = -0.28 * (1 - h);
+    o[AL] = o[AR] = -0.4 - h * 1.7;
+    o[AL + 2] = o[AR + 2] = 0.3;
+    o[AL + 3] = o[AR + 3] = 0.8;
+  });
+  // Stirn abwischen
+  LIVE.gWipe = gesture(function (o, t) {
+    o[AR] = -2.35;
+    o[AR + 1] = 0.5 + sin(t * 12) * 0.35;
+    o[AR + 3] = 2.05;
+    o[H] = 0.16;
+    o[H + 1] = sin(t * 12) * 0.16;
+    o[U] = 0.1;
+  });
+  // Muskeln zeigen
+  LIVE.gFlex = gesture(function (o, t) {
+    var p = 0.5 + 0.5 * sin(t * 19);
+    o[AL] = o[AR] = -1.55;
+    o[AL + 1] = o[AR + 1] = -1.4;
+    o[AL + 2] = o[AR + 2] = 0.25;
+    o[AL + 3] = o[AR + 3] = 1.7 + p * 0.45;
+    o[U] = -0.08;
+    o[HL + 1] = o[HR + 1] = 0.2;
+    o[H + 1] = t < 0.5 ? 0.6 : -0.6;
+  });
+  var IDLE_ACTS = ["gLook", "gStretch", "gHop", "gWipe", "gWave", "gFlex"];
+  M.IDLE_ACTS = IDLE_ACTS;
+  // Landung abfedern (t = 0..1)
+  LIVE.land = function (o, t) {
+    LIVE.idle(o, 0);
+    var c = (1 - t) * (1 - t);
+    o[HL] = o[HR] = -0.85 * c;
+    o[HL + 2] = o[HR + 2] = 1.55 * c;
+    o[HL + 1] = o[HR + 1] = 0.07 + 0.16 * c;
+    o[U] = 0.42 * c;
+    o[H] = -0.2 * c;
+    o[AL] = o[AR] = 0.55 * c;
+    o[AL + 2] = o[AR + 2] = 0.09 + 0.75 * c;
+    o[AL + 3] = o[AR + 3] = 0.24 + 0.4 * c;
+  };
+  // etwas über dem Kopf tragen und dabei laufen (t = Schrittphase)
+  LIVE.carry = function (o, t, a) {
+    LIVE.walk(o, t, a === undefined ? 1 : a);
+    o[AL] = o[AR] = -2.95;
+    o[AL + 1] = o[AR + 1] = 0;
+    o[AL + 2] = o[AR + 2] = 0.14;
+    o[AL + 3] = o[AR + 3] = 0.3;
+    o[U] = 0.02;
+  };
+  // schleichen
+  LIVE.sneak = function (o, t) {
+    LIVE.walk(o, t, 0.55);
+    o[HL + 2] += 0.55;
+    o[HR + 2] += 0.55;
+    o[HL] -= 0.35;
+    o[HR] -= 0.35;
+    o[U] = 0.42;
+    o[H] = -0.32;
+    o[H + 1] = sin(t * 0.33) * 0.85;
+    o[AL] = -0.95 + sin(t) * 0.2;
+    o[AR] = -0.95 - sin(t) * 0.2;
+    o[AL + 3] = o[AR + 3] = 1.75;
+  };
+  // sprechen: mit den Händen erzählen (t = Zeit)
+  LIVE.talk = function (o, t) {
+    LIVE.idle(o, t);
+    var a = sin(t * 2.3);
+    var b = sin(t * 1.7 + 1.3);
+    o[AR] = -0.75 - 0.35 * a;
+    o[AR + 2] = 0.22 + 0.16 * b;
+    o[AR + 3] = 1.15 + 0.35 * b;
+    o[AL] = -0.45 + 0.4 * b;
+    o[AL + 3] = 0.85 + 0.3 * a;
+    o[H] = sin(t * 5.2) * 0.06;
+    o[H + 1] = b * 0.14;
+    o[U + 1] = a * 0.09;
+  };
+
   /** Haltung ausrechnen: mode = Name aus CLIPS (t = 0..1) oder LIVE (t = Zeit / Phase) */
   M.animHuman = function (gr, t, mode, amt) {
     var L = gr.userData.limbs;
@@ -841,6 +968,7 @@
     }
     tmp.set(s);
     apply(gr, L, tmp);
+    if (M.faceTick) M.faceTick(gr, dt);
   };
 
   /** Treffer: Kopf und Oberkörper zucken zurück. side -1..1 */

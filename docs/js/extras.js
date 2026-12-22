@@ -512,7 +512,9 @@
     G.save();
     if (IM.Audio) IM.Audio.sfx(w.big ? "fanfare" : "coins", 0.8);
     IM.UI.confetti(w.big ? 160 : 40);
-    if (w.big) IM.UI.banner("👑 JACKPOT!", last);
+    if (w.big) {
+      if (!IM.UI.scene || !IM.UI.scene("jackpot", true, [last], null)) IM.UI.banner("👑 JACKPOT!", last);
+    }
     else IM.UI.toast("🎡 " + w.s + ": " + last, "gold");
     IM.UI.refreshPanel(true);
   }

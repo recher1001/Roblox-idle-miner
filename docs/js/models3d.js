@@ -337,7 +337,7 @@
   // ------------------------------------------------------------------
   var faceMats = {};
   function faceMaterial(f) {
-    var key = [f.eye, f.eyeColor, f.mouth, f.brow, f.blush ? 1 : 0, f.glasses, f.stache ? f.stache : 0, f.freckles ? 1 : 0].join("|");
+    var key = [f.eye, f.eyeColor, f.mouth, f.brow, f.blush ? 1 : 0, f.glasses, f.stache ? f.stache : 0, f.freckles ? 1 : 0, f.bm || ""].join("|");
     if (faceMats[key]) return faceMats[key];
     var c = doc.createElement("canvas");
     c.width = c.height = 128;
@@ -365,6 +365,15 @@
     }
     // Augen
     [40, 88].forEach(function (ex, side) {
+      if (f.eye === "blink") {
+        x.strokeStyle = "#2a1a14";
+        x.lineWidth = 6;
+        x.beginPath();
+        x.moveTo(ex - 11, 63);
+        x.quadraticCurveTo(ex, 68, ex + 11, 63);
+        x.stroke();
+        return;
+      }
       if (f.eye === "happy") {
         x.strokeStyle = "#2a1a14";
         x.lineWidth = 7;
@@ -399,10 +408,11 @@
     x.strokeStyle = hx(f.brow);
     x.lineWidth = 6;
     x.beginPath();
-    x.moveTo(28, 38);
-    x.quadraticCurveTo(40, 33, 52, 37);
-    x.moveTo(76, 37);
-    x.quadraticCurveTo(88, 33, 100, 38);
+    var ba = f.bm === "angry" ? 9 : f.bm === "sad" ? -8 : 0; // Laune: innen tief = wütend
+    x.moveTo(28, 38 - ba * 0.4);
+    x.quadraticCurveTo(40, 33, 52, 37 + ba);
+    x.moveTo(76, 37 + ba);
+    x.quadraticCurveTo(88, 33, 100, 38 - ba * 0.4);
     x.stroke();
     // Brille
     if (f.glasses === "round") {
@@ -463,6 +473,11 @@
       x.beginPath();
       x.ellipse(64, my + 7, 6, 4, 0, 0, Math.PI * 2);
       x.fill();
+    } else if (f.mouth === "sad") {
+      x.beginPath();
+      x.moveTo(50, my + 8);
+      x.quadraticCurveTo(64, my - 6, 78, my + 8);
+      x.stroke();
     } else if (f.mouth === "smirk") {
       x.beginPath();
       x.moveTo(48, my);
@@ -966,6 +981,7 @@
     }
     var face = new THREE.Mesh(faceGeo, faceMaterial(L.face));
     face.position.set(0, 0.75, 0.76);
+    g.userData.face = { m: face, f: L.face, t: 1 + Math.random() * 4, talk: 0, mood: null, now: "" };
     head.add(face);
     upper.add(head);
     // Umhang
@@ -985,6 +1001,38 @@
     g.userData.limbs = { root: rt, hipL: hipL, hipR: hipR, knL: knL, knR: knR, shL: shL, shR: shR, elL: elL, elR: elR, loL: loL, loR: loR, wrR: wrR, head: head, upper: upper };
     g.userData.kind = "human";
     return g;
+  };
+
+  /** Gesicht lebt: blinzeln, sprechen (talk = Sekunden), Laune (mood = {eye, mouth} oder null) */
+  M.faceTick = function (g, dt) {
+    var o = g.userData.face;
+    if (!o) return;
+    o.t -= dt;
+    if (o.t < -0.13) o.t = 1.6 + Math.random() * 3.6;
+    var eye = (o.mood && o.mood.eye) || o.f.eye;
+    var mouth = (o.mood && o.mood.mouth) || o.f.mouth;
+    if (o.t < 0 && eye !== "happy") eye = "blink";
+    if (o.talk > 0) {
+      o.talk -= dt;
+      o.tp = (o.tp || 0) + dt * 9;
+      mouth = ["open", "smile", "grin", "open", "smile"][Math.floor(o.tp) % 5];
+    }
+    var bm = (o.mood && o.mood.brow) || "";
+    var key = eye + mouth + bm;
+    if (key === o.now) return;
+    o.now = key;
+    var f = {};
+    for (var k in o.f) f[k] = o.f[k];
+    f.eye = eye;
+    f.mouth = mouth;
+    f.bm = bm;
+    o.m.material = faceMaterial(f);
+  };
+  M.mood = function (g, eye, mouth, brow) {
+    if (g.userData.face) g.userData.face.mood = eye || mouth || brow ? { eye: eye, mouth: mouth, brow: brow } : null;
+  };
+  M.talk = function (g, sec) {
+    if (g.userData.face) g.userData.face.talk = sec;
   };
 
   // Bewegungen der Menschen: siehe anim3d.js

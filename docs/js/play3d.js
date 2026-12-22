@@ -200,6 +200,10 @@
       }
     }
   };
+  /** im Film: Reittier verstecken */
+  Pl.hideMount = function (on) {
+    if (mount) mount.g.visible = !on;
+  };
   /** gelandet mit Tempo v (positiv) */
   Pl.land = function (v) {
     var P = X.player.p;
@@ -207,6 +211,7 @@
     S.gl = false;
     S.flip = -1;
     if (busy()) return;
+    if (v > 14 && !mount) S.land = v > 30 ? 0.3 : 0.2;
     if (v > 30) {
       dust(v > 60 ? 16 : 9, P.x, P.y, P.z, v > 60 ? 13 : 7, v > 60 ? 1.9 : 1.1);
       sfx("tick", 0.2);
@@ -734,6 +739,7 @@
     if (S.flip >= 0) return { mode: "flip", t: Math.min(1, S.flip / 0.52) };
     if (S.gl) return { mode: "glide", t: X.clock() };
     if (S.hero > 0) return { mode: "hero", t: 0 };
+    if (S.land > 0 && pl.onGround && pl.speed < 0.3) return { mode: "land", t: 1 - S.land / 0.3 };
     if (dance) return { mode: Pl.DANCES[dance.i].Id, t: dance.t };
     return null;
   };
@@ -788,6 +794,7 @@
       if (S.flip > 0.52) S.flip = -1;
     }
     if (S.hero > 0) S.hero = pl.speed > 0.25 ? 0 : S.hero - dt;
+    if (S.land > 0) S.land -= dt;
     if (S.boost > 0) S.boost -= dt;
     if (pl.climbing) S.dj = false;
     if (dance) {

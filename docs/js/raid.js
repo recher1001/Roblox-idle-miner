@@ -295,6 +295,23 @@
       '<div class="loot-card" style="--rc:' + rd.Color + '"><span class="loot-face">' + (img ? '<img alt="" src="' + img + '">' : F.managerIcon(m)) + "</span><div><b>" + title + '</b><span class="loot-name">' + mgrLine(m) + '</span><span class="tag" style="--rc:' + rd.Color + '">' + esc(rd.Name) + "</span><span class=\"sub\">" + sub + "</span></div></div>"
     );
   }
+  // Kurzer Film "Beute nach Hause", sobald der Kampf und sein Ergebnis zu sind
+  var film = null;
+  function playFilm() {
+    if (!film || now() - film.t < 2) return;
+    if (now() - film.t > 90) {
+      film = null;
+      return;
+    }
+    if (IM.Fight.active() || !U() || U().popupIsOpen() || U().panel || busy()) return;
+    var f = film;
+    film = null;
+    U().scene("heist", true, [f.m, f.back], null);
+  }
+  // Auf dem Kletterturm, in der Bahn … stört kein Film
+  function busy() {
+    return !!(IM.Play && IM.Play.mode && IM.Play.mode()) || !!(IM.Cinema && IM.Cinema.active());
+  }
   function gained(of, from) {
     var mine = of.Stolen && of.Stolen === IM.Net.myName();
     var mut = of.Mutation;
@@ -308,6 +325,7 @@
     P.ensureQuests();
     if (IM.Audio && IM.Audio.sfx) IM.Audio.sfx("fanfare", 0.7);
     G.save();
+    film = { m: r[2], back: mine, t: now() };
     return lootCard(r[2], mine ? "🎉 Wieder zu Hause!" : "🥷 Gestohlen!", (r[2].AssignedTo ? "arbeitet jetzt in deiner Mine" : "wartet in der Reserve") + (mine ? "" : " · +" + Math.round(RC.LootBonus * 100) + " % Beute-Bonus"));
   }
 
@@ -489,11 +507,13 @@
     if (inc === v) inc = null;
     G.save();
     IM.Net.sendNow && IM.Net.sendNow();
-    if (U())
+    var card = function () {
       U().popup(
         '<div class="popup raid-pop" style="--rc:var(--red)"><h2>' + (back ? "↩️ Zurückgeholt" : "🚨 Bestohlen!") + "</h2>" + lootCard(m, esc(v.name) + (back ? " hat sich geholt:" : " hat dir geklaut:"), back ? "Er gehörte vorher " + esc(v.name) : "Hol ihn dir zurück!") + (back ? "" : '<p class="note">🛡️ Du hast jetzt ' + Math.round(RC.ShieldSeconds / 60) + " Minuten Schutzschild. Unter <b>⚔️ Kampf → 🥷 Überfall</b> kannst du dich rächen – das kostet keinen Dietrich.</p>") + '<div class="btns">' + U().h.btn("btn-red btn-big", back ? "Okay" : "Na warte!", "popupClose") + "</div></div>",
         { sound: "alarm" }
       );
+    };
+    if (U() && (back || U().popupIsOpen() || busy() || !U().scene("robbed", true, [v.name, m], card))) card();
   }
 
   function defendPopup(v) {
@@ -654,6 +674,7 @@
     if (!G.data) return;
     var t = now();
     R.picks();
+    playFilm();
     if (inc) {
       if (inc.state === "ask" && t - inc.t > 14) {
         closeDefend();

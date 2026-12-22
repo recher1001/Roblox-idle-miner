@@ -20,13 +20,14 @@
 
   // Einstellungen, die nur dieses Gerät betreffen
   var OPT_KEY = "IdleMiner_Opts";
-  var opts = { music: true, wmusic: true, cuts: 2, film: 0, lock: true };
+  var opts = { music: true, wmusic: true, cuts: 2, film: 0, lock: true, voice: true };
   try {
     var raw = JSON.parse(root.localStorage.getItem(OPT_KEY) || "{}");
     if (raw && typeof raw === "object") {
       if (raw.music === false) opts.music = false;
       if (raw.wmusic === false) opts.wmusic = false;
       if (raw.film) opts.film = 1;
+      if (raw.voice === false) opts.voice = false;
       if (raw.lock === false) opts.lock = false;
       if (raw.cuts === 0 || raw.cuts === 1 || raw.cuts === 2) opts.cuts = raw.cuts;
     }
@@ -497,8 +498,70 @@
     musicBus.gain.setTargetAtTime(0.34 * amount, t, 0.05);
     musicBus.gain.setTargetAtTime(0.34, t + (sec || 1), 0.3);
   };
+  // ------------------------------------------------------------------
+  // Erzähler-Stimme (Sprachausgabe des Geräts, nur Deutsch, sonst still)
+  // ------------------------------------------------------------------
+  var synth = root.speechSynthesis || null;
+  var voiceDe = null;
+  function findVoice() {
+    if (!synth || !synth.getVoices) return null;
+    var best = null;
+    var pts = -1;
+    (synth.getVoices() || []).forEach(function (v) {
+      if (!/^de/i.test(v.lang || "")) return;
+      var p = (v.localService ? 2 : 0) + (/anna|petra|markus|katja|conrad|google/i.test(v.name) ? 2 : 0) + (/premium|enhanced|natural/i.test(v.name) ? 3 : 0) + (/^de.DE/i.test(v.lang) ? 1 : 0);
+      if (p > pts) {
+        pts = p;
+        best = v;
+      }
+    });
+    return best;
+  }
+  try {
+    if (synth) {
+      voiceDe = findVoice();
+      if (synth.addEventListener) synth.addEventListener("voiceschanged", function () {
+        voiceDe = findVoice();
+      });
+    }
+  } catch (e) {
+    synth = null;
+  }
+  /** text vorlesen; o = { pitch, rate }. Gibt true zurück, wenn gesprochen wird. */
+  A.say = function (text, o) {
+    if (!synth || !opts.voice || !soundOn()) return false;
+    o = o || {};
+    try {
+      if (!voiceDe) voiceDe = findVoice();
+      if (!voiceDe) return false;
+      synth.cancel();
+      var u = new root.SpeechSynthesisUtterance(String(text).replace(/<[^>]*>/g, "").replace(/&amp;/g, "und"));
+      u.voice = voiceDe;
+      u.lang = voiceDe.lang;
+      u.rate = o.rate || 1.12;
+      u.pitch = o.pitch || 1;
+      u.volume = 1;
+      synth.speak(u);
+      A.duck(0.45, 1 + text.length / 15);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+  A.hush = function () {
+    try {
+      if (synth && (synth.speaking || synth.pending)) synth.cancel();
+    } catch (e) {
+      /* egal */
+    }
+  };
+  A.hasVoice = function () {
+    return !!(synth && (voiceDe || (voiceDe = findVoice())));
+  };
+
   if (root.document) {
     root.document.addEventListener("visibilitychange", function () {
+      if (root.document.hidden) A.hush();
       if (root.document.hidden && ctx && musicBus) musicBus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
       else if (mus && ctx && musicBus) musicBus.gain.setTargetAtTime(0.34, ctx.currentTime, 0.2);
     });

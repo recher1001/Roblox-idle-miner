@@ -4,7 +4,6 @@
 :root {
   --disp: "Lilita One", "Fredoka", system-ui, sans-serif;
 }
-body.incine #app,
 body.incine .labels,
 body.incine #prompt,
 body.incine .toasts,
@@ -15,6 +14,16 @@ body.incine .banner {
   opacity: 0 !important;
   pointer-events: none !important;
   visibility: hidden;
+}
+/* Die Oberfläche ist im Film unsichtbar - einzelne echte Knöpfe (.cn-ui) zeigt die Anleitung */
+body.incine #app { visibility: hidden; pointer-events: none !important; }
+body.incine #app .cn-ui, body.incine #app .cn-ui * { visibility: visible; animation: none; }
+body.incine #app .cn-ui .dot, body.incine #app .cn-ui[hidden] { visibility: hidden; }
+body.incine #app .cn-ui.cn-glow { animation: cnGlow 0.9s ease-in-out infinite; z-index: 5; }
+body.incine #app .cn-ui.cn-press { transform: translateY(5px) scale(0.93) !important; filter: brightness(1.25); }
+@keyframes cnGlow {
+  0%, 100% { box-shadow: 0 0 0 4px #ffe14a, 0 0 18px 4px rgba(255, 225, 74, 0.6); }
+  50% { box-shadow: 0 0 0 7px #fff, 0 0 34px 12px rgba(255, 225, 74, 0.95); }
 }
 .cine {
   position: fixed;
@@ -191,8 +200,6 @@ body.incine .banner {
 .sl.rar { color: var(--sc); font-size: clamp(38px, 8vw, 108px); margin-top: -34vh; }
 .sl.hits { font-size: clamp(34px, 7.4vw, 96px); color: #ffcf2a; margin: -30vh -46vw 0 0; transform: rotate(-8deg); }
 .sl.brain { font-size: clamp(32px, 7vw, 92px); color: #ffe24a; align-self: start; margin-top: 12vh; }
-.sl.pet { font-size: clamp(30px, 6.4vw, 84px); align-self: end; margin-bottom: 12vh; }
-.sl.pet small { font-size: 0.5em; color: #ffd84a; -webkit-text-stroke: inherit; }
 .sl.vs { display: flex; align-items: center; gap: 3vw; font-size: clamp(26px, 5.6vw, 76px); margin-top: -34vh; }
 .sl .vsl { color: #5ac8ff; }
 .sl .vsr { color: #ff5a6a; }
@@ -231,12 +238,43 @@ body.incine .banner {
   background: rgba(255, 255, 255, 0.14);
   opacity: 0;
 }
-.cine.film .cn-prog { opacity: 1; }
+.cine.film .cn-prog { opacity: 1; z-index: 2; }
+.cn-prog { display: flex; gap: 4px; }
+.cn-prog span { position: relative; flex: 1 1 0; background: rgba(255, 255, 255, 0.2); }
+.cn-prog span i { width: 100%; transform: scaleX(0); transform-origin: left; }
+.cn-prog em {
+  position: absolute;
+  left: 4px;
+  bottom: 7px;
+  font: 400 clamp(9px, 1.05vw, 13px)/1 var(--disp);
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+}
 .cn-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd23a, #ff7a1a); }
-.cn-skip {
+.cn-top {
   position: absolute;
   top: max(1.2vh, env(safe-area-inset-top));
   right: max(2vw, env(safe-area-inset-right));
+  display: flex;
+  gap: 10px;
+  z-index: 3;
+}
+.cn-nav { display: flex; gap: 6px; }
+.cn-nav[hidden], .cn-nav button[hidden] { display: none; }
+.cn-nav button {
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: #fff;
+  background: rgba(20, 12, 50, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.cn-nav button:active, .cn-skip:active { transform: scale(0.93); background: rgba(90, 60, 190, 0.9); }
+.cn-skip {
   height: 44px;
   padding: 0 18px;
   font: 400 clamp(13px, 1.7vw, 18px)/1 var(--disp);
@@ -456,3 +494,185 @@ body.fcine .tbtn-jump { opacity: 0 !important; }
   width: 40px; height: 40px; border-radius: 13px; border: 3px solid #150a2c;
   background: linear-gradient(180deg, #ff7a7a, #e0263e); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
 }
+
+/* ==========================================================================
+   Anleitungs-Film: Übergänge, Finger, Sprechblasen, Tasten
+   ========================================================================== */
+.cn-over { position: absolute; inset: 0; pointer-events: none; }
+.cn-tr { position: absolute; inset: 0; display: none; pointer-events: none; overflow: hidden; }
+.cn-tr i { position: absolute; top: -5%; left: -30%; width: 160%; height: 110%; display: none; will-change: transform; }
+.cn-tr i:nth-child(1) { background: linear-gradient(90deg, #ff9a1a, #ffd23a); }
+.cn-tr i:nth-child(2) { background: linear-gradient(90deg, #5a2ad8, #9a5aff); }
+.cn-tr i:nth-child(3) { background: #150a2c; }
+.cn-txt b .w, .cn-say .w {
+  display: inline-block;
+  font-style: normal;
+  animation: cnWord 0.38s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+  animation-delay: calc(0.12s + var(--i) * 0.055s);
+}
+@keyframes cnWord { from { transform: translateY(0.7em) scale(0.5) rotate(8deg); opacity: 0; } }
+.cn-no { animation: cnNo 0.6s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+@keyframes cnNo { from { transform: rotate(-190deg) scale(0); } to { transform: rotate(-7deg); } }
+/* Finger / Mauszeiger */
+.cn-finger { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; will-change: transform; }
+.cn-finger svg {
+  position: absolute;
+  width: clamp(54px, 7.4vw, 88px);
+  left: calc(clamp(54px, 7.4vw, 88px) * -0.36);
+  top: -4px;
+  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.45));
+  transform-origin: 40% 8%;
+}
+.cn-finger.mouse svg { left: -8px; width: clamp(40px, 5vw, 60px); }
+.cn-finger.dn svg { animation: fgDown 0.36s ease-out; }
+@keyframes fgDown { 0% { transform: none; } 30% { transform: scale(0.8) rotate(-6deg); } 100% { transform: none; } }
+.fg-ring { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%; border: 7px solid #ffe14a; opacity: 0; }
+.cn-finger.dn .fg-ring { animation: fgRing 0.5s ease-out; }
+@keyframes fgRing { 0% { transform: scale(0.2); opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
+/* Sprechblase */
+.cn-say {
+  --tx: 40px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: min(440px, 46vw);
+  padding: 0.5em 0.85em 0.55em;
+  margin-top: -16px;
+  font: 400 clamp(17px, 2.35vw, 30px)/1.12 var(--disp);
+  text-align: center;
+  color: #23164a;
+  background: #fff;
+  border: 4px solid #150a2c;
+  border-radius: 22px;
+  box-shadow: 0 6px 0 rgba(21, 10, 44, 0.55);
+}
+.cn-say::before, .cn-say::after { content: ""; position: absolute; left: var(--tx); border: solid transparent; }
+.cn-say::before { bottom: -20px; margin-left: -14px; border-width: 20px 14px 0; border-top-color: #150a2c; }
+.cn-say::after { bottom: -12px; margin-left: -9px; border-width: 13px 9px 0; border-top-color: #fff; }
+/* Tasten */
+.cn-keys { position: absolute; left: 6vw; bottom: 34vh; display: grid; gap: 7px; justify-items: center; animation: cnBox 0.45s both; }
+.cn-keys div { display: flex; gap: 7px; }
+.cn-keys kbd, .cn-keys s { min-width: clamp(46px, 5.4vw, 70px); height: clamp(46px, 5.4vw, 70px); text-decoration: none; }
+.cn-keys kbd {
+  display: grid;
+  place-items: center;
+  padding: 0 14px;
+  font: 400 clamp(20px, 2.4vw, 32px)/1 var(--disp);
+  color: #23164a;
+  background: linear-gradient(180deg, #fff, #cfd6ee);
+  border: 4px solid #150a2c;
+  border-radius: 15px;
+  box-shadow: 0 7px 0 #150a2c;
+}
+.cn-keys kbd.on { transform: translateY(6px); box-shadow: 0 1px 0 #150a2c; background: linear-gradient(180deg, #ffe88a, #ffb81a); }
+/* Geld im Film */
+.cn-cash {
+  position: absolute;
+  left: 50%;
+  top: 11vh;
+  transform: translateX(-50%);
+  padding: 0.16em 0.7em 0.2em;
+  font: 400 clamp(26px, 4.6vw, 58px)/1.1 var(--disp);
+  white-space: nowrap;
+  color: #fff;
+  background: linear-gradient(180deg, #8a5230, #5c3018);
+  border: 5px solid #150a2c;
+  border-radius: 24px;
+  box-shadow: inset 0 3px 0 rgba(255, 220, 160, 0.4), 0 7px 0 #150a2c, 0 0 40px rgba(255, 200, 60, 0.35);
+}
+.cn-cash b { font-weight: 400; color: #ffe14a; -webkit-text-stroke: 5px #150a2c; paint-order: stroke fill; }
+.cine.noletter .cn-cash { top: 4vh; }
+/* Karte im Film (nachgebautes Fenster) */
+.cn-card {
+  position: absolute;
+  left: 50%;
+  top: 24vh;
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.6vw, 22px);
+  padding: clamp(10px, 1.4vw, 18px) clamp(14px, 1.8vw, 24px);
+  transform: translateX(-50%);
+  color: #fff;
+  background: linear-gradient(180deg, #4a3aa8, #281d68);
+  border: 4px solid #150a2c;
+  border-radius: 24px;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.28), 0 7px 0 #150a2c, 0 18px 50px rgba(0, 0, 0, 0.45);
+  animation: cnCard 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes cnCard { from { transform: translateX(-50%) scale(0.5); opacity: 0; } }
+.cn-card .ci { font-size: clamp(34px, 5vw, 62px); }
+.cn-card .ct { font: 400 clamp(18px, 2.3vw, 30px)/1.1 var(--disp); white-space: nowrap; }
+.cn-card .ct small { display: block; font: 600 clamp(13px, 1.5vw, 19px)/1.3 "Fredoka", sans-serif; color: #cfe0ff; }
+.cn-card .ct small b { color: #8dff6a; }
+.cn-card .cb {
+  padding: 0.5em 0.9em;
+  font: 400 clamp(17px, 2.1vw, 27px)/1 var(--disp);
+  white-space: nowrap;
+  -webkit-text-stroke: 4px #0e4a1c;
+  paint-order: stroke fill;
+  background: linear-gradient(180deg, #a6ff5a, #22c247);
+  border: 4px solid #0b2a14;
+  border-radius: 16px;
+  box-shadow: 0 6px 0 #0b2a14, inset 0 3px 0 rgba(255, 255, 255, 0.5);
+}
+.cn-card .cb.gold { -webkit-text-stroke-color: #7a3a00; background: linear-gradient(180deg, #ffe45a, #ff9a1a); border-color: #3a1c00; box-shadow: 0 6px 0 #3a1c00, inset 0 3px 0 rgba(255, 255, 255, 0.5); }
+.cn-press { filter: brightness(1.25); }
+.cn-card .cb.cn-press { transform: translateY(5px); box-shadow: 0 1px 0 #0b2a14; }
+.cn-card.low { top: auto; bottom: 30vh; }
+@media (max-height: 460px) {
+  .cn-skip, .cn-nav button { height: 40px; }
+  .cn-prog em { display: none; }
+  .cn-card { top: 20vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-txt b .w, .cn-say .w, .cn-no { animation: none; }
+}
+.cn-fist {
+  position: absolute;
+  right: 6vw;
+  bottom: 16vh;
+  width: clamp(80px, 11vw, 130px);
+  height: clamp(80px, 11vw, 130px);
+  display: grid;
+  place-items: center;
+  font-size: clamp(40px, 5.6vw, 66px);
+  background: linear-gradient(180deg, #ff8a5a, #e02a3a);
+  border: 5px solid #150a2c;
+  border-radius: 50%;
+  box-shadow: 0 8px 0 #150a2c, inset 0 4px 0 rgba(255, 255, 255, 0.45);
+}
+.cn-fist.cn-press { transform: translateY(6px) scale(0.94); }
+/* Menü-Knopf, den es am Anfang noch nicht gibt */
+.cn-btn {
+  position: absolute;
+  left: max(3vw, env(safe-area-inset-left));
+  top: 30vh;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: clamp(84px, 9.5vw, 128px);
+  padding: 10px 8px 8px;
+  background: linear-gradient(180deg, #b07aff, #6a2ae0);
+  border: 4px solid #150a2c;
+  border-radius: 22px;
+  animation: cnGlow 0.9s ease-in-out infinite;
+}
+.cn-btn b { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.1; font-weight: 400; }
+.cn-btn span { font-size: clamp(16px, 1.9vw, 24px); -webkit-text-stroke: 4px #150a2c; paint-order: stroke fill; }
+.cn-btn.cn-press { transform: translateY(5px) scale(0.94); }
+/* Betrag oben im Bild, damit Truhe und Figuren frei bleiben */
+.sl.loot {
+  align-self: start;
+  margin-top: 14vh;
+  font-size: clamp(34px, 8vw, 104px);
+  color: #ffd23a;
+}
+.sl.loot small {
+  display: block;
+  margin-bottom: 0.18em;
+  font-size: 0.36em;
+  color: #fff;
+}
+.sl.loot small.lo { margin: 0.2em 0 0; }
+.sl.loot.wht { color: #fff; font-size: clamp(30px, 6.6vw, 88px); }
+.sl.loot.wht small { color: #ffd84a; }

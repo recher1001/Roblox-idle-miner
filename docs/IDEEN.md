@@ -47,3 +47,13 @@
 34. ✅ Einschlag in die Arena-Bande im Kampf
 35. ✅ Fotomodus
 36. 🔜 Jukebox auf dem Platz
+37. ✅ Neue Video-Anleitung mit Opa Bruno, Kapiteln und Finger, der zeigt, wo man tippt
+38. ✅ Alle 37 Tiere als echte 3D-Figuren, die hinter dir herlaufen
+39. ✅ Gesichter, die blinzeln, sprechen und traurig oder wütend schauen
+40. ✅ Gesten beim Herumstehen: winken, strecken, umschauen, Muskeln zeigen
+41. ✅ Film: Schatztruhe geht auf
+42. ✅ Film: Willkommen zurück mit Goldkarren
+43. ✅ Film: Der erste Manager
+44. ✅ Film: Bestohlen und Beute nach Hause bringen
+45. ✅ Film: Jackpot am Glücksrad
+46. ✅ Zeitlupe bei großen Treffern im Film

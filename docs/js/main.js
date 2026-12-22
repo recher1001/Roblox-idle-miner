@@ -60,6 +60,7 @@
       }
       if (!intro && G.isNewPlayer) U.welcome();
       if (IM.Full) root.setTimeout(IM.Full.hint, 9000);
+      U.started = true;
     };
     if (IM.Account && IM.Account.start) {
       try {
