@@ -242,8 +242,8 @@
     var lv = (G.data && G.data.PlayerLevel) || 1;
     if (!s) return null;
     if (id === "wald") return "";
-    if (id === "kueste") return s.Ch >= 2 || lv >= 6 ? "" : "nach Kapitel 1 oder ab Level 6";
-    if (id === "frost") return s.Ch >= 3 || lv >= 12 ? "" : "nach Kapitel 2 oder ab Level 12";
+    if (id === "kueste") return s.Ch >= 2 || lv >= 6 ? "" : "nach Kapitel 2 oder ab Level 6";
+    if (id === "frost") return s.Ch >= 3 || lv >= 12 ? "" : "nach Kapitel 3 oder ab Level 12";
     return null;
   };
   St.open = function (id) {
@@ -338,6 +338,7 @@
     return out.join(" · ");
   }
   var fin = false;
+  var winT = 0;
   function complete(m, skipped) {
     var s = data();
     if (fin) return;
@@ -372,6 +373,12 @@
     if (!skipped) {
       flash = { text: rw, i: m.i, until: Date.now() + 2600 };
       sfx("claim", 0.7);
+      // Handy: neben einem Aktions-Knopf ist die Leiste sonst ausgeblendet
+      doc.body.classList.add("stwin");
+      root.clearTimeout(winT);
+      winT = root.setTimeout(function () {
+        doc.body.classList.remove("stwin");
+      }, 6000);
       var q = doc.getElementById("quests");
       var r = q && q.getBoundingClientRect();
       U().confetti(26, r ? r.left + r.width / 2 : undefined, r ? r.top + 30 : undefined);
@@ -529,8 +536,8 @@
   // ------------------------------------------------------------------
   // Wohin? (gelber Pfeil und "Hin!")
   // ------------------------------------------------------------------
-  var KN = [26, 33]; // Opa Knolle, daneben der Sockel
-  var STONE = [33, 36];
+  var KN = [3, 9]; // Opa Knolle, daneben der Sockel
+  var STONE = [-4, 6];
   var SPL = [28, -14, -33];
   function spotPos(Z, id) {
     var q = Z.spots.filter(function (x) {
@@ -818,13 +825,15 @@
     o.scale.set(0.62 * s, 1.35 * s, 0.62 * s);
     return o;
   }
+  var shownCh = -1;
   function refreshStone() {
     var s = data();
-    if (!sun || !s) return;
-    var all = s.Ch >= CH.length;
+    if (!sun) return;
+    shownCh = s ? s.Ch : 0;
+    var all = shownCh >= CH.length;
     sun.visible = all;
     gems.forEach(function (g, i) {
-      var on = s.Ch > i;
+      var on = shownCh > i;
       g.visible = !all;
       g.material.color.setHex(on ? CH[i].col : 0x8d8a92);
       g.material.emissive.setHex(on ? CH[i].col : 0x000000);
@@ -868,6 +877,7 @@
     if (!kn || (IM.Zones && IM.Zones.cur)) return;
     var p = IM.Play.X.player.p;
     var m = active();
+    if (data() && data().Ch !== shownCh) refreshStone();
     var near = Math.hypot(p.x - KN[0], p.z - KN[1]);
     if (near < 90 && p.y > -8) {
       IM.Models.animHuman(kn, clock, "idle", 0);
@@ -901,7 +911,7 @@
   }
   if (IM.Play)
     IM.Play.place({
-      id: "knolle", icon: "👴", name: "Opa Knolle", text: "Erzählt dir die Geschichte vom Sonnenstein", x: KN[0], z: KN[1], ly: 8.6, tx: -6, tz: -6,
+      id: "knolle", icon: "👴", name: "Opa Knolle", text: "Erzählt dir die Geschichte vom Sonnenstein", x: KN[0], z: KN[1], ly: 8.6, tx: 4, tz: 6,
       build: build,
       tick: tickPlace,
       prompt: function (p) {
