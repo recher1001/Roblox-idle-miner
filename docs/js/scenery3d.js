@@ -127,17 +127,66 @@
     var dz = Math.max(WALK.z0 - z, 0, z - WALK.z1);
     return Math.sqrt(dx * dx + dz * dz);
   }
+  // verwitterte Berge aus tools/terrain.py (terrain.data.js)
+  var TD = null;
+  function terra() {
+    var d = IM.TerrainData;
+    if (!d || !d.b) return (TD = false);
+    var s = root.atob ? root.atob(d.b) : root.Buffer.from(d.b, "base64").toString("latin1");
+    var n = d.n;
+    var h = new Float32Array(n * n);
+    var first = 0;
+    for (var j = 0; j < n; j++) {
+      var v = 0;
+      for (var i = 0; i < n; i++) {
+        var k = j * n + i;
+        var q = (s.charCodeAt(k) << 8) | s.charCodeAt(n * n + k);
+        if (i === 0) v = first = (first + q) & 65535;
+        else v = (v + q) & 65535;
+        h[k] = v * d.k;
+      }
+    }
+    d.b = null;
+    TD = { h: h, n: n, x0: d.x0, z0: d.z0, fx: (n - 1) / (d.x1 - d.x0), fz: (n - 1) / (d.z1 - d.z0) };
+    return TD;
+  }
+  function cub(a, b, c, d, t) {
+    return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+  }
+  function mapH(x, z) {
+    var n = TD.n;
+    var u = Math.max(1, Math.min(n - 2.001, (x - TD.x0) * TD.fx));
+    var v = Math.max(1, Math.min(n - 2.001, (z - TD.z0) * TD.fz));
+    var i = u | 0;
+    var j = v | 0;
+    u -= i;
+    v -= j;
+    var h = TD.h;
+    var k = (j - 1) * n + i;
+    var a = cub(h[k - 1], h[k], h[k + 1], h[k + 2], u);
+    k += n;
+    var b = cub(h[k - 1], h[k], h[k + 1], h[k + 2], u);
+    k += n;
+    var c = cub(h[k - 1], h[k], h[k + 1], h[k + 2], u);
+    k += n;
+    return cub(a, b, c, cub(h[k - 1], h[k], h[k + 1], h[k + 2], u), v);
+  }
   function height(x, z) {
     var d = outside(x, z);
     if (d <= 0) return 0;
+    var h;
+    if (TD === null) terra();
+    if (TD) h = mapH(x, z) * smooth(0, 14, d);
+    else {
     var t = smooth(0, 70, d);
     var front = z > WALK.z1 ? smooth(0, 60, z - WALK.z1) * (1 - smooth(60, 160, Math.abs(x))) : 0;
-    var h = d * 0.16 + fbm(x * 0.011, z * 0.011, 4) * 46 * t;
+    h = d * 0.16 + fbm(x * 0.011, z * 0.011, 4) * 46 * t;
     var mm = smooth(35, 320, d) * (1 - front * 0.75);
     if (z > WALK.z1) mm *= smooth(160, 420, z - WALK.z1) * 0.85 + 0.15;
     if (z < WALK.z0) mm = Math.min(1, mm * 1.25);
     var r = ridged(x * 0.0029 + 3.1, z * 0.0029 - 1.7, 5, 1 - smooth(120, 300, d));
     h += Math.pow(r, 1.8) * 390 * mm + r * 50 * mm;
+    }
     // See vor dem großen Schild
     var lx = (x - LAKE.x) / LAKE.rx;
     var lz = (z - LAKE.z) / LAKE.rz;
@@ -268,6 +317,7 @@
   }
   S.splatAt = splatAt;
   // frei für Gras / Pflanzen?
+  S.splat = splatAt;
   S.plantOk = function (x, z) {
     var s = splatAt(x, z);
     return s[0] + s[1] + s[2] < 0.12;
@@ -333,6 +383,7 @@
     noiseTexCache = t;
     return t;
   }
+  S.noiseTex = noiseTex;
   // nz(Kanal, Frequenz, Versatz): Rauschen 0..1 an der Weltposition
   var NOISE_TEX_GLSL =
     "uniform sampler2D uNz;\n" +
@@ -340,6 +391,21 @@
     "float nzG(float f, float o){return texture2D(uNz, vWP.xz*(f/16.0)+o).g;}\n" +
     "float nzB(float f, float o){return texture2D(uNz, vWP.xz*(f/32.0)+o).b;}\n";
 
+  // Normale + Schatten der Berge; bis das Bild da ist: flach
+  var terT = null;
+  function terTex() {
+    if (terT) return terT;
+    var d = new THREE.DataTexture(new Uint8Array([128, 128, 235, 255]), 1, 1);
+    d.needsUpdate = true;
+    terT = { value: d };
+    new THREE.TextureLoader().load("img/terrain.webp", function (t) {
+      t.flipY = false;
+      t.anisotropy = Math.min(8, api.renderer.capabilities.getMaxAnisotropy());
+      t.needsUpdate = true;
+      terT.value = t;
+    });
+    return terT;
+  }
   function terrainMaterial(splatTex) {
     var m = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
     // Niedrigste Stufe: Vertexfarben und nur ein einziger Texturzugriff für die Wege
@@ -370,13 +436,20 @@
       sh.uniforms.uSnow = IM.Sky.uSnow;
       sh.uniforms.uWet = IM.Sky.uWet;
       sh.uniforms.uSP = { value: new THREE.Vector4(SP.x0, SP.z0, 1 / SP.w, 1 / SP.h) };
+      sh.uniforms.uTer = terTex();
+      sh.uniforms.uSunV = api.uSunW || { value: api.sunDir };
       patchWorldPos(sh);
       sh.vertexShader = sh.vertexShader.replace("varying vec3 vWP;", "varying vec3 vWP;\nvarying vec3 vWN;").replace("vWP = (", "vWN = normal;\nvWP = (");
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nuniform float uT;\nuniform float uSnow;\nuniform float uWet;\nuniform sampler2D uSplat;\nuniform vec4 uSP;\n" + NOISE_GLSL + NOISE_TEX_GLSL + (tx ? IM.Tex.GLSL : ""))
+        .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nuniform sampler2D uTer;\nuniform vec3 uSunV;\nuniform float uT;\nuniform float uSnow;\nuniform float uWet;\nuniform sampler2D uSplat;\nuniform vec4 uSP;\n" + NOISE_GLSL + NOISE_TEX_GLSL + (tx ? IM.Tex.GLSL : ""))
         .replace(
           "#include <color_fragment>",
           "#include <color_fragment>\n" +
+            // Normale und Rinnen aus der Verwitterung
+            "vec3 ter = texture2D(uTer, vec2((vWP.x + 1150.0) / 2300.0, (vWP.z + 1050.0) / 2400.0)).rgb;\n" +
+            "float od = length(max(max(vec2(-200.0,-160.0) - vWP.xz, vWP.xz - vec2(200.0,260.0)), 0.0)); float ow = smoothstep(18.0, 60.0, od);\n" +
+            "vec3 wN = normalize(vWN); { vec2 q = ter.rg*2.0 - 1.0; vec3 tn = vec3(q.x, sqrt(max(0.02, 1.0 - dot(q,q))), q.y); wN = normalize(mix(wN, tn, ow)); }\n" +
+            "float tAO = mix(1.0, ter.b, ow);\n" +
             "float nA = nzR(0.045, 0.0);\nfloat nB = nzG(0.31, 0.13);\nfloat nC = nzG(1.7, 0.57);\nfloat nD = nzB(7.0, 0.29);\n" +
             "vec3 base = diffuseColor.rgb * (0.78 + 0.3*nA + 0.14*nB + 0.07*nC + 0.04*nD);\n" +
             // Gras: kleine helle/dunkle Flecken (Klee, Blumen)
@@ -416,16 +489,25 @@
             "base = mix(base, stone, st);\n" +
             "base = mix(base, sand, sa);\n" +
             // Berge: geschichteter Fels und Schnee (pro Pixel)
-            "if (vWP.y > 6.0) {\n" +
-            "float wn = normalize(vWN).y;\n" +
-            "float ly = texture2D(uNz, vec2((vWP.x+vWP.z)*0.004, vWP.y*0.035)).g;\n" +
-            "float ly2 = texture2D(uNz, vec2((vWP.x-vWP.z)*0.013, vWP.y*0.012)).b;\n" +
-            "vec3 rock = mix(vec3(0.17,0.145,0.15), vec3(0.36,0.31,0.29), ly*0.65 + ly2*0.45) * (0.8 + 0.4*nB);\n" +
-            "float ra = max(smoothstep(0.84, 0.70, wn + (nB-0.5)*0.22), smoothstep(80.0, 135.0, vWP.y + nA*50.0)) * smoothstep(6.0, 22.0, vWP.y);\n" +
-            (tx ? "if (ra > 0.01) { vec3 an = abs(normalize(vWN)); vec2 rp = (an.x > an.z ? vWP.zy : vWP.xy)*0.42; vec2 rdx = dFdx(rp); vec2 rdy = dFdy(rp); tt = txGet(" + L.fels + ", rp, rdx, rdy); rock *= mix(1.0, tt.r*2.0, 0.9); txb = mix(txb, (tt.gb*2.0-1.0)*0.8, ra); }\n" : "") +
+            "if (ow > 0.0) {\n" +
+            "float wn = wN.y;\n" +
+            "float ly = texture2D(uNz, vec2((vWP.x+vWP.z)*0.002, vWP.y*0.03 + nA*0.25)).g;\n" +
+            "float ly2 = texture2D(uNz, vec2((vWP.x-vWP.z)*0.009, vWP.y*0.011)).b;\n" +
+            // Wald und Matten weiter oben: dunkler und kühler
+            "float tree = smoothstep(0.40, 0.58, nzR(0.09, 0.61)*0.6 + nB*0.4) * smoothstep(0.62, 0.80, wn) * (1.0 - smoothstep(105.0, 165.0, vWP.y + nA*40.0));\n" +
+            "base = mix(base, vec3(0.115,0.135,0.055) * (0.7 + 0.6*nB), smoothstep(10.0, 90.0, vWP.y)*0.75*ow);\n" +
+            "base = mix(base, vec3(0.040,0.066,0.030) * (0.55 + 0.9*nC), tree*0.8*smoothstep(60.0, 160.0, od));\n" +
+            // Schutt unter den Wänden, dann Fels mit Schichten
+            "float scr = smoothstep(0.86, 0.74, wn + (nB-0.5)*0.16) * ow; base = mix(base, vec3(0.235,0.205,0.165) * (0.75 + 0.5*nC), scr*smoothstep(12.0, 60.0, vWP.y));\n" +
+            "vec3 rock = mix(vec3(0.150,0.135,0.130), vec3(0.345,0.300,0.255), ly*0.75 + ly2*0.35) * (0.78 + 0.45*nB);\n" +
+            "rock = mix(rock, rock*vec3(1.12,0.97,0.82), smoothstep(0.45,0.7,ly2));\n" +
+            "float ra = max(smoothstep(0.76, 0.60, wn + (nB-0.5)*0.18), smoothstep(150.0, 215.0, vWP.y + nA*50.0)) * smoothstep(6.0, 24.0, vWP.y) * ow;\n" +
+            (tx ? "if (ra > 0.01) { vec3 an = abs(wN); vec2 rp = (an.x > an.z ? vWP.zy : vWP.xy)*0.42; vec2 rdx = dFdx(rp); vec2 rdy = dFdy(rp); tt = txGet(" + L.fels + ", rp, rdx, rdy); rock *= mix(1.0, tt.r*2.0, 0.9); txb = mix(txb, (tt.gb*2.0-1.0)*0.55, ra); }\n" : "") +
             "base = mix(base, rock, ra);\n" +
-            "float sn = smoothstep(120.0, 158.0, vWP.y + nA*46.0 + nB*20.0) * smoothstep(0.42, 0.62, wn + (nC-0.5)*0.12);\n" +
-            "base = mix(base, vec3(0.82,0.87,0.95), sn);\n" +
+            // Schnee liegt oben und in den Rinnen, nicht an den Wänden
+            "float sn = smoothstep(165.0, 235.0, vWP.y + nA*50.0 + nB*24.0 + (1.0-tAO)*40.0) * smoothstep(0.50, 0.68, wn + (nC-0.5)*0.14);\n" +
+            "base = mix(base, vec3(0.80,0.85,0.93), sn);\n" +
+            "base *= mix(1.0, tAO, 0.85 - 0.4*sn);\n" +
             "}\n" +
             // Wolkenschatten ziehen über das Land
             "float cs = smoothstep(0.46, 0.74, texture2D(uNz, vWP.xz*0.0012 + vec2(uT*0.0035, uT*0.0014)).r);\n" +
@@ -442,11 +524,13 @@
           "#include <roughnessmap_fragment>",
           "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.95, 0.7, st) - 0.1*nD - 0.25*uWet, 0.06, pud);"
         );
-        if (tx) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * vec3(txb.x, 0.0, txb.y));");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize(mat3(viewMatrix) * " + (tx ? "(wN + vec3(txb.x, 0.0, txb.y))" : "wN") + ");");
+        // Dunst leuchtet in Richtung Sonne
+        sh.fragmentShader = sh.fragmentShader.replace("#include <fog_fragment>", "float fgs = pow(max(0.0, dot(normalize(vWP - cameraPosition), normalize(uSunV))), 6.0);\n#ifdef USE_FOG\nfloat fogFactor = 1.0 - exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor*(1.0 + vec3(0.42,0.26,0.08)*fgs), fogFactor);\n#endif");
       }
     };
     m.customProgramCacheKey = function () {
-      return tx ? "terrain6t" : "terrain5";
+      return tx ? "terrain7t" : "terrain7";
     };
     return m;
   }
@@ -461,14 +545,14 @@
     x = fineLo;
     var s = fine;
     while (x > lo) {
-      s = Math.min(Q <= 0 ? 44 : 27, s * 1.075);
+      s = Math.min(Q <= 0 ? 44 : Q === 1 ? 24 : 15, s * 1.075);
       x -= s;
       v.push(Math.max(lo, x));
     }
     x = fineHi;
     s = fine;
     while (x < hi) {
-      s = Math.min(Q <= 0 ? 44 : 27, s * 1.075);
+      s = Math.min(Q <= 0 ? 44 : Q === 1 ? 24 : 15, s * 1.075);
       x += s;
       v.push(Math.min(hi, x));
     }
@@ -496,12 +580,12 @@
 
   function terrainColor(x, z, h, ny, out) {
     var C = THREE.Color;
-    var grass = tmpC1.setHex(0x5f8f34);
-    var g2 = tmpC2.setHex(0x86a443);
+    var grass = tmpC1.setHex(0x4a9a2c);
+    var g2 = tmpC2.setHex(0x78b83a);
     var n = fbm(x * 0.03, z * 0.03, 3);
     out.copy(grass).lerp(g2, smooth(0.35, 0.75, n));
     // höher = trockener, olivgrün
-    out.lerp(tmpC2.setHex(0x8a8f4a), smooth(20, 110, h) * 0.6);
+    out.lerp(tmpC2.setHex(0x78964a), smooth(20, 110, h) * 0.6);
     // Fels an steilen Hängen und weiter oben
     var rockAmt = Math.max(smooth(0.86, 0.66, ny), smooth(95, 150, h + n * 30));
     tmpC1.setHex(0x7a7068).lerp(tmpC2.setHex(0x5a534d), fbm(x * 0.08, z * 0.08, 2));
@@ -1071,7 +1155,7 @@
 
   function scatter(L) {
     var r = rng(4711);
-    var out = { oak: [], blossom: [], pine: [], oakFar: [], pineFar: [], bush: [], rock: [], flower: [], crystal: [], mushroom: [], log: [], lamp: [], statue: [], headframe: [], archway: [], signpost: [], orePile: [], windmill: [], solids: [] };
+    var out = { wood: [], oak: [], blossom: [], pine: [], oakFar: [], pineFar: [], bush: [], rock: [], flower: [], crystal: [], mushroom: [], log: [], lamp: [], statue: [], headframe: [], archway: [], signpost: [], orePile: [], windmill: [], solids: [] };
     var r2 = rng(9157); // eigener Zufall, damit die alte Verteilung gleich bleibt
     deco(L, out, r2);
     var blocked = api.blocked || function () {
@@ -1132,21 +1216,32 @@
       if (!reservedAt(L, bx2, bz2, 9) && r() < 0.7) continue; // nahe an Wegen / Plätzen bevorzugen
       out.bush.push({ x: bx2, y: 0, z: bz2, s: r(0.6, 1.2), ry: r(0, 6.3), c: 0xffffff, k: r(0.85, 1.1) });
     }
-    // außen auf den Hügeln
+    // außen auf den Hügeln: dichter Wald (ferne Bäume sind nur ein Bild, trees3d.js)
+    var wood = !!(IM.Trees && IM.Trees.on);
+    if (wood) nTreesOut = [0, 2600, 4600, 6500][Q];
     tries = 0;
     placed = 0;
     while (placed < nTreesOut && tries++ < nTreesOut * 30) {
-      var ox = r(WALK.x0 - 420, WALK.x1 + 420);
-      var oz = r(WALK.z0 - 380, WALK.z1 + 420);
+      var ox = r(WALK.x0 - 520, WALK.x1 + 520);
+      var oz = r(WALK.z0 - 480, WALK.z1 + 620);
       var d = outside(ox, oz);
-      if (d < 3 || d > 420) continue;
+      if (d < 3 || d > (wood ? 640 : 420)) continue;
+      // nah dichter, weit weg reichen weniger
+      if (wood && r() > 1.15 - d / 520) continue;
       var h = height(ox, oz);
-      if (h < 0.5 || h > 120) continue;
+      if (h < 0.5 || h > 150) continue;
       var slope = Math.abs(height(ox + 3, oz) - height(ox - 3, oz)) / 6 + Math.abs(height(ox, oz + 3) - height(ox, oz - 3)) / 6;
-      if (slope > 0.9) continue;
-      var f = fbm(ox * 0.009 + 5, oz * 0.009, 3);
-      if (r() > smooth(0.38, 0.6, f) * (1 - smooth(60, 120, h)) + 0.08) continue;
-      tree(ox, h, oz, false, false);
+      if (slope > 1.05) continue;
+      var f = fbm(ox * 0.011 + 5, oz * 0.011, 3);
+      if (r() > smooth(0.36, 0.52, f) * (1 - smooth(80, 150, h)) + 0.05) continue;
+      if (!wood) tree(ox, h, oz, false, false);
+      else {
+        // oben mehr Tannen, unten gemischt
+        var pi = r() < 0.45 + smooth(10, 70, h) * 0.45 + (fbm(ox * 0.02, oz * 0.02 + 9, 2) - 0.5) * 0.9;
+        var ts = r(0.75, 1.3) * (1 - smooth(70, 150, h) * 0.4);
+        if (d < 26) out[pi ? "pineFar" : "oakFar"].push({ x: ox, y: h - 0.3, z: oz, s: ts, ry: r(0, 6.3), c: 0xffffff, k: r(0.8, 1.05) });
+        else out.wood.push({ x: ox, y: h, z: oz, s: ts, c: (pi ? 0 : 2) + (r() < 0.5 ? 0 : 1), f: r() < 0.5, k: r(0.62, 1.0), w: r(-0.4, 0.7) });
+      }
       placed++;
     }
     // Steine
@@ -1275,33 +1370,47 @@
   // Wasser (See + Brunnen)
   // ------------------------------------------------------------------
   var waterMats = [];
+  // Himmelsfarben für die Spiegelung (sky3d.js füllt sie)
+  var skyU = { mid: { value: null }, hor: { value: null } };
+  S.skyU = skyU;
   function waterMaterial(deep, shallow) {
+    if (!skyU.mid.value) {
+      skyU.mid.value = new THREE.Color(0x93b2cf);
+      skyU.hor.value = new THREE.Color(0xe2d6c2);
+    }
     var m = Q <= 0 ? new THREE.MeshLambertMaterial({ color: deep, transparent: true, opacity: 0.85 }) : new THREE.MeshStandardMaterial({ color: deep, roughness: 0.06, metalness: 0.0, transparent: true, opacity: 0.9 });
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = api.time;
       sh.uniforms.uShallow = { value: new THREE.Color(shallow) };
       patchWorldPos(sh);
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nuniform float uTime;\nuniform vec3 uShallow;\n" + NOISE_GLSL);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nuniform float uTime;\nuniform vec3 uShallow;\nuniform sampler2D uNz;\nfloat wvh(vec2 p){ vec4 t = texture2D(uNz, p); return t.r*0.55 + t.g*0.3 + t.b*0.15; }\n");
+      sh.uniforms.uNz = { value: noiseTex() };
       if (Q > 0) {
         sh.fragmentShader = sh.fragmentShader.replace(
           "#include <normal_fragment_maps>",
           "#include <normal_fragment_maps>\n" +
-            "vec2 wp = vWP.xz;\n" +
-            "float e = 0.6;\n" +
-            "float w0 = svn(vec3(wp*0.18 + vec2(uTime*0.35, uTime*0.2), uTime*0.3)) + 0.5*svn(vec3(wp*0.55 - vec2(uTime*0.5, -uTime*0.3), uTime*0.6));\n" +
-            "float wx = svn(vec3((wp+vec2(e,0.0))*0.18 + vec2(uTime*0.35, uTime*0.2), uTime*0.3)) + 0.5*svn(vec3((wp+vec2(e,0.0))*0.55 - vec2(uTime*0.5, -uTime*0.3), uTime*0.6));\n" +
-            "float wz = svn(vec3((wp+vec2(0.0,e))*0.18 + vec2(uTime*0.35, uTime*0.2), uTime*0.3)) + 0.5*svn(vec3((wp+vec2(0.0,e))*0.55 - vec2(uTime*0.5, -uTime*0.3), uTime*0.6));\n" +
-            "vec3 wn = normalize(vec3((w0-wx)*1.6, 1.0, (w0-wz)*1.6));\n" +
+            "vec2 wp = vWP.xz; float wd = length(cameraPosition - vWP); float wf = 1.0/(1.0 + wd*0.012);\n" +
+            "vec2 wA = wp*0.030 + vec2(uTime*0.012, uTime*0.007); vec2 wB = wp*0.011 - vec2(uTime*0.006, -uTime*0.009); vec2 wC = wp*0.09 + vec2(-uTime*0.03, uTime*0.02);\n" +
+            "float e = 0.012; float w0 = wvh(wA) + 1.4*wvh(wB) + 0.35*wvh(wC);\n" +
+            "float wx = wvh(wA+vec2(e,0.0)) + 1.4*wvh(wB+vec2(e,0.0)) + 0.35*wvh(wC+vec2(e,0.0)); float wz = wvh(wA+vec2(0.0,e)) + 1.4*wvh(wB+vec2(0.0,e)) + 0.35*wvh(wC+vec2(0.0,e));\n" +
+            "vec3 wn = normalize(vec3((w0-wx)*0.75*wf, 1.0, (w0-wz)*0.75*wf));\n" +
             "normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);\n"
         );
         sh.fragmentShader = sh.fragmentShader.replace(
           "#include <color_fragment>",
-          "#include <color_fragment>\nvec3 vdir = normalize(cameraPosition - vWP);\nfloat fres = pow(1.0 - max(vdir.y, 0.0), 3.0);\ndiffuseColor.rgb = mix(uShallow, diffuseColor.rgb, 0.35 + 0.65*fres);\ndiffuseColor.a = mix(0.72, 0.97, fres);\n"
+          "#include <color_fragment>\nvec3 vdir = normalize(cameraPosition - vWP);\nfloat fres = 0.03 + 0.97*pow(1.0 - max(vdir.y, 0.0), 5.0);\nfloat fr2 = pow(1.0 - max(vdir.y, 0.0), 2.0);\ndiffuseColor.rgb = mix(uShallow*0.55, diffuseColor.rgb*0.55, 0.25 + 0.75*fr2);\ndiffuseColor.a = mix(0.74, 0.98, fr2);\n"
+        );
+        // Himmel spiegeln
+        sh.uniforms.uSkyM = skyU.mid;
+        sh.uniforms.uSkyH = skyU.hor;
+        sh.fragmentShader = sh.fragmentShader.replace("#include <envmap_physical_pars_fragment>", "#include <envmap_physical_pars_fragment>\nuniform vec3 uSkyM;\nuniform vec3 uSkyH;").replace(
+          "#include <output_fragment>",
+          "{ vec3 rf = reflect(-vdir, wn); vec3 sk = mix(uSkyH, uSkyM, smoothstep(0.02, 0.45, abs(rf.y))); float fz = 0.02 + 0.98*pow(1.0 - max(dot(vdir, wn), 0.0), 5.0); outgoingLight = mix(outgoingLight, sk*0.92, clamp(fz, 0.0, 0.9)); }\n#include <output_fragment>"
         );
       }
     };
     m.customProgramCacheKey = function () {
-      return "water1";
+      return "water2";
     };
     waterMats.push(m);
     return m;
@@ -1646,7 +1755,8 @@
     }
     // Zuschauer auf den Tribünen
     if (crowd.length) {
-      var bodyG = new THREE.BoxGeometry(1.1, 1.5, 0.8);
+      var bodyG = new THREE.CapsuleGeometry(0.52, 0.62, 4, 10);
+      bodyG.scale(1, 1, 0.78);
       bodyG.translate(0, 0.75, 0);
       var headG = new THREE.SphereGeometry(0.42, 10, 8);
       headG.translate(0, 1.95, 0);
@@ -1668,6 +1778,7 @@
       a.group.add(out.crowdH);
     }
     // Pflanzen, Steine
+    if (IM.Trees) IM.Trees.init(a);
     var sc = scatter(L);
     sc.solids.forEach(function (s) {
       a.solid(s[0], 0, s[1], s[2], s[4], s[3], { noRay: true });
@@ -1729,8 +1840,14 @@
     parts.push(instanced(gBlossom || oakGeo(23, 0xd0609a, 0xffc0dc), blossomMat, sc.blossom, true));
     parts.push(instanced(gPine || pineGeo(5), plant, sc.pine, true));
     }
-    parts.push(instanced(gOakFar || oakGeo(11, 0x3f7a2c, 0x9ccc58, true), plant, sc.oakFar, false));
-    parts.push(instanced(gPineFar || pineGeo(5, true), plant, sc.pineFar, false));
+    if (TR && TR.on) {
+      leafy("oak", sc.oakFar, false, true);
+      leafy("pine", sc.pineFar, false, true);
+      parts.push(TR.forest(sc.wood));
+    } else {
+      parts.push(instanced(gOakFar || oakGeo(11, 0x3f7a2c, 0x9ccc58, true), plant, sc.oakFar, false));
+      parts.push(instanced(gPineFar || pineGeo(5, true), plant, sc.pineFar, false));
+    }
     if (TR && TR.on) leafy("bush", sc.bush, Q >= 2);
     else parts.push(instanced(gBush || bushGeo(7), bushMat, sc.bush, false));
     // Steine: ferne bzw. niedrigste Stufe mit Spar-Modell, Schatten nur für nahe
@@ -1819,7 +1936,7 @@
       if (p) a.group.add(p);
     });
     out.lamps = sc.lamp;
-    out.counts = { far: sc.oakFar.length + sc.pineFar.length, oak: sc.oak.length, blossom: sc.blossom.length, pine: sc.pine.length, bush: sc.bush.length, rock: sc.rock.length, flower: sc.flower.length, crystal: sc.crystal.length, mushroom: sc.mushroom.length, log: sc.log.length, lamp: sc.lamp.length, statue: sc.statue.length };
+    out.counts = { wood: sc.wood.length, far: sc.oakFar.length + sc.pineFar.length, oak: sc.oak.length, blossom: sc.blossom.length, pine: sc.pine.length, bush: sc.bush.length, rock: sc.rock.length, flower: sc.flower.length, crystal: sc.crystal.length, mushroom: sc.mushroom.length, log: sc.log.length, lamp: sc.lamp.length, statue: sc.statue.length };
     S.built = out;
     return out;
   };

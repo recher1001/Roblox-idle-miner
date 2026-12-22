@@ -513,7 +513,7 @@
     } else if (cfg.manager) {
       g = Mdl.human(Mdl.lookFor(lookSeedOf(cfg.manager), cfg.manager.Rarity, { name: cfg.manager.Name }), { mutation: cfg.mutation || null });
     } else if (cfg.pvp) {
-      g = Mdl.human(IM.Look.byName(cfg.name));
+      g = Mdl.human(IM.Look.byName(cfg.name), { hi: true });
     } else {
       g = Mdl.human(Mdl.lookFor(Mdl.hash("liga|" + cfg.name), cfg.rarity || "Common", {}));
     }
@@ -1939,7 +1939,7 @@
     // Figuren
     var myLook = IM.Look.mine();
     myLook.pickaxe = false;
-    var pm = Mdl.human(myLook);
+    var pm = Mdl.human(myLook, { hi: true });
     pm.traverse(function (c) {
       if (c.isMesh) c.castShadow = true;
     });

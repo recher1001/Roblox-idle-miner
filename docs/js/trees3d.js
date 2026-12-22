@@ -23,13 +23,13 @@
   var BUSH = [[0, 1.1, 0, 1.35], [1.2, 0.85, 0.3, 1.0], [-1.1, 0.9, -0.2, 1.05], [0.2, 0.85, 1.1, 0.95], [-0.3, 0.85, -1.1, 0.9]];
   // Art: Form, Bildfeld, Farbe unten/oben, Anzahl nah/fern, Kartengröße nah/fern, Mitte, Stamm
   var KIND = {
-    oak: { b: OAK, cell: "laub", lo: [0.72, 0.76, 0.5], hi: [2.0, 1.8, 1.1], n: [150, 46], s: [2.5, 4.4], cy: 9, trunk: "oakT" },
-    oak2: { b: OAK2, cell: "laub", lo: [0.9, 0.82, 0.42], hi: [2.6, 2.0, 0.95], n: [140, 44], s: [2.4, 4.3], cy: 10, trunk: "oak2T" },
+    oak: { b: OAK, cell: "laub", lo: [0.62, 0.82, 0.44], hi: [1.72, 1.9, 1.0], n: [150, 46], s: [2.5, 4.4], cy: 9, trunk: "oakT" },
+    oak2: { b: OAK2, cell: "laub", lo: [0.78, 0.84, 0.4], hi: [2.2, 1.98, 0.9], n: [140, 44], s: [2.4, 4.3], cy: 10, trunk: "oak2T" },
     blossom: { b: OAK, cell: "blute", lo: [0.68, 0.6, 0.66], hi: [1.2, 1.12, 1.15], n: [165, 50], s: [2.4, 4.3], cy: 9, trunk: "oakT" },
     herbst: { b: OAK2, cell: "herbst", lo: [0.62, 0.52, 0.5], hi: [1.25, 1.15, 1.0], n: [140, 44], s: [2.4, 4.3], cy: 10, trunk: "oak2T" },
     herbst2: { b: OAK, cell: "herbst", lo: [0.66, 0.36, 0.3], hi: [1.3, 0.72, 0.5], n: [150, 46], s: [2.5, 4.4], cy: 9, trunk: "oakT" },
-    bush: { b: BUSH, cell: "laub", lo: [0.8, 0.8, 0.5], hi: [2.1, 1.85, 1.0], n: [44, 16], s: [1.35, 2.2], cy: 0.5 },
-    pine: { pine: true, cell: "nadel", lo: [0.95, 1.05, 0.9], hi: [2.3, 2.1, 1.6], n: [15, 8], s: [1, 1], trunk: "pineT" },
+    bush: { b: BUSH, cell: "laub", lo: [0.66, 0.84, 0.44], hi: [1.75, 1.9, 0.95], n: [44, 16], s: [1.35, 2.2], cy: 0.5 },
+    pine: { pine: true, cell: "nadel", lo: [0.72, 0.98, 0.76], hi: [1.8, 2.05, 1.42], n: [15, 8], s: [1, 1], trunk: "pineT" },
   };
   Tr.KINDS = Object.keys(KIND);
   function rng(seed) {
@@ -211,6 +211,146 @@
     Tr.uSun = { value: a.sunDir ? a.sunDir.clone().normalize() : new T.Vector3(0.4, 0.8, 0.3) };
     Tr.on = true;
   };
+  // ------------------------------------------------------------------
+  // Ferner Wald: jeder Baum ist ein einziges Bild, das sich zur Kamera dreht.
+  // Die Bilder (Farbe und Normale) werden beim Start aus den nahen Bäumen gemacht.
+  // ------------------------------------------------------------------
+  var IMP = [["pine", 0.3], ["pine", 2.1], ["oak", 0.4], ["oak2", 1.3]];
+  var impT = null;
+  var BOXW = 11.6; // Breite und Höhe eines Feldes in Baum-Maßen
+  var BOXH = 17.4;
+  function bakeImpostors() {
+    if (impT) return impT;
+    var r = api.renderer;
+    var W = Q >= 2 ? 256 : 128;
+    var H = W * 1.5;
+    function rt() {
+      return new T.WebGLRenderTarget(W * 4, H, { minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, depthBuffer: true });
+    }
+    impT = { col: rt(), nor: rt() };
+    var sc = new T.Scene();
+    var cam = new T.OrthographicCamera(-BOXW / 2, BOXW / 2, BOXH, 0, 1, 80);
+    cam.position.set(0, 0, 40);
+    function mat(leaf, nor) {
+      return new T.ShaderMaterial({
+        uniforms: { map: { value: Tr.tex } },
+        vertexColors: true,
+        side: T.DoubleSide,
+        vertexShader: "varying vec2 vU; varying vec3 vC; varying vec3 vN; void main(){ vU = uv; vC = color; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader:
+          "uniform sampler2D map; varying vec2 vU; varying vec3 vC; varying vec3 vN;\nvoid main(){ vec3 c = vC;\n" +
+          (leaf ? "vec4 t = texture2D(map, vU); if (t.a < 0.42) discard; c *= t.rgb;\n" : "") +
+          (nor ? "gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0);" : "gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0);") +
+          " }",
+      });
+    }
+    var was = r.getRenderTarget();
+    var cc = new T.Color();
+    r.getClearColor(cc);
+    var ca = r.getClearAlpha();
+    var ac = r.autoClear;
+    var tm = r.toneMapping;
+    var sh = r.shadowMap.autoUpdate;
+    r.shadowMap.autoUpdate = false;
+    r.toneMapping = T.NoToneMapping;
+    r.autoClear = false;
+    [false, true].forEach(function (nor) {
+      var t = nor ? impT.nor : impT.col;
+      var ml = mat(true, nor);
+      var mb = mat(false, nor);
+      r.setRenderTarget(t);
+      r.setClearColor(nor ? 0x8080ff : 0x3c4a22, 0);
+      t.scissorTest = false;
+      r.clear(true, true, true);
+      IMP.forEach(function (k, i) {
+        var g = new T.Group();
+        var trunk = IM.Assets.geo(T, KIND[k[0]].trunk, "std");
+        if (!cache[k[0] + 0]) cache[k[0] + 0] = leafGeo(k[0], 0);
+        g.add(new T.Mesh(cache[k[0] + 0], ml));
+        g.add(new T.Mesh(trunk, mb));
+        g.rotation.y = k[1];
+        sc.add(g);
+        t.viewport.set(i * W, 0, W, H);
+        r.setRenderTarget(t);
+        r.render(sc, cam);
+        sc.remove(g);
+      });
+      t.viewport.set(0, 0, W * 4, H);
+      ml.dispose();
+      mb.dispose();
+    });
+    r.setRenderTarget(was);
+    r.setClearColor(cc, ca);
+    r.autoClear = ac;
+    r.toneMapping = tm;
+    r.shadowMap.autoUpdate = sh;
+    return impT;
+  }
+  /** list: {x,y,z,s,c(0..3),k,f}; ein Netz für den ganzen Wald */
+  Tr.forest = function (list) {
+    if (!Tr.on || !list.length) return null;
+    var geo = new T.InstancedBufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+    geo.setAttribute("normal", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    geo.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    var A = new Float32Array(list.length * 4);
+    var B = new Float32Array(list.length * 4);
+    list.forEach(function (t, i) {
+      A.set([t.x, t.y, t.z, t.s], i * 4);
+      B.set([t.c, t.f ? -1 : 1, t.k, t.w || 0], i * 4);
+    });
+    geo.setAttribute("iA", new T.InstancedBufferAttribute(A, 4));
+    geo.setAttribute("iB", new T.InstancedBufferAttribute(B, 4));
+    geo.instanceCount = list.length;
+    var ready = { value: 0 };
+    var uC = { value: null };
+    var uN = { value: null };
+    var m = new T.MeshLambertMaterial({ color: 0xffffff });
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uC = uC;
+      sh.uniforms.uN = uN;
+      sh.uniforms.uSnow = IM.Sky.uSnow;
+      sh.uniforms.uSunV = Tr.uSun;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute vec4 iA;\nattribute vec4 iB;\nvarying vec2 vI;\nvarying vec3 vK;\nvarying vec3 vR;\nvarying vec3 vF;\nvarying float vFl;")
+        .replace(
+          "#include <begin_vertex>",
+          "vec3 toC = cameraPosition - iA.xyz; vec3 fw = normalize(vec3(toC.x, 0.0, toC.z)); vec3 rt = vec3(fw.z, 0.0, -fw.x);\n" +
+            "vec3 transformed = iA.xyz + rt*position.x*" + BOXW.toFixed(1) + "*iA.w + vec3(0.0, position.y*" + BOXH.toFixed(1) + "*iA.w - 0.4, 0.0);\n" +
+            "vI = vec2((iB.x + 0.5 + (uv.x - 0.5)*iB.y*0.98)*0.25, uv.y); vR = rt; vF = fw; vFl = iB.y; vK = vec3(iB.z*(1.0 + iB.w*0.35), iB.z, iB.z*(1.0 - iB.w*0.3));"
+        );
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform sampler2D uC;\nuniform sampler2D uN;\nuniform float uSnow;\nuniform vec3 uSunV;\nvarying vec2 vI;\nvarying vec3 vK;\nvarying vec3 vR;\nvarying vec3 vF;\nvarying float vFl;")
+        .replace(
+          "#include <map_fragment>",
+          "vec4 tc = texture2D(uC, vI); { vec2 tq = vI*vec2(1024.0,384.0); vec2 ta = dFdx(tq); vec2 tb = dFdy(tq); float lod = max(0.0, 0.5*log2(max(dot(ta,ta), dot(tb,tb)))); if (tc.a*(1.0 + lod*0.22) < 0.45) discard; }\n" +
+            "vec3 nn = texture2D(uN, vI).rgb*2.0 - 1.0; nn = normalize(vR*nn.x*vFl + vec3(0.0,1.0,0.0)*nn.y + vF*max(nn.z, 0.05));\n" +
+            "diffuseColor.rgb = mix(tc.rgb*tc.rgb*vK, vec3(0.56,0.63,0.74), uSnow*0.85*smoothstep(0.25, 0.8, nn.y));"
+        )
+        .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(mat3(viewMatrix)*nn);\nvec3 geometryNormal = normal;");
+    };
+    m.customProgramCacheKey = function () {
+      return "impostor1";
+    };
+    var mesh = new T.Mesh(geo, m);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = false;
+    mesh.castShadow = false;
+    mesh.visible = false;
+    mesh.name = "forest";
+    // erst backen, wenn das Blattbild geladen ist
+    (function wait(n) {
+      if (Tr.tex.image && Tr.tex.image.width) {
+        var t = bakeImpostors();
+        uC.value = t.col.texture;
+        uN.value = t.nor.texture;
+        mesh.visible = true;
+      } else if (n < 400) root.setTimeout(wait, 60, n + 1);
+    })(0);
+    return mesh;
+  };
+
   /** barkMat: Material für den Stamm */
   Tr.parts = function (kind, far, barkMat) {
     if (!Tr.on || !KIND[kind]) return null;

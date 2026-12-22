@@ -1078,7 +1078,7 @@
     // Wimpelketten über dem Gehweg
     [62, 98].forEach(function (z) {
       [-150, -90, -30, 30, 90, 150].forEach(function (x) {
-        part(mg, S, x - 0.4, 0, z - 0.4, x + 0.4, 17, z + 0.4, 0xffffff);
+        part(mg, S, x - 0.4, 0, z - 0.4, x + 0.4, 17, z + 0.4, 0xb9a78c);
       });
       mg.box(-150, 15.8, z - 0.08, 150, 15.95, z + 0.08, 0x333333);
       var r = rng(z);
@@ -2782,10 +2782,6 @@
   W.init = function () {
     THREE = root.THREE;
     // Ohne Nachbearbeitung (niedrige Stufen): Farben direkt im Material kräftiger machen
-    if (THREE && THREE.ShaderChunk && THREE.ShaderChunk.tonemapping_fragment.indexOf("vibr") < 0) {
-      THREE.ShaderChunk.tonemapping_fragment =
-        "#if defined( TONE_MAPPING )\n gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );\n float vibr = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n gl_FragColor.rgb = clamp(mix(vec3(vibr), gl_FragColor.rgb, 1.34), 0.0, 1.0);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * gl_FragColor.rgb * (3.0 - 2.0 * gl_FragColor.rgb), 0.22);\n#endif";
-    }
     G = IM.Game;
     F = IM.Formulas;
     C = IM.Config;
@@ -2829,6 +2825,13 @@
     vcBasic = new THREE.MeshBasicMaterial({ vertexColors: true });
 
     if (IM.Sky) IM.Sky.patchEnv(THREE);
+    // ohne Nachbearbeitung (niedrige Stufen): gleicher Farbton wie post.final, direkt im Material
+    THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+      /vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{[^}]*\}/,
+      "vec3 CustomToneMapping( vec3 color ) { vec3 c = color * toneMappingExposure * 0.6; c = clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14), 0.0, 1.0);" +
+        "float l = dot(c, vec3(0.299, 0.587, 0.114)); c = max(mix(vec3(l), c, 1.2), vec3(0.0));" +
+        "return clamp(mix(c, c * c * (3.0 - 2.0 * c), 0.28), 0.0, 1.0); }"
+    );
     if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
     if (IM.Tex) IM.Tex.init(THREE, Q, renderer);
     Mdl = IM.Models;
@@ -2870,7 +2873,7 @@
 
     buildSky();
     buildStatic();
-    player.model = Mdl.human(Mdl.lookFor(Mdl.hash("player"), null, { player: true }));
+    player.model = Mdl.human(Mdl.lookFor(Mdl.hash("player"), null, { player: true }), { hi: true });
     player.lookSeed = -1;
     dynGroup.add(player.model);
     var shadow = new THREE.Mesh(discGeo(), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
@@ -3209,17 +3212,17 @@
       }
     }
     usePost = wantPost && !!post;
-    renderer.toneMapping = usePost ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = usePost ? THREE.NoToneMapping : THREE.CustomToneMapping;
     renderer.toneMappingExposure = 0.95;
     renderer.outputEncoding = usePost ? THREE.LinearEncoding : THREE.sRGBEncoding;
     // Blob-Schatten nur ohne Echtzeit-Schatten
     if (player.shadow) player.shadow.visible = Q < 2;
     if (grassMesh) {
-      var n = [0, 7000, 15000, 26000][Q];
-      grassMesh.count = Math.min(n, grassMesh.userData.max);
-      grassMesh.visible = n > 0;
+      grassMesh.geometry.instanceCount = Math.max(1, GRASS[Q][0]);
+      grassU.uS.value = GRASS[Q][1];
+      grassMesh.visible = GRASS[Q][0] > 0;
     }
-    if (W.clouds) W.clouds.visible = Q >= 1;
+    if (W.clouds) W.clouds.visible = false;
     recompileAll();
     resize();
   }
@@ -3271,97 +3274,153 @@
   }
 
   // ---- Gras, das im Wind weht ----
+  // Ein dichtes Feld läuft mit der Kamera mit: jeder Büschel hat einen festen Platz in der
+  // Welt (Kachel S x S, die sich wiederholt). So ist es überall dicht, kostet aber immer gleich viel.
+  var grassF = null;
+  var GRASS = [[0, 40], [3400, 46], [7200, 62], [11500, 80]]; // Büschel, Feldgröße je Stufe
+  var grassU = { uS: { value: 60 }, uC: { value: null }, uP: { value: null }, uMask: { value: null } };
+  function grassMask() {
+    // R = wie dicht, G = trocken/saftig; 1 Bildpunkt = 1 Meter
+    var w = 400;
+    var h = 420;
+    var d = new Uint8Array(w * h * 4);
+    var S = IM.Scenery;
+    var i, j;
+    for (j = 0; j < h; j++) {
+      for (i = 0; i < w; i++) {
+        var x = i - 199.5;
+        var z = j - 159.5;
+        var k = (j * w + i) * 4;
+        var sp = S.splat(x, z);
+        var v = 1 - clamp((sp[0] + sp[1] + sp[2] - 0.06) / 0.3, 0, 1);
+        var n = S.noise(x * 0.045, z * 0.045) * 0.65 + S.noise(x * 0.16 + 7, z * 0.16) * 0.35;
+        v *= 0.45 + 0.75 * n;
+        d[k] = Math.min(255, v * 255);
+        d[k + 1] = Math.min(255, (S.noise(x * 0.028 + 31, z * 0.028) * 0.6 + S.noise(x * 0.11, z * 0.11 + 9) * 0.4) * 255);
+        d[k + 3] = 255;
+      }
+    }
+    function cut(x0, z0, x1, z1) {
+      for (var b = Math.max(0, Math.floor(z0 + 160)); b < Math.min(h, Math.ceil(z1 + 160)); b++) for (var a = Math.max(0, Math.floor(x0 + 200)); a < Math.min(w, Math.ceil(x1 + 200)); a++) d[(b * w + a) * 4] = 0;
+    }
+    function disc(x, z, r) {
+      for (var b = Math.max(0, Math.floor(z - r + 160)); b < Math.min(h, z + r + 161); b++)
+        for (var a = Math.max(0, Math.floor(x - r + 200)); a < Math.min(w, x + r + 201); a++) if (Math.hypot(a - 199.5 - x, b - 159.5 - z) < r) d[(b * w + a) * 4] = 0;
+    }
+    // nicht in Gebäuden, der Grube und auf Plätzen
+    solidLists().forEach(function (L) {
+      L.forEach(function (s) {
+        if (s.y0 < 0.8 && s.y1 > 0.25 && s.x1 - s.x0 < 120 && s.z1 - s.z0 < 120) cut(s.x0, s.z0, s.x1, s.z1);
+      });
+    });
+    cut(PIT_MIN_X - 5, PIT_BACK_Z - 5, PIT_MAX_X + 5, PIT_FRONT_Z + 5);
+    cut(WH[0] - 11, WH[2] - 10, WH[0] + 11, WH[2] + 10);
+    cut(SPAWN[0] - 5, SPAWN[2] - 5, SPAWN[0] + 5, SPAWN[2] + 5);
+    disc(PLAZA[0], PLAZA[2], 15);
+    var Sq = S.SPOTS;
+    cut(Sq.dance[0] - 16, Sq.dance[1] - 16, Sq.dance[0] + 16, Sq.dance[1] + 16);
+    disc(Sq.portal[0], Sq.portal[1], 7.5);
+    disc(Sq.wardrobe[0], Sq.wardrobe[1], 3);
+    var t = new THREE.DataTexture(d, w, h);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }
   function buildGrass() {
-    var MAX = 26000;
-    var blade = new THREE.BufferGeometry();
+    var MAX = GRASS[3][0];
+    var geo = new THREE.InstancedBufferGeometry();
     var P = [];
-    var Cc = [];
-    var base = new THREE.Color(0x5d9032);
-    var tip = new THREE.Color(0xb4e05e);
+    var B = []; // Höhe im Halm 0..1, Ton, Büschelmitte
+    var I = [];
     var br = rng(77);
-    for (var k = 0; k < 11; k++) {
-      // ein schmales, leicht geneigtes Blatt (1 Dreieck)
-      var a = br(0, Math.PI * 2);
-      var ox = br(-0.5, 0.5);
-      var oz = br(-0.5, 0.5);
-      var wd = br(0.035, 0.06);
+    for (var k = 0; k < 8; k++) {
+      // gebogener Halm: unten breit, oben spitz (3 Dreiecke)
+      var a = br(0, 6.283);
+      var rr = Math.sqrt(br()) * 0.52;
+      var pa = br(0, 6.283);
+      var ox = Math.cos(pa) * rr;
+      var oz = Math.sin(pa) * rr;
+      var wd = br(0.026, 0.042);
       var dx = Math.cos(a) * wd;
       var dz = Math.sin(a) * wd;
-      var lean = br(0.1, 0.5);
-      var hgt = br(0.35, 0.95);
-      P.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox + Math.sin(a) * lean, hgt, oz - Math.cos(a) * lean);
-      var tone = br(0.82, 1.12);
-      [0, 0, 1].forEach(function (t) {
-        var c = base.clone().lerp(tip, t * hgt).multiplyScalar(tone * (t ? 1 : 0.72));
-        Cc.push(c.r, c.g, c.b);
-      });
+      var fx = -Math.sin(a);
+      var fz = Math.cos(a);
+      var lean = br(0.08, 0.36);
+      var hg = br(0.34, 0.86);
+      var tone = br(0.8, 1.15);
+      var n0 = P.length / 3;
+      P.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz);
+      P.push(ox + fx * lean * 0.3 - dx * 0.8, hg * 0.55, oz + fz * lean * 0.3 - dz * 0.8, ox + fx * lean * 0.3 + dx * 0.8, hg * 0.55, oz + fz * lean * 0.3 + dz * 0.8);
+      P.push(ox + fx * lean, hg, oz + fz * lean);
+      B.push(0, tone, 0, tone, 0.55, tone, 0.55, tone, 1, tone);
+      I.push(n0, n0 + 1, n0 + 3, n0, n0 + 3, n0 + 2, n0 + 2, n0 + 3, n0 + 4);
     }
-    blade.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
-    blade.setAttribute("color", new THREE.Float32BufferAttribute(Cc, 3));
-    blade.computeVertexNormals();
-    // Normalen nach oben: Gras wird gleichmäßig hell
-    var nrm = blade.attributes.normal;
-    for (var i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
-    grassMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+    var up = new Float32Array(P.length);
+    for (var u = 1; u < up.length; u += 3) up[u] = 1;
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(up, 3));
+    // Farbe nur für das Gras der Gebiete (zones.js)
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(P.length).fill(1), 3));
+    geo.setAttribute("aB", new THREE.Float32BufferAttribute(B, 2));
+    geo.setIndex(I);
+    // gleichmäßig verteilte Plätze: auch die ersten n füllen das Feld ohne Lücken
+    var T4 = new Float32Array(MAX * 4);
+    var r = rng(9001);
+    for (var q = 0; q < MAX; q++) {
+      T4[q * 4] = (q * 0.7548776662 + r(0, 0.006)) % 1;
+      T4[q * 4 + 1] = (q * 0.569840291 + r(0, 0.006)) % 1;
+      T4[q * 4 + 2] = r(0, 6.283);
+      T4[q * 4 + 3] = r(0.7, 1.3);
+    }
+    geo.setAttribute("iT", new THREE.InstancedBufferAttribute(T4, 4));
+    grassF = new THREE.Vector3();
+    grassU.uC.value = new THREE.Vector2();
+    grassU.uP.value = new THREE.Vector3(0, -99, 0);
+    grassU.uMask.value = grassMask();
+    grassMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
+    grassMat.envMapIntensity = 0.6;
     grassMat.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = timeUniform;
       sh.uniforms.uSnow = IM.Sky.uSnow;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;").replace("#include <color_vertex>", "#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, vec3(0.56,0.63,0.74), uSnow * (0.35 + 0.6*smoothstep(0.1, 0.8, position.y)));").replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);\n#else\nvec3 ip = vec3(0.0);\n#endif\n" +
-          "float hh = position.y * position.y;\n" +
-          "transformed.x += sin(uTime * 1.9 + ip.x * 0.11 + ip.z * 0.07) * 0.16 * hh;\n" +
-          "transformed.z += cos(uTime * 1.5 + ip.z * 0.09) * 0.12 * hh;"
-      );
+      sh.uniforms.uSunV = { value: sunOffset };
+      for (var n in grassU) sh.uniforms[n] = grassU[n];
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;\nuniform float uS;\nuniform vec2 uC;\nuniform vec3 uP;\nuniform vec3 uSunV;\nuniform sampler2D uMask;\nattribute vec2 aB;\nattribute vec4 iT;\nvarying vec3 vG;")
+        .replace(
+          "#include <begin_vertex>",
+          "vec2 gp = iT.xy * uS; gp += uS * floor((uC - gp) / uS + 0.5);\n" +
+            "vec4 mk = texture2D(uMask, (gp + vec2(200.0, 160.0)) / vec2(400.0, 420.0));\n" +
+            "if (gp.x < -198.0 || gp.x > 198.0 || gp.y < -158.0 || gp.y > 258.0) mk.r = 0.0;\n" +
+            "float gd = length(gp - uC) / (uS * 0.5);\n" +
+            "float gs = iT.w * smoothstep(0.12, 0.62, mk.r) * (1.0 - smoothstep(0.72, 1.0, gd)) * (0.62 + 0.6 * mk.r);\n" +
+            "float cs = cos(iT.z); float sn = sin(iT.z);\n" +
+            "vec3 transformed = vec3(position.x*cs - position.z*sn, position.y, position.x*sn + position.z*cs);\n" +
+            // in der Ferne etwas breiter, sonst flimmert es
+            "float cd = length(gp - cameraPosition.xz); transformed.xz *= 1.0 + smoothstep(14.0, 40.0, cd)*0.35;\n" +
+            "transformed *= gs; float hh = aB.x * aB.x;\n" +
+            // Böen laufen als Wellen über die Wiese
+            "float gu = sin(gp.x*0.10 + gp.y*0.06 - uTime*1.7) * 0.5 + 0.5;\n" +
+            "transformed.x += (sin(uTime*2.3 + gp.x*0.7 + gp.y*0.4)*0.05 + gu*0.20) * hh * gs;\n" +
+            "transformed.z += (cos(uTime*1.9 + gp.y*0.6)*0.05 + gu*0.08) * hh * gs;\n" +
+            // wo die Figur steht, legt es sich zur Seite
+            "vec2 pd = gp + transformed.xz - uP.xz; float pl = length(pd); float ps = (1.0 - smoothstep(0.5, 1.9, pl)) * step(abs(uP.y), 1.2);\n" +
+            "transformed.xz += pd / max(pl, 0.05) * ps * 0.55 * aB.x; transformed.y *= 1.0 - 0.55*ps;\n" +
+            "transformed += vec3(gp.x, 0.0, gp.y);\n" +
+            "vec3 gA = mix(vec3(0.045,0.170,0.022), vec3(0.085,0.200,0.028), mk.g); vec3 gB = mix(vec3(0.190,0.500,0.060), vec3(0.330,0.580,0.085), mk.g);\n" +
+            "vG = mix(gA*0.62, gB, aB.x) * aB.y * (0.92 + 0.16*gu);\n" +
+            "float bk = pow(max(0.0, dot(normalize(transformed - cameraPosition), normalize(uSunV))), 3.0); vG *= 1.0 + bk*0.9*aB.x;\n" +
+            "vG = mix(vG, vec3(0.56,0.63,0.74), uSnow * 0.8 * aB.x);"
+        );
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vG;")
+        .replace("#include <color_fragment>", "diffuseColor.rgb = vG;")
+        .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 geometryNormal = normal;");
     };
     grassMat.customProgramCacheKey = function () {
-      return "grassWind3";
+      return "grassField1";
     };
-    var mesh = new THREE.InstancedMesh(blade, grassMat, MAX);
+    var mesh = new THREE.Mesh(geo, grassMat);
     mesh.frustumCulled = false;
-    var r = rng(9001);
-    var m4 = new THREE.Matrix4();
-    var q = new THREE.Quaternion();
-    var e = new THREE.Euler();
-    var sV = new THREE.Vector3();
-    var pV = new THREE.Vector3();
-    var col = new THREE.Color();
-    var placed = 0;
-    var guard = 0;
-    while (placed < MAX && guard++ < MAX * 8) {
-      var x, z;
-      // dichter nahe der Mine, aber überall auf den Wiesen
-      if (r() < 0.4) {
-        x = r(-PLOT_HALF + 1, PLOT_HALF - 1);
-        z = r(-58, 58);
-      } else {
-        x = r(-196, 196);
-        z = r(-156, 256);
-      }
-      if (!IM.Scenery.plantOk(x, z)) continue;
-      // nicht in der Grube, nicht auf dem Spawn, nicht in Gebäuden
-      if (x > PIT_MIN_X - 5 && x < PIT_MAX_X + 5 && z > PIT_BACK_Z - 5 && z < PIT_FRONT_Z + 5) continue;
-      if (Math.abs(x - SPAWN[0]) < 5 && Math.abs(z - SPAWN[2]) < 5) continue;
-      if (hitAny(x, 0.6, z) || hitAny(x, 2.5, z)) continue;
-      if (Math.hypot(x - PLAZA[0], z - PLAZA[2]) < 15) continue;
-      // Tanzfläche, Portal und Kleiderschrank (werden erst später gebaut)
-      var Sq = IM.Scenery.SPOTS;
-      if (Math.max(Math.abs(x - Sq.dance[0]), Math.abs(z - Sq.dance[1])) < 16 || Math.hypot(x - Sq.portal[0], z - Sq.portal[1]) < 7.5 || Math.hypot(x - Sq.wardrobe[0], z - Sq.wardrobe[1]) < 3) continue;
-      var sc = r(0.8, 1.4);
-      e.set(0, r(0, Math.PI), 0);
-      q.setFromEuler(e);
-      sV.set(sc, sc * r(0.6, 1.2), sc);
-      pV.set(x, 0, z);
-      m4.compose(pV, q, sV);
-      mesh.setMatrixAt(placed, m4);
-      col.setRGB(r(0.86, 1.12), r(0.9, 1.08), r(0.75, 1));
-      mesh.setColorAt(placed, col);
-      placed++;
-    }
-    mesh.userData.max = placed;
-    mesh.count = placed;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     grassMesh = mesh;
@@ -3907,7 +3966,7 @@
         if (scene.fog.density !== undefined) scene.fog.density = o.dens;
       }
     }
-    if (W.clouds) W.clouds.visible = Q >= 1 && d < 0.4;
+    
     darkExp = o.exp * (1 - 0.45 * d);
     renderer.toneMappingExposure = darkExp;
   }
@@ -3919,7 +3978,7 @@
     if (key === player.lookSeed) return;
     player.lookSeed = key;
     var old = player.model;
-    var nm = Mdl.human(IM.Look.mine());
+    var nm = Mdl.human(IM.Look.mine(), { hi: true });
     nm.position.copy(old.position);
     nm.rotation.copy(old.rotation);
     dynGroup.remove(old);
@@ -4205,6 +4264,15 @@
     watchFps(dt);
     updatePets(dt);
     updateCamera(dt);
+    if (grassMesh && Q > 0) {
+      // Feld etwas vor die Kamera schieben, uP = Figur (Höhe in y)
+      camera.getWorldDirection(grassF);
+      var gl = Math.hypot(grassF.x, grassF.z) || 1;
+      grassU.uC.value.set(camera.position.x + (grassF.x / gl) * grassU.uS.value * 0.34, camera.position.z + (grassF.z / gl) * grassU.uS.value * 0.34);
+      var gp = player.p || grassF;
+      grassU.uP.value.set(gp.x, gp.y, gp.z);
+      grassMesh.visible = !(IM.Zones && IM.Zones.cur);
+    }
     if (nowMs - occAt > 120) {
       occAt = nowMs;
       updateOcclusion();

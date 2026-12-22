@@ -20,14 +20,16 @@
 
   // Einstellungen, die nur dieses Gerät betreffen
   var OPT_KEY = "IdleMiner_Opts";
-  var opts = { music: true, wmusic: true, cuts: 2, film: 0, lock: true, voice: true };
+  var opts = { music: true, wmusic: true, cuts: 2, film: 0, lock: true, voice: 1 };
   try {
     var raw = JSON.parse(root.localStorage.getItem(OPT_KEY) || "{}");
     if (raw && typeof raw === "object") {
       if (raw.music === false) opts.music = false;
       if (raw.wmusic === false) opts.wmusic = false;
       if (raw.film) opts.film = raw.film === 2 ? 2 : 1; // 2 = kennt auch die neuen Kapitel
-      if (raw.voice === false) opts.voice = false;
+      // 0 = aus, 1 = Figuren murmeln, 2 = Gerät liest vor
+      if (raw.voice === false || raw.voice === 0) opts.voice = 0;
+      else if (raw.voice === 2) opts.voice = 2;
       if (raw.lock === false) opts.lock = false;
       if (raw.cuts === 0 || raw.cuts === 1 || raw.cuts === 2) opts.cuts = raw.cuts;
     }
@@ -597,19 +599,88 @@
   } catch (e) {
     synth = null;
   }
-  /** text vorlesen; o = { pitch, rate }. Gibt true zurück, wenn gesprochen wird. */
+  // Murmel-Stimme: kurze weiche Silben passend zum Text, für jede Figur eine eigene Tonhöhe
+  var VOW = { a: [820, 1250], e: [470, 1950], i: [320, 2250], o: [480, 860], u: [340, 720] };
+  var mur = null;
+  function murmel(text, o) {
+    if (!ctx || ctx.state !== "running" || !sfxBus) return false;
+    if (mur) mur.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    var clean = String(text).replace(/<[^>]*>/g, "").replace(/&[a-z]+;/g, " ").toLowerCase().replace(/ä/g, "e").replace(/ö/g, "o").replace(/ü/g, "u");
+    var out = (mur = ctx.createGain());
+    out.gain.value = 0.17;
+    var soft = ctx.createBiquadFilter();
+    soft.type = "lowpass";
+    soft.frequency.value = 2600;
+    out.connect(soft);
+    soft.connect(sfxBus);
+    var base = 178 * Math.pow(o.pitch || 1, 1.5);
+    var step = 0.118 / (o.rate || 1);
+    var t = ctx.currentTime + 0.04;
+    var end = t + 4.2;
+    var osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    var env = ctx.createGain();
+    env.gain.value = 0;
+    var f1 = ctx.createBiquadFilter();
+    var f2 = ctx.createBiquadFilter();
+    f1.type = f2.type = "bandpass";
+    f1.Q.value = 5;
+    f2.Q.value = 7;
+    var g2 = ctx.createGain();
+    g2.gain.value = 0.5;
+    osc.connect(env);
+    env.connect(f1);
+    env.connect(f2);
+    f1.connect(out);
+    f2.connect(g2);
+    g2.connect(out);
+    osc.frequency.setValueAtTime(base, t);
+    (clean.match(/[^.!?…:,]+[.!?…:,]*/g) || []).forEach(function (part) {
+      var syl = part.match(/[^aeiou]*[aeiou]+/g) || [];
+      var ask = /\?/.test(part);
+      var loud = /!/.test(part);
+      syl.forEach(function (sy, i) {
+        if (t > end) return;
+        var v = VOW[sy.charAt(sy.length - 1)] || VOW.a;
+        var k = syl.length > 1 ? i / (syl.length - 1) : 0;
+        // Satzmelodie: beginnt höher, fällt ab; Fragen gehen am Ende hoch
+        var p = base * (1.12 - 0.2 * k + (ask && k > 0.7 ? 0.42 * (k - 0.5) : 0) + Math.sin(i * 2.4 + sy.length) * 0.07 + (loud ? 0.06 : 0));
+        var d = step * (0.85 + Math.min(sy.length, 5) * 0.07 + (i === syl.length - 1 ? 0.5 : 0));
+        osc.frequency.linearRampToValueAtTime(p, t + d * 0.3);
+        f1.frequency.setTargetAtTime(v[0], t, 0.018);
+        f2.frequency.setTargetAtTime(v[1], t, 0.018);
+        env.gain.setTargetAtTime(i % 3 === 0 ? 1 : 0.76, t, 0.012);
+        env.gain.setTargetAtTime(0.04, t + d * 0.6, 0.02);
+        t += d;
+      });
+      env.gain.setTargetAtTime(0, t, 0.02);
+      t += 0.16;
+    });
+    osc.start();
+    osc.stop(t + 0.2);
+    osc.onended = function () {
+      soft.disconnect();
+      if (mur === out) mur = null;
+    };
+    A.duck(0.7, Math.min(5, t - ctx.currentTime));
+    return true;
+  }
+  /** Figur spricht; o = { pitch, rate }. Gibt true zurück, wenn etwas zu hören ist. */
   A.say = function (text, o) {
-    if (!synth || !opts.voice || !soundOn()) return false;
+    if (!opts.voice || !soundOn()) return false;
     o = o || {};
     try {
+      if (opts.voice !== 2) return murmel(text, o);
+      if (!synth) return false;
       if (!voiceDe) voiceDe = findVoice();
       if (!voiceDe) return false;
       synth.cancel();
       var u = new root.SpeechSynthesisUtterance(String(text).replace(/<[^>]*>/g, "").replace(/&amp;/g, "und"));
       u.voice = voiceDe;
       u.lang = voiceDe.lang;
-      u.rate = o.rate || 1.12;
-      u.pitch = o.pitch || 1;
+      // normale Höhe und Geschwindigkeit: verstellt klingt jede Gerätestimme blechern
+      u.rate = 1.02;
+      u.pitch = 1;
       u.volume = 1;
       synth.speak(u);
       A.duck(0.45, 1 + text.length / 15);
@@ -620,6 +691,7 @@
   };
   A.hush = function () {
     try {
+      if (mur && ctx) mur.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       if (synth && (synth.speaking || synth.pending)) synth.cancel();
     } catch (e) {
       /* egal */

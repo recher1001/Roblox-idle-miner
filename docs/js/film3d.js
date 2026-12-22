@@ -96,13 +96,17 @@
       flash: "#000",
       flashMs: 900,
       cam: function (k, t, o, p, l) {
-        var e = EASE.io(k);
-        var a = lerp(1.25, 0.3, e);
-        var r = lerp(230, 60, EASE.out(k));
-        p.set(14 + Math.sin(a) * r, lerp(130, 26, EASE.out(k)), 14 + Math.cos(a) * r);
-        l.set(10, lerp(30, 6, e), 0);
-        o.fov = lerp(78, 52, e);
-        o.roll = lerp(0.24, 0, e);
+        // tief über den See, über die Baumwipfel hoch und auf die Mine zu
+        var e = lerp(k, EASE.out(k), 0.6);
+        var up = EASE.io(clamp(k / 0.42, 0, 1));
+        var x = lerp(-34, 31.7, EASE.io(k)) + Math.sin(k * 3.14) * 26;
+        var z = lerp(455, 71, e);
+        var y = lerp(4.5, 44, up);
+        y = lerp(y, 26, EASE.io(clamp((k - 0.45) / 0.55, 0, 1)));
+        p.set(x, Math.max(y, IM.Scenery.height(x, z) + 9), z);
+        l.set(lerp(-20, 10, e), lerp(26, 6, e), lerp(120, 0, e));
+        o.fov = lerp(74, 52, e);
+        o.roll = Math.sin(k * 6.283) * 0.07;
       },
       enter: function (c) {
         sfx("bigwhoosh");

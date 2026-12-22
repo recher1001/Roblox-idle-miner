@@ -139,9 +139,11 @@
   // Himmel-Schader (ersetzt den einfachen aus scenery3d.js)
   // ------------------------------------------------------------------
   Sk.FRAG =
-    "uniform vec3 uSun; uniform vec3 uMoon; uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uGround; uniform vec3 uGlow; uniform float uDim; uniform float uStar; uniform float uSunOn; uniform float uMoonOn; uniform float uBow; uniform float uAur; uniform float uT; varying vec3 vDir;\n" +
+    "uniform sampler2D uNz; uniform vec3 uCl; uniform vec3 uSh; uniform float uCov; uniform float uCl1; uniform vec3 uSun; uniform vec3 uMoon; uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uGround; uniform vec3 uGlow; uniform float uDim; uniform float uStar; uniform float uSunOn; uniform float uMoonOn; uniform float uBow; uniform float uAur; uniform float uT; varying vec3 vDir;\n" +
     "float h31(vec3 p){ p=fract(p*0.3183099+vec3(0.1,0.23,0.37)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }\n" +
     "float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }\n" +
+    // Wolkendichte an einem Punkt der Wolkendecke
+    "float cld(vec2 p){ float a=texture2D(uNz,p*0.055+vec2(uT*0.00045,uT*0.0002)).r; float b=texture2D(uNz,p*0.075+vec2(0.31+uT*0.0006,0.7)).g; float c=texture2D(uNz,p*0.13+vec2(uT*0.0011,0.2)).b; float e=texture2D(uNz,p*0.31+vec2(0.6,uT*0.0014)).b; float f=texture2D(uNz,p*0.72+0.4).b; return a*0.46+b*0.26+c*0.15+e*0.085+f*0.045; }\n" +
     "vec3 hue(float h){ return clamp(abs(fract(h+vec3(0.0,0.6667,0.3333))*6.0-3.0)-1.0,0.0,1.0); }\n" +
     "void main(){ vec3 d=normalize(vDir); float h=d.y;\n" +
     "vec3 c=mix(uHor,uMid,smoothstep(0.0,0.22,h)); c=mix(c,uTop,smoothstep(0.18,0.85,h)); c=mix(c,uGround,smoothstep(0.0,-0.12,h));\n" +
@@ -161,6 +163,8 @@
     // Mond mit Kratern
     "if(uMoonOn>0.01){ float m=dot(d,uMoon); c+=vec3(0.55,0.68,1.0)*(pow(max(m,0.0),420.0)*0.55+pow(max(m,0.0),40.0)*0.10)*uMoonOn;\n" +
     "float disc=smoothstep(0.99795,0.9982,m); if(disc>0.0){ vec3 mx=normalize(cross(vec3(0.0,1.0,0.0),uMoon)); vec3 my=cross(uMoon,mx); vec2 p=vec2(dot(d,mx),dot(d,my))/0.0605; float z=sqrt(max(0.0,1.0-dot(p,p))); vec3 n=vec3(p,z); float cr=n3(vec3(p*2.2,1.0))*0.6+n3(vec3(p*5.5,4.0))*0.3; float sh=0.55+0.45*clamp(dot(n,normalize(vec3(-0.5,0.4,0.8))),0.0,1.0); vec3 mc=mix(vec3(1.0,0.98,0.9),vec3(0.62,0.68,0.8),smoothstep(0.4,0.62,cr))*sh; c=mix(c,mc*2.3,disc*uMoonOn); } }\n" +
+    // Wolken: beleuchtet von der Sonne, unten grauer, am Rand hell
+    "if(uCl1>0.01&&h>0.012){ vec2 cp=d.xz/(h+0.16)*2.6; float th=0.60-uCov*0.34; float q=cld(cp); float a=smoothstep(th,th+0.13,q); if(a>0.002){ vec2 sd=normalize(uSun.xz+0.0001); float q2=cld(cp+sd*0.55); float q3=cld(cp+sd*1.3); float lit=clamp(0.5+(q-q2)*3.6+(q-q3)*1.6,0.0,1.0); float th2=smoothstep(th+0.02,th+0.24,q); vec3 cc=mix(uSh,uCl,lit*(1.0-th2*0.35)); cc+=uCl*pow(s,8.0)*(1.0-th2)*0.8*uSunOn; a*=smoothstep(0.012,0.11,h)*uCl1; c=mix(c,cc,a*0.94); } }\n" +
     // Regenbogen gegenüber der Sonne
     "if(uBow>0.01){ vec3 anti=normalize(vec3(-uSun.x,-0.16,-uSun.z)); float a=acos(clamp(dot(d,anti),-1.0,1.0)); float t=(a-0.66)/0.085; float m2=smoothstep(0.0,0.18,t)*smoothstep(1.0,0.82,t)*smoothstep(-0.02,0.1,h); c=mix(c,c*0.75+hue(0.78-t*0.78)*0.62,m2*uBow*0.85); float t2=(a-0.86)/0.11; float m3=smoothstep(0.0,0.3,t2)*smoothstep(1.0,0.7,t2)*smoothstep(0.0,0.1,h); c=mix(c,c*0.85+hue(t2*0.78)*0.35,m3*uBow*0.22); }\n" +
     // Polarlicht: Vorhänge, die sich langsam bewegen
@@ -177,7 +181,7 @@
       return new T.Color(h);
     }
     PAL = {
-      day: { top: c(0x2b63c9), mid: c(0x6fa3e8), hor: c(0xcfe0ef), gnd: c(0x9aa9b4), glow: c(0x000000), sun: c(0xfff0dc), hemi: c(0xcfe2ff), soil: c(0x4a5a32), cloud: c(0xffffff) },
+      day: { top: c(0x2c68cc), mid: c(0x78b0ee), hor: c(0xdce6ea), gnd: c(0x9aa9a8), glow: c(0x000000), sun: c(0xffeccb), hemi: c(0xcbe0ff), soil: c(0x4c5a34), cloud: c(0xffffff) },
       dusk: { top: c(0x36407f), mid: c(0xc2748e), hor: c(0xffb070), gnd: c(0x8a6a66), glow: c(0xff7a2a), sun: c(0xff9a52), hemi: c(0xffc6a8), soil: c(0x5a4634), cloud: c(0xffc0a0) },
       night: { top: c(0x040819), mid: c(0x0d1a48), hor: c(0x2b4280), gnd: c(0x101a34), glow: c(0x000000), sun: c(0xa4c0ff), hemi: c(0x7a9af0), soil: c(0x1e2a4a), cloud: c(0x33406e) },
       gray: { top: c(0x7b8896), mid: c(0x97a4b0), hor: c(0xb4bfc8), gnd: c(0x8a949c), cloud: c(0x9aa3ae) },
@@ -208,6 +212,11 @@
       u[k] = { value: 0 };
     });
     u.uSunOn = { value: 1 };
+    u.uNz = { value: IM.Scenery.noiseTex() };
+    u.uCl = { value: new T.Color(1, 1, 1) };
+    u.uSh = { value: new T.Color(0.6, 0.65, 0.72) };
+    u.uCov = { value: 0.3 };
+    u.uCl1 = { value: X.Q >= 1 ? 1 : 0 };
     X.sky.material.needsUpdate = true;
     // zuletzt malen: hinter Bergen muss die Grafikkarte dann keinen Himmel rechnen
     X.sky.renderOrder = 5;
@@ -605,7 +614,7 @@
     var moon = n > 0.5;
     var th = moon ? mix(0.55, Math.PI - 0.75, (p < 0.5 ? p + 1 : p) / 0.37 - 0.63 / 0.37) : mix(0.32, Math.PI - 0.3, (p > 0.9 ? p - 1 : p) / 0.63);
     var so = X.sunOffset;
-    so.set(Math.cos(th) * 1.0, 0.16 + Math.sin(th) * (moon ? 0.62 : 0.86), moon ? 0.38 : 0.46).normalize();
+    so.set(Math.cos(th) * 1.0, (moon ? 0.16 : 0.2) + Math.sin(th) * (moon ? 0.62 : 0.4), moon ? 0.38 : 0.46).normalize();
     var u = X.sky.material.uniforms;
     if (moon) {
       // Mond steht gut sichtbar hinter der Mine
@@ -613,12 +622,12 @@
       so.copy(u.uMoon.value);
     } else u.uSun.value.copy(so);
     so.multiplyScalar(175);
-    var sunI = 2.1 * (1 - smooth(0, 0.48, n)) * (1 - du * 0.12);
+    var sunI = 2.5 * (1 - smooth(0, 0.48, n)) * (1 - du * 0.12);
     var moonI = 0.95 * smooth(0.52, 1, n);
     var under = o.under;
     out.sunVis = (1 - n) * (1 - o.gray);
-    out.sun = mix((sunI + moonI) * (1 - o.gray * (0.62 + w.storm * 0.2)), 2.1, under) + o.flash * 1.2;
-    out.hemi = mix(mix(0.6, 0.5, n) * (1 + o.gray * 0.25), 0.6, under) + o.flash * 0.8;
+    out.sun = mix((sunI + moonI) * (1 - o.gray * (0.7 + w.storm * 0.16)), 2.1, under) + o.flash * 1.2;
+    out.hemi = mix(mix(0.6, 0.5, n) * (1 + o.gray * 0.45), 0.6, under) + o.flash * 0.8;
     out.exp = mix(mix(0.95, 1.18, n) * (1 + o.gray * 0.05), 0.95, under);
     out.dim = 1;
     Sk.env = mix(mix(1, 0.3, n) * (1 - o.gray * 0.2) * (1 - du * 0.15), 1, under);
@@ -637,9 +646,16 @@
     u.uBow.value = w.bow * (1 - n);
     u.uAur.value = w.aurora * n;
     u.uT.value = X.time.value;
+    u.uCov.value = mix(0.34 - n * 0.12, 1, o.gray);
+    u.uCl.value.copy(tmp.cloud).multiplyScalar(mix(1.12, 0.8, n));
+    u.uSh.value.copy(tmp.cloud).multiplyScalar(0.55).lerp(tmp.mid, 0.6);
+    if (IM.Scenery.skyU && IM.Scenery.skyU.mid.value) {
+      IM.Scenery.skyU.mid.value.copy(tmp.mid);
+      IM.Scenery.skyU.hor.value.copy(tmp.hor);
+    }
     Sk.uNight.value = n * (1 - under);
     out.fog = tmp.fog.copy(tmp.hor);
-    out.dens = mix(0.00105, 0.0095, Math.min(1, w.fog)) + w.rain * 0.0022 + w.snow * 0.0026 + w.storm * 0.0012;
+    out.dens = mix(0.00135, 0.0095, Math.min(1, w.fog)) + w.rain * 0.0022 + w.snow * 0.0026 + w.storm * 0.0012;
     out.dens = mix(out.dens, 0.00105, under);
     // Wolken einfärben
     if (X.clouds)

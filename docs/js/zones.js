@@ -144,7 +144,7 @@
   // Gras: folgt dem Spieler, Höhe kommt aus einer Karte
   // ------------------------------------------------------------------
   function buildGrass(Z) {
-    var n = [0, 5200, 15000, 26000][Q];
+    var n = [0, 3200, 9000, 14000][Q];
     if (!n || !X.renderer.capabilities.isWebGL2) return null;
     var src = X.grass();
     if (!src) return null;
@@ -153,7 +153,7 @@
     ["position", "color", "normal"].forEach(function (k) {
       g.setAttribute(k, src.geometry.attributes[k]);
     });
-    var span = Q === 1 ? 70 : 110;
+    var span = Q === 1 ? 56 : 80;
     var a = new Float32Array(n * 4);
     var r = rng(515);
     for (var i = 0; i < n; i++) {
@@ -183,11 +183,13 @@
             "float gd = length(gp - uP.xy)/(uP.z*0.5); float den = floor(gm.g); float gs = aG.w * smoothstep(1.0, 0.72, gd) * smoothstep(0.25, 0.6, fract(aG.z*7.31)*0.35 + den/100.0*0.9 - 0.12);\n" +
             "float cs = cos(aG.z); float sn = sin(aG.z); vec3 pp = position * vec3(gs, gs*1.15, gs); vec3 transformed = vec3(pp.x*cs - pp.z*sn, pp.y, pp.x*sn + pp.z*cs);\n" +
             "float hh = position.y*position.y*gs; transformed.x += (sin(uTime*1.9 + gp.x*0.11 + gp.y*0.07)*0.16 + sin(uTime*0.6+gp.x*0.02)*0.12)*hh; transformed.z += cos(uTime*1.5 + gp.y*0.09)*0.12*hh;\n" +
-            "transformed += vec3(gp.x, gm.r - 0.05, gp.y); vColor.rgb = vec3(fract(gm.b), fract(gm.a), floor(gm.b)/100.0) * mix(0.62, 1.75, clamp(position.y*1.1, 0.0, 1.0)) * (0.85 + 0.3*fract(aG.z*3.7)); vColor.rgb = mix(vColor.rgb, vec3(0.56,0.63,0.74), uSnow*0.7);"
+            "transformed += vec3(gp.x, gm.r - 0.05, gp.y); vColor.rgb = vec3(fract(gm.b), fract(gm.a), floor(gm.b)/100.0) * mix(0.5, 1.45, clamp(position.y*1.2, 0.0, 1.0)) * (0.85 + 0.3*fract(aG.z*3.7)); vColor.rgb = mix(vColor.rgb, vec3(0.56,0.63,0.74), uSnow*0.7);"
         );
+      // Halme von hinten nicht dunkel machen
+      sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 geometryNormal = normal;");
     };
     m.customProgramCacheKey = function () {
-      return "zoneGrass1";
+      return "zoneGrass2";
     };
     var mesh = new T.Mesh(g, m);
     mesh.frustumCulled = false;

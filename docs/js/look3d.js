@@ -168,7 +168,10 @@
       L.face.stache = v === "none" ? 0 : L.hair;
     }
     if ((v = val(code, "glass")) !== null) L.face.glasses = v;
-    if ((v = val(code, "hair")) !== null) L.hairStyle = v;
+    if ((v = val(code, "hair")) !== null) {
+      L.hairStyle = v;
+      L.fem = v === "bob" || v === "ponytail" || v === "bun" || v === "long";
+    }
     var top = val(code, "topC");
     if (top === null) top = L.shirt;
     var leg = val(code, "legC");
@@ -289,7 +292,7 @@
   }
   function setModel() {
     var L = Lk.of(myName(), st.code);
-    var g = IM.Models.human(L);
+    var g = IM.Models.human(L, { hi: true });
     g.position.set(0, SY + 0.12, 0);
     if (st.fig) {
       g.rotation.y = st.fig.rotation.y;

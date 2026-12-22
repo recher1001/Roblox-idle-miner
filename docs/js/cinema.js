@@ -115,7 +115,7 @@
       e.stopPropagation();
       var w = b.getAttribute("data-cn");
       if (w === "voice") {
-        A.setOpt("voice", !A.opts.voice);
+        A.setOpt("voice", A.opts.voice ? 0 : 1);
         if (!A.opts.voice) A.hush();
         voiceBtn();
       } else Cn.chapter(w === "next" ? 1 : -1);
@@ -146,7 +146,7 @@
   function voiceBtn() {
     var b = ui.nav.querySelector("[data-cn=voice]");
     b.textContent = A.opts.voice ? "🔊" : "🔇";
-    b.hidden = !A.hasVoice();
+    b.hidden = false;
   }
   Cn.flash = function (color, ms) {
     buildUi();
@@ -243,7 +243,7 @@
     return this.actor(Mdl.human(Mdl.lookFor(seed, rarity, opts || {})), x, y, z, face);
   };
   Ctx.prototype.hero = function (x, y, z, face) {
-    return this.actor(Mdl.human(IM.Look.mine()), x, y, z, face);
+    return this.actor(Mdl.human(IM.Look.mine(), { hi: true }), x, y, z, face);
   };
   // ---- Bedienung zeigen: echte Knöpfe, Finger, Tasten, Sprechblasen ----
   var pv = null;

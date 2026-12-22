@@ -72,7 +72,14 @@
       return new THREE.MeshStandardMaterial(o);
     }
     M.mats.std = std(0.78, 0.0);
-    M.mats.gloss = std(0.32, 0.0);
+    M.mats.gloss = std(0.42, 0.0);
+    if (!low) {
+      // reines Weiß und grelle Farben gibt es draußen nicht: etwas gedämpft wirkt es echter
+      M.mats.std.color.setRGB(0.94, 0.94, 0.93);
+      M.mats.gloss.color.setRGB(0.95, 0.95, 0.94);
+      M.mats.std.envMapIntensity = 0.7;
+      M.mats.gloss.envMapIntensity = 0.75;
+    }
     M.mats.metal = std(0.28, 0.95);
     M.mats.glass = std(0.06, 0.25, { envMapIntensity: 2.2 });
     M.mats.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -357,111 +364,113 @@
     var key = [f.eye, f.eyeColor, f.mouth, f.brow, f.blush ? 1 : 0, f.glasses, f.stache ? f.stache : 0, f.freckles ? 1 : 0, f.bm || ""].join("|");
     if (faceMats[key]) return faceMats[key];
     var c = doc.createElement("canvas");
-    c.width = c.height = 128;
+    var big2 = M.quality > 0 ? 4 : 2;
+    c.width = c.height = 128 * big2;
     var x = c.getContext("2d");
+    x.scale(big2, big2);
     function hx(n) {
       return "#" + ("000000" + n.toString(16)).slice(-6);
     }
-    x.lineCap = "round";
-    x.lineJoin = "round";
-    // Wangen
-    if (f.blush) {
-      x.fillStyle = "rgba(255,110,130,0.38)";
+    function oval(cx, cy, rx, ry, col, rot) {
+      x.fillStyle = col;
       x.beginPath();
-      x.ellipse(26, 82, 12, 7, 0, 0, Math.PI * 2);
-      x.ellipse(102, 82, 12, 7, 0, 0, Math.PI * 2);
+      x.ellipse(cx, cy, rx, ry, rot || 0, 0, Math.PI * 2);
       x.fill();
     }
+    x.lineCap = "round";
+    x.lineJoin = "round";
+    // Wangen: weicher Schimmer
+    if (f.blush) {
+      [24, 104].forEach(function (cx) {
+        var g = x.createRadialGradient(cx, 82, 1, cx, 82, 13);
+        g.addColorStop(0, "rgba(255,96,110,0.5)");
+        g.addColorStop(1, "rgba(255,96,110,0)");
+        oval(cx, 82, 13, 10, g);
+      });
+    }
     if (f.freckles) {
-      x.fillStyle = "rgba(140,80,40,0.45)";
-      [[24, 76], [32, 80], [28, 86], [96, 76], [104, 80], [100, 86]].forEach(function (p) {
-        x.beginPath();
-        x.arc(p[0], p[1], 2, 0, Math.PI * 2);
-        x.fill();
+      [[23, 77], [30, 80], [27, 85], [98, 80], [105, 77], [101, 85]].forEach(function (p) {
+        oval(p[0], p[1], 1.5, 1.3, "rgba(120,60,24,0.5)");
       });
     }
     // Augen
+    var LINE = "#2b1a16";
+    function curve(w, x0, y0, cx, cy, x1, y1) {
+      x.strokeStyle = LINE;
+      x.lineWidth = w;
+      x.beginPath();
+      x.moveTo(x0, y0);
+      x.quadraticCurveTo(cx, cy, x1, y1);
+      x.stroke();
+    }
     [40, 88].forEach(function (ex, side) {
-      if (f.eye === "blink") {
-        x.strokeStyle = "#2a1a14";
-        x.lineWidth = 6;
-        x.beginPath();
-        x.moveTo(ex - 11, 63);
-        x.quadraticCurveTo(ex, 68, ex + 11, 63);
-        x.stroke();
-        return;
-      }
-      if (f.eye === "happy") {
-        x.strokeStyle = "#2a1a14";
-        x.lineWidth = 7;
-        x.beginPath();
-        x.arc(ex, 62, 11, Math.PI * 1.1, Math.PI * 1.9);
-        x.stroke();
-        return;
-      }
-      if (f.eye === "wink" && side) {
-        x.strokeStyle = "#2a1a14";
-        x.lineWidth = 7;
-        x.beginPath();
-        x.arc(ex, 66, 11, Math.PI * 1.15, Math.PI * 1.85);
-        x.stroke();
-        return;
-      }
-      if (f.eye === "star") {
-        x.fillStyle = "#ffffff";
-        x.beginPath();
-        x.ellipse(ex, 60, 16, 18, 0, 0, Math.PI * 2);
-        x.fill();
-        x.fillStyle = hx(f.eyeColor);
-        starPath(x, ex, 61, 14);
-        x.fill();
-        x.fillStyle = "#ffffff";
-        x.beginPath();
-        x.arc(ex - 3, 57, 3, 0, Math.PI * 2);
-        x.fill();
-        return;
-      }
+      var s = side ? 1 : -1; // außen
+      if (f.eye === "blink") return curve(4.5, ex - 11, 63, ex, 69, ex + 11, 63);
+      if (f.eye === "happy") return curve(5, ex - 11, 66, ex, 49, ex + 11, 66);
+      if (f.eye === "wink" && side) return curve(5, ex - 11, 65, ex, 52, ex + 11, 65);
       var big = f.eye === "big";
-      var rw = big ? 15 : 12, rh = big ? 18 : 15;
-      x.fillStyle = "#ffffff";
+      var rw = big ? 13.5 : 11.5, rh = big ? 17 : 14.5, ey = 61;
+      x.save();
       x.beginPath();
-      x.ellipse(ex, 60, rw, rh, 0, 0, Math.PI * 2);
-      x.fill();
-      x.fillStyle = hx(f.eyeColor);
+      x.ellipse(ex, ey, rw, rh, 0, 0, Math.PI * 2);
+      x.clip();
+      var wg = x.createLinearGradient(0, ey - rh, 0, ey + rh);
+      wg.addColorStop(0, "#c9cfde");
+      wg.addColorStop(0.35, "#ffffff");
+      x.fillStyle = wg;
+      x.fillRect(ex - 20, ey - 20, 40, 40);
+      var ix = ex - s * 1.2, iy = ey + 1.5, ir = big ? 10.6 : 9.2;
+      if (f.eye === "star") {
+        x.fillStyle = hx(f.eyeColor);
+        starPath(x, ix, iy, 12);
+        x.fill();
+      } else {
+        // Iris: unten heller, dunkler Rand
+        oval(ix, iy, ir, ir * 1.12, hx(lerpHex(f.eyeColor, 0x000000, 0.55)));
+        var ig = x.createLinearGradient(0, iy - ir, 0, iy + ir);
+        ig.addColorStop(0, hx(lerpHex(f.eyeColor, 0x000000, 0.35)));
+        ig.addColorStop(1, hx(lerpHex(f.eyeColor, 0xffffff, 0.35)));
+        oval(ix, iy, ir - 1.3, ir * 1.12 - 1.3, ig);
+        oval(ix, iy - 0.3, ir * 0.52, ir * 0.6, "#0d0b12");
+      }
+      oval(ix - 3.4, iy - 4.6, big ? 3.6 : 3.1, big ? 3.9 : 3.4, "#ffffff");
+      oval(ix + 3.4, iy + 4.4, 1.5, 1.5, "rgba(255,255,255,0.85)");
+      if (f.eye === "cool") {
+        x.fillStyle = LINE;
+        x.fillRect(ex - 20, ey - 20, 40, 15);
+      }
+      x.restore();
+      // Lidstrich, außen etwas kräftiger
+      x.fillStyle = LINE;
       x.beginPath();
-      x.arc(ex + (side ? -1 : 1), 62, big ? 11 : 9, 0, Math.PI * 2);
-      x.fill();
-      x.fillStyle = "#101018";
-      x.beginPath();
-      x.arc(ex + (side ? -1 : 1), 62, big ? 6 : 5, 0, Math.PI * 2);
-      x.fill();
-      x.fillStyle = "#ffffff";
-      x.beginPath();
-      x.arc(ex + (side ? -1 : 1) - 4, 57, big ? 4.5 : 3.5, 0, Math.PI * 2);
-      x.fill();
-      x.beginPath();
-      x.arc(ex + (side ? -1 : 1) + 3, 66, 1.6, 0, Math.PI * 2);
+      if (f.eye === "cool") {
+        x.moveTo(ex - rw - 2, ey - 5);
+        x.lineTo(ex + rw + 2, ey - 5);
+        x.lineTo(ex + rw + 1, ey - 8.5);
+        x.lineTo(ex - rw - 1, ey - 8.5);
+      } else {
+        x.moveTo(ex - s * (rw + 0.2), ey - 3);
+        x.quadraticCurveTo(ex - s * rw * 0.7, ey - rh - 2.6, ex, ey - rh - 2.6);
+        x.quadraticCurveTo(ex + s * (rw + 1), ey - rh - 2.2, ex + s * (rw + 2.4), ey - 3.5);
+        x.quadraticCurveTo(ex + s * rw * 0.75, ey - rh + 1.4, ex, ey - rh + 0.6);
+        x.quadraticCurveTo(ex - s * rw * 0.7, ey - rh + 1, ex - s * (rw + 0.2), ey - 3);
+      }
       x.fill();
     });
-    // müde-cool: Lid halb zu
-    if (f.eye === "cool") {
-      x.fillStyle = "#2a1a14";
-      [40, 88].forEach(function (ex) {
-        x.beginPath();
-        x.ellipse(ex, 57, 14, 13, 0, Math.PI, Math.PI * 2);
-        x.fill();
-      });
-    }
-    // Augenbrauen
-    x.strokeStyle = hx(f.brow);
-    x.lineWidth = 6;
-    x.beginPath();
-    var ba = f.bm === "angry" ? 9 : f.bm === "sad" ? -8 : 0; // Laune: innen tief = wütend
-    x.moveTo(28, 38 - ba * 0.4);
-    x.quadraticCurveTo(40, 33, 52, 37 + ba);
-    x.moveTo(76, 37 + ba);
-    x.quadraticCurveTo(88, 33, 100, 38 - ba * 0.4);
-    x.stroke();
+    // Augenbrauen: innen dicker, außen spitz. Laune: innen tief = wütend
+    var ba = f.bm === "angry" ? 8 : f.bm === "sad" ? -7 : 0;
+    x.fillStyle = hx(f.brow);
+    [-1, 1].forEach(function (s) {
+      var X = function (d) {
+        return 64 + s * d;
+      };
+      x.beginPath();
+      x.moveTo(X(13), 36 + ba);
+      x.quadraticCurveTo(X(25), 29.5 + ba * 0.3, X(38), 37 - ba * 0.4);
+      x.quadraticCurveTo(X(25), 35.5 + ba * 0.3, X(13.5), 41 + ba);
+      x.quadraticCurveTo(X(11.5), 38.5 + ba, X(13), 36 + ba);
+      x.fill();
+    });
     // Brille
     if (f.glasses === "round") {
       x.strokeStyle = "#1a1a22";
@@ -537,41 +546,45 @@
       x.fill();
     }
     // Mund
-    x.strokeStyle = "#3a1a16";
-    x.fillStyle = "#5a1a1e";
-    x.lineWidth = 5;
-    var my = f.stache ? 104 : 98;
+    var my = f.stache ? 103 : 97;
     if (f.mouth === "grin") {
+      x.save();
       x.beginPath();
-      x.moveTo(44, my - 4);
-      x.quadraticCurveTo(64, my + 20, 84, my - 4);
+      x.moveTo(46, my - 4);
+      x.quadraticCurveTo(64, my - 0.5, 82, my - 4);
+      x.quadraticCurveTo(79, my + 13, 64, my + 13);
+      x.quadraticCurveTo(49, my + 13, 46, my - 4);
       x.closePath();
+      x.fillStyle = "#6a1a24";
       x.fill();
+      x.clip();
+      oval(64, my + 13, 11, 6, "#f0707c");
       x.fillStyle = "#ffffff";
-      x.fillRect(50, my - 4, 28, 5);
+      x.beginPath();
+      x.moveTo(44, my - 6);
+      x.lineTo(84, my - 6);
+      x.lineTo(80, my + 1.4);
+      x.quadraticCurveTo(64, my + 5, 48, my + 1.4);
+      x.fill();
+      x.restore();
+      curve(3, 45, my - 4.5, 64, my - 0.5, 83, my - 4.5);
     } else if (f.mouth === "open") {
+      x.save();
       x.beginPath();
-      x.ellipse(64, my + 2, 9, 11, 0, 0, Math.PI * 2);
+      x.ellipse(64, my + 2, 8.5, 9.5, 0, 0, Math.PI * 2);
+      x.fillStyle = "#6a1a24";
       x.fill();
-      x.fillStyle = "#ff6b7a";
-      x.beginPath();
-      x.ellipse(64, my + 7, 6, 4, 0, 0, Math.PI * 2);
-      x.fill();
-    } else if (f.mouth === "sad") {
-      x.beginPath();
-      x.moveTo(50, my + 8);
-      x.quadraticCurveTo(64, my - 6, 78, my + 8);
-      x.stroke();
-    } else if (f.mouth === "smirk") {
-      x.beginPath();
-      x.moveTo(48, my);
-      x.quadraticCurveTo(66, my + 8, 82, my - 6);
-      x.stroke();
+      x.clip();
+      oval(64, my + 10, 7.5, 5.5, "#f0707c");
+      x.restore();
+    } else if (f.mouth === "sad") curve(4, 52, my + 6, 64, my - 4, 76, my + 6);
+    else if (f.mouth === "smirk") {
+      curve(4, 50, my + 1, 66, my + 7, 79, my - 4);
+      curve(3, 77, my - 6, 80, my - 5, 81.5, my - 1.5);
     } else {
-      x.beginPath();
-      x.moveTo(48, my - 2);
-      x.quadraticCurveTo(64, my + 12, 80, my - 2);
-      x.stroke();
+      curve(4, 49, my - 2, 64, my + 10, 79, my - 2);
+      curve(2.6, 46.5, my - 1, 48, my - 3.5, 50.5, my - 4);
+      curve(2.6, 77.5, my - 4, 80, my - 3.5, 81.5, my - 1);
     }
     var tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
@@ -604,6 +617,7 @@
     var L = {
       skin: pick(r, SKINS),
       hair: hairCol,
+      fem: fem,
       hairStyle: fem ? pick(r, ["bob", "ponytail", "bun", "long", "bob"]) : pick(r, ["short", "spiky", "short", "curly", "mohawk", "bald", "short"]),
       hat: "none",
       hatColor: 0xffffff,
@@ -728,27 +742,23 @@
     var A = IM.Assets;
     return !!(A && A.has && A.has("h_torso"));
   }
+  // Handys: nur die eigene Figur und Nahaufnahmen in voller Feinheit
+  var figLow = false;
   function hn(n) {
-    return M.quality <= 0 && IM.Assets.has(n + "_l") ? n + "_l" : n;
+    return figLow && IM.Assets.has(n + "_l") ? n + "_l" : n;
   }
   function darker(h, k) {
     return lerpHex(h, 0x000000, k);
   }
 
+  var HAIR_TOP = { spiky: "h_hairSpiky", curly: "h_hairCurly", mohawk: "h_hairMohawk", bun: "h_hairBun", bob: "h_hairBob", long: "h_hairBob", ponytail: "h_hairPony" };
   function hairA(mg, L) {
     var st = L.hairStyle;
     if (st === "bald") return;
     var hat = L.hat !== "none" && !OPEN_HATS[L.hat];
     var h = L.hair;
     if (L.hat === "frog") return;
-    mg.asset(hn("h_hairBase"), 0, 0, 0, h);
-    if (!hat) {
-      if (st === "spiky") mg.asset(hn("h_hairSpiky"), 0, 0, 0, h);
-      else if (st === "curly") mg.asset(hn("h_hairCurly"), 0, 0, 0, h);
-      else if (st === "mohawk") mg.asset(hn("h_hairMohawk"), 0, 0, 0, h);
-      else if (st === "bun") mg.asset(hn("h_hairBun"), 0, 0, 0, h);
-      else mg.asset(hn("h_hairShort"), 0, 0, 0, h);
-    }
+    mg.asset(hn(hat ? "h_hairBase" : HAIR_TOP[st] || "h_hairShort"), 0, 0, 0, h);
     if (st === "bob") mg.asset(hn("h_tailBob"), 0, 0, 0, h);
     else if (st === "long") mg.asset(hn("h_tailLong"), 0, 0, 0, h);
     else if (st === "ponytail") {
@@ -869,6 +879,9 @@
     var o = L.outfit;
     var suit = o === "suit" || o === "royal";
     mg.asset(hn("h_torso"), 0, 0, 0, suit ? j : s);
+    mg.asset(hn("h_hips"), 0, 0, 0, L.pants);
+    if (o === "tee" || o === "overalls" || o === "vest") mg.asset(hn("h_tee"), 0, 0, 0, lerpHex(s, 0x000000, 0.14));
+    if (o === "tee") mg.asset(hn("h_print"), 0, 0, 0, 0xffffff);
     if (o === "overalls") {
       mg.asset(hn("h_bib"), 0, 0, 0, L.pants);
       mg.asset(hn("h_bibBtn"), 0, 0, 0, 0xffffff);
@@ -887,7 +900,7 @@
       mg.asset(hn("h_plate"), 0, 0, 0, 0xffffff);
       mg.asset(hn("h_collar"), 0, 0, 0, 0xffffff);
     }
-    if (o !== "royal" && o !== "overalls") {
+    if (o === "suit") {
       mg.asset(hn("h_belt"), 0, 0, 0, 0x2a1e18);
       mg.asset(hn("h_buckle"), 0, 0, 0, 0xffffff);
     }
@@ -1047,6 +1060,7 @@
     var sleeve = L.outfit === "suit" || L.outfit === "royal" ? L.jacket : L.shirt;
     if (hasH()) {
       mg.asset(hn(L.sleeves === "long" ? "h_armUpL" : "h_sleeveS"), 0, 0, 0, sleeve);
+      if (L.sleeves !== "long") mg.asset(hn("h_armUpS"), 0, 0, 0, L.skin);
       if (L.outfit === "royal") mg.asset(hn("h_crystalPad"), 0, 0, 0, 0xffffff);
       else if (L.epaulets) mg.asset(hn("h_epaulet"), 0, 0, 0, 0xffffff);
     } else mg.rbox(-0.48, -0.95, -0.48, 0.48, 0.05, 0.48, sleeve);
@@ -1088,6 +1102,7 @@
     if (hasH()) {
       mg.asset(hn("h_shin"), 0, y, 0, L.pants);
       mg.asset(hn("h_shoe"), 0, y, 0, L.shoes);
+      mg.asset(hn("h_lace"), 0, y, 0, 0xffffff);
       mg.asset(hn("h_sole"), 0, y, 0, lerpHex(L.shoes, 0xffffff, 0.6));
       return mg.build();
     }
@@ -1102,9 +1117,22 @@
    * userData.limbs: root, hipL, hipR, knL, knR, shL, shR, elL, elR, wrR (Hand), head, upper
    * Am Unterarm (loL, loR) gelten dieselben Maße wie an der Schulter: Hand bei y = -1.8
    */
+  function capeFor(L, upper) {
+    if (!L.cape) return;
+    var cm = new Merger(L._mut);
+    if (hasH()) {
+      cm.asset(hn("h_cape"), 0, 0, 0, L.cape);
+      cm.asset(hn("h_clasp"), 0, 0, 0, 0xffffff);
+    } else {
+      cm.add("box", 0, 2.6, -0.72, 2.3, 3.0, 0.1, L.cape, 0.12, 0, 0);
+      cm.box(-1.15, 3.85, -0.8, 1.15, 4.1, -0.55, 0xffd34a, "metal");
+    }
+    upper.add(cm.build());
+  }
   M.human = function (L, opts) {
     opts = opts || {};
     L._mut = mutationFn(opts.mutation, 6);
+    figLow = M.quality <= 0 || (M.quality === 1 && !opts.hi);
     var g = new THREE.Group();
     var rt = new THREE.Group();
     g.add(rt);
@@ -1161,7 +1189,19 @@
     }
     head.add(hm.build());
     if (!faceGeo) {
-      faceGeo = new THREE.PlaneGeometry(1.5, 1.5);
+      faceGeo = new THREE.PlaneGeometry(1.5, 1.5, 14, 14);
+      // liegt wie ein Aufkleber auf der runden Kopfform (gleiche Formel wie in tools/blender_human.py)
+      if (hasH()) {
+        var fp = faceGeo.attributes.position, fnn = faceGeo.attributes.normal, hN = 3.4;
+        for (var fi = 0; fi < fp.count; fi++) {
+          var fx = Math.max(-0.765, Math.min(0.765, fp.getX(fi))), fy = Math.max(-0.755, Math.min(0.755, fp.getY(fi) - 0.01));
+          var qx = Math.abs(fx / 0.78), qy = Math.abs(fy / 0.77);
+          var qz = Math.pow(Math.max(0, 1 - Math.pow(qx, hN) - Math.pow(qy, hN)), 1 / hN);
+          fp.setZ(fi, qz * 0.77 - 0.76 + 0.006);
+          tv.set((Math.sign(fx) * Math.pow(qx, hN - 1)) / 0.78, (Math.sign(fy) * Math.pow(qy, hN - 1)) / 0.77, Math.pow(qz, hN - 1) / 0.77).normalize();
+          fnn.setXYZ(fi, tv.x, tv.y, tv.z);
+        }
+      }
       faceGeo.userData.shared = true;
     }
     var face = new THREE.Mesh(faceGeo, faceMaterial(L.face));
@@ -1169,19 +1209,7 @@
     g.userData.face = { m: face, f: L.face, t: 1 + Math.random() * 4, talk: 0, mood: null, now: "" };
     head.add(face);
     upper.add(head);
-    // Umhang
-    if (L.cape) {
-      var cm = new Merger(L._mut);
-      if (hasH()) {
-        cm.asset(hn("h_cape"), 0, 0, 0, L.cape);
-        cm.asset(hn("h_clasp"), 0, 0, 0, 0xffffff);
-      } else {
-        cm.add("box", 0, 2.6, -0.72, 2.3, 3.0, 0.1, L.cape, 0.12, 0, 0);
-        cm.box(-1.15, 3.85, -0.8, 1.15, 4.1, -0.55, 0xffd34a, "metal");
-      }
-      var cape = cm.build();
-      upper.add(cape);
-    }
+    capeFor(L, upper);
     wearParts(g, L, upper, head);
     if (L.scale !== 1) g.scale.setScalar(L.scale);
     g.userData.limbs = { root: rt, hipL: hipL, hipR: hipR, knL: knL, knR: knR, shL: shL, shR: shR, elL: elL, elR: elR, loL: loL, loR: loR, wrR: wrR, head: head, upper: upper };

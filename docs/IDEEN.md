@@ -68,4 +68,12 @@
 - ✅ Kämpfen beim Herumlaufen: normale Schläge gegen Raufbolde und andere Spieler (abschaltbar in den Einstellungen)
 - ✅ Rivalental hinter dem Reise-Tor: Manager aus fremden Basen heraustragen, auch bei Mitspielern
 - 🔜 Flüsterwald, Nebelküste, Frostgipfel mit Missionen
-- 🔜 Echte Körper statt Klotz-Figuren, ruhigere Farben, schönes Licht
+- ✅ Figuren neu aus Blender: gleicher einfacher Stil, aber rund, mit Frisuren aus Strähnen, Stoffkanten, Turnschuhen und schöneren Gesichtern
+
+## Schönere Welt (neu)
+- ✅ Berge mit Rinnen und Schutt wie nach tausend Jahren Regen
+- ✅ Dichter Wald auf allen Hängen, ohne dass es langsamer wird
+- ✅ Dichte Wiese, die im Wind Wellen schlägt und sich unter den Füßen biegt
+- ✅ Echte Wolken, warmes Licht mit langen Schatten, Dunst in der Ferne
+- ✅ Wasser, das den Himmel spiegelt
+- ✅ Freundliches Murmeln statt Roboter-Stimme (Vorlesen geht weiter in den Einstellungen)
