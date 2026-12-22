@@ -1707,6 +1707,17 @@ var rebirthPop = function () {
 
   /** Szene nur ansehen – am Spielstand ändert sich nichts */
   function adminScene(id) {
+    // auch zeigen, wenn Szenen in den Einstellungen aus sind
+    var o = IM.Audio.opts;
+    var was = o.cuts;
+    o.cuts = 2;
+    try {
+      return adminScene2(id);
+    } finally {
+      o.cuts = was;
+    }
+  }
+  function adminScene2(id) {
     var Cn = IM.Cinema;
     if (!Cn || !world() || (IM.Fight && IM.Fight.active())) return [false, "Szenen gehen gerade nicht"];
     U.closePanel();

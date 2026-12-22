@@ -188,7 +188,7 @@
       hex = res[0];
       mat = res[1];
     }
-    var bucket = this.b[mat] || (this.b[mat] = { p: [], n: [], c: [] });
+    var bucket = this.b[mat] || (this.b[mat] = { p: [], n: [], c: [], t: mat === "world" && IM.Tex && IM.Tex.on ? [] : null });
     var A = geoArrays(geo);
     tp.set(cx, cy, cz);
     te.set(rx || 0, ry || 0, rz || 0);
@@ -198,12 +198,19 @@
     tn3.getNormalMatrix(tm4);
     tc.setHex(hex);
     var P = bucket.p, N = bucket.n, Cc = bucket.c;
+    var T = bucket.t;
+    var tx = 0;
+    if (T) {
+      var tilt = Math.max(Math.abs(Math.sin(rx || 0)), Math.abs(Math.sin(rz || 0)));
+      tx = IM.Tex.classify(tc.r, tc.g, tc.b, Math.abs(sx), Math.abs(sy), Math.abs(sz), geo === "box" && tilt > 0.2 && tilt < 0.95 ? 0.6 : 0);
+    }
     for (var i = 0; i < A.p.length; i += 3) {
       tv.set(A.p[i], A.p[i + 1], A.p[i + 2]).applyMatrix4(tm4);
       P.push(tv.x, tv.y, tv.z);
       tv.set(A.n[i], A.n[i + 1], A.n[i + 2]).applyMatrix3(tn3).normalize();
       N.push(tv.x, tv.y, tv.z);
       Cc.push(tc.r, tc.g, tc.b);
+      if (T) T.push(tx);
     }
     return this;
   };
@@ -282,6 +289,7 @@
       geo.setAttribute("position", new THREE.Float32BufferAttribute(bk.p, 3));
       geo.setAttribute("normal", new THREE.Float32BufferAttribute(bk.n, 3));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(bk.c, 3));
+      if (bk.t && bk.t.length * 3 === bk.p.length) geo.setAttribute("tx", new THREE.Float32BufferAttribute(bk.t, 1));
       geo.computeBoundingSphere();
       var mesh = new THREE.Mesh(geo, M.mats[k] || M.mats.std);
       mesh.castShadow = shadow !== false && k !== "glow";

@@ -2793,6 +2793,7 @@
 
     if (IM.Sky) IM.Sky.patchEnv(THREE);
     if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+    if (IM.Tex) IM.Tex.init(THREE, Q, renderer);
     Mdl = IM.Models;
     Mdl.init(THREE, Q);
     worldMat = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : makeWorldMaterial();
@@ -2950,7 +2951,7 @@
     m.customProgramCacheKey = function () {
       return "worldNoise2";
     };
-    return m;
+    return IM.Tex ? IM.Tex.wrap(m) : m;
   }
 
   function buildEnvironment() {
@@ -3237,18 +3238,20 @@
     var base = new THREE.Color(0x5d9032);
     var tip = new THREE.Color(0xb4e05e);
     var br = rng(77);
-    for (var k = 0; k < 7; k++) {
-      // ein dünnes, leicht geneigtes Blatt (1 Dreieck)
+    for (var k = 0; k < 11; k++) {
+      // ein schmales, leicht geneigtes Blatt (1 Dreieck)
       var a = br(0, Math.PI * 2);
-      var ox = br(-0.35, 0.35);
-      var oz = br(-0.35, 0.35);
-      var dx = Math.cos(a) * 0.085;
-      var dz = Math.sin(a) * 0.085;
-      var lean = br(0.1, 0.4);
-      var hgt = br(0.6, 1.0);
+      var ox = br(-0.5, 0.5);
+      var oz = br(-0.5, 0.5);
+      var wd = br(0.035, 0.06);
+      var dx = Math.cos(a) * wd;
+      var dz = Math.sin(a) * wd;
+      var lean = br(0.1, 0.5);
+      var hgt = br(0.35, 0.95);
       P.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox + Math.sin(a) * lean, hgt, oz - Math.cos(a) * lean);
+      var tone = br(0.82, 1.12);
       [0, 0, 1].forEach(function (t) {
-        var c = base.clone().lerp(tip, t);
+        var c = base.clone().lerp(tip, t * hgt).multiplyScalar(tone * (t ? 1 : 0.72));
         Cc.push(c.r, c.g, c.b);
       });
     }

@@ -9,3 +9,4 @@ sourcemap.json
 roblox.yml
 
 .DS_Store
+__pycache__/

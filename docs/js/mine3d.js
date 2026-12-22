@@ -46,6 +46,7 @@
     m.customProgramCacheKey = function () {
       return "tint" + glow;
     };
+    if (IM.Tex && (kind === "rock" || kind === "heap")) IM.Tex.wrap(m, { layer: kind === "rock" ? IM.Tex.L.fels : IM.Tex.L.kies });
     m.userData.shared = true;
     tintMats[k] = m;
     return m;

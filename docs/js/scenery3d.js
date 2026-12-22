@@ -360,7 +360,10 @@
       return m;
     }
     var nt = noiseTex();
+    var tx = !!(IM.Tex && IM.Tex.on);
+    var L = IM.Tex ? IM.Tex.L : {};
     m.onBeforeCompile = function (sh) {
+      if (tx) sh.uniforms.uTx = IM.Tex.uTx;
       sh.uniforms.uSplat = { value: splatTex };
       sh.uniforms.uNz = { value: nt };
       sh.uniforms.uT = api.time || { value: 0 };
@@ -370,7 +373,7 @@
       patchWorldPos(sh);
       sh.vertexShader = sh.vertexShader.replace("varying vec3 vWP;", "varying vec3 vWP;\nvarying vec3 vWN;").replace("vWP = (", "vWN = normal;\nvWP = (");
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nuniform float uT;\nuniform float uSnow;\nuniform float uWet;\nuniform sampler2D uSplat;\nuniform vec4 uSP;\n" + NOISE_GLSL + NOISE_TEX_GLSL)
+        .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nuniform float uT;\nuniform float uSnow;\nuniform float uWet;\nuniform sampler2D uSplat;\nuniform vec4 uSP;\n" + NOISE_GLSL + NOISE_TEX_GLSL + (tx ? IM.Tex.GLSL : ""))
         .replace(
           "#include <color_fragment>",
           "#include <color_fragment>\n" +
@@ -378,6 +381,12 @@
             "vec3 base = diffuseColor.rgb * (0.78 + 0.3*nA + 0.14*nB + 0.07*nC + 0.04*nD);\n" +
             // Gras: kleine helle/dunkle Flecken (Klee, Blumen)
             "base *= 1.0 + 0.08*smoothstep(0.62,0.7,nzR(0.9, 0.37)) - 0.06*smoothstep(0.6,0.75,nB);\n" +
+            (tx
+              ? "vec2 tdx = dFdx(vWP.xz); vec2 tdy = dFdy(vWP.xz); vec2 txb = vec2(0.0); vec3 tt;\n" +
+                "tt = txGet(" + L.gras + ", vWP.xz, tdx, tdy);\n" +
+                (Q >= 2 ? "mat2 trm = mat2(0.36,0.31,-0.31,0.36); vec3 t2 = txGet(" + L.gras + ", trm*vWP.xz, trm*tdx, trm*tdy); tt = mix(tt, t2, 0.25 + 0.4*nB);\n" : "") +
+                "base *= mix(1.0, tt.r*2.0, 0.8); txb = (tt.gb*2.0-1.0)*0.8;\n"
+              : "") +
             "vec2 suv = (vWP.xz - uSP.xy) * uSP.zw;\n" +
             "vec3 sp = vec3(0.0);\n" +
             "if (suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0) sp = texture2D(uSplat, suv).rgb;\n" +
@@ -385,19 +394,24 @@
             "float er = smoothstep(0.08, 0.85, sp.r + (nC-0.5)*0.35);\n" +
             "vec3 dirt = vec3(0.24,0.15,0.08) * (0.7 + 0.45*nC + 0.25*nD);\n" +
             "dirt = mix(dirt, vec3(0.30,0.27,0.22), smoothstep(0.7,0.8,nzB(2.3, 0.71))*0.6);\n" +
+            (tx ? "if (er > 0.01) { tt = txGet(" + L.erde + ", vWP.xz, tdx, tdy); er = smoothstep(0.0, 1.0, er + (tt.r-0.5)*0.9*er*(1.0-er)*4.0); dirt = vec3(0.27,0.17,0.095) * (0.75 + 0.35*nC) * mix(1.0, tt.r*2.0, 0.95); txb = mix(txb, (tt.gb*2.0-1.0)*1.1, er); }\n" : "") +
             // Pflaster: versetzte Steine mit Fugen
-            "vec2 cp = vWP.xz / vec2(2.2, 1.6);\n" +
+            (tx
+              ? "float st = smoothstep(0.25, 0.75, sp.g + (nB-0.5)*0.2); vec3 stone = vec3(0.0);\n" +
+                "if (st > 0.01) { tt = txGet(" + L.pflaster + ", vWP.xz, tdx, tdy); stone = mix(vec3(0.33,0.305,0.28), vec3(0.42,0.385,0.33), nB) * (0.85 + 0.25*nA) * mix(1.0, tt.r*2.0, 0.95); txb = mix(txb, (tt.gb*2.0-1.0)*1.1, st); }\n"
+              : "vec2 cp = vWP.xz / vec2(2.2, 1.6);\n" +
             "cp.x += step(1.0, mod(floor(cp.y), 2.0)) * 0.5;\n" +
             "vec2 ci = floor(cp); vec2 cf = fract(cp);\n" +
             "float grout = smoothstep(0.0, 0.07, min(min(cf.x, 1.0-cf.x), min(cf.y, 1.0-cf.y)) * vec2(2.2,1.6).x);\n" +
             "float tone = sh21(ci);\n" +
             "vec3 stone = mix(vec3(0.27,0.25,0.23), vec3(0.42,0.39,0.34), tone) * (0.85 + 0.2*nD);\n" +
             "stone = mix(vec3(0.16,0.15,0.14), stone, 0.35 + 0.65*grout);\n" +
-            "float st = smoothstep(0.25, 0.75, sp.g + (nB-0.5)*0.2);\n" +
+            "float st = smoothstep(0.25, 0.75, sp.g + (nB-0.5)*0.2);\n") +
             // Sand
             "vec3 sand = vec3(0.45,0.33,0.19) * (0.8 + 0.25*nC + 0.12*nD);\n" +
             "sand = mix(sand, vec3(0.36,0.25,0.14), smoothstep(0.55,0.75,nzR(0.5, 0.71))*0.5);\n" +
             "float sa = smoothstep(0.2, 0.7, sp.b + (nC-0.5)*0.25);\n" +
+            (tx ? "if (sa > 0.01) { tt = txGet(" + L.sand + ", vWP.xz, tdx, tdy); sand *= mix(1.0, tt.r*2.0, 0.9); txb = mix(txb, (tt.gb*2.0-1.0)*0.9, sa); }\n" : "") +
             "base = mix(base, dirt, er);\n" +
             "base = mix(base, stone, st);\n" +
             "base = mix(base, sand, sa);\n" +
@@ -408,6 +422,7 @@
             "float ly2 = texture2D(uNz, vec2((vWP.x-vWP.z)*0.013, vWP.y*0.012)).b;\n" +
             "vec3 rock = mix(vec3(0.17,0.145,0.15), vec3(0.36,0.31,0.29), ly*0.65 + ly2*0.45) * (0.8 + 0.4*nB);\n" +
             "float ra = max(smoothstep(0.84, 0.70, wn + (nB-0.5)*0.22), smoothstep(80.0, 135.0, vWP.y + nA*50.0)) * smoothstep(6.0, 22.0, vWP.y);\n" +
+            (tx ? "if (ra > 0.01) { vec3 an = abs(normalize(vWN)); vec2 rp = (an.x > an.z ? vWP.zy : vWP.xy)*0.42; vec2 rdx = dFdx(rp); vec2 rdy = dFdy(rp); tt = txGet(" + L.fels + ", rp, rdx, rdy); rock *= mix(1.0, tt.r*2.0, 0.9); txb = mix(txb, (tt.gb*2.0-1.0)*0.8, ra); }\n" : "") +
             "base = mix(base, rock, ra);\n" +
             "float sn = smoothstep(120.0, 158.0, vWP.y + nA*46.0 + nB*20.0) * smoothstep(0.42, 0.62, wn + (nC-0.5)*0.12);\n" +
             "base = mix(base, vec3(0.82,0.87,0.95), sn);\n" +
@@ -418,7 +433,8 @@
             // Nässe: dunkler, in Mulden Pfützen; Schnee legt sich nach und nach drüber
             "float pud = uWet * smoothstep(0.60, 0.70, nzR(0.55, 0.19) + 0.25*(sp.g+sp.r)) * step(vWP.y, 3.0);\n" +
             "base *= 1.0 - 0.3*uWet - 0.25*pud;\n" +
-            "if (uSnow > 0.0) { float sc = smoothstep(1.02-uSnow*1.1, 1.22-uSnow*1.1, nA*0.45 + nB*0.35 + nC*0.2 + 0.12 - 0.22*st) * smoothstep(0.35, 0.65, normalize(vWN).y); base = mix(base, vec3(0.50,0.56,0.66) * (0.86 + 0.2*nD + 0.1*nC), sc*0.94); pud *= 1.0 - sc; }\n" +
+            "if (uSnow > 0.0) { float sc = smoothstep(1.02-uSnow*1.1, 1.22-uSnow*1.1, nA*0.45 + nB*0.35 + nC*0.2 + 0.12 - 0.22*st) * smoothstep(0.35, 0.65, normalize(vWN).y); base = mix(base, vec3(0.50,0.56,0.66) * (0.86 + 0.2*nD + 0.1*nC), sc*0.94); pud *= 1.0 - sc;" + (tx ? " txb *= 1.0 - 0.7*sc;" : "") + " }\n" +
+            (tx ? "txb *= 1.0 - 0.9*pud;\n" : "") +
             "diffuseColor.rgb = base;\n"
         );
       if (Q > 0) {
@@ -426,10 +442,11 @@
           "#include <roughnessmap_fragment>",
           "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.95, 0.7, st) - 0.1*nD - 0.25*uWet, 0.06, pud);"
         );
+        if (tx) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * vec3(txb.x, 0.0, txb.y));");
       }
     };
     m.customProgramCacheKey = function () {
-      return "terrain5";
+      return tx ? "terrain6t" : "terrain5";
     };
     return m;
   }
@@ -881,7 +898,7 @@
     m.customProgramCacheKey = function () {
       return "plantB" + key;
     };
-    return m;
+    return IM.Tex ? IM.Tex.wrap(m) : m;
   }
 
   // Blender-Modelle (assets3d.js), mit Rückfall auf die alte Geometrie
@@ -1660,6 +1677,7 @@
     var blossomMat = plantMaterial(0.012, "tree");
     var bushMat = plantMaterial(0.03, "bush");
     var rockMat = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: false });
+    if (IM.Tex) IM.Tex.wrap(rockMat);
     // Blender-Geometrie, wenn vorhanden; sonst die alte, im Code gebaute
     // Sparvarianten (_l): weniger Dreiecke bei niedrigen Stufen und für die Ferne
     function lg(name, useLow) {

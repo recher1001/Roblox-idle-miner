@@ -48,6 +48,8 @@
     g.computeBoundingSphere();
     g.computeBoundingBox();
     g.userData.shared = true;
+    if (root.IM.Tex && root.IM.Tex.on && (part === "std" || part === "fix") && !/^(h|w|br|b)_/.test(name))
+      root.IM.Tex.tag(THREE, g, /^(oak|pine|blossom|bush|birch|fern|palm)/.test(name) ? "plant" : /^(rock|cliff|boulder|mineRock|mineShell|mineHeap)/.test(name) ? "rock" : "");
     geoCache[key] = g;
     return g;
   };
@@ -62,6 +64,7 @@
       glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     };
     mats.glow.color.setRGB(1.55, 1.45, 1.3);
+    if (root.IM.Tex) root.IM.Tex.wrap(mats.std);
     ["std", "metal", "gloss", "glow"].forEach(function (k) {
       mats[k].userData.shared = true;
     });
