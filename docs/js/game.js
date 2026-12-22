@@ -301,7 +301,7 @@
       Passes: G.data.Passes,
       EventCashMultiplier: ev ? ev.Cash : 1,
       EventSpeedMultiplier: ev ? ev.Speed : 1,
-      PartyMultiplier: (IM.Raid && IM.Raid.partyMult ? IM.Raid.partyMult() : 1) * (IM.Sky && IM.World && IM.World.ok ? IM.Sky.mult() : 1) * (IM.Show ? IM.Show.mult() : 1),
+      PartyMultiplier: (IM.Raid && IM.Raid.partyMult ? IM.Raid.partyMult() : 1) * (IM.Sky && IM.World && IM.World.ok ? IM.Sky.mult() : 1) * (IM.Show ? IM.Show.mult() : 1) * (IM.More && IM.World && IM.World.ok ? IM.More.mult() : 1),
     };
   };
 

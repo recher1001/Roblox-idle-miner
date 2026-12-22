@@ -202,10 +202,10 @@
           dur: 3.4,
           flash: "#fff",
           flashMs: 300,
-          cam: pan([15, 5, 96], [12, 4, 101], [6, 4.4, 113], [6, 4, 113], 62, 50),
+          cam: pan([-9, 5, 95], [-6, 4, 100], [-1, 4.4, 111], [-1, 4, 111], 62, 50),
           cap: { t: "🎒 Alles findest du unter „Extras“", s: "Glücksrad, Minenpass, Erfolge, Reittiere – und Pfeile zu jedem Ort." },
           enter: function (c) {
-            var h = c.hero(7, 0.05, 112, 2.6);
+            var h = c.hero(-1, 0.05, 110, 3.55);
             h.mode = "victory";
             A().sfx("fanfare");
             for (var i = 0; i < 5; i++)

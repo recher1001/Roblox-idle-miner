@@ -974,6 +974,9 @@
     var back = boxMesh(43, 12.6, 0.8, 0x2a1470);
     back.position.set(px, 22, 160.2);
     staticGroup.add(back);
+    var sign2 = signPlane("⛏️ IDLE MINER", 42, 12, "#3c1e9c", "#ffc828");
+    sign2.position.set(px, 22, 160.7);
+    staticGroup.add(sign2);
     // Wimpelketten über dem Gehweg
     [62, 98].forEach(function (z) {
       [-150, -90, -30, 30, 90, 150].forEach(function (x) {
@@ -1859,6 +1862,8 @@
       var dx = gp.x - P.x;
       var dz = gp.z - P.z;
       var dd = Math.sqrt(dx * dx + dz * dz);
+      // Wer angetippt wurde, bleibt gewählt, auch wenn ein anderer näher vorbeiläuft
+      if (prompt.holding && prompt.cur && prompt.cur.id === "mk" + uid && dd < PROMPT_DIST + 10) dd = -9;
       if (dd < bestD && Math.abs(gp.y - P.y) < 6) {
         bestD = dd;
         var e = mf.entry;
@@ -3264,6 +3269,7 @@
     return solid(solidsStatic, x0, y0, z0, x1, y1, z1, o);
   };
   W.readMove = readMove;
+  W.managerFigure = managerFigure;
   W.wantsJump = wantsJump;
   W.groundBelow = function () {
     return findGroundBelow();
@@ -3948,6 +3954,12 @@
     if (!contextLost) {
       if (usePost) renderPost();
       else renderer.render(scene, camera);
+      if (W.shot) {
+        // Foto: direkt nach dem Zeichnen, sonst ist das Bild leer
+        var shotCb = W.shot;
+        W.shot = null;
+        shotCb(renderer.domElement);
+      }
     }
   };
 

@@ -158,7 +158,7 @@
   }
   function clean(r) {
     r = isObj(r) ? r : {};
-    var d = { S: {}, Fish: {}, Best: {}, Ach: {}, PassXp: int(r.PassXp, 0, 1e9), PassLv: int(r.PassLv, 0, 9999), PassGot: int(r.PassGot, 0, 9999), Spins: int(r.Spins, 0, 999), WheelDay: typeof r.WheelDay === "string" ? r.WheelDay.slice(0, 12) : "", NugDay: typeof r.NugDay === "string" ? r.NugDay.slice(0, 12) : "", Nug: [], Mount: has(MOUNTS, r.Mount) ? r.Mount : "", Trail: has(TRAILS, r.Trail) ? r.Trail : "", ObbyBest: 0, RideBest: int(r.RideBest, 0, 9999), Seen: {} };
+    var d = { S: {}, Fish: {}, Best: {}, Ach: {}, PassXp: int(r.PassXp, 0, 1e9), PassLv: int(r.PassLv, 0, 9999), PassGot: int(r.PassGot, 0, 9999), Spins: int(r.Spins, 0, 999), WheelDay: typeof r.WheelDay === "string" ? r.WheelDay.slice(0, 12) : "", NugDay: typeof r.NugDay === "string" ? r.NugDay.slice(0, 12) : "", Nug: [], Mount: has(MOUNTS, r.Mount) ? r.Mount : "", Trail: has(TRAILS, r.Trail) ? r.Trail : "", ObbyBest: 0, MapDay: typeof r.MapDay === "string" ? r.MapDay.slice(0, 12) : "", MapN: int(r.MapN, 0, 99), RideBest: int(r.RideBest, 0, 9999), Seen: {} };
     STATS.forEach(function (k) {
       d.S[k] = int(isObj(r.S) ? r.S[k] : 0, 0, 1e9);
     });
@@ -438,6 +438,11 @@
     P.forEach(function (p) {
       html += '<div class="lk"><div class="lk-i">' + p.icon + "</div><b>" + esc(p.name) + "</b><small>" + esc(p.text) + "</small>" + btn("btn-blue btn-small", "👉 Zeig mir", "exGo", p.id) + "</div>";
     });
+    if (IM.More) {
+      var n = IM.More.mapsLeft();
+      html += '<div class="lk"><div class="lk-i">🗺️</div><b>Schatzkarte</b><small>Such mit „heiß und kalt“ und grab den Schatz aus. Heute noch ' + n + "</small>" + (IM.More.hunting() ? btn("btn-red btn-small", "✖ Abbrechen", "huntStop", "") : btn("btn-gold btn-small", "🔍 Suchen", "huntStart", "")) + "</div>";
+      html += '<div class="lk"><div class="lk-i">📷</div><b>Fotomodus</b><small>Pose aussuchen und ein Bild von dir machen</small>' + btn("btn-pink btn-small", "📸 Los", "photoStart", "") + "</div>";
+    }
     html += "</div>";
     if (d.ObbyBest) html += '<p class="note">🧗 Deine beste Parkour-Zeit: <b>' + d.ObbyBest.toFixed(1) + " s</b></p>";
     if (d.RideBest) html += '<p class="note">🎢 Meiste Münzen auf der Achterbahn: <b>' + d.RideBest + "</b></p>";

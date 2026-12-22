@@ -107,3 +107,8 @@ body.riding .tbtn-jump { display: none !important; }
 .fever-edge.on { opacity: 1; animation: fevE .55s infinite alternate; }
 @keyframes fevE { to { opacity: .6; } }
 @media (max-height: 560px) { body.mode3d .sidebar.sb-4 { width: 232px !important; grid-template-columns: repeat(8, 1fr) !important; } }
+/* Fotomodus */
+body.photo #app > *:not(canvas):not(#world3d):not(.toasts):not(#toasts) { visibility: hidden !important; }
+.photo-pop img { display: block; max-width: 100%; max-height: 48vh; margin: 6px auto; border: 6px solid #fff; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.photo-pop a.btn { text-decoration: none; }
+body.photo #labels { visibility: hidden; }

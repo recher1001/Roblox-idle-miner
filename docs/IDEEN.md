@@ -1,0 +1,49 @@
+# 36 Ideen für Idle Miner
+
+✅ = schon im Spiel · 🔜 = Idee für später
+
+## Welt und Grafik
+1. ✅ Tag und Nacht mit Mond, Sternen und leuchtenden Laternen
+2. ✅ Wetter: Regen, Gewitter, Schnee, Nebel, Blütenregen, Regenbogen, Polarlicht (mit Geld-Bonus)
+3. ✅ Staub beim Rennen, Fußspuren im Schnee, weiteres Bild beim Sprinten
+4. ✅ Pets laufen in der 3D-Welt mit
+5. ✅ Musik je nach Tageszeit
+6. ✅ Lichterkette an der Achterbahn
+
+## Bewegung
+7. ✅ Doppelsprung mit Salto
+8. ✅ Gleitschirm
+9. ✅ Trampoline
+10. ✅ TNT-Kanone mit Flugringen
+11. ✅ Sechs Reittiere (Rennschwein, Raketen-Lore, Goldhuhn, Gewitterwolke, Land-Hai, Grubendrache)
+12. ✅ Fünf Tänze und Hinsetzen
+13. ✅ Laufspuren (Sterne, Regenbogen, Feuer, Seifenblasen, Münzen)
+
+## Spielplätze und Ereignisse
+14. ✅ Loren-Achterbahn mit Looping und Münzen
+15. ✅ Kletterturm auf Zeit
+16. ✅ Angelsee mit 20 Fischen
+17. ✅ Goldhuhn-Jagd (für alle gleichzeitig)
+18. ✅ Nachtgeister fangen
+19. ✅ Zwölf Goldnuggets am Tag
+20. 🔜 Goldader-Minispiel in der Mine
+21. 🔜 Portal in eine Kristallwelt
+22. ✅ Schatzkarte mit Buddelstelle
+23. ✅ Wochenend-Ereignis mit 50 % mehr Geld
+
+## Belohnungen
+24. ✅ Glücksrad (jeden Tag ein Dreh)
+25. ✅ Erfolge mit Bronze, Silber und Gold
+26. ✅ Fischalbum
+27. ✅ Minenpass mit 30 Stufen, alles gratis
+28. ✅ Fieber-Modus: doppeltes Geld für 15 Sekunden
+29. ✅ Statue des besten Managers auf dem Platz
+30. 🔜 Outfits für die eigene Figur
+
+## Filme und Effekte
+31. ✅ Film: Rundflug über den Mega-Park
+32. ✅ Film: Die erste Nacht
+33. ✅ Feuerwerk beim Levelaufstieg und auf dem Gipfel
+34. ✅ Einschlag in die Arena-Bande im Kampf
+35. ✅ Fotomodus
+36. 🔜 Jukebox auf dem Platz

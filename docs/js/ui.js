@@ -1685,7 +1685,7 @@ var rebirthPop = function () {
           }).join("") + "</div>";
           html += '<div class="note">🎒 Extras:</div><div class="grid-actions">' + [["spin", "🎡 +5 Drehs"], ["jackpot", "👑 Jackpot drehen"], ["pass", "🎫 +5 Pass-Stufen"], ["fish", "🐟 Album füllen"], ["all", "🔓 Alles freischalten"], ["reset", "♻️ Extras zurücksetzen"]].map(function (t) {
             return btn("btn-pink btn-small", t[1], "ad", "extra", t[0]);
-          }).join("") + [["chicken", "🐔 Goldhuhn jetzt"], ["ghost", "👻 Geisterstunde"], ["nugget", "✨ Nuggets neu"], ["hai", "🦈 Nächster Fisch: Hai"], ["mond", "🐳 Nächster Fisch: Mondwal"], ["fever", "🔥 Fieber jetzt"], ["park", "🎬 Film: Mega-Park"], ["night", "🎬 Film: Erste Nacht"], ["fireworks", "🎆 Feuerwerk"]].map(function (t) {
+          }).join("") + [["chicken", "🐔 Goldhuhn jetzt"], ["ghost", "👻 Geisterstunde"], ["nugget", "✨ Nuggets neu"], ["hai", "🦈 Nächster Fisch: Hai"], ["mond", "🐳 Nächster Fisch: Mondwal"], ["fever", "🔥 Fieber jetzt"], ["park", "🎬 Film: Mega-Park"], ["night", "🎬 Film: Erste Nacht"], ["fireworks", "🎆 Feuerwerk"], ["map", "🗺️ Schatzsuche"], ["weekend", "🎉 Wochenende an/aus"]].map(function (t) {
             return btn("btn-cyan btn-small", t[1], "ad", "fun", t[0]);
           }).join("") + "</div>";
         }
@@ -1844,7 +1844,7 @@ var rebirthPop = function () {
       case "bossagain": r = IM.Boss.admin.again(); break;
       case "meteor": r = IM.Meteor.admin.call(arg); break;
       case "goplace": r = IM.Play.admin.go(arg); if (r[0]) U.closePanel(); break;
-      case "fun": if (arg === "fever") r = IM.Show.fever(); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
+      case "fun": if (arg === "map") { r = IM.More.startHunt(true); if (r[0]) U.closePanel(); } else if (arg === "weekend") { IM.More.force = !IM.More.force; r = [true, IM.More.weekend() ? "🎉 Wochenend-Bonus an" : "Wochenend-Bonus aus"]; } else if (arg === "fever") r = IM.Show.fever(); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
       case "extra": r = IM.Extra.admin.run(arg); break;
       case "skytime": r = IM.Sky.admin.time(arg); break;
       case "skyweather": r = IM.Sky.admin.weather(arg); break;
