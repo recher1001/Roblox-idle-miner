@@ -247,8 +247,9 @@
     f.className = "floater" + (cls ? " " + cls : "");
     f.textContent = text;
     f.style.left = rect.left + rect.width / 2 + (Math.random() * 30 - 15) + "px";
-    // Glücksfund unter die Geldanzeige, nicht darüber
-    f.style.top = (cls === "lucky" ? rect.bottom + 74 : rect.top + rect.height * 0.2) + "px";
+    // Glücksfund steigt unter der ganzen Anzeige auf (Geld, XP, Ereignis-Leiste): 70 px Aufstieg einrechnen
+    var hud = $("hud");
+    f.style.top = (cls === "lucky" ? (hud || el).getBoundingClientRect().bottom + 78 : rect.top + rect.height * 0.2) + "px";
     layer.appendChild(f);
     while (layer.children.length > 25) layer.removeChild(layer.firstChild);
     setTimeout(function () {
