@@ -856,7 +856,7 @@ def stall(name, a, b, egg):
 
 
 def m_stallShop():
-    stall("stallShop", 0x2a8cff, 0xffffff, False)
+    stall("stallShop", 0x2a8cff, 0xe6e2da, False)
 
 
 def m_stallEgg():
