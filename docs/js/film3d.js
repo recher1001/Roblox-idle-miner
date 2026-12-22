@@ -35,16 +35,7 @@
     }
     // ---- Figuren ----
     function bruno(c, x, y, z, face) {
-      var L = Mdl.lookFor(7, null, { miner: true, name: "Bruno" });
-      L.hair = 0xf2efe6;
-      L.hairStyle = "short";
-      L.beard = 0xf6f3ea;
-      L.skin = 0xf0c09a;
-      L.shirt = 0xc8402f;
-      L.pants = 0x2f5aa8;
-      L.hatColor = 0xffc21a;
-      L.pickaxe = false;
-      L.face = { eye: "round", eyeColor: 0x3a7ab8, mouth: "smile", brow: 0xd8d4c8, blush: true, glasses: "none", stache: 0xf6f3ea, freckles: false };
+      var L = IM.Story.brunoLook();
       return c.actor(Mdl.human(L), x, y, z, face);
     }
     function hammy(c, x, y, z, face, s) {

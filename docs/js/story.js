@@ -34,9 +34,9 @@
   // Figuren
   // ------------------------------------------------------------------
   var WHO = {
-    knolle: { n: "Opa Knolle", e: "👴", p: 0.8, c: "#f2a81d" },
+    knolle: { n: "Opa Bruno", e: "👴", p: 0.72, c: "#f2a81d" },
     kuno: { n: "Kuno", e: "😠", p: 0.95, c: "#e0563a" },
-    foerster: { n: "Bruno", e: "🧔", p: 0.85, c: "#3f9a4a", z: "wald" },
+    foerster: { n: "Falk", e: "🧔", p: 0.85, c: "#3f9a4a", z: "wald" },
     kraeuter: { n: "Oma Hilde", e: "👵", p: 1.35, c: "#8a5ad0", z: "wald" },
     kapitaen: { n: "Käpt'n Jette", e: "🧑‍✈️", p: 1.15, c: "#2a8cd0", z: "kueste" },
     fischer: { n: "Ole", e: "🎣", p: 0.7, c: "#2f9a9a", z: "kueste" },
@@ -65,8 +65,8 @@
     {
       n: "Der zersprungene Stein", icon: "⛏️", zone: "", col: 0xffc21a,
       m: [
-        { t: "talk", id: "knolle", i: "👴", s: "Geh zu Opa Knolle", w: "Er kennt das Geheimnis unter deiner Mine.", say: ["knolle", "Huhu! Hier drüben! Ich muss dir was erzählen!"], dlg: [
-          ["knolle", "Da bist du ja! Ich bin Opa Knolle. Früher war das hier meine Mine."],
+        { t: "talk", id: "knolle", i: "👴", s: "Geh zu Opa Bruno", w: "Er kennt das Geheimnis unter deiner Mine.", say: ["knolle", "Huhu! Hier drüben! Ich muss dir was erzählen!"], dlg: [
+          ["knolle", "Da bist du ja! Ich bin’s, Opa Bruno. Früher war das hier meine Mine."],
           ["knolle", "Tief unten hat der Sonnenstein geleuchtet. Alle hatten gute Laune."],
           ["knolle", "Dann ist er zersprungen. In vier Stücke! Seitdem haben alle den Grummel."],
           ["knolle", "Wer den Grummel hat, haut und klaut. Dabei sind sie eigentlich nett!"],
@@ -74,7 +74,7 @@
         ] },
         { t: "cnt", id: "Upgrade", c: 5, i: "⬆️", s: "Kauf 5 Upgrades", w: "Die Mine bezahlt unsere Reise.", go: "upgrades", say: ["knolle", "Erst machen wir die Mine stark. Sie bezahlt unsere Reise!"], end: ["knolle", "Hörst du das? Die Mine schnurrt wie eine Katze!"] },
         { t: "cnt", id: "Manager", c: 1, i: "👔", s: "Kauf einen Manager", w: "Manager arbeiten weiter, während du Abenteuer erlebst.", guide: { kind: "market" }, say: ["knolle", "Manager arbeiten weiter, wenn du unterwegs bist. Hol noch einen!"], end: ["knolle", "Prima! Der schuftet, und du hast Zeit für Abenteuer."] },
-        { t: "fish", c: 2, i: "🎣", s: "Fang 2 Fische", w: "Opa Knolle hat Hunger. Und im See glitzert etwas.", place: "fish", say: ["knolle", "Mein Bauch knurrt! Fängst du mir 2 Fische?"], blade: 1, dlg: [
+        { t: "fish", c: 2, i: "🎣", s: "Fang 2 Fische", w: "Opa Bruno hat Hunger. Und im See glitzert etwas.", place: "fish", say: ["knolle", "Mein Bauch knurrt! Fängst du mir 2 Fische?"], blade: 1, dlg: [
           ["knolle", "Oh! Der Fisch hat was ausgespuckt. Ein Holzschwert!"],
           ["knolle", "Du nimmst das Schwert, ich nehm den Fisch. Das ist gerecht."],
         ] },
@@ -84,7 +84,7 @@
           ["kuno", "Das Käsebrot war ich nicht. Ehrlich."],
         ] },
         { t: "use", id: "splitter", c: 1, i: "💛", s: "Hol den Splitter aus der Mine", w: "Er leuchtet auf der ersten Ebene.", end: ["knolle", "Du hast ihn! Ich seh es bis hier oben leuchten!"] },
-        { t: "talk", id: "knolle", i: "👴", s: "Bring Opa Knolle den Splitter", w: "Er weiß, wo die anderen drei sind.", dlg: [
+        { t: "talk", id: "knolle", i: "👴", s: "Bring Opa Bruno den Splitter", w: "Er weiß, wo die anderen drei sind.", dlg: [
           ["knolle", "Der erste Splitter! Ach, ist der schön warm."],
           ["knolle", "Die anderen liegen weit weg: im Wald, am Meer und oben im Schnee."],
           ["knolle", "Das Reise-Tor bringt dich hin. Die Mine läuft solange weiter."],
@@ -97,7 +97,7 @@
       n: "Der Wald, der nicht mehr flüstert", icon: "🌲", zone: "wald", col: 0x4ae05a,
       m: [
         { t: "enter", i: "🗺️", s: "Reise in den Flüsterwald", w: "Durch das Reise-Tor, oder tippe einfach auf Hin!" },
-        { t: "talk", id: "foerster", spot: "lager", i: "🧔", s: "Sprich mit Förster Bruno", w: "Er wohnt im Lager und redet mit Bäumen.", dlg: [
+        { t: "talk", id: "foerster", spot: "lager", i: "🧔", s: "Sprich mit Förster Falk", w: "Er wohnt im Lager und redet mit Bäumen.", dlg: [
           ["foerster", "Psst! Hörst du das? … Eben. Nichts. Der Wald flüstert nicht mehr."],
           ["foerster", "Er schmollt! Und die Stumplinge haben alle den Grummel."],
           ["foerster", "Klopfst du ein paar davon wach? Ich halte solange diesen Baum fest."],
@@ -132,7 +132,7 @@
         { t: "collect", id: "flaschenpost", c: 3, i: "🍾", s: "Finde 3 Flaschenpost-Flaschen", w: "Ole sagt: wichtig.", say: ["fischer", "Flaschenpost. Drei Stück. Wichtig."] },
         { t: "talk", id: "fischer", spot: "bucht", i: "🎣", s: "Bring Ole die Flaschen", w: "Er sitzt still in der Bucht.", dlg: [
           ["fischer", "Jo."],
-          ["fischer", "Hier steht: ‚Wer hat mein Käsebrot? Gruß, Knolle.‘ … Ist zwanzig Jahre alt."],
+          ["fischer", "Hier steht: ‚Wer hat mein Käsebrot? Gruß, Bruno.‘ … Ist zwanzig Jahre alt."],
           ["fischer", "Und hier: ‚Mach Licht, dann kommt der Splitter.‘ Braucht Muscheln. Als Spiegel."],
         ] },
         { t: "collect", id: "muschel", c: 5, i: "🐚", s: "Sammle 5 Muscheln", w: "Sie spiegeln das Licht im Leuchtturm.", end: ["kapitaen", "Die glänzen ja! Jetzt schnell zum Leuchtturm."] },
@@ -168,7 +168,7 @@
           ["eisriese", "Ist das ein Schal? Von Knut? Für MICH? Schnief."],
           ["eisriese", "Hier, der letzte Splitter. Bring ihn heim. Und komm mal wieder!"],
         ] },
-        { t: "use", id: "sonnenstein", home: true, c: 1, i: "☀️", s: "Setz den Sonnenstein zusammen", w: "Der Sockel steht bei Opa Knolle.", dlg: [
+        { t: "use", id: "sonnenstein", home: true, c: 1, i: "☀️", s: "Setz den Sonnenstein zusammen", w: "Der Sockel steht bei Opa Bruno.", dlg: [
           ["knolle", "Er leuchtet! Siehst du das? Alle lachen wieder!"],
           ["knolle", "Und weißt du was? Der Stein leuchtet nur, wenn Leute sich helfen. So wie du."],
           ["knolle", "Oh! Da klemmt ja was im Sockel … MEIN KÄSEBROT!"],
@@ -181,14 +181,14 @@
   // freie Aufträge: [t, zone, id, Anzahl, Bild, Text, Warum]
   var FREE = [
     ["kill", "", "rowdy", 1, "👊", "Klopf einem Raufbold den Grummel raus", "Er grummelt schon wieder. Warum? Montag."],
-    ["fish", "", "", 2, "🎣", "Fang 2 Fische", "Opa Knolle macht Fischbrötchen."],
+    ["fish", "", "", 2, "🎣", "Fang 2 Fische", "Opa Bruno macht Fischbrötchen."],
     ["cnt", "", "Upgrade", 8, "⬆️", "Kauf 8 Upgrades", "Die Mine wünscht sich ein bisschen Liebe."],
     ["cnt", "", "Crystal", 1, "💠", "Hacke einen Kristall auf den Himmelsinseln", "Der Sonnenstein mag Gesellschaft."],
     ["cnt", "", "Dance", 1, "🪩", "Mach ein Tanzspiel", "Gegen Grummel hilft Tanzen."],
-    ["kill", "wald", "stumpling", 4, "🪵", "Klopf 4 Stumplinge wach", "Bruno hört schon wieder Gegrummel."],
-    ["kill", "wald", "shroomling", 2, "🍄", "Klopf 2 Pilzlinge wach", "Sie niesen Bruno voll."],
+    ["kill", "wald", "stumpling", 4, "🪵", "Klopf 4 Stumplinge wach", "Falk hört schon wieder Gegrummel."],
+    ["kill", "wald", "shroomling", 2, "🍄", "Klopf 2 Pilzlinge wach", "Sie niesen Falk voll."],
     ["collect", "wald", "leuchtpilz", 5, "🍄", "Sammle 5 Leuchtpilze", "Oma Hilde kocht wieder Suppe."],
-    ["reach", "wald", "bruecke", 1, "🌉", "Lauf zur Waldbrücke", "Bruno hat dort seine Mütze verloren. Glaubt er."],
+    ["reach", "wald", "bruecke", 1, "🌉", "Lauf zur Waldbrücke", "Falk hat dort seine Mütze verloren. Glaubt er."],
     ["reach", "wald", "ruine", 1, "🏛️", "Schau bei der Ruine vorbei", "Jemand hat dort gekichert."],
     ["boss", "wald", "waldkoenig", 1, "👑", "Übe mit dem Waldkönig", "Er sagt, ihm ist langweilig."],
     ["kill", "kueste", "krabbe", 4, "🦀", "Klopf 4 Krabben wach", "Jettes Zeh ist schon ganz rot."],
@@ -460,7 +460,7 @@
     data().Off = true;
     hideBubble();
     G.save();
-    U().toast("🎈 Alles klar, spiel einfach frei! Die Geschichte wartet bei Opa Knolle.", "info");
+    U().toast("🎈 Alles klar, spiel einfach frei! Die Geschichte wartet bei Opa Bruno.", "info");
     if (U().renderQuests) U().renderQuests();
   };
   St.skip = function () {
@@ -536,7 +536,7 @@
   // ------------------------------------------------------------------
   // Wohin? (gelber Pfeil und "Hin!")
   // ------------------------------------------------------------------
-  var KN = [3, 9]; // Opa Knolle, daneben der Sockel
+  var KN = [3, 9]; // Opa Bruno, daneben der Sockel
   var STONE = [-4, 6];
   var SPL = [28, -14, -33];
   function spotPos(Z, id) {
@@ -649,7 +649,7 @@
     if (faces[id] === undefined) {
       faces[id] = null;
       try {
-        var L = id === "knolle" ? knolleLook() : id === "kuno" && IM.Brawl ? IM.Brawl.rivalLook(0) : null;
+        var L = id === "knolle" ? St.brunoLook() : id === "kuno" && IM.Brawl ? IM.Brawl.rivalLook(0) : null;
         var d = w.z && IM.Zones && IM.Zones.get(w.z);
         if (d) {
           var l = d.npcs || (d.zone && d.zone.npcs) || [];
@@ -798,21 +798,22 @@
   }
 
   // ------------------------------------------------------------------
-  // Opa Knolle, Sockel und Splitter
+  // Opa Bruno, Sockel und Splitter
   // ------------------------------------------------------------------
-  function knolleLook() {
-    var M = IM.Models;
-    var L = M.lookFor(M.hash("Opa Knolle"), "Common", { name: "Otto" });
-    L.hair = L.beard = 0xf2f0ea;
-    L.hat = "helmet";
+  /** Opa Bruno sieht überall gleich aus: hier neben der Mine und im Start-Film (film3d.js) */
+  St.brunoLook = function () {
+    var L = IM.Models.lookFor(7, null, { miner: true, name: "Bruno" });
+    L.hair = 0xf2efe6;
+    L.hairStyle = "short";
+    L.beard = 0xf6f3ea;
+    L.skin = 0xf0c09a;
+    L.shirt = 0xc8402f;
+    L.pants = 0x2f5aa8;
     L.hatColor = 0xffc21a;
-    if (L.face) {
-      L.face.stache = 0xf2f0ea;
-      L.face.brow = 0xe0ddd4;
-      L.face.eye = "happy";
-    }
+    L.pickaxe = false;
+    L.face = { eye: "round", eyeColor: 0x3a7ab8, mouth: "smile", brow: 0xd8d4c8, blush: true, glasses: "none", stache: 0xf6f3ea, freckles: false };
     return L;
-  }
+  };
   var kn = null;
   var spl = null;
   var gems = [];
@@ -841,7 +842,7 @@
   }
   function build(X) {
     var T = X.THREE;
-    kn = IM.Models.human(knolleLook(), { hi: X.Q > 0 });
+    kn = IM.Models.human(St.brunoLook(), { hi: X.Q > 0 });
     kn.position.set(KN[0], 0, KN[1]);
     kn.rotation.y = Math.atan2(14 - KN[0], 24 - KN[1]);
     X.scene.add(kn);
@@ -911,7 +912,7 @@
   }
   if (IM.Play)
     IM.Play.place({
-      id: "knolle", icon: "👴", name: "Opa Knolle", text: "Erzählt dir die Geschichte vom Sonnenstein", x: KN[0], z: KN[1], ly: 8.6, tx: 4, tz: 6,
+      id: "knolle", icon: "👴", name: "Opa Bruno", text: "Erzählt dir die Geschichte vom Sonnenstein", x: KN[0], z: KN[1], ly: 8.6, tx: 4, tz: 6,
       build: build,
       tick: tickPlace,
       prompt: function (p) {
@@ -935,7 +936,7 @@
             St.event("use", { zone: "", id: "sonnenstein", n: 1 });
           } };
         var d = Math.hypot(p.x - KN[0], p.z - KN[1]);
-        return d < 6.5 ? { id: "stKn", action: "Reden", object: "👴 Opa Knolle", hold: 0, x: KN[0], y: 7.6, z: KN[1], d: d, run: function () {
+        return d < 6.5 ? { id: "stKn", action: "Reden", object: "👴 Opa Bruno", hold: 0, x: KN[0], y: 7.6, z: KN[1], d: d, run: function () {
           St.talk("knolle");
         } } : null;
       },
