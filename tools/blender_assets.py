@@ -463,39 +463,49 @@ def m_crystal():
     finish("crystal", 1.2, .5)
 
 
-def m_flower():
-    """Gänseblümchen: Sternblüte (weiß, gelbe Mitte), tönbar über die Instanzfarbe"""
-    st = lin(0x3f8a2a)
-    yel = lin(0xffc21a)
-    for i, (x, z, h, tl) in enumerate(((0, 0, .95, 0), (.5, .3, .7, .35), (-.42, .36, .78, -.3))):
-        cyl(x, 0, z, .04, .03, h, lambda p, n: st, 3)
+def petals(x, y, z, r, n, tl, a0, full):
+    """Blüte mit gewölbten Blättern; die hellen Blätter werden im Spiel eingefärbt"""
+    m = M(x, y, z, tl * .6, a0, tl)
+    wh, edge = np.array([1., 1., 1.]), np.array([.86, .86, .86])
+    for k in range(n):
+        a = k / n * 6.28318
+        c, s_ = math.cos(a), math.sin(a)
+        P = lambda q, w, h: m @ Vector(((c * q - s_ * w) * r, h * r, (s_ * q + c * w) * r))
         bm = bmesh.new()
-        top = bm.verts.new((0, .1, 0))
-        bot = bm.verts.new((0, -.07, 0))
-        ring = []
-        for k in range(16):
-            a = k / 16 * 2 * math.pi
-            rr = .36 if k % 2 == 0 else .17
-            ring.append(bm.verts.new((math.cos(a) * rr, 0, math.sin(a) * rr)))
-        for k in range(16):
-            bm.faces.new((top, ring[k], ring[(k + 1) % 16]))
-            bm.faces.new((bot, ring[(k + 1) % 16], ring[k]))
-        bmesh.ops.transform(bm, matrix=M(x, h, z, tl * .6, i * 1.3, tl), verts=bm.verts[:])
-        add(bm, lambda p, n, x=x, z=z, h=h: mix(yel, np.array([1., 1., 1.]) * (.85 + .15 * max(0, n.y)), smooth(.03, .13, math.hypot(p.x - x, p.z - z))), "std", 80, .3)
+        b, l_, t, rr = (bm.verts.new(v) for v in (P(.12, 0, .08), P(.66, .36, .2), P(1.08, 0, .06), P(.66, -.36, .2)))
+        mid = bm.verts.new(P(.6, 0, .08)) if full else None
+        for q in ((b, l_, mid), (l_, t, mid), (t, rr, mid), (rr, b, mid)) if full else ((b, l_, t), (b, t, rr)):
+            bm.faces.new(q)
+        if full:
+            bm.faces.new((l_, b, rr, t))
+        add(bm, lambda p, n_, o=m.translation.copy(): edge + (wh - edge) * smooth(.3 * r, .8 * r, (p - o).length), "std", 180, .2)
+        if not full:  # offene Blätter: Vorderseite nach oben
+            for f in parts[-1]["bm"].faces:
+                f.normal_update()
+                if f.normal.y < 0:
+                    f.normal_flip()
+    cyl(0, 0, 0, .3 * r, .12 * r, .26 * r, 0xffc21a, 6 if full else 4, deg=180, ao=.2)
+    bmesh.ops.transform(parts[-1]["bm"], matrix=m @ Matrix.Translation((0, .04 * r, 0)), verts=parts[-1]["bm"].verts[:])
+
+
+def m_flower():
+    """Drei Blümchen: runde Blütenblätter (tönbar über die Instanzfarbe), gelbe Mitte, Blatt am Stiel"""
+    st = lambda p, n: mix(lin(0x2f7a26), lin(0x5cb03a), smooth(0, .9, p.y))
+    for i, (x, z, h, tl) in enumerate(((0, 0, .95, .1), (.5, .3, .7, .35), (-.42, .36, .78, -.3))):
+        cyl(x, 0, z, .045, .03, h, st, 3)
+        petals(x, h, z, .34 - .04 * (i == 1), 6, tl, i * 1.3, True)
     finish("flower", .6, .5)
 
 
 def m_mushroom():
-    red, wh = lin(0xe8303a), lin(0xfff4e2)
+    wh = lin(0xfff4e2)
     for x, z, s, seed in ((0, 0, 1, 1), (.75, .35, .62, 2), (-.55, .5, .5, 3)):
-        lathe(x, 0, z, [(.0, 0), (.24 * s, 0), (.17 * s, .35 * s), (.16 * s, .8 * s), (0, .82 * s)], 0xf3e4c8, 7, deg=60)
-
-        def cap(p, n, x=x, z=z, s=s):
-            if n.y < -.05:
-                return wh * .8
-            v = noise.voronoi(Vector(((p.x - x) / s * 2.6 + seed, p.y / s * 2.6, (p.z - z) / s * 2.6)))[0][0]
-            return mix(wh, red, smooth(.17, .24, v))
-        lathe(x, 0, z, [(.1 * s, .72 * s), (.62 * s, .66 * s), (.66 * s, .76 * s), (.5 * s, 1.08 * s), (.26 * s, 1.26 * s), (0, 1.31 * s)], cap, 11, deg=60)
+        lathe(x, 0, z, [(0, 0), (.27 * s, .02 * s), (.18 * s, .35 * s), (.17 * s, .76 * s)], lambda p, n: mix(lin(0xe2cda4), wh, smooth(0, .5, p.y)), 9, deg=180)
+        cap = lambda p, n, s=s: wh * .82 if n.y < -.2 else mix(lin(0xc81e30), lin(0xff4a4a), smooth(.75 * s, 1.25 * s, p.y))
+        lathe(x, 0, z, [(.1 * s, .72 * s), (.56 * s, .66 * s), (.68 * s, .74 * s), (.62 * s, .95 * s), (.42 * s, 1.18 * s), (.2 * s, 1.28 * s), (0, 1.31 * s)], cap, 13, deg=75)
+        for k in range(5 if s == 1 else 3):
+            a, r, y = ((0, 0, 1.3), (.6, .5, 1.1), (2.5, .52, 1.08), (4.2, .5, 1.1), (5.4, .6, .92))[k]
+            ico((.13 - .012 * k) * s, 1 if s == 1 else 0, M(x + math.sin(a + seed) * r * s, y * s, z + math.cos(a + seed) * r * s, math.cos(a + seed) * r * 1.4, 0, -math.sin(a + seed) * r * 1.4, 1, .42, 1), 0xffffff, "std", 180, ao=.2)
     finish("mushroom", .9, .75)
 
 
@@ -643,10 +653,11 @@ def crate(x, z, s=1.6, ry=0, y=0):
         p["color"] = (lambda q, n, f=f, inv=inv: f(inv @ q, n))
 
 
-def lantern(x, y, z):
-    cyl(x, y, z, .24, .3, .1, 0x3a3440, 6, mat="metal")
-    cyl(x, y + .1, z, .2, .26, .5, 0xffd070, 6, mat="glow")
-    cyl(x, y + .6, z, .38, .06, .32, 0x3a3440, 6, mat="metal")
+def lantern(x, y, z, n=8):
+    """Laterne mit bauchigem Glas, Glockendach und Goldknopf"""
+    lathe(x, y - .06, z, [(0, 0), (.2, 0), (.32, .1), (.3, .17), (0, .17)], 0x3a3440, n, "metal", 50)
+    lathe(x, y + .1, z, [(.2, 0), (.3, .16), (.31, .34), (.24, .52)], 0xffd070, n, "glow", 180)
+    lathe(x, y + .56, z, [(0, 0), (.42, -.02), (.42, .06), (.26, .16), (.14, .32), (0, .38)], 0x3a3440, n, "metal", 50)
 
 
 def m_house():
@@ -761,18 +772,21 @@ def stall(name, a, b, egg):
     global SMALL
     SMALL = .8
     rnd = random.Random(3 if egg else 8)
-    dk = wood_col(0x7a4a26, 2)
+    dk = wood_col(0x8a5630, 2)
     for x in (-7.5, 7.5):
-        cube(x - .5, 0, -4.1, x + .5, 9.2, -3.1, dk, .1)
-        cube(x - .5, 0, 3.1, x + .5, 11.2, 4.1, dk, .1)
-        cube(x - .75, 0, -4.35, x + .75, .7, -2.85, 0x8d8a92, .12)
-        cube(x - .75, 0, 2.85, x + .75, .7, 4.35, 0x8d8a92, .12)
-        cube(x - .3, 9.6, -3.6, x + .3, 10.2, 3.6, dk, .06, rot=(-.27, 0, 0))
+        for z, h in ((-3.6, 9.2), (3.6, 11.2)):
+            cyl(x, .5, z, .46, .4, h - .5, dk, 10, deg=60)
+            lathe(x, 0, z, [(0, 0), (.85, 0), (.88, .5), (.7, .75), (.45, .8)], lambda p, n: lin(0xb4aeb4) * (.85 + .25 * nz(p, 2, 5)), 10, deg=45)
+            lathe(x, h - 1.5, z, [(.4, -.14), (.52, -.06), (.52, .06), (.4, .14)], 0xffc83a, 10, "metal", 40)
+        cube(x - .28, 9.42, -3.6, x + .28, 10.0, 3.6, dk, .06, rot=(-.27, 0, 0))
     # Theke
     for i in range(10):
         cube(-7 + i * 1.4 + .03, .1, -3.95, -7 + (i + 1) * 1.4 - .03, 3.3, -3.4, wood_col([0xc08a4c, 0xb07a40][i % 2], i), .05)
     cube(-8.1, 3.4, -4.5, 8.1, 3.85, -2.7, wood_col(0xe0b070, 4), .1)
-    cube(-7, 1.4, -4.12, 7, 1.85, -3.9, a, .05)
+    # Tuch über der Theke mit runden Zipfeln
+    for i in range(8):
+        x = -7.6 + i * 1.9
+        plate([(x, 3.42), (x, 2.5)] + [(x + .95 - .95 * math.cos(k / 6 * math.pi), 2.5 - .6 * math.sin(k / 6 * math.pi)) for k in range(1, 6)] + [(x + 1.9, 2.5), (x + 1.9, 3.42)], -4.2, -4.06, a if i % 2 else b, ao=.6)
     # Rückwand mit Regal
     for i in range(10):
         cube(-7 + i * 1.4 + .02, 0, 3.4, -7 + (i + 1) * 1.4 - .02, 10.4, 3.85, wood_col([0xa8703c, 0x9a6434][i % 2], i + 5), .04)
@@ -788,15 +802,33 @@ def stall(name, a, b, egg):
             else:
                 cube(x - .5, y + .25, 2.5, x + .5, y + 1.15, 3.35, c, .08)
                 cube(x - .1, y + .24, 2.46, x + .1, y + 1.17, 3.39, 0xffffff, .02)
-    # Dach mit Zipfeln
+    # Stoffdach: jede Bahn wölbt sich, vorn runde Zipfel
     n = 10
     w = 17 / n
     for i in range(n):
         c = a if i % 2 == 0 else b
-        x = -8.5 + (i + .5) * w
-        cube(x - w / 2, 10.35, -4.9, x + w / 2, 10.65, 4.9, c, 0, rot=(-.27, 0, 0))
-        cyl(x, 9.18, -4.66, w / 2, w / 2, .16, c, 12, rot=(math.pi / 2, 0, 0))
-    cube(-8.6, 8.95, -4.85, 8.6, 9.25, -4.5, 0xffd23a, .06)
+        x0 = -8.5 + i * w
+        bm = bmesh.new()
+        T_, U_ = [], []
+        for j in range(8):
+            t = j / 7
+            z = -4.9 + 9.6 * t
+            y = 10.62 + z * .268 - .42 * math.sin(t * math.pi)
+            T_.append([bm.verts.new((x0 + w * k / 4, y + .2 * math.sin(k / 4 * math.pi), z)) for k in range(5)])
+            U_.append([bm.verts.new((x0 + w * k, y - .12, z)) for k in (0, 1)])
+        for j in range(7):
+            for k in range(4):
+                bm.faces.new((T_[j][k], T_[j][k + 1], T_[j + 1][k + 1], T_[j + 1][k]))
+            bm.faces.new((U_[j][0], U_[j][1], U_[j + 1][1], U_[j + 1][0]))
+            bm.faces.new((T_[j][0], T_[j + 1][0], U_[j + 1][0], U_[j][0]))
+            bm.faces.new((T_[j][4], T_[j + 1][4], U_[j + 1][1], U_[j][1]))
+        for j in (0, 7):
+            bm.faces.new(T_[j] + [U_[j][1], U_[j][0]])
+        add(bm, c, "std", 50, .6)
+        plate([(x0, 9.36), (x0, 8.75)] + [(x0 + w / 2 - w / 2 * math.cos(k / 6 * math.pi), 8.75 - .62 * math.sin(k / 6 * math.pi)) for k in range(1, 6)] + [(x0 + w, 8.75), (x0 + w, 9.36)], -4.98, -4.84, c, ao=.6)
+    cyl(-8.6, 9.32, -4.9, .13, .13, 17.2, 0xffc83a, 8, "metal", rot=(0, 0, -math.pi / 2), deg=60)
+    for x in (-8.65, 8.65):
+        ico(.24, 1, M(x, 9.32, -4.9), 0xffc83a, "metal")
     for x in (-5.6, 5.6):
         lantern(x, 7.7, -4.3)
     # Ware auf der Theke
@@ -852,35 +884,45 @@ def m_fountain():
 def chest(kind, wood, trim, trim_mat="metal", gem=None):
     wc = lambda p, n: lin(wood) * (.72 + .22 * (int((p.y + 5) / .45) % 2) + .3 * nz((p.x * .4, p.y * 2, p.z * .4), 2.4, 2))
     mat = "std" if kind == "Wood" else "metal"
-    cube(-1.7, .12, -1.1, 1.7, 1.75, 1.1, wc, .06, mat)
+    cube(-1.7, .12, -1.1, 1.7, 1.55, 1.1, wc, .06, mat)
     for x in (-1.72, 1.72):
-        cube(x - .22, 0, -1.22, x + .22, 1.86, 1.22, trim, .07, trim_mat)
+        cube(x - .22, 0, -1.22, x + .22, 1.86, 1.22, trim, .1, trim_mat, seg=2)
     for y in (.02, 1.5):
-        cube(-1.8, y, -1.2, 1.8, y + .3, 1.2, trim, .06, trim_mat)
+        cube(-1.8, y, 1.0, 1.8, y + .3, 1.2, trim, .07, trim_mat)
+        cube(-1.8, y, -1.2, 1.8, y + .3, -1.0, trim, .07, trim_mat)
     for x in (-1.72, 1.72):
         for y in (.17, 1.65):
             for z in (-1.24, 1.24):
-                ico(.1, 1, M(x, y, z), 0xfff2c0, "metal", ao=.3)
-    cube(-.42, .85, 1.12, .42, 1.8, 1.34, trim, .08, trim_mat)
-    cyl(0, 1.42, 1.3, .13, .13, .1, 0x1c1420, 10, rot=(math.pi / 2, 0, 0))
-    cube(-.05, 1.05, 1.3, .05, 1.42, 1.4, 0x1c1420, 0)
+                ico(.11, 1, M(x, y, z, 0, 0, 0, 1, 1, .7), 0xfff2c0, "metal", ao=.3)
+    # Schloss: Wappenschild
+    plate([(-.46, 1.82), (-.46, 1.2), (-.3, .92), (0, .74), (.3, .92), (.46, 1.2), (.46, 1.82)], 1.12, 1.3, trim, trim_mat)
+    plate([(-.36, 1.74), (-.36, 1.24), (-.23, 1.0), (0, .87), (.23, 1.0), (.36, 1.24), (.36, 1.74)], 1.26, 1.36, lambda p, n: np.minimum(lin(trim) * 1.35 + .03, 1), trim_mat)
+    cyl(0, 1.44, 1.33, .12, .12, .07, 0x1c1420, 12, rot=(math.pi / 2, 0, 0))
+    cube(-.05, 1.12, 1.33, .05, 1.44, 1.4, 0x1c1420, 0)
     if gem:
-        for x in (-1.0, 1.0):
-            ico(.24, 0, M(x, .95, 1.14, 0, .4, 0, 1, 1.2, .6), gem, "glow", 5)
-    # Schatz innen
+        for x in (-1.02, 1.02):
+            cyl(x, .92, 1.08, .3, .26, .1, trim, 10, trim_mat, rot=(math.pi / 2, 0, 0))
+            ico(.21, 1, M(x, .92, 1.17, 0, 0, 0, 1, 1.1, .6), gem, "glow", 5)
+    # Schatz innen: Goldhügel mit Münzen und Juwelen
     rnd = random.Random(4)
-    for i in range(34):
+    lathe(0, 1.35, 0, [(1.0, 0), (.95, .16), (.6, .42), (0, .6)], 0xe89a1c, 12, "metal", 50)
+    for v in parts[-1]["bm"].verts:
+        v.co.x *= 1.5
+    for i in range(20):
         a = i * 2.4
-        r = math.sqrt(i / 34)
-        cyl(math.cos(a) * r * 1.35, 1.52 + (1 - r) * .4, math.sin(a) * r * .85, .24, .24, .08, 0xffd23a, 8, mat="glow", rot=(rnd.uniform(-.7, .7), 0, rnd.uniform(-.7, .7)))
+        r = math.sqrt((i + .5) / 20)
+        cyl(math.cos(a) * r * 1.3, 1.92 - r * r * .42, math.sin(a) * r * .86, .23, .23, .07, 0xffcf3a, 9, mat="metal", rot=(rnd.uniform(-.6, .6), 0, rnd.uniform(-.6, .6)))
+    for i, c in enumerate((0xff3a6a, 0x3ac8ff, 0x5aff8a, 0xc77dff)):
+        a = i * 1.6 + .5
+        ico(.17, 1, M(math.cos(a) * .8, 1.88, math.sin(a) * .5, i, a, 0, 1, 1.2, 1), c, "glow", 5)
     finish("chest" + kind, 1.4, .75)
     # Deckel: Scharnier bei (0,0,0), Truhe geht nach +z
-    prof = [(math.cos(t) * 1.1, math.sin(t) * 1.0) for t in np.linspace(0, math.pi, 11)]
+    prof = [(math.cos(t) * 1.1, math.sin(t) * 1.0) for t in np.linspace(0, math.pi, 13)]
     for x0, x1, k, c, m2 in ((-1.7, 1.7, 1.0, wc, mat), (-1.94, -1.5, 1.12, trim, trim_mat), (1.5, 1.94, 1.12, trim, trim_mat), (-.25, .25, 1.1, trim, trim_mat)):
         bm = bmesh.new()
         A = [bm.verts.new((x0, y * k, 1.2 + z * k)) for z, y in prof]
         B = [bm.verts.new((x1, y * k, 1.2 + z * k)) for z, y in prof]
-        for i in range(10):
+        for i in range(12):
             bm.faces.new((A[i], A[i + 1], B[i + 1], B[i]))
         bm.faces.new(A)
         bm.faces.new(B)
@@ -888,8 +930,11 @@ def chest(kind, wood, trim, trim_mat="metal", gem=None):
         add(bm, c, m2, 30)
     cube(-1.85, -.1, .02, 1.85, .22, 2.4, trim, .06, trim_mat)
     cube(-.3, -.35, 2.3, .3, .35, 2.56, trim, .07, trim_mat)
+    for x in (-1.72, 1.72):
+        for t in (.45, 1.1, 2.0, 2.7):
+            ico(.1, 1, M(x, math.sin(t) * 1.13, 1.2 + math.cos(t) * 1.24, 0, 0, 0, 1, .8, .8), 0xfff2c0, "metal", ao=.3)
     if gem:
-        ico(.3, 0, M(0, .72, 2.36, 0, .4, 0, 1, 1.2, .7), gem, "glow", 5)
+        ico(.3, 1, M(0, .74, 2.32, 0, .4, 0, 1, 1.2, .7), gem, "glow", 5)
     finish("lid" + kind, 1.2, .6, False)
 
 
@@ -1039,12 +1084,52 @@ def m_golemLeg():
 
 def m_lamp():
     dk = 0x3c3648
-    lathe(0, 0, 0, [(0, 0), (.75, 0), (.75, .35), (.45, .6), (.26, 1.1), (.2, 6.4), (.36, 6.6), (.2, 6.9), (0, 6.9)], dk, 8, "metal", 50)
-    for s in (-1, 1):
-        cube(s * .8 - .75, 6.45, -.08, s * .8 + .75, 6.65, .08, dk, 0, "metal")
+    lathe(0, 0, 0, [(0, 0), (.75, 0), (.75, .3), (.56, .42), (.5, .75), (.28, .95), (.19, 1.3), (.16, 5.9)], dk, 10, "metal", 50)
+    for y in (1.35, 5.75):
+        lathe(0, y, 0, [(.17, -.12), (.3, 0), (.17, .12)], 0xe0a828, 10, "metal", 70)
+    for s in (-1, 1):  # geschwungene Arme
+        sweep([(s * q, y, 0) for q, y in ((.0, 5.8), (.35, 6.35), (.85, 6.75), (1.3, 6.72), (1.45, 6.5))], [.12, .11, .09, .08, .06], dk, 6, "metal")
         lantern(s * 1.45, 5.55, 0)
-    ico(.26, 1, M(0, 7.05, 0), 0xffc21a, "metal")
+    lathe(0, 5.85, 0, [(.16, 0), (.12, .7), (.24, .78), (.12, .88)], dk, 8, "metal", 60)
+    ico(.25, 1, M(0, 6.98, 0, 0, 0, 0, 1, 1.15, 1), 0xffc21a, "metal")
     finish("lamp", 1.4, .6)
+
+
+def m_mast():
+    """Mast der Wimpelketten: 17 hoch, bunt gestreift, Steinfuß mit Goldringen"""
+    cream, red, wood = lin(0xfff3dc), lin(0xe8463c), lin(0x9a6230)
+
+    def col(p, n):
+        if p.y < 3.4:
+            return wood * (.85 + .3 * nz((p.x * 4, p.y * .6, p.z * 4), 1.5, 3))
+        return red if ((p.y - 3.4) / 2.6 - math.atan2(p.x, p.z) / 6.28318) % 1 < .5 else cream
+    lathe(0, 0, 0, [(0, 0), (.82, 0), (.86, .5), (.7, .72), (.52, .8), (.5, 1.1), (0, 1.1)], lambda p, n: lin(0xb4aeb4) * (.85 + .25 * nz(p, 2, 5)), 12, "std", 40)
+    lathe(0, 1.0, 0, [(.4, 0), (.38, 2.3)], col, 12, "std", 180)
+    rows = 24
+    # Streifen laufen genau an den Kanten entlang
+    for half, c in ((0, red), (1, cream)):
+        bm = bmesh.new()
+        Q_ = []
+        for j in range(rows + 1):
+            y = 3.4 + 12.6 * j / rows
+            r = .34 - .1 * j / rows
+            t0 = (y - 3.4) / 5.2 + half * .5
+            Q_.append([bm.verts.new((math.sin((t0 + .5 * k / 4) * 6.28318) * r, y, math.cos((t0 + .5 * k / 4) * 6.28318) * r)) for k in range(5)])
+        for a, b in zip(Q_, Q_[1:]):
+            for k in range(4):
+                bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+        nf = lambda co, n: Vector((co.x, 0, co.z)).normalized()
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        bm.normal_update()
+        for f in bm.faces:
+            m_ = f.calc_center_median()
+            if f.normal.x * m_.x + f.normal.z * m_.z < 0:
+                f.normal_flip()
+        parts.append(dict(bm=bm, color=lambda p, n, c=c: c, mat="gloss", deg=180, ao=.5, nfn=nf))
+    for y, r in ((3.35, .42), (15.7, .32)):
+        lathe(0, y, 0, [(r - .1, -.18), (r, -.1), (r, .1), (r - .1, .18)], 0xffc83a, 12, "metal", 40)
+    ico(.42, 2, M(0, 16.45, 0), 0xffc83a, "metal")
+    finish("mast", 1.5, .55)
 
 
 # ---------------------------------------------------------------- Menschen (Teile für M.human)
@@ -1238,16 +1323,9 @@ def m_lowveg():
     rock("rock_l", 3, 44)
     rock("rock2_l", 11, 44, 1.05)
     st = lin(0x3f8a2a)
-    yel = lin(0xffc21a)
     for i, (x, z, h) in enumerate(((0, 0, .9), (.5, .3, .65))):
         cyl(x, 0, z, .05, .04, h, lambda p, n: st, 3)
-        bm = bmesh.new()
-        top = bm.verts.new((0, .1, 0))
-        ring = [bm.verts.new((math.cos(k / 6 * 6.2832) * (.36 if k % 2 == 0 else .2), 0, math.sin(k / 6 * 6.2832) * (.36 if k % 2 == 0 else .2))) for k in range(6)]
-        for k in range(6):
-            bm.faces.new((top, ring[k], ring[(k + 1) % 6]))
-        bmesh.ops.transform(bm, matrix=M(x, h, z, .2 * i, i, .2 * i), verts=bm.verts[:])
-        add(bm, lambda p, n, x=x, z=z: mix(yel, np.array([1., 1., 1.]), smooth(.03, .13, math.hypot(p.x - x, p.z - z))), "std", 80, .3)
+        petals(x, h, z, .34, 5, .25 * (1 - 2 * i), i, False)
     finish("flower_l", .6, .5)
 
 
@@ -1303,19 +1381,28 @@ def m_archway():
 def m_signpost():
     """Wegweiser mit drei Pfeilbrettern: Mine (-z), Manager (+z), Arena (-135/+162), Beschriftung in scenery3d"""
     wc = wood_col(0x7a4a26, 2)
-    cyl(0, 0, 0, .45, .4, 8.6, wc, 7, deg=60)
-    ico(.55, 1, M(0, 8.7, 0), 0xffc21a, "metal")
+    cyl(0, 0, 0, .46, .38, 8.4, wc, 12, deg=60)
+    lathe(0, 8.3, 0, [(.3, -.1), (.56, 0), (.56, .16), (0, .75)], 0xd8443a, 12, "std", 50)
+    ico(.2, 1, M(0, 9.02, 0), 0xffc21a, "metal")
+    for i in range(6):
+        a = i * 1.05
+        r_ = .36 + .1 * (i % 3)
+        ico(r_, 1, M(math.cos(a) * .62, r_ * .45, math.sin(a) * .62, i, a, i, 1.1, .8, 1), lambda p, n: lin(0xa8a2aa) * (.75 + .4 * nz(p, 1.5, 3)), "std", 60)
+    base = [(-1.0, -.56), (-.78, 0), (-1.0, .56), (4.35, .56), (5.8, 0), (4.35, -.56)]
     for i, (y, a) in enumerate(((7.2, math.pi / 2), (5.6, -math.pi / 2), (4.0, -2.27))):
         bm = bmesh.new()
-        pts = [(-.9, -.55), (4.4, -.55), (5.8, 0), (4.4, .55), (-.9, .55)]
-        A = [bm.verts.new((x, y_, .22)) for x, y_ in pts]
-        B = [bm.verts.new((x, y_, -.22)) for x, y_ in pts]
-        bm.faces.new(A)
-        bm.faces.new(B[::-1])
-        for k in range(5):
-            bm.faces.new((A[k], A[(k + 1) % 5], B[(k + 1) % 5], B[k]))
+        R_ = [[bm.verts.new((2.2 + (x - 2.2) * (1 - k), y_ * (1 - k * 4.5), z)) for x, y_ in base] for z, k in ((-.22, .025), (-.15, 0), (.15, 0), (.22, .025))]
+        bm.faces.new(R_[0])
+        bm.faces.new(R_[3])
+        for A, B in zip(R_, R_[1:]):
+            for k in range(6):
+                bm.faces.new((A[k], A[(k + 1) % 6], B[(k + 1) % 6], B[k]))
         bmesh.ops.transform(bm, matrix=M(0, y, 0, 0, a, 0), verts=bm.verts[:])
-        add(bm, wood_col([0xb98246, 0xa8703c, 0xc08a4c][i], i), "std", 30)
+        add(bm, wood_col([0xc98f4c, 0xb87e42, 0xd09a56][i], i), "std", 25)
+        m_ = M(0, y, 0, 0, a, 0)
+        for z in (-.24, .24):
+            v = m_ @ Vector((-.45, 0, z))
+            ico(.1, 1, M(v.x, v.y, v.z), 0xffd34a, "metal", ao=.3)
     finish("signpost", 2.0, .75)
 
 

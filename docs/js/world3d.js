@@ -200,6 +200,58 @@
     list.push({ x0: x0, y0: y0, z0: z0, x1: x1, y1: y1, z1: z1, kind: kind, arg: arg });
   }
   // sichtbar + fest
+  function hasMast() {
+    return !!(IM.Assets && IM.Assets.has && IM.Assets.has("mast"));
+  }
+  /** Seile und dreieckige Wimpel zwischen den Masten, alles in einem Netz */
+  function pennants(xs, zs) {
+    var P = [], C = [], F = [];
+    var cols = [0xff3c5a, 0xffc828, 0x2ea0ff, 0x46e07a, 0xc35cff, 0xff8a2a];
+    var c = new THREE.Color();
+    function v(x, y, z, f) {
+      P.push(x, y, z);
+      C.push(c.r, c.g, c.b);
+      F.push(f);
+    }
+    zs.forEach(function (z) {
+      for (var i = 0; i + 1 < xs.length; i++) {
+        var a = xs[i], w = xs[i + 1] - a, n = 20;
+        var Y = function (t) {
+          return 15.7 - 5.6 * t * (1 - t);
+        };
+        for (var k = 0; k < n; k++) {
+          var t0 = k / n, t1 = (k + 1) / n, x0 = a + w * t0, x1 = a + w * t1;
+          c.setHex(0xfff3dc);
+          v(x0, Y(t0) + 0.06, z, 0), v(x0, Y(t0) - 0.06, z, 0), v(x1, Y(t1) - 0.06, z, 0);
+          v(x0, Y(t0) + 0.06, z, 0), v(x1, Y(t1) - 0.06, z, 0), v(x1, Y(t1) + 0.06, z, 0);
+          c.setHex(cols[(k + i * 2 + (z > 80 ? 3 : 0)) % cols.length]);
+          var l = t0 + 0.14 / n, r = t1 - 0.14 / n, m = (t0 + t1) / 2;
+          v(a + w * l, Y(l), z, 0), v(a + w * m, Y(m) - 2.5, z, 1), v(a + w * r, Y(r), z, 0);
+        }
+      }
+    });
+    var g = new THREE.BufferGeometry();
+    var N = new Float32Array(P.length);
+    for (var q = 2; q < N.length; q += 3) N[q] = 1;
+    g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+    g.setAttribute("aF", new THREE.Float32BufferAttribute(F, 1));
+    var m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uTime = timeUniform;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nattribute float aF;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.z += aF * (sin(uTime * 2.6 + position.x * 0.45) * 0.45 + 0.25); transformed.x += aF * sin(uTime * 3.1 + position.x) * 0.12;");
+    };
+    m.customProgramCacheKey = function () {
+      return "pennant1";
+    };
+    var me = new THREE.Mesh(g, m);
+    me.castShadow = false;
+    me.receiveShadow = false;
+    return me;
+  }
   function part(mg, list, x0, y0, z0, x1, y1, z1, hex) {
     mg.box(x0, y0, z0, x1, y1, z1, hex);
     if (list) solid(list, x0, y0, z0, x1, y1, z1);
@@ -1075,16 +1127,31 @@
     var sign2 = signPlane("⛏️ IDLE MINER", 42, 12, "#3c1e9c", "#ffc828");
     sign2.position.set(px, 22, 160.7);
     staticGroup.add(sign2);
-    // Wimpelketten über dem Gehweg
+    // Wimpelketten über dem Gehweg: bunte Masten (Blender), Seile hängen durch, Wimpel flattern
+    var MX = [-150, -90, -30, 30, 90, 150];
+    var mastAt = [];
     [62, 98].forEach(function (z) {
-      [-150, -90, -30, 30, 90, 150].forEach(function (x) {
-        part(mg, S, x - 0.4, 0, z - 0.4, x + 0.4, 17, z + 0.4, 0xb9a78c);
+      MX.forEach(function (x) {
+        mastAt.push([x, z]);
+        solid(S, x - 0.5, 0, z - 0.5, x + 0.5, 17, z + 0.5);
+        if (!hasMast()) mg.box(x - 0.3, 0, z - 0.3, x + 0.3, 17, z + 0.3, 0xe8463c);
       });
-      mg.box(-150, 15.8, z - 0.08, 150, 15.95, z + 0.08, 0x333333);
-      var r = rng(z);
-      var cols = [0xff3c5a, 0xffc828, 0x2ea0ff, 0x46e07a, 0xc35cff];
-      for (var fx = -148; fx < 150; fx += 3) mg.add(fx, 14.7, z, 0.12, 2.2, 1.8, cols[Math.floor(r() * cols.length)], 0, Math.PI / 2, 0);
     });
+    if (hasMast()) {
+      var mm = IM.Assets.mats(THREE, Q);
+      ["std", "gloss", "metal"].forEach(function (k) {
+        var im = new THREE.InstancedMesh(IM.Assets.geo(THREE, "mast", k), mm[k], mastAt.length);
+        var m4 = new THREE.Matrix4();
+        mastAt.forEach(function (p, n) {
+          im.setMatrixAt(n, m4.makeRotationY(n * 1.3).setPosition(p[0], 0, p[1]));
+        });
+        im.castShadow = Q >= 1;
+        im.receiveShadow = Q >= 1;
+        im.frustumCulled = false;
+        staticGroup.add(im);
+      });
+    }
+    staticGroup.add(pennants(MX, [62, 98]));
   }
 
   // Landschaft, Himmel, Arena (scenery3d.js)
