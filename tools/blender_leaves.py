@@ -138,27 +138,40 @@ def cluster(kind, seed):
                 for lo in v.link_loops:
                     lo[cl] = (*lin(0xffd040), 1)
     else:
-        # Nadelzweig: Stiel unten Mitte, Spitze oben
-        stick(bm, cl, [(0, -.98, 0), (0, 0, 0), (0, .92, 0)], .026, .008, wood)
-        tw = [((0, -.98), (0, .94), 1)]
-        for i in range(15):
-            y = -.8 + i * .112
-            ln = .82 * math.sin(math.pi * (.2 + (i / 15) * .74)) ** .8
-            for s in (-1, 1):
-                e = (s * ln * .86, y + ln * .5)
-                stick(bm, cl, [(0, y, 0), (e[0] * .5, (y + e[1]) / 2 + .02, 0), (*e, -.04)], .014, .005, wood)
-                tw.append(((0, y), e, .8))
-        for (p, q, sc) in tw:
+        # Tannenzweig: Stiel unten Mitte, Spitze oben; ungleiche Seitenzweige mit Lücken, helle junge Spitzen
+        def twig(p, q, z, w):
+            stick(bm, cl, [(*p, z), ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z + .02), (*q, z - .03)], .013 * w, .004, wood)
             d = Vector((q[0] - p[0], q[1] - p[1], 0))
-            n = int(d.length / .021)
+            n = int(d.length / .0115)
             for k in range(n):
                 t = (k + .5) / n
                 for s in (-1, 1):
-                    ang = math.atan2(d.y, d.x) + s * rnd.uniform(.5, .95)
-                    L = rnd.uniform(.1, .15) * sc
-                    c = rnd.uniform(.65, 1.15)
-                    M = Matrix.Translation((p[0] + d.x * t, p[1] + d.y * t, rnd.uniform(-.03, .05))) @ Euler((rnd.uniform(-.3, .3), 0, ang - math.pi / 2)).to_matrix().to_4x4()
-                    leaf(bm, cl, M, L, .011, [x * c for x in lin(0x2f6a40)], [x * c for x in lin(0x7ab868)], "needle")
+                    ang = math.atan2(d.y, d.x) + s * rnd.uniform(.35, .95)
+                    L = rnd.uniform(.085, .125) * (1 - .35 * t)
+                    c = rnd.uniform(.7, 1.1) * (.8 + .45 * t)
+                    M = Matrix.Translation((p[0] + d.x * t, p[1] + d.y * t, z + rnd.uniform(-.03, .05))) @ Euler((rnd.uniform(-.4, .4), 0, ang - math.pi / 2)).to_matrix().to_4x4()
+                    g = t ** 2
+                    A = [x * c for x in lin(0x2c6a38)]
+                    E = [(x * (1 - g) + y * g) * c for x, y in zip(lin(0x5fa84e), lin(0xa8d868))]
+                    leaf(bm, cl, M, L, .0125, A, E, "needle")
+        stick(bm, cl, [(0, -.98, 0), (0, 0, 0), (0, .9, 0)], .028, .008, wood)
+        twig((0, -.5), (0, .95), .03, 1)
+        for i in range(9):
+            for s in (-1, 1):
+                y = -.84 + i * .178 + rnd.uniform(-.035, .035) + (.05 if s > 0 else 0)
+                ln = (.86 * (1 - (i / 9.5) ** 1.5) + .1) * rnd.uniform(.86, 1.05) * (.8 if i == 0 else 1)
+                up = rnd.uniform(.42, .6)
+                e = (s * min(.93, ln), min(.93, y + ln * up))
+                z = rnd.uniform(-.12, .1)
+                twig((0, y), e, z, 1)
+                # kleine Gabeln an den langen Zweigen
+                for f in (.38, .66):
+                    if ln < .4:
+                        continue
+                    b_ = (e[0] * f, y + (e[1] - y) * f)
+                    l2 = ln * .3 * rnd.uniform(.8, 1.15)
+                    twig(b_, (b_[0] + s * l2 * .45, min(.95, b_[1] + l2)), z + .03, .7)
+                    twig(b_, (b_[0] + s * l2 * .95, b_[1] - l2 * .12), z - .03, .7)
     me = bpy.data.meshes.new("l")
     bm.to_mesh(me)
     ob = bpy.data.objects.new("l", me)

@@ -159,6 +159,24 @@
     return geo;
   }
 
+  var SEE = "if (uSee > 0.0) { float vd = vViewPosition.z; float cr = length(vViewPosition.xy)/(0.35*uSee + 1.0); float kk = max((1.0 - smoothstep(0.55, 1.0, cr))*(1.0 - smoothstep(uSee - 2.0, uSee - 0.5, vd)), 1.0 - smoothstep(1.5, 4.0, vd)); if (kk > 0.0) { float dz = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (dz < kk*1.06) discard; } }\n";
+  // Rinde bekommt dieselben Löcher (eigene Kopie, das Material gehört auch anderen Dingen)
+  function seeMat(m) {
+    if (m.userData.see) return m.userData.see;
+    var c = m.clone();
+    c.userData = {};
+    var key = m.customProgramCacheKey ? m.customProgramCacheKey() : "";
+    c.onBeforeCompile = function (sh, r) {
+      if (m.onBeforeCompile) m.onBeforeCompile.call(c, sh, r);
+      sh.uniforms.uSee = Tr.uSee;
+      sh.fragmentShader = "uniform float uSee;\n" + sh.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n" + SEE);
+    };
+    c.customProgramCacheKey = function () {
+      return "see1" + key;
+    };
+    m.userData.see = c;
+    return c;
+  }
   function leafMat(amount) {
     var k = "l" + amount;
     if (mats[k]) return mats[k];
@@ -169,6 +187,7 @@
       sh.uniforms.uTime = api.time;
       sh.uniforms.uSnow = IM.Sky.uSnow;
       sh.uniforms.uSunV = Tr.uSun;
+      sh.uniforms.uSee = Tr.uSee;
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;\nvarying float vSnowK;")
         .replace("#include <color_vertex>", "#include <color_vertex>\nvSnowK = uSnow * smoothstep(0.1, 0.7, normal.y);")
@@ -181,21 +200,24 @@
             "float fl = " + (amount * 6).toFixed(4) + "; transformed += vec3(sin(uTime*3.1 + position.y*3.0 + position.x*2.0 + ip.z), sin(uTime*2.6 + position.z*3.0 + ip.x), cos(uTime*2.9 + position.x*3.0))*fl*0.5;"
         );
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vSnowK;\nuniform vec3 uSunV;")
+        .replace("#include <common>", "#include <common>\nvarying float vSnowK;\nuniform vec3 uSunV;\nuniform float uSee;")
         // in der Ferne sonst zu dünn: Durchsicht mit der Bildstufe anheben
-        .replace("#include <alphatest_fragment>", "{ vec2 tq = vUv*1024.0; vec2 ta = dFdx(tq); vec2 tb = dFdy(tq); float lod = max(0.0, 0.5*log2(max(dot(ta,ta), dot(tb,tb)))); diffuseColor.a *= 1.0 + lod*0.28; }\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6,0.66,0.76), vSnowK*0.8);\n#include <alphatest_fragment>")
+        .replace("#include <alphatest_fragment>", // Blätter zwischen Kamera und Figur werden löchrig, damit man sich immer sieht
+          SEE +
+          "{ vec2 tq = vUv*1024.0; vec2 ta = dFdx(tq); vec2 tb = dFdy(tq); float lod = max(0.0, 0.5*log2(max(dot(ta,ta), dot(tb,tb)))); diffuseColor.a *= 1.0 + lod*0.28; }\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6,0.66,0.76), vSnowK*0.8);\n#include <alphatest_fragment>")
         // Karten von hinten nicht dunkler machen
         .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 geometryNormal = normal;")
         // Sonne scheint durch die Blätter
-        .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n{ float tr = pow(max(0.0, dot(normalize(-vViewPosition), normalize((viewMatrix*vec4(uSunV,0.0)).xyz))), 3.0); reflectedLight.directDiffuse *= 1.0 + tr*0.9; reflectedLight.directDiffuse += diffuseColor.rgb*vec3(0.5,0.55,0.2)*tr*0.35*uSunV.y; }");
+        .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.12;\n{ float tr = pow(max(0.0, dot(normalize(-vViewPosition), normalize((viewMatrix*vec4(uSunV,0.0)).xyz))), 3.0); reflectedLight.directDiffuse *= 1.0 + tr*0.9; reflectedLight.directDiffuse += diffuseColor.rgb*vec3(0.42,0.6,0.12)*tr*0.4*uSunV.y; }");
     };
     m.customProgramCacheKey = function () {
-      return "leaf2" + amount;
+      return "leaf4" + amount;
     };
     mats[k] = m;
     return m;
   }
   Tr.leafMat = leafMat;
+  Tr.uSee = { value: 0 }; // Abstand Kamera - Figur; 0 = im Film nichts ausblenden
 
   Tr.init = function (a) {
     if (T) return;
@@ -318,7 +340,7 @@
           "#include <begin_vertex>",
           "vec3 toC = cameraPosition - iA.xyz; vec3 fw = normalize(vec3(toC.x, 0.0, toC.z)); vec3 rt = vec3(fw.z, 0.0, -fw.x);\n" +
             "vec3 transformed = iA.xyz + rt*position.x*" + BOXW.toFixed(1) + "*iA.w + vec3(0.0, position.y*" + BOXH.toFixed(1) + "*iA.w - 0.4, 0.0);\n" +
-            "vI = vec2((iB.x + 0.5 + (uv.x - 0.5)*iB.y*0.98)*0.25, uv.y); vR = rt; vF = fw; vFl = iB.y; vK = vec3(iB.z*(1.0 + iB.w*0.35), iB.z, iB.z*(1.0 - iB.w*0.3));"
+            "vI = vec2((iB.x + 0.5 + (uv.x - 0.5)*iB.y*0.98)*0.25, uv.y); vR = rt; vF = fw; vFl = iB.y; vK = iB.z*vec3(1.0 + iB.w*0.42, 1.0 + max(iB.w, 0.0)*0.10, max(0.25, 1.0 - iB.w*0.3));"
         );
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\nuniform sampler2D uC;\nuniform sampler2D uN;\nuniform float uSnow;\nuniform vec3 uSunV;\nvarying vec2 vI;\nvarying vec3 vK;\nvarying vec3 vR;\nvarying vec3 vF;\nvarying float vFl;")
@@ -331,7 +353,7 @@
         .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(mat3(viewMatrix)*nn);\nvec3 geometryNormal = normal;");
     };
     m.customProgramCacheKey = function () {
-      return "impostor1";
+      return "impostor2";
     };
     var mesh = new T.Mesh(geo, m);
     mesh.frustumCulled = false;
@@ -357,7 +379,7 @@
     var k = kind + (far ? 1 : 0);
     if (!cache[k]) cache[k] = leafGeo(kind, far);
     var out = [[cache[k], leafMat(kind === "bush" ? 0.02 : 0.009)]];
-    if (KIND[kind].trunk) out.push([IM.Assets.geo(T, KIND[kind].trunk, "std"), barkMat]);
+    if (KIND[kind].trunk) out.push([IM.Assets.geo(T, KIND[kind].trunk, "std"), seeMat(barkMat)]);
     return out;
   };
 })(typeof window !== "undefined" ? window : globalThis);

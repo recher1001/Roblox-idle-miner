@@ -35,16 +35,7 @@
     }
     // ---- Figuren ----
     function bruno(c, x, y, z, face) {
-      var L = Mdl.lookFor(7, null, { miner: true, name: "Bruno" });
-      L.hair = 0xf2efe6;
-      L.hairStyle = "short";
-      L.beard = 0xf6f3ea;
-      L.skin = 0xf0c09a;
-      L.shirt = 0xc8402f;
-      L.pants = 0x2f5aa8;
-      L.hatColor = 0xffc21a;
-      L.pickaxe = false;
-      L.face = { eye: "round", eyeColor: 0x3a7ab8, mouth: "smile", brow: 0xd8d4c8, blush: true, glasses: "none", stache: 0xf6f3ea, freckles: false };
+      var L = IM.Story.brunoLook();
       return c.actor(Mdl.human(L), x, y, z, face);
     }
     function hammy(c, x, y, z, face, s) {
@@ -1558,6 +1549,92 @@
       }).join("");
       return Lk.of(name, Lk.clean(code));
     }
+    // ==================================================================
+    // ABENTEUER - das Reise-Tor und die drei Gebiete.
+    // Die Gebiete sind fertige Bilder aus dem Spiel mit langsamer Fahrt:
+    // so muss der Film sie nicht erst bauen und ruckelt nirgends.
+    // ==================================================================
+    if (IM.Zones && IM.Zones.GATE) {
+      var ZG = IM.Zones.GATE;
+      var LAND = [
+        { id: "wald", t: "🌲 Der Flüsterwald", s: "Glühpilze, Rehe – und der <b>Waldkönig</b>!", say: "Im Flüsterwald wartet der Waldkönig!", a: [1.24, 3, 1], b: [1.08, -3, -1] },
+        { id: "kueste", t: "🏖️ Die Nebelküste", s: "Such <b>Schätze</b> im Wrack und kämpfe gegen die <b>Königskrabbe</b>!", say: "An der Nebelküste gibt es Schätze!", a: [1.08, -3, 0], b: [1.22, 3, 1] },
+        { id: "frost", t: "🏔️ Der Frostgipfel", s: "Kletter hoch, rodel runter – und besiege den <b>Eisriesen</b>!", say: "Und ganz oben im Schnee wohnt der Eisriese!", a: [1.26, 0, -3], b: [1.06, 0, 1] },
+      ];
+      var pics = LAND.map(function (q) {
+        var im = new root.Image();
+        im.src = "img/zone_" + q.id + ".webp";
+        return im;
+      });
+      shots.push({
+        ch: "Abenteuer",
+        dur: BAR * 1.7,
+        tr: "iris",
+        level: 3,
+        cam: function (k, t, o, p, l) {
+          var e = EASE.io(k);
+          p.set(ZG[0] - lerp(19, 12, e), lerp(5, 6.5, e), ZG[1] - lerp(11, 5, e));
+          l.set(ZG[0] - lerp(5, 0, e), lerp(4.4, 6, e), ZG[1]);
+          o.fov = lerp(60, 48, e);
+        },
+        cap: { no: 14, t: "Geh auf Abenteuer!", s: "Durch das <b>Reise-Tor</b> in riesige neue Gebiete – mit Missionen, wann du willst." },
+        say: "Das Reise-Tor bringt dich auf große Abenteuer!",
+        sayO: BRUNO,
+        enter: function (c) {
+          var h = c.hero(ZG[0] - 17, 0.05, ZG[1], HP / 2);
+          h.mode = "run";
+          h.speed = 1.3;
+          c.h = h;
+          c.p1 = hammy(c, ZG[0] - 20, 0.05, ZG[1] + 1.8, HP / 2);
+          c.p1.sp = 1.2;
+          sfx("riser", 0.6);
+          c.at(BAR * 1.45, function () {
+            h.g.visible = c.p1.g.visible = false;
+            Vx.flare(ZG[0], 6, ZG[1], 15, { color: 0xffd060, life: 0.4 });
+            Vx.sparks(ZG[0] - 0.6, 5, ZG[1], 50, [0xffffff, 0xffd060, 0xff8a3a], { speed: 13, up: 8, life: 0.9 });
+            Cn.flash("rgba(255,240,200,.95)", 420);
+            sfx("bigwhoosh");
+          });
+        },
+        upd: function (c, t) {
+          [c.h, c.p1].forEach(function (a, i) {
+            var x = ZG[0] - 17 - i * 3 + clamp(t / (BAR * 1.45), 0, 1) * 17;
+            var d = ZG[0] - x;
+            a.g.position.x = x;
+            a.g.position.y = d < 4.6 ? 1.22 : d < 5.5 ? 0.8 : d < 6.4 ? 0.38 : 0.05;
+          });
+        },
+      });
+      LAND.forEach(function (q, i) {
+        shots.push({
+          dur: BAR * 1.75,
+          flash: "rgba(255,250,235,.9)",
+          flashMs: 380,
+          level: 3,
+          hand: 0,
+          cam: function (k, t, o, p, l) {
+            // dahinter: Blick in den Himmel, falls das Bild nicht geladen ist
+            p.set(ZG[0] - 60, 40 + k * 4, ZG[1] + 90);
+            l.set(ZG[0] + 60, 62, ZG[1] - 200);
+            o.fov = 60;
+          },
+          cap: { t: q.t, s: q.s },
+          say: q.say,
+          sayO: BRUNO,
+          enter: function (c) {
+            var im = pics[i];
+            c.pic = c.el("cn-post", im.complete && im.naturalWidth ? '<img alt="" src="' + im.src + '">' : "").firstChild;
+            sfx(["sparkle", "splash", "whoosh"][i], 0.6);
+          },
+          upd: function (c, t) {
+            if (!c.pic) return;
+            var k = clamp(t / (BAR * 1.75), 0, 1);
+            c.pic.style.transform = "translate3d(" + lerp(q.a[1], q.b[1], k).toFixed(3) + "%," + lerp(q.a[2], q.b[2], k).toFixed(3) + "%,0) scale(" + lerp(q.a[0], q.b[0], k).toFixed(4) + ")";
+          },
+        });
+      });
+    }
+
     var WP = S.SPOTS.wardrobe;
     shots.push({
       ch: "Stil",
@@ -1571,7 +1648,7 @@
         l.set(WP[0] - lerp(3.6, 4.6, e), 4.1, WP[1] + 0.4);
         o.fov = lerp(62, 52, e);
       },
-      cap: { no: 14, t: "Zieh an, was du willst", s: "Hüte, Flügel, Brillen am <b>Kleiderschrank</b> – alle sehen deinen Look!", mid: true },
+      cap: { no: 15, t: "Zieh an, was du willst", s: "Hüte, Flügel, Brillen am <b>Kleiderschrank</b> – alle sehen deinen Look!", mid: true },
       say: "Am Kleiderschrank ziehst du dich um. Schau mal, wie cool!",
       sayO: BRUNO,
       enter: function (c) {
@@ -1680,7 +1757,7 @@
         l.set(DP[0] - 3.4, lerp(6.4, 5, k), DP[1]);
         o.fov = lerp(68, 62, EASE.out(k));
       },
-      cap: { no: 15, t: "Tanz im Takt", s: touch ? "Tippe, wenn die Noten <b>unten ankommen</b>." : "Drücke <b>A S D</b>, wenn die Noten unten sind." },
+      cap: { no: 16, t: "Tanz im Takt", s: touch ? "Tippe, wenn die Noten <b>unten ankommen</b>." : "Drücke <b>A S D</b>, wenn die Noten unten sind." },
       say: "Und auf der Tanzfläche geht die Party ab! Tippe im Takt.",
       sayO: BRUNO,
       enter: function (c) {

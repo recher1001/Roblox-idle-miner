@@ -1218,7 +1218,7 @@
     }
     // außen auf den Hügeln: dichter Wald (ferne Bäume sind nur ein Bild, trees3d.js)
     var wood = !!(IM.Trees && IM.Trees.on);
-    if (wood) nTreesOut = [0, 2600, 4600, 6500][Q];
+    if (wood) nTreesOut = [0, 3200, 6200, 9000][Q];
     tries = 0;
     placed = 0;
     while (placed < nTreesOut && tries++ < nTreesOut * 30) {
@@ -1233,14 +1233,18 @@
       var slope = Math.abs(height(ox + 3, oz) - height(ox - 3, oz)) / 6 + Math.abs(height(ox, oz + 3) - height(ox, oz - 3)) / 6;
       if (slope > 1.05) continue;
       var f = fbm(ox * 0.011 + 5, oz * 0.011, 3);
-      if (r() > smooth(0.36, 0.52, f) * (1 - smooth(80, 150, h)) + 0.05) continue;
+      if (r() > smooth(wood ? 0.27 : 0.36, wood ? 0.43 : 0.52, f) * (1 - smooth(80, 150, h)) + 0.05) continue;
       if (!wood) tree(ox, h, oz, false, false);
       else {
         // oben mehr Tannen, unten gemischt
         var pi = r() < 0.45 + smooth(10, 70, h) * 0.45 + (fbm(ox * 0.02, oz * 0.02 + 9, 2) - 0.5) * 0.9;
         var ts = r(0.75, 1.3) * (1 - smooth(70, 150, h) * 0.4);
         if (d < 26) out[pi ? "pineFar" : "oakFar"].push({ x: ox, y: h - 0.3, z: oz, s: ts, ry: r(0, 6.3), c: 0xffffff, k: r(0.8, 1.05) });
-        else out.wood.push({ x: ox, y: h, z: oz, s: ts, c: (pi ? 0 : 2) + (r() < 0.5 ? 0 : 1), f: r() < 0.5, k: r(0.62, 1.0), w: r(-0.4, 0.7) });
+        else {
+          // Laubbäume leuchten in Hellgrün bis Goldgelb, in Gruppen wie im Spätsommer
+          var gold = smooth(0.4, 0.6, fbm(ox * 0.017 + 40, oz * 0.017, 2)) * r(0.5, 1.3) + r(-0.25, 0.35);
+          out.wood.push({ x: ox, y: h, z: oz, s: ts, c: (pi ? 0 : 2) + (r() < 0.5 ? 0 : 1), f: r() < 0.5, k: pi ? r(1.1, 1.75) : r(1.5, 2.2), w: pi ? r(-0.2, 0.6) : gold * 1.9 });
+        }
       }
       placed++;
     }
@@ -1292,7 +1296,7 @@
       m++;
     }
     // Blumen
-    var nF = [0, 300, 700, 1100][Q];
+    var nF = Q === 1 ? 160 : 0; // sonst wachsen sie im Wiesenfeld (world3d.js)
     for (var fi = 0, fn = 0; fi < nF * 6 && fn < nF; fi++) {
       var cx = r(WALK.x0 + 2, WALK.x1 - 2);
       var cz = r(WALK.z0 + 2, WALK.z1 - 2);
@@ -1373,6 +1377,45 @@
   // Himmelsfarben für die Spiegelung (sky3d.js füllt sie)
   var skyU = { mid: { value: null }, hor: { value: null } };
   S.skyU = skyU;
+  // Berge, Wald und Wolken im Wasser: ein kleiner Rundum-Würfel, der ab und zu Seite für Seite neu gemalt wird
+  var refl = { on: { value: 0 }, tex: { value: null }, rt: null, cam: null, face: 0, t: 0, done: 0 };
+  S.reflect = function (ren, scene, cam, dt, hide) {
+    var zone = !!(IM.Zones && IM.Zones.cur);
+    refl.on.value = !zone && refl.done >= 5 ? 1 : 0;
+    if (Q < 2 || zone || !S.POND) return;
+    var P = S.POND;
+    var near = Math.hypot(cam.position.x - P[0], cam.position.z - P[1]) < 90 || cam.position.z > 170;
+    refl.t -= dt;
+    if (refl.t > 0 || (!near && refl.done >= 5)) return;
+    if (!refl.rt) {
+      refl.rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+      refl.cam = new THREE.CubeCamera(2, 2600, refl.rt);
+      refl.cam.position.set(P[0], 2.2, P[1]);
+      refl.cam.updateMatrixWorld(true);
+    }
+    refl.t = refl.done < 5 ? 0.12 : refl.face === 5 ? 14 : 0.3;
+    var old = ren.getRenderTarget();
+    var au = ren.shadowMap.autoUpdate;
+    var vis = hide.map(function (o) {
+      var v = o && o.visible;
+      if (o) o.visible = false;
+      return v;
+    });
+    ren.shadowMap.autoUpdate = false;
+    // andere Teiche dürfen den Würfel nicht lesen, während er gemalt wird
+    refl.tex.value = null;
+    ren.setRenderTarget(refl.rt, refl.face);
+    ren.render(scene, refl.cam.children[refl.face]);
+    ren.setRenderTarget(old);
+    refl.tex.value = refl.rt.texture;
+    ren.shadowMap.autoUpdate = au;
+    hide.forEach(function (o, i) {
+      if (o) o.visible = vis[i];
+    });
+    refl.face = (refl.face + 1) % 6;
+    if (refl.face === 3) refl.face = 4; // nach unten spiegelt nichts
+    refl.done++;
+  };
   function waterMaterial(deep, shallow) {
     if (!skyU.mid.value) {
       skyU.mid.value = new THREE.Color(0x93b2cf);
@@ -1403,14 +1446,16 @@
         // Himmel spiegeln
         sh.uniforms.uSkyM = skyU.mid;
         sh.uniforms.uSkyH = skyU.hor;
-        sh.fragmentShader = sh.fragmentShader.replace("#include <envmap_physical_pars_fragment>", "#include <envmap_physical_pars_fragment>\nuniform vec3 uSkyM;\nuniform vec3 uSkyH;").replace(
+        sh.uniforms.uRef = refl.tex;
+        sh.uniforms.uRefOn = refl.on;
+        sh.fragmentShader = sh.fragmentShader.replace("#include <envmap_physical_pars_fragment>", "#include <envmap_physical_pars_fragment>\nuniform vec3 uSkyM;\nuniform vec3 uSkyH;\nuniform samplerCube uRef;\nuniform float uRefOn;").replace(
           "#include <output_fragment>",
-          "{ vec3 rf = reflect(-vdir, wn); vec3 sk = mix(uSkyH, uSkyM, smoothstep(0.02, 0.45, abs(rf.y))); float fz = 0.02 + 0.98*pow(1.0 - max(dot(vdir, wn), 0.0), 5.0); outgoingLight = mix(outgoingLight, sk*0.92, clamp(fz, 0.0, 0.9)); }\n#include <output_fragment>"
+          "{ vec3 rf = reflect(-vdir, wn); vec3 sk = mix(uSkyH, uSkyM, smoothstep(0.02, 0.45, abs(rf.y))); if (uRefOn > 0.5) sk = min(textureCube(uRef, vec3(rf.x, abs(rf.y) + 0.01, rf.z)).rgb, vec3(3.0)); float fz = 0.02 + 0.98*pow(1.0 - max(dot(vdir, wn), 0.0), 5.0); outgoingLight = mix(outgoingLight, sk*0.92, clamp(fz, 0.0, 0.9)); }\n#include <output_fragment>"
         );
       }
     };
     m.customProgramCacheKey = function () {
-      return "water2";
+      return "water3";
     };
     waterMats.push(m);
     return m;
@@ -1755,27 +1800,106 @@
     }
     // Zuschauer auf den Tribünen
     if (crowd.length) {
-      var bodyG = new THREE.CapsuleGeometry(0.52, 0.62, 4, 10);
-      bodyG.scale(1, 1, 0.78);
-      bodyG.translate(0, 0.75, 0);
-      var headG = new THREE.SphereGeometry(0.42, 10, 8);
-      headG.translate(0, 1.95, 0);
-      var bm = Q <= 0 ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.8 });
-      var hm = Q <= 0 ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.7 });
-      var bodies = [];
-      var heads = [];
-      var shirt = [0xe84a4a, 0x2a8cff, 0xffc21a, 0x2ec27a, 0x8a4aff, 0xff7ab8, 0xffffff, 0xff8a1a];
+      // kleine Figuren im gleichen Stil wie die Spieler: runde Klötze, Haare, Gesicht.
+      // Hüpfen und Arme hoch rechnet die Grafikkarte (uJ = wie laut der Jubel ist).
+      var soft = function (w, h, d, x, y, z, seg) {
+        var g = new THREE.SphereGeometry(1, seg || 10, Math.max(4, Math.round((seg || 10) * 0.7)));
+        var P = g.attributes.position;
+        for (var i = 0; i < P.count; i++) {
+          var f = function (v) {
+            return Math.sign(v) * Math.pow(Math.abs(v), 0.42);
+          };
+          var vx = f(P.getX(i));
+          var vy = f(P.getY(i));
+          var vz = f(P.getZ(i));
+          var n = Math.pow(vx * vx * vx * vx + vy * vy * vy * vy + vz * vz * vz * vz, 0.25) || 1;
+          P.setXYZ(i, x + ((vx / n) * w) / 2, y + ((vy / n) * h) / 2, z + ((vz / n) * d) / 2);
+        }
+        return g;
+      };
+      // Teile zusammenfügen; col = Farbe (weiß = färbt die Person selbst), up = zweite Stellung
+      var glue = function (parts) {
+        var O = [], N = [], C = [], V = [], I = [];
+        var tc = new THREE.Color();
+        parts.forEach(function (q) {
+          var g = q.g;
+          var u = q.up || q.g;
+          var n0 = O.length / 3;
+          tc.set(q.c);
+          for (var i = 0; i < g.attributes.position.count; i++) {
+            O.push(g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i));
+            N.push(g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i));
+            V.push(u.attributes.position.getX(i), u.attributes.position.getY(i), u.attributes.position.getZ(i));
+            C.push(tc.r, tc.g, tc.b);
+          }
+          for (i = 0; i < g.index.count; i++) I.push(n0 + g.index.getX(i));
+        });
+        var G = new THREE.BufferGeometry();
+        G.setAttribute("position", new THREE.Float32BufferAttribute(O, 3));
+        G.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
+        G.setAttribute("aUp", new THREE.Float32BufferAttribute(V, 3));
+        G.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+        G.setIndex(I);
+        return G;
+      };
+      var arm = function (sx, hand) {
+        var h = hand ? 0.24 : 0.72;
+        var g = soft(hand ? 0.27 : 0.3, h, hand ? 0.27 : 0.32, sx * 0.62, hand ? 0.42 : 0.86, hand ? 0.12 : 0.04, 7);
+        var u = g.clone().translate(-sx * 0.55, -1.15, 0);
+        u.rotateZ(sx * 2.65).translate(sx * 0.55, 1.15, 0);
+        return { g: g, up: u, c: 0xffffff };
+      };
+      var bodyG = glue([{ g: soft(0.9, 0.86, 0.56, 0, 0.84, 0), c: 0xffffff }, arm(-1), arm(1), { g: soft(0.86, 0.5, 0.6, 0, 0.26, 0.06, 8), c: 0x2a3350 }]);
+      var headG = glue([
+        { g: soft(0.86, 0.8, 0.8, 0, 1.7, 0, 12), c: 0xffffff },
+        arm(-1, true),
+        arm(1, true),
+        { g: soft(0.13, 0.17, 0.08, -0.18, 1.74, 0.39, 6), c: 0x101018 },
+        { g: soft(0.13, 0.17, 0.08, 0.18, 1.74, 0.39, 6), c: 0x101018 },
+        { g: soft(0.3, 0.1, 0.08, 0, 1.52, 0.38, 6), c: 0x5a1418 },
+      ]);
+      var hairG = glue([
+        { g: soft(0.96, 0.36, 0.92, 0, 2.0, -0.03), c: 0xffffff },
+        { g: soft(0.94, 0.6, 0.3, 0, 1.78, -0.34, 8), c: 0xffffff },
+      ]);
+      out.crowdU = { uT: { value: 0 }, uJ: { value: 0 } };
+      var fan = function () {
+        var m = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ roughness: 0.75, vertexColors: true });
+        m.onBeforeCompile = function (sh) {
+          sh.uniforms.uT = out.crowdU.uT;
+          sh.uniforms.uJ = out.crowdU.uJ;
+          sh.vertexShader = sh.vertexShader
+            .replace("#include <common>", "#include <common>\nattribute vec3 aUp;\nuniform float uT;\nuniform float uJ;")
+            .replace(
+              "#include <begin_vertex>",
+              "float fk = fract(instanceMatrix[3][0]*0.731 + instanceMatrix[3][2]*0.417);\n" +
+                "float fa = clamp(uJ*1.6 - fk*0.5, 0.0, 1.0)*(0.8 + 0.2*sin(uT*9.0 + fk*30.0));\n" +
+                "vec3 transformed = mix(position, aUp, fa);\n" +
+                "transformed.y += uJ*max(0.0, sin(uT*(7.0 + fk*5.0) + fk*40.0))*(0.5 + fk*0.6);\n" +
+                "transformed.x += sin(uT*(0.8 + fk) + fk*20.0)*0.05*transformed.y;"
+            );
+        };
+        m.customProgramCacheKey = function () {
+          return "fans1";
+        };
+        return m;
+      };
+      var fm = fan();
+      var lists = [[], [], []];
+      var shirt = [0xe84a4a, 0x2a8cff, 0xffc21a, 0x2ec27a, 0x8a4aff, 0xff7ab8, 0xf2f2f6, 0xff8a1a];
       var skin = [0xf2c9a8, 0xd9a47c, 0xa8724a, 0x6e4a2e, 0xf6d7bd];
-      crowd.forEach(function (c, i) {
+      var hair = [0x2a1a12, 0x5a3a1e, 0xd8a840, 0x8a3a1a, 0x18181e, 0xe84a4a, 0x2a8cff, 0xf0f0f0];
+      crowd.forEach(function (c) {
         var ry = -c[3] - Math.PI / 2;
-        bodies.push({ x: c[0], y: c[1], z: c[2], s: 1, ry: ry, c: shirt[Math.floor(c[4] * 97) % shirt.length] });
-        heads.push({ x: c[0], y: c[1], z: c[2], s: 1, ry: ry, c: skin[Math.floor(c[4] * 53) % skin.length] });
+        [shirt[Math.floor(c[4] * 97) % shirt.length], skin[Math.floor(c[4] * 53) % skin.length], hair[Math.floor(c[4] * 71) % hair.length]].forEach(function (col, i) {
+          lists[i].push({ x: c[0], y: c[1], z: c[2], s: 1.35, ry: ry, c: col });
+        });
       });
-      out.crowdB = instanced(bodyG, bm, bodies, false);
-      out.crowdH = instanced(headG, hm, heads, false);
-      out.crowd = crowd;
-      a.group.add(out.crowdB);
-      a.group.add(out.crowdH);
+      out.crowd = [bodyG, headG, hairG].map(function (g, i) {
+        var m = instanced(g, fm, lists[i], false);
+        a.group.add(m);
+        return m;
+      });
     }
     // Pflanzen, Steine
     if (IM.Trees) IM.Trees.init(a);
@@ -1949,7 +2073,6 @@
 
   var flameM = null;
   var cheer = 0;
-  var cheerWas = 0;
   // Zuschauer jubeln (0 = ruhig, 1 = laut)
   S.cheer = function (v) {
     cheer = Math.max(0, Math.min(1, v));
@@ -1961,23 +2084,9 @@
     var q = new THREE.Quaternion();
     var p = new THREE.Vector3();
     var s = new THREE.Vector3();
-    if (o.crowd && (cheer > 0 || cheerWas > 0)) {
-      var e = new THREE.Euler();
-      s.set(1, 1, 1);
-      for (var c = 0; c < o.crowd.length; c++) {
-        var cr = o.crowd[c];
-        var jump = cheer * Math.max(0, Math.sin(t * (7 + cr[4] * 5) + cr[4] * 40)) * (0.5 + cr[4] * 0.6);
-        e.set(0, -cr[3] - Math.PI / 2, 0);
-        q.setFromEuler(e);
-        p.set(cr[0], cr[1] + jump, cr[2]);
-        flameM.compose(p, q, s);
-        o.crowdB.setMatrixAt(c, flameM);
-        o.crowdH.setMatrixAt(c, flameM);
-      }
-      o.crowdB.instanceMatrix.needsUpdate = true;
-      o.crowdH.instanceMatrix.needsUpdate = true;
-      cheerWas = cheer;
-      q.identity();
+    if (o.crowdU) {
+      o.crowdU.uT.value = t % 600;
+      o.crowdU.uJ.value += (cheer - o.crowdU.uJ.value) * 0.12;
     }
     for (var i = 0; i < o.flameBase.length; i++) {
       var b = o.flameBase[i];

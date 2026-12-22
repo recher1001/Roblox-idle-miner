@@ -43,9 +43,11 @@ body.touch .tbtn-mount { right: calc(var(--u) * 218 + var(--r)); bottom: calc(va
 .zm-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 10px 0 14px; }
 .zone-map { width: min(760px, 94vw); }
 .zm { position: relative; display: grid; gap: 2px; justify-items: center; padding: 14px 10px; border: 0; border-radius: 16px; color: #fff; font: inherit; background: linear-gradient(160deg, #3d6ad0, #27407e); cursor: pointer; touch-action: manipulation; }
+.zm { background-size: cover; background-position: center; min-height: 158px; align-content: end; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.35), 0 5px 0 rgba(20, 24, 50, 0.55); text-shadow: 0 2px 5px rgba(0, 0, 0, 0.75); }
+.zm:active { transform: translateY(3px); }
 .zm i { font-style: normal; font-size: 36px; }
 .zm b { font-size: 18px; }
-.zm span { font-size: 13px; opacity: 0.9; }
+.zm span { font-size: 13px; }
 .zm em { font-style: normal; font-size: 12px; font-weight: 800; background: rgba(0, 0, 0, 0.3); border-radius: 9px; padding: 1px 8px; margin-top: 3px; }
 .zm.lock { filter: grayscale(0.8) brightness(0.75); }
 .zm:disabled { opacity: 0.6; }
