@@ -64,6 +64,7 @@
     icon: "🥷",
     text: "Klau Manager aus fremden Basen",
     ox: 3000,
+    boden: function (x, z) { return wayDist(x - 3000, z) < 3 ? "erde" : "gras"; },
     oz: 0,
     R: 236,
     M: 130,

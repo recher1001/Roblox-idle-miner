@@ -726,6 +726,7 @@
   };
   var flameMats = {};
   Zs.flame = function (parent, x, y, z, s, col) {
+    if (IM.Audio && IM.Audio.place) IM.Audio.place("feuer", x, z); // knistert
     var key = col || 0xff7a1a;
     if (!flameMats[key]) {
       flameMats[key] = new T.ShaderMaterial({
