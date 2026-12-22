@@ -979,7 +979,7 @@
           var lock = lockText(d);
           var here = Zs.cur && Zs.cur.id === d.id;
           var note = Zs.note ? Zs.note(d.id) : "";
-          return '<button class="zm z-' + d.id + (lock ? " lock" : "") + '" data-action="zoneGo" data-arg="' + d.id + '"' + (here ? " disabled" : "") + "><i>" + (lock ? "🔒" : d.icon) + "</i><b>" + d.name + "</b><span>" + (lock ? lock : here ? "Hier bist du" : d.text) + "</span>" + (note && !lock ? "<em>" + note + "</em>" : "") + "</button>";
+          return '<button class="zm z-' + d.id + (lock ? " lock" : "") + '" data-action="zoneGo" data-arg="' + d.id + '"' + ' style="background-image:linear-gradient(180deg,rgba(12,18,44,.1) 25%,rgba(12,18,44,.88)),url(img/zone_' + d.id + '.webp)"'  + (here ? " disabled" : "") + "><i>" + (lock ? "🔒" : d.icon) + "</i><b>" + d.name + "</b><span>" + (lock ? lock : here ? "Hier bist du" : d.text) + "</span>" + (note && !lock ? "<em>" + note + "</em>" : "") + "</button>";
         })
         .join("") +
       '</div><div class="btns">' + IM.UI.h.btn("btn-blue btn-big", "Zu", "popupClose") + "</div></div>"

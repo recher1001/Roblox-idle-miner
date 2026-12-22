@@ -499,6 +499,9 @@ body.fcine .tbtn-jump { opacity: 0 !important; }
    Anleitungs-Film: Übergänge, Finger, Sprechblasen, Tasten
    ========================================================================== */
 .cn-over { position: absolute; inset: 0; pointer-events: none; }
+/* Bilder der Abenteuer-Gebiete im Film (film3d.js) */
+.cn-post { position: absolute; inset: 0; overflow: hidden; }
+.cn-post img { width: 100%; height: 100%; object-fit: cover; will-change: transform; }
 .cn-tr { position: absolute; inset: 0; display: none; pointer-events: none; overflow: hidden; }
 .cn-tr i { position: absolute; top: -5%; left: -30%; width: 160%; height: 110%; display: none; will-change: transform; }
 .cn-tr i:nth-child(1) { background: linear-gradient(90deg, #ff9a1a, #ffd23a); }
