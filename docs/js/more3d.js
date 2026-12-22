@@ -50,7 +50,7 @@
   function tickStatue(dt, clock) {
     statue.t -= dt;
     if (statue.t < 0) {
-      statue.t = 4;
+      statue.t = 1.5;
       var m = best();
       var key = m ? m.Id + "|" + m.Name + "|" + m.Rarity + "|" + m.Mutation : "-";
       if (key !== statue.key) {

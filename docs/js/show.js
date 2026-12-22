@@ -83,10 +83,16 @@
         V.firework(p.x + Math.sin(a) * d, Math.max(0, p.y) + 15 + Math.random() * 9, p.z + Math.cos(a) * d);
       });
   };
+  var lastFw = 0;
   G.on(function (kind, a, p) {
     if (kind !== "effect") return;
-    if (a === "LevelUp" && p && p.Level % 5 === 0) Sh.fireworks(8);
-    else if (a === "LevelUp") Sh.fireworks(3);
+    if (a !== "LevelUp") return;
+    // mehrere Level auf einmal: nur ein Feuerwerk
+    var now = Date.now();
+    if (now - lastFw < 3000) return;
+    lastFw = now;
+    if (p && p.Level % 5 === 0) Sh.fireworks(7);
+    else Sh.fireworks(3);
   });
 
   // ------------------------------------------------------------------
