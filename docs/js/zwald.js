@@ -1,7 +1,7 @@
 /*
   zwald.js - Flüsterwald: der große Zauberwald
   ============================================
-  Lager mit Bruno, Bach mit Holzbrücke, Blumenlichtung, See mit Wasserfall,
+  Lager mit Förster Falk, Bach mit Holzbrücke, Blumenlichtung, See mit Wasserfall,
   Hütte von Oma Hilde, Moos-Ruine, Pilzhain mit Trampolin-Pilzen und der
   Riesenbaum mit dem Waldkönig. Alles macht auch ohne Mission Spaß.
   Modelle: tools/blender_wald.py -> assets_wald.js. Koordinaten hier sind
@@ -116,7 +116,7 @@
     tick: tick,
     enter: enter,
     npcs: [
-      { id: "foerster", name: "Bruno", x: 7, z: 158, ry: 0.5 },
+      { id: "foerster", name: "Falk", x: 7, z: 158, ry: 0.5 },
       { id: "kraeuter", name: "Oma Hilde", x: -109, z: 100, ry: 0.8 },
     ],
     klang: [["bach", OX, OZ + 78, 0.7], ["bach", OX - 150, OZ - 52, 1], ["bach", OX + 62, OZ + 62, 0.5], ["wind", OX, OZ - 190, 0.4]],
@@ -214,7 +214,7 @@
       o.dist = 72;
       K["w" + k] = o;
       // Hänge: immer die ferne Fassung
-      K["f" + k] = { near: on ? [K[k].far[0]] : K[k].far, dist: 1200, max: 1200, shadow: false, sink: 0.2, tall: 18 };
+      K["f" + k] = { near: on ? (k === "pine" ? [K[k].far[0]] : [K[k].far[0], [tg, still]]) : K[k].far, dist: 1200, max: 1200, shadow: false, sink: 0.2, tall: 18 };
     });
   }
   function clear(x, z, m) {
@@ -280,7 +280,9 @@
     ], 252);
     var slope = function (x, y) {
       var q = Math.hypot(x, y);
-      return q > 250 && q < 368;
+      if (q < 250 || q > 368) return false;
+      // nicht an Steilwände und Grate
+      return Math.abs(height(x + 4, y) - height(x - 4, y)) + Math.abs(height(x, y + 4) - height(x, y - 4)) < 13;
     };
     K.sow(z, r, slope, [["fpine", 620, 1.3, 2.5, 0], ["foak2", 330, 1.2, 2.1, 0], ["fherbst", 110, 1.2, 2.0, 0], ["foak", 260, 1.2, 2.1, 0]], 368);
     // Blumen am Wegrand und auf der Wiese
@@ -948,12 +950,12 @@
     kraeuter: ["Hallo, mein Schatz! Magst du einen Tee?", "Im Pilzhain kann man hüpfen – bis ganz nach oben!", "Hinter dem See liegt oben am Wasserfall etwas Goldenes.", "Unter der alten Brücke habe ich mal etwas glitzern sehen …"],
   };
   function look(id) {
-    var L = Mdl.lookFor(id === "foerster" ? 811 : 907, "Common", { name: id === "foerster" ? "Bruno" : "Hilde" });
+    var L = Mdl.lookFor(id === "foerster" ? 811 : 907, "Common", { name: id === "foerster" ? "Falk" : "Hilde" });
     if (id === "foerster") {
       L.fem = false;
       L.hairStyle = "short";
-      L.hair = L.beard = 0x8a4a22;
-      L.face.brow = 0x8a4a22;
+      L.hair = L.beard = 0xc4662a;
+      L.face.brow = 0xa8521e;
       L.outfit = "vest";
       L.shirt = 0xe8dcc0;
       L.jacket = 0x3f8a3a;
