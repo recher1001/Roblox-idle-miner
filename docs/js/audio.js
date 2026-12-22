@@ -875,14 +875,14 @@
     wind: ["lowpass", 420, 0.9, "highpass", 70, 0.5, 0.42],
     pfeif: ["bandpass", 900, 7, null, 0, 0, 0.5],
     laub: ["highpass", 1700, 0.4, "lowpass", 6500, 0.4, 0.3],
-    regen: ["bandpass", 2600, 0.3, "highpass", 500, 0.4, 0.5],
+    regen: ["bandpass", 2600, 0.3, "highpass", 500, 0.4, 0.34],
     bach: ["bandpass", 1150, 0.6, "lowpass", 4200, 0.5, 0.42],
     brunnen: ["bandpass", 2100, 0.5, "highpass", 600, 0.5, 0.34],
     see: ["lowpass", 520, 0.7, "highpass", 130, 0.5, 0.3],
-    meer: ["lowpass", 1100, 0.4, "highpass", 90, 0.4, 0.62],
+    meer: ["lowpass", 1100, 0.4, "highpass", 90, 0.4, 0.5],
     gischt: ["highpass", 2600, 0.4, "lowpass", 9000, 0.4, 0.26],
     feuer: ["bandpass", 420, 0.6, null, 0, 0, 0.3],
-    tief: ["lowpass", 130, 1.1, null, 0, 0, 0.6],
+    tief: ["lowpass", 130, 1.1, null, 0, 0, 0.26],
     menge: ["bandpass", 620, 0.8, "lowpass", 2400, 0.5, 0.42],
   };
   /** Bett auf Lautstärke v (0..1) bringen; pan -1..1, f = Faktor für die Filterfrequenz */
@@ -1268,7 +1268,7 @@
         trash.splice(i, 1);
       }
     look();
-    ambBus.gain.setTargetAtTime(!S.on ? 0 : (opts.amb === 1 ? 0.45 : 1) * (S.menu ? 0.5 : 1), t, 0.4);
+    ambBus.gain.setTargetAtTime(!S.on ? 0 : (opts.amb === 1 ? 0.6 : 1.4) * (S.menu ? 0.5 : 1), t, 0.4);
     var un = S.under;
     var out = S.on && !S.fight ? 1 - un : 0;
     ambTone.frequency.setTargetAtTime(un > 0.5 ? 5200 : 16000, t, 0.4);
@@ -1365,9 +1365,9 @@
     }
     if (P.y < -3) return "stein";
     if (P.y > 25) return "gras"; // Himmelsinseln
-    if (P.y > 0.7) return "holz"; // Stege, Podeste, Kisten
     var s = IM.Scenery && IM.Scenery.splatAt ? IM.Scenery.splatAt(P.x, P.z) : [0, 0, 0];
     if (s[1] > 0.4 && s[1] >= s[2]) return "stein";
+    if (P.y > 0.7) return "holz"; // Stege, Podeste, Kisten
     if (IM.Sky && IM.Sky.uSnow && IM.Sky.uSnow.value > 0.45) return "schnee";
     if (s[2] > 0.4) return "sand";
     return s[0] > 0.4 ? "erde" : "gras";
