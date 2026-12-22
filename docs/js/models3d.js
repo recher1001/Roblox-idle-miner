@@ -762,7 +762,6 @@
     if (st === "bob") mg.asset(hn("h_tailBob"), 0, 0, 0, h);
     else if (st === "long") mg.asset(hn("h_tailLong"), 0, 0, 0, h);
     else if (st === "ponytail") {
-      mg.asset(hn("h_tailPony"), 0, 0, 0, h);
       mg.asset(hn("h_ponyTie"), 0, 0, 0, 0xffffff);
     }
   }
@@ -1127,7 +1126,16 @@
       cm.add("box", 0, 2.6, -0.72, 2.3, 3.0, 0.1, L.cape, 0.12, 0, 0);
       cm.box(-1.15, 3.85, -0.8, 1.15, 4.1, -0.55, 0xffd34a, "metal");
     }
-    upper.add(cm.build());
+    return hang(cm, upper, 0, 3.95, -0.5);
+  }
+  // Teil an ein eigenes Gelenk hängen, damit es wehen kann (anim3d.js, sway)
+  function hang(mg, parent, x, y, z) {
+    var o = mg.build();
+    o.position.set(-x, -y, -z);
+    var pv = pivot(x, y, z);
+    pv.add(o);
+    parent.add(pv);
+    return pv;
   }
   M.human = function (L, opts) {
     opts = opts || {};
@@ -1209,10 +1217,17 @@
     g.userData.face = { m: face, f: L.face, t: 1 + Math.random() * 4, talk: 0, mood: null, now: "" };
     head.add(face);
     upper.add(head);
-    capeFor(L, upper);
+    var tails = [];
+    var cape = capeFor(L, upper);
+    if (cape) tails.push({ g: cape, x0: 0, min: -0.02, max: 1.35, k: 1, w: 3.1, b: 0.035, u: 0 });
+    if (hasH() && L.hairStyle === "ponytail" && L.hat !== "frog") {
+      var tm = new Merger(L._mut);
+      tm.asset(hn("h_tailPony"), 0, 0, 0, L.hair);
+      tails.push({ g: hang(tm, head, 0, 1.12, -0.86), x0: 0, min: -0.12, max: 0.9, k: 0.75, w: 2.3, b: 0.03, u: 0.4 });
+    }
     wearParts(g, L, upper, head);
     if (L.scale !== 1) g.scale.setScalar(L.scale);
-    g.userData.limbs = { root: rt, hipL: hipL, hipR: hipR, knL: knL, knR: knR, shL: shL, shR: shR, elL: elL, elR: elR, loL: loL, loR: loR, wrR: wrR, head: head, upper: upper };
+    g.userData.limbs = { root: rt, hipL: hipL, hipR: hipR, knL: knL, knR: knR, shL: shL, shR: shR, elL: elL, elR: elR, loL: loL, loR: loR, wrR: wrR, head: head, upper: upper, tails: tails.length ? tails : null };
     g.userData.kind = "human";
     return g;
   };
