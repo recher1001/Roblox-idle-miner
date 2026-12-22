@@ -66,7 +66,9 @@
 
 ## Abenteuer (neu)
 - ✅ Kämpfen beim Herumlaufen: normale Schläge gegen Raufbolde und andere Spieler (abschaltbar in den Einstellungen)
-- ✅ Rivalental hinter dem Reise-Tor: Manager aus fremden Basen heraustragen, auch bei Mitspielern
+- ✅ Rivalental hinter dem Reise-Tor: Manager aus den Basen der stärksten Rivalen heraustragen
+- ✅ Basen-Straße: alle Spieler wohnen in der Hauptwelt nebeneinander, freie Basen gehören Nachbarn; klauen, zurückholen, abschließen
+- ✅ Ein gemeinsames, längeres Laufband für alle Spieler
 - ✅ Flüsterwald: Waldlager, Pilzhain, Ruine, Rehe und der Waldkönig
 - ✅ Nebelküste: Strand, Hafen, Schiffswrack, Leuchtturm und die Königskrabbe
 - ✅ Frostgipfel: Zeltlager, Eishöhle, Berg zum Hochklettern, Rodelbahn und der Eisriese
@@ -85,3 +87,6 @@
 - ✅ Zuschauer in der Arena hüpfen und reißen die Arme hoch
 - ✅ Klang der Welt: Wind, Vögel, Grillen, Wasser, Schritte je nach Boden, eigene Musik je Gebiet
 - ✅ Freundliches Murmeln statt Roboter-Stimme (Vorlesen geht weiter in den Einstellungen)
+- ✅ Arena als Kolosseum mit Tortürmen, Bögen, Fahnen und goldener 3D-Schrift
+- ✅ Großes IDLE-MINER-Schild mit 3D-Buchstaben, Dach und Kristallen
+- ✅ Leben auf den Wiesen: Wunschbrunnen, Bänke, Heu, Steinmauern, Zäune, Blumenloren, Beete, Picknick, Steine am Wegrand

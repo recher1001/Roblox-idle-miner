@@ -20,6 +20,20 @@
   var WALK = { x0: -200, x1: 200, z0: -160, z1: 260 };
   var ARENA = { x: -112, z: 196, r: 34, wall: 41 };
   S.WALK = WALK;
+  var WEGE = []; // gemalte Erdwege: Punkte und halbe Breite (für Steine am Rand)
+  // Schönes auf dem eigenen Grundstück: Modell, x, z, Drehung
+  S.LIFE = [
+    ["wunschbrunnen", -38, 24, 0.5],
+    ["bank", -30, 31, -2.5],
+    ["bank", -45, 17, 1.2],
+    ["beet", -24, 48, 0],
+    ["karre", -58, 14, 0.6],
+    ["picknick", -40, 52, 0.3],
+    ["beet", 52, 47, 0],
+    ["karre", 54, 8, -0.7],
+    ["heu", -57, -8, 0.4],
+    ["holzstapel", -60, -58, 0.1],
+  ];
   S.ARENA = ARENA;
   // Spielplätze (play3d.js, ride3d.js, fun3d.js): hier wachsen keine Bäume
   S.SPOTS = {
@@ -252,6 +266,7 @@
         }
       }
       seg.push([pts[pts.length - 1][0], pts[pts.length - 1][1], w]);
+      if (ch === 0 && wobble) WEGE.push([seg, w * 0.62]);
       g.lineCap = "round";
       g.lineJoin = "round";
       [[1.6, 0.18], [1.3, 0.25], [1.0, 0.45], [0.75, 0.6]].forEach(function (p) {
@@ -1160,6 +1175,90 @@
     return pdx * pdx + pdz * pdz < 20 * 20;
   }
 
+  /** Brunnen, Bänke, Heu, Mauern, Blumen: feste Plätze am Grundstück, sonst gewürfelt; dazu Steine am Wegrand */
+  function life(L, freeSpot) {
+    var o = {};
+    if (!hasAsset("kiesel")) return o;
+    var r = rng(2718);
+    var mine = [];
+    function put(n, x, z, ry, hx, hz, h, s) {
+      (o[n] || (o[n] = [])).push({ x: x, y: 0, z: z, s: s || 1, ry: ry, c: 0xffffff });
+      mine.push([x, z]);
+      if (!hx) return;
+      var c = Math.abs(Math.cos(ry));
+      var q = Math.abs(Math.sin(ry));
+      var wx = (hx * c + hz * q) * (s || 1);
+      var wz = (hx * q + hz * c) * (s || 1);
+      api.solid(x - wx, 0, z - wz, x + wx, h, z + wz, { noRay: true });
+    }
+    var KIND = {
+      wunschbrunnen: [2.3, 2.3, 7],
+      bank: [2.1, 0.9, 1.5],
+      heu: [2.6, 1.5, 2.4],
+      mauer: [3.4, 0.55, 2],
+      karre: [1.6, 1.9, 2.6],
+      beet: [2.7, 2.7, 0.7],
+      holzstapel: [3, 1.7, 3],
+      picknick: [0, 0, 0],
+      zaun: [3.2, 0.3, 2.4],
+    };
+    function one(n, x, z, ry, s) {
+      var k = KIND[n];
+      if (hasAsset(n) && !api.blocked(x, z)) put(n, x, z, ry, k[0], k[1], k[2], s);
+    }
+    // eigenes Grundstück
+    S.LIFE.forEach(function (a) {
+      one(a[0], a[1], a[2], a[3]);
+    });
+    // Wiesen
+    function ok(x, z, d) {
+      if (reservedAt(L, x, z, d * 0.4) || api.blocked(x, z) || !freeSpot(x, z, d)) return false;
+      for (var i = 0; i < mine.length; i++) if (Math.hypot(mine[i][0] - x, mine[i][1] - z) < d + 9) return false;
+      return Math.abs(height(x, z)) < 0.06;
+    }
+    var few = Q <= 0 ? 0.5 : 1;
+    [["heu", 7, 5], ["mauer", 12, 5], ["karre", 5, 4.5], ["beet", 8, 4.5], ["holzstapel", 5, 6], ["picknick", 5, 5.5], ["zaun", 12, 5], ["wunschbrunnen", 2, 5]].forEach(function (q) {
+      var n = Math.ceil(q[1] * few);
+      for (var t = 0; t < 400 && n > 0; t++) {
+        var x = r(WALK.x0 + 12, WALK.x1 - 12);
+        var z = r(WALK.z0 + 40, WALK.z1 - 20);
+        if (!ok(x, z, q[2])) continue;
+        n--;
+        var ry = r(0, 6.28);
+        one(q[0], x, z, ry, r(0.95, 1.12));
+        // Mauern und Zäune als kurze Reihe
+        if (q[0] !== "mauer" && q[0] !== "zaun") continue;
+        var x2 = x + Math.cos(ry) * 6.6;
+        var z2 = z - Math.sin(ry) * 6.6;
+        mine.pop();
+        if (ok(x2, z2, 4)) one(q[0], x2, z2, ry + r(-0.12, 0.12), 1);
+        mine.push([x, z]);
+      }
+    });
+    // Steine und Blümchen an beiden Rändern der Wege
+    WEGE.forEach(function (w) {
+      var pts = w[0];
+      var next = 3;
+      for (var i = 0; i < pts.length - 1; i++) {
+        var dx = pts[i + 1][0] - pts[i][0];
+        var dz = pts[i + 1][1] - pts[i][1];
+        var len = Math.hypot(dx, dz);
+        for (; next < len; next += r(3.2, 6) / few) {
+          for (var sd = -1; sd < 2; sd += 2) {
+            if (r() < 0.3) continue;
+            var off = (w[1] + r(-0.1, 0.9)) * sd;
+            var px = pts[i][0] + (dx * next - dz * off) / len;
+            var pz = pts[i][1] + (dz * next + dx * off) / len;
+            var sp = splatAt(px, pz);
+            if (sp[0] + sp[1] + sp[2] > 0.6 || api.blocked(px, pz) || Math.abs(height(px, pz)) > 0.1) continue;
+            (o.kiesel || (o.kiesel = [])).push({ x: px, y: 0, z: pz, s: r(0.75, 1.35), ry: r(0, 6.28), c: 0xffffff });
+          }
+        }
+        next -= len;
+      }
+    });
+    return o;
+  }
   function scatter(L) {
     var r = rng(4711);
     var out = { wood: [], oak: [], blossom: [], pine: [], oakFar: [], pineFar: [], bush: [], rock: [], flower: [], crystal: [], mushroom: [], log: [], lamp: [], statue: [], headframe: [], archway: [], signpost: [], orePile: [], windmill: [], solids: [] };
@@ -1374,6 +1473,7 @@
         ln++;
       }
     }
+    out.life = S.life = life(L, freeSpot);
     return out;
   }
 
@@ -1570,6 +1670,7 @@
     var stone = 0xa8977c;
     var stoneDark = 0x847259;
     var red = 0xb02a2a;
+    var neu = hasAsset("arenaTeil"); // Blender-Bauteile (tools/blender_welt.py)
     for (var i = 0; i < segs; i++) {
       var a0 = (i / segs) * Math.PI * 2;
       var a1 = ((i + 1) / segs) * Math.PI * 2;
@@ -1578,10 +1679,14 @@
       var cx = A.x + Math.cos(am) * A.wall;
       var cz = A.z + Math.sin(am) * A.wall;
       var len = 2 * Math.PI * A.wall / segs + 0.3;
+      if (!gate && neu) {
+        arenaAt.teil.push({ x: A.x, y: 0, z: A.z, s: 1, ry: -am, c: 0xffffff });
+        if (i % 2) arenaAt.tuch.push({ x: A.x, y: 0, z: A.z, s: 1, ry: -am, c: [0xd8302c, 0x2f62d8, 0xf2b01e][(i >> 1) % 3] });
+      }
       if (!gate) {
         // Mauer
-        mg.add("box", cx, 2.2, cz, 1.6, 4.4, len, i % 2 ? stone : stoneDark, 0, -am, 0, "world");
-        mg.add("box", cx, 4.6, cz, 2.0, 0.5, len, 0xd8ccb8, 0, -am, 0, "world");
+        if (!neu) mg.add("box", cx, 2.2, cz, 1.6, 4.4, len, i % 2 ? stone : stoneDark, 0, -am, 0, "world");
+        if (!neu) mg.add("box", cx, 4.6, cz, 2.0, 0.5, len, 0xd8ccb8, 0, -am, 0, "world");
         // Tribünen (3 Stufen)
         for (var t = 0; t < 4; t++) {
           var rr = A.wall + 2.2 + t * 2.4;
@@ -1592,17 +1697,19 @@
             crowd.push([A.x + Math.cos(sa) * (rr + 0.2), 5.2 + t * 4.2, A.z + Math.sin(sa) * (rr + 0.2), sa, crowdRng()]);
           }
           var tl = 2 * Math.PI * rr / segs + 0.4;
-          mg.add("box", A.x + Math.cos(am) * rr, 2.6 + t * 2.1, A.z + Math.sin(am) * rr, 2.5, 5.2 + t * 4.2, tl, t % 2 ? stone : 0xbcab8e, 0, -am, 0, "world");
+          if (!neu) mg.add("box", A.x + Math.cos(am) * rr, 2.6 + t * 2.1, A.z + Math.sin(am) * rr, 2.5, 5.2 + t * 4.2, tl, t % 2 ? stone : 0xbcab8e, 0, -am, 0, "world");
         }
         // Außenfassade mit Bögen (wie ein Kolosseum)
         var fr = A.wall + 2.2 + 3 * 2.4 + 1.3;
         var fl = 2 * Math.PI * fr / segs;
         var fx = A.x + Math.cos(am) * fr;
         var fz = A.z + Math.sin(am) * fr;
+        if (!neu) {
         mg.add("box", fx, 4.2, fz, 0.3, 4.6, fl * 0.55, 0x3a3026, 0, -am, 0, "world");
         mg.add("box", fx, 10.6, fz, 0.3, 3.6, fl * 0.5, 0x3a3026, 0, -am, 0, "world");
         mg.add("box", fx, 7.6, fz, 0.6, 0.6, fl + 0.3, 0xd2c2a4, 0, -am, 0, "world");
         mg.add("box", fx, 14.3, fz, 0.6, 0.7, fl + 0.3, 0xd2c2a4, 0, -am, 0, "world");
+        }
         // Kollision (grob)
         var hx = Math.abs(Math.cos(am)) * 0.8 + Math.abs(Math.sin(am)) * len * 0.5;
         var hz = Math.abs(Math.sin(am)) * 0.8 + Math.abs(Math.cos(am)) * len * 0.5;
@@ -1631,15 +1738,18 @@
       var a = s * (gateHalf + 0.02);
       var tx = A.x + Math.cos(a) * (A.wall + 1);
       var tz = A.z + Math.sin(a) * (A.wall + 1);
+      if (!neu) {
       mg.add("box", tx, 6, tz, 4.4, 12, 4.4, stoneDark, 0, 0, 0, "world");
       mg.add("box", tx, 12.4, tz, 5.2, 0.8, 5.2, 0xd8ccb8, 0, 0, 0, "world");
       for (var k = 0; k < 4; k++) mg.add("box", tx + (k % 2 ? 1.8 : -1.8), 13.3, tz + (k < 2 ? 1.8 : -1.8), 1.2, 1.2, 1.2, stone, 0, 0, 0, "world");
+      } else api.solid(A.x + 47.6, 0, A.z + s * 11.6 - 3.6, A.x + 54.6, 21, A.z + s * 11.6 + 3.6);
       api.solid(tx - 2.2, 0, tz - 2.2, tx + 2.2, 12, tz + 2.2);
-      torches.push([tx - 2.6, 9, tz]);
+      torches.push(neu ? [tx, 13.6, tz] : [tx - 2.6, 9, tz]);
     });
     // Torbogen
     var gx = A.x + A.wall + 1;
-    mg.add("box", gx, 11.2, A.z, 3.6, 2.2, 18, stone, 0, 0, 0, "world");
+    if (neu) arenaAt.tor.push({ x: A.x, y: 0, z: A.z, s: 1, ry: 0, c: 0xffffff });
+    else mg.add("box", gx, 11.2, A.z, 3.6, 2.2, 18, stone, 0, 0, 0, "world");
     // Mittelkreis / Markierungen
     var ring = new THREE.Mesh(new THREE.RingGeometry(A.r - 0.6, A.r, 72), new THREE.MeshStandardMaterial({ color: 0xa8967a, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     ring.rotation.x = -Math.PI / 2;
@@ -1665,6 +1775,7 @@
     });
   }
   var torches = [];
+  var arenaAt = { teil: [], tuch: [], tor: [] };
   var crowd = [];
   var crowdRng = rng(31337);
   S.torches = torches;
@@ -1896,6 +2007,13 @@
       var shirt = [0xe84a4a, 0x2a8cff, 0xffc21a, 0x2ec27a, 0x8a4aff, 0xff7ab8, 0xf2f2f6, 0xff8a1a];
       var skin = [0xf2c9a8, 0xd9a47c, 0xa8724a, 0x6e4a2e, 0xf6d7bd];
       var hair = [0x2a1a12, 0x5a3a1e, 0xd8a840, 0x8a3a1a, 0x18181e, 0xe84a4a, 0x2a8cff, 0xf0f0f0];
+      // gemischt, damit aus der Ferne gleichmäßig weniger gezeichnet werden (S.update)
+      for (var mi = crowd.length - 1; mi > 0; mi--) {
+        var mj = Math.floor(crowdRng() * (mi + 1));
+        var mt = crowd[mi];
+        crowd[mi] = crowd[mj];
+        crowd[mj] = mt;
+      }
       crowd.forEach(function (c) {
         var ry = -c[3] - Math.PI / 2;
         [shirt[Math.floor(c[4] * 97) % shirt.length], skin[Math.floor(c[4] * 53) % skin.length], hair[Math.floor(c[4] * 71) % hair.length]].forEach(function (col, i) {
@@ -1904,6 +2022,10 @@
       });
       out.crowd = [bodyG, headG, hairG].map(function (g, i) {
         var m = instanced(g, fm, lists[i], false);
+        // nur zeichnen, wenn die Arena im Bild ist
+        m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(ARENA.x, 12, ARENA.z), 60);
+        m.frustumCulled = true;
+        m.userData.full = m.count;
         a.group.add(m);
         return m;
       });
@@ -2033,6 +2155,33 @@
     ["archway", "signpost", "headframe", "orePile", "windmill"].forEach(function (n) {
       asset(n, sc[n], true);
     });
+    // Arena, großes Schild, Leben auf den Wiesen (blender_welt.py)
+    asset(Q >= 2 ? "arenaTeil" : "arenaTeil_l", arenaAt.teil, true);
+    var tuchG = arenaAt.tuch.length && assetGeo("arenaTuch");
+    // eigenes Material: gefärbte und ungefärbte Netze dürfen sich keins teilen (three r149)
+    if (tuchG) parts.push(instanced(tuchG, Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), arenaAt.tuch, false));
+    if (Q >= 1) asset("arenaGold", arenaAt.tuch, false);
+    asset("arenaTor", arenaAt.tor, true);
+    // Arena nur zeichnen, wenn sie im Bild ist (Modelle werden sonst nirgends benutzt)
+    var ball = new THREE.Sphere(new THREE.Vector3(ARENA.x, 12, ARENA.z), 62);
+    parts.forEach(function (m) {
+      if (!m || !m.isInstancedMesh || m.count < 1) return;
+      var g = m.geometry;
+      if (g !== tuchG && ["arenaTeil", "arenaTeil_l", "arenaGold", "arenaTor"].every(function (n) {
+        return g !== assetGeo(n) && g !== assetGeo(n, "metal") && g !== assetGeo(n, "glow");
+      })) return;
+      g.boundingSphere = ball;
+      m.frustumCulled = true;
+    });
+    // Deko: nur zeichnen, was in der Nähe der Kamera steht (siehe nah())
+    Object.keys(sc.life).forEach(function (n) {
+      var from = parts.length;
+      asset(n, sc.life[n], n !== "kiesel");
+      parts.slice(from).forEach(function (m) {
+        nahL.push({ m: m, all: m.instanceMatrix.array.slice(), at: sc.life[n], r: n === "kiesel" ? [40, 60, 85, 120][Q] : [90, 130, 190, 260][Q] });
+        m.count = 0;
+      });
+    });
     // Beschriftung der Schilder (Bogen, Wegweiser, Händlerhaus)
     sc.archway.forEach(function (p) {
       var sg = signBoth("WILLKOMMEN", 8.4, 2.3, false, 0.46);
@@ -2084,7 +2233,39 @@
   S.cheer = function (v) {
     cheer = Math.max(0, Math.min(1, v));
   };
-  S.update = function (t) {
+  var nahL = [];
+  var nahX = 1e9;
+  var nahZ = 1e9;
+  /** Deko-Instanzen nach Entfernung zur Kamera einsortieren */
+  function nah(x, z) {
+    if (Math.abs(x - nahX) + Math.abs(z - nahZ) < 9) return;
+    nahX = x;
+    nahZ = z;
+    nahL.forEach(function (o) {
+      var a = o.m.instanceMatrix.array;
+      var n = 0;
+      for (var i = 0; i < o.at.length; i++) {
+        var dx = o.at[i].x - x;
+        var dz = o.at[i].z - z;
+        if (dx * dx + dz * dz > o.r * o.r) continue;
+        for (var k = 0; k < 16; k++) a[n * 16 + k] = o.all[i * 16 + k];
+        n++;
+      }
+      o.m.count = n;
+      o.m.visible = n > 0;
+      o.m.instanceMatrix.needsUpdate = true;
+    });
+  }
+  S.update = function (t, cam) {
+    if (cam) nah(cam.position.x, cam.position.z);
+    if (cam && S.built && S.built.crowd) {
+      var cd = Math.hypot(cam.position.x - ARENA.x, cam.position.z - ARENA.z);
+      var part = cd < 75 ? 1 : cd < 120 ? 0.6 : cd < 190 ? 0.35 : 0.2;
+      if (Q <= 1) part = cd < 60 ? 1 : part * 0.6;
+      S.built.crowd.forEach(function (m) {
+        if (m) m.count = Math.ceil(m.userData.full * part);
+      });
+    }
     var o = S.built;
     if (!o || !o.flames) return;
     if (!flameM) flameM = new THREE.Matrix4();

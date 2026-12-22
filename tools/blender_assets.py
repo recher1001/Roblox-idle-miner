@@ -3377,6 +3377,21 @@ def m_basis():
         flowerbox(s * 6.5, 2.4, zf, 3.0, "z", 1, rnd)
         # Giebel
         plate([(-3.4, 0), (3.4, 0), (0, 3.5)], -.25, .25, pc, m=M(s * 9.3, 7.8, -9.7, 0, math.pi / 2, 0))
+    # Fachwerk, Fenster und Blumen auch an den Seiten und hinten
+    for s in (-1, 1):
+        for z in (-12.5, -9.7, -6.95):
+            cube(s * 9.6 - .14, 1.7, z - .3, s * 9.6 + .22, 8, z + .3, bc)
+        for y in (1.7, 7.4):
+            cube(s * 9.6 - .14, y, -12.8, s * 9.6 + .24, y + .55, zf, bc)
+        cube(s * 9.6 - .1, 7.9, -9.98, s * 9.6 + .12, 11.0, -9.42, bc)
+        window(s * 9.62, 3.7, -8.3, 1.7, 2.2, "x", s)
+        flowerbox(s * 9.62, 2.75, -8.3, 2.1, "x", s, rnd)
+    for x in (-9.3, -4.7, 0, 4.7, 9.3):
+        cube(x - .32, 0, -13.05, x + .32, 8, -12.7, bc)
+    for y in (0, 3.6, 7.4):
+        cube(-9.6, y, -13.08, 9.6, y + .55, -12.7, bc)
+    for x in (-7, 7):
+        window(x, 4.7, -12.8, 2.0, 1.9, "z", -1)
     # Stollen: dunkler Gang mit Stützen, Schienen und warmem Licht
     dark = lambda p, n: mix(lin(0x07060c), lin(0x4a3424), smooth(-11.5, zf, p.z) * .8)
     cube(-3.2, .3, -12, 3.2, 6.3, -11.8, dark, 0)

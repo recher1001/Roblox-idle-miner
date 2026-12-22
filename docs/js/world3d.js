@@ -1165,23 +1165,46 @@
       staticGroup.add(bowl);
     }
     solid(S, px - 1.6, 0, pz - 1.6, px + 1.6, 12, pz + 1.6);
-    gem = new THREE.Mesh(new THREE.OctahedronGeometry(2.8), basic(0xff5ad2));
+    // geschliffener Edelstein: flache Facetten, die beim Drehen aufblitzen
+    var gemG = new THREE.LatheGeometry([[0, -3.4], [2.5, 0.5], [1.65, 1.75], [0, 1.95]].map(function (v) {
+      return new THREE.Vector2(v[0], v[1]);
+    }), 8).toNonIndexed();
+    gemG.computeVertexNormals();
+    gem = new THREE.Mesh(gemG, Q <= 0 ? new THREE.MeshLambertMaterial({ color: 0xff5ad2, emissive: 0x9a1a78, flatShading: true }) : new THREE.MeshStandardMaterial({ color: 0xff5ad2, emissive: 0xc02a98, emissiveIntensity: 0.55, roughness: 0.08, metalness: 0.25, flatShading: true }));
     gemBase = gemY;
     gem.position.set(px, gemY, pz);
     staticGroup.add(gem);
     // großes Schild
-    part(mg, S, px - 20, 0, 159.5, px - 18.5, 28, 161, COL.DarkWood);
-    part(mg, S, px + 18.5, 0, 159.5, px + 20, 28, 161, COL.DarkWood);
-    var sign = signPlane("⛏️ IDLE MINER", 42, 12, "#3c1e9c", "#ffc828");
-    sign.position.set(px, 22, 159.4);
-    sign.rotation.y = Math.PI;
-    staticGroup.add(sign);
-    var back = boxMesh(43, 12.6, 0.8, 0x2a1470);
-    back.position.set(px, 22, 160.2);
-    staticGroup.add(back);
-    var sign2 = signPlane("⛏️ IDLE MINER", 42, 12, "#3c1e9c", "#ffc828");
-    sign2.position.set(px, 22, 160.7);
-    staticGroup.add(sign2);
+    var As = IM.Assets;
+    if (As && As.has("plakat")) {
+      // Blender: 3D-Buchstaben, Dach, Kristalle (tools/blender_welt.py)
+      var pm = As.mats(THREE, Q);
+      ["std", "metal", "glow"].forEach(function (pt) {
+        var pg = As.geo(THREE, "plakat", pt);
+        if (!pg) return;
+        var pk = new THREE.Mesh(pg, pm[pt]);
+        pk.position.set(px, 0, 160.2);
+        pk.castShadow = Q >= 2 && pt !== "glow";
+        pk.receiveShadow = Q >= 1 && pt !== "glow";
+        staticGroup.add(pk);
+      });
+      [-20.6, 20.6].forEach(function (dx) {
+        solid(S, px + dx - 1.8, 0, 158.4, px + dx + 1.8, 28, 162);
+      });
+    } else {
+      part(mg, S, px - 20, 0, 159.5, px - 18.5, 28, 161, COL.DarkWood);
+      part(mg, S, px + 18.5, 0, 159.5, px + 20, 28, 161, COL.DarkWood);
+      var sign = signPlane("⛏️ IDLE MINER", 42, 12, "#3c1e9c", "#ffc828");
+      sign.position.set(px, 22, 159.4);
+      sign.rotation.y = Math.PI;
+      staticGroup.add(sign);
+      var back = boxMesh(43, 12.6, 0.8, 0x2a1470);
+      back.position.set(px, 22, 160.2);
+      staticGroup.add(back);
+      var sign2 = signPlane("⛏️ IDLE MINER", 42, 12, "#3c1e9c", "#ffc828");
+      sign2.position.set(px, 22, 160.7);
+      staticGroup.add(sign2);
+    }
     // Wimpelketten über dem Gehweg: bunte Masten (Blender), Seile hängen durch, Wimpel flattern
     var MX = [-150, -90, -30, 30, 90, 150];
     var mastAt = [];
@@ -4603,7 +4626,7 @@
     updateLabels();
     renderPrompt(dt);
     if (W.sky) W.sky.position.copy(camera.position);
-    IM.Scenery.update(clock);
+    IM.Scenery.update(clock, camera);
     if (W.combatHook && W.combatHook.tick) {
       try {
         W.combatHook.tick(dt);

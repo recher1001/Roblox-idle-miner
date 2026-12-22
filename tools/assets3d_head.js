@@ -53,7 +53,7 @@
     g.computeBoundingBox();
     g.userData.shared = true;
     if (root.IM.Tex && root.IM.Tex.on && (part === "std" || part === "fix") && !/^(h|w|br|b)_/.test(name))
-      root.IM.Tex.tag(THREE, g, /^(oak|pine|blossom|bush|birch|fern|palm)/.test(name) ? "plant" : /^(rock|cliff|boulder|mineRock|mineShell|mineHeap)/.test(name) ? "rock" : "");
+      root.IM.Tex.tag(THREE, g, /^(oak|pine|blossom|bush|birch|fern|palm)/.test(name) ? "plant" : /^(rock|cliff|boulder|mineRock|mineShell|mineHeap)/.test(name) ? "rock" : /^arena(Teil|Tor)/.test(name) ? "sand" : "");
     geoCache[key] = g;
     return g;
   };

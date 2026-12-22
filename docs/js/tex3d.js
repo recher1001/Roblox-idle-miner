@@ -149,6 +149,7 @@
     if (kind === "plant") return green || sat < 0.12 || hue > 280 ? code(L.laub) : hue > 12 && hue < 50 && mx < 0.62 ? code(L.rinde, 1) : code(L.laub);
     if (size < 0.4) return 0;
     var brown = hue > 11 && hue < 50 && sat > 0.2;
+    if (kind === "sand" && brown && sat < 0.5) return code(L.fels); // Sandstein, kein Holz
     if (slope > 0.35 && size > 4 && sat > 0.25 && !green && Math.min(sx, sz) > 1.5) return code(L.dach);
     if (mx < 0.14) return code(L.metall, ax);
     if (sat < 0.18) return mx > 0.84 ? code(L.putz) : size > 2.2 ? code(L.fels) : code(L.metall, ax);
