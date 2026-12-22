@@ -237,12 +237,20 @@
     var n = Zs.fbm(x * 0.05 + 9, z * 0.05, 3);
     var n2 = Zs.fbm(x * 0.14, z * 0.14 + 5, 2);
     var way = wayDist(x, z) + (n2 - 0.5) * 2.4;
-    var dirt = 0.62 * (1 - smooth(1.8, 4.2, way));
-    dirt = Math.max(dirt, 0.4 * (1 - smooth(9, 15, Math.hypot(x - CAMP[0], z - CAMP[1]) + (n2 - 0.5) * 9)));
-    var steep = smooth(0.8, 0.66, ny + (n - 0.5) * 0.22);
+    var trail = 1 - smooth(2.6, 6, way);
+    trail = Math.max(trail, 0.7 * (1 - smooth(9, 17, Math.hypot(x - CAMP[0], z - CAMP[1]) + (n2 - 0.5) * 9)));
+    var steep = smooth(0.82, 0.68, ny + (n - 0.5) * 0.2);
     var spa = 1 - smooth(12, 19, Math.hypot(x - SPA[0], z - SPA[1]) + (n2 - 0.5) * 7);
-    var snow = (1 - 0.8 * steep) * (1 - spa) * (1 - dirt * 0.5);
-    return { c: spa > 0.02 ? [GRAS[0] * (0.8 + n2 * 0.5), GRAS[1] * (0.8 + n2 * 0.4), GRAS[2]] : [0.42, 0.56, 0.76], w: [dirt, steep * 0.75, 0, snow], g: spa > 0.6 ? 1 : 0, t: [0.36, 0.7, 0.24] };
+    // Schnee in hellem Blau-Weiß, Mulden bläulicher; Fels in Blau-Violett
+    var k = 0.8 + n * 0.3 + (ny - 0.9) * 0.8;
+    var c = [0.4 * k, 0.51 * k, 0.69 * (0.4 + 0.6 * k)];
+    var f = [0.2 + n2 * 0.1, 0.27 + n2 * 0.12, 0.46 + n2 * 0.1];
+    for (var i = 0; i < 3; i++) {
+      c[i] += (f[i] - c[i]) * steep;
+      c[i] += ([0.3, 0.33, 0.42][i] - c[i]) * trail * 0.5;
+      if (spa > 0.02) c[i] += (GRAS[i] * (0.8 + n2 * 0.45) - c[i]) * spa;
+    }
+    return { c: c, w: [trail * 0.42 * (1 - steep), steep * 0.3, 0, 0.36 * (1 - steep) * (1 - spa) * (1 - trail)], g: spa > 0.6 ? 1 : 0, t: [0.36, 0.7, 0.24] };
   }
   Zs.def({
     id: "frost",
@@ -338,6 +346,20 @@
     var r = Zs.rng(4711);
     if (!K.snowpine) {
       K.snowpine = snowKind(K.pine);
+      // dunkler Kern im Baum: der Stamm scheint nicht mehr durch
+      var core = new T.CylinderGeometry(0.12, 2.5, 11, 9, 5);
+      core.translate(0, 8.1, 0);
+      var cp = core.attributes.position;
+      for (var ci = 0; ci < cp.count; ci++) {
+        var ck = 0.8 + 0.35 * Zs.fbm(cp.getX(ci) * 2 + 5, cp.getZ(ci) * 2 + cp.getY(ci), 2);
+        cp.setX(ci, cp.getX(ci) * ck);
+        cp.setZ(ci, cp.getZ(ci) * ck);
+      }
+      core.computeVertexNormals();
+      var cm = new T.MeshLambertMaterial({ color: 0x4d7f86 });
+      if (IM.Trees && IM.Trees.on) ["near", "far"].forEach(function (q) {
+        K.snowpine[q].push([core, cm]);
+      });
       K.snowbush = snowKind(K.bush);
       K.rockSnow = { near: K.asset("fRock"), dist: 260, solid: [1.1, 1.5], sink: 0.15, tall: 4 };
     }
@@ -453,10 +475,10 @@
       return z.h(x, y) < 78;
     };
     K.sow(z, r, ok, [
-      ["snowpine", 300, 0.75, 1.5, 2.5],
-      ["snowpine", 90, 1.3, 1.9, 4],
-      ["snowbush", 60, 0.7, 1.3, 1],
-      ["rockSnow", 170, 0.6, 2.6, 0],
+      ["snowpine", 220, 0.75, 1.5, 2.5],
+      ["snowpine", 60, 1.3, 1.9, 4],
+      ["snowbush", 36, 0.7, 1.3, 1],
+      ["rockSnow", 120, 0.6, 2.6, 0],
       ["iceSpike", 26, 0.5, 1.1, 1],
     ], 300);
 
@@ -541,10 +563,10 @@
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vIc;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvIc = position.xz;");
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying vec2 vIc; uniform float uR;\nvec2 ih(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5); }\nfloat iv(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); float a=9.0; float b=9.0; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(float(x),float(y)); vec2 d=g+ih(i+g)-f; float l=dot(d,d); if(l<a){b=a;a=l;} else if(l<b) b=l; } return sqrt(b)-sqrt(a); }")
-        .replace("#include <color_fragment>", "float rr=length(vIc)/uR; float c1=iv(vIc*0.085+3.0); float c2=iv(vIc*0.31); vec3 ic=mix(vec3(0.10,0.42,0.68),vec3(0.36,0.74,0.90),smoothstep(0.05,0.6,c1)*0.55+rr*rr*0.4); ic=mix(ic,vec3(0.86,0.97,1.0),(1.0-smoothstep(0.0,0.035,c1))*0.75+(1.0-smoothstep(0.0,0.05,c2))*0.16); ic=mix(ic,vec3(0.84,0.92,1.0),smoothstep(0.86,1.0,rr+0.05*sin(vIc.x*0.6)*sin(vIc.y*0.5))); diffuseColor.rgb=ic;");
+        .replace("#include <color_fragment>", "float rr=length(vIc)/uR; float c1=iv(vIc*0.085+3.0); float c2="+(X.Q>2?"iv(vIc*0.31)":"1.0")+"; vec3 ic=mix(vec3(0.10,0.42,0.68),vec3(0.36,0.74,0.90),smoothstep(0.05,0.6,c1)*0.55+rr*rr*0.4); ic=mix(ic,vec3(0.86,0.97,1.0),(1.0-smoothstep(0.0,0.035,c1))*0.75+(1.0-smoothstep(0.0,0.05,c2))*0.16); ic=mix(ic,vec3(0.84,0.92,1.0),smoothstep(0.86,1.0,rr+0.05*sin(vIc.x*0.6)*sin(vIc.y*0.5))); diffuseColor.rgb=ic;");
     };
     m.customProgramCacheKey = function () {
-      return "frostIce";
+      return "frostIce" + X.Q;
     };
     var g = new T.CircleGeometry(r, 56);
     g.rotateX(-Math.PI / 2);
@@ -858,8 +880,8 @@
   function buildRun(z) {
     var R = track();
     // Querschnitt: [seitlich, hoch, Farbe]
-    var ICE = [0.3, 0.66, 0.9];
-    var WH = [0.86, 0.93, 1];
+    var ICE = [0.07, 0.4, 0.72];
+    var WH = [0.55, 0.66, 0.82];
     var prof = [[-6.9, -2.6, WH], [-6.7, 1.75, WH], [-6.7, 1.95, 0], [-5.9, 1.95, 0], [-5.8, 1.6, WH], [-4.4, 0.87, WH], [-2.8, 0.35, ICE], [0, 0, ICE], [2.8, 0.35, ICE], [4.4, 0.87, WH], [5.8, 1.6, WH], [5.9, 1.95, 0], [6.7, 1.95, 0], [6.7, 1.75, WH], [6.9, -2.6, WH]];
     var mat = X.Q > 0 ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, side: T.DoubleSide }) : new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
     var np = prof.length;
@@ -870,7 +892,7 @@
       var col = [];
       var idx = [];
       for (var i = c0; i <= c1; i++) {
-        var stripe = Math.floor(i / 2) % 2 ? [0.82, 0.05, 0.07] : [1, 1, 1];
+        var stripe = Math.floor(i / 2) % 2 ? [0.82, 0.05, 0.07] : [0.8, 0.85, 0.92];
         for (var k = 0; k < np; k++) {
           var p = prof[k];
           onTrack(i * STEP, p[0], p[1] - 0.045 * p[0] * p[0], q);
@@ -1171,46 +1193,52 @@
     g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    var sea = new T.Mesh(g, new T.MeshLambertMaterial({ color: 0xf4f9ff, side: T.DoubleSide }));
+    var sea = new T.Mesh(g, new T.MeshLambertMaterial({ color: 0xd4e2f4, side: T.DoubleSide }));
     sea.position.set(z.ox, 0, z.oz);
     z.group.add(sea);
-    // Nachbarberge
+    // Nachbarberge: ein Ring mit Graten und Rinnen, der sich im Dunst verliert
     pos = [];
+    idx = [];
     var col = [];
-    var c = [[0.86, 0.92, 1], [0.3, 0.44, 0.68], [0.5, 0.64, 0.86]];
-    for (i = 0; i < 22; i++) {
-      a = (i / 22) * 6.2832 + r(-0.1, 0.1);
-      var d = r(520, 800);
-      var h = r(110, 230);
-      var b = h * r(0.7, 0.95);
-      var px = Math.sin(a) * d;
-      var pz = Math.cos(a) * d;
-      var ring = [];
-      var mid = [];
-      for (j = 0; j < 9; j++) {
-        var w = (j / 9) * 6.2832;
-        var q = r(0.8, 1.2);
-        ring.push([px + Math.sin(w) * b * q, 0, pz + Math.cos(w) * b * q]);
-        var u = r(0.38, 0.5);
-        mid.push([px + Math.sin(w) * b * u * q, h * r(0.45, 0.62), pz + Math.cos(w) * b * u * q]);
+    var sg = X.Q > 0 ? 200 : 100;
+    var rows = X.Q > 0 ? 16 : 9;
+    var peak = function (x, y) {
+      var s = 0;
+      var am = 0.56;
+      var f = 0.0052;
+      var w = 1;
+      for (var q = 0; q < 5; q++) {
+        var v = 1 - Math.abs(Zs.fbm(x * f + 31 + q * 7, y * f - 12, 1) * 2 - 1);
+        v *= v * w;
+        w = clamp(v * 1.7, 0, 1);
+        s += v * am;
+        am *= 0.52;
+        f *= 2.1;
       }
-      var tri = function (A, B, C, k) {
-        pos.push.apply(pos, A.concat(B, C));
-        var l = r(0.92, 1.06);
-        for (var m = 0; m < 3; m++) col.push(c[k][0] * l, c[k][1] * l, c[k][2] * l);
-      };
-      for (j = 0; j < 9; j++) {
-        var n = (j + 1) % 9;
-        tri(mid[j], mid[n], [px, h, pz], 0);
-        tri(ring[j], ring[n], mid[j], j % 3 ? 2 : 1);
-        tri(ring[n], mid[n], mid[j], j % 2 ? 0 : 1);
+      return s;
+    };
+    for (i = 0; i <= rows; i++)
+      for (j = 0; j <= sg; j++) {
+        a = (j / sg) * 6.2832;
+        var d = 440 + (i / rows) * 520;
+        x = Math.sin(a) * d;
+        zz = Math.cos(a) * d;
+        var e = Math.sin((i / rows) * Math.PI);
+        var k = peak(x, zz);
+        pos.push(x, -30 + k * 330 * Math.pow(e, 0.7), zz);
+        var u = clamp((Zs.fbm(x * 0.02, zz * 0.02, 3) - 0.42) * 3.2 + (k - 0.5) * 0.9, 0, 1);
+        col.push(0.3 + 0.34 * u, 0.42 + 0.32 * u, 0.66 + 0.22 * u);
+        if (i < rows && j < sg) {
+          o = i * (sg + 1) + j;
+          idx.push(o, o + sg + 1, o + 1, o + 1, o + sg + 1, o + sg + 2);
+        }
       }
-    }
     g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
     g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
     g.computeVertexNormals();
-    var mt = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+    var mt = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true }));
     mt.position.set(z.ox, 0, z.oz);
     z.group.add(mt);
 
@@ -1637,7 +1665,11 @@
       }
     });
     if (ride || stars.length)
-      for (var i = 0; i < stars.length; i++) if (stars[i].g.visible) stars[i].g.rotation.y = clock * 2 + i;
+      for (var i = 0; i < stars.length; i++) {
+        var sg = stars[i].g;
+        sg.visible = !stars[i].got && Math.abs(sg.position.x - P.x) + Math.abs(sg.position.z - P.z) < 150;
+        if (sg.visible) sg.rotation.y = clock * 2 + i;
+      }
     var sm = Fr.snowman;
     if (sm && Math.hypot(P.x - sm.x, P.z - sm.z) < 40) {
       sm.hop = Math.max(0, sm.hop - dt * 1.2);
