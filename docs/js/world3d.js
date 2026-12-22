@@ -4419,6 +4419,11 @@
     var anim = pc >= 0 ? pc : player.climbing ? 2 : !player.onGround ? 3 : player.speed > 0.05 ? 1 : 0;
     N.tick(dt, { x: player.p.x, y: player.p.y, z: player.p.z, face: player.face, anim: anim });
   }
+  /** gezeigte Stelle eines Mitspielers (für getragene Manager) */
+  W.remoteAt = function (id) {
+    var r = remote[id];
+    return r && r.g.visible ? { x: r.g.position.x, y: r.g.position.y, z: r.g.position.z, ry: r.g.rotation.y } : null;
+  };
   W.remoteCount = function () {
     return Object.keys(remote).length;
   };

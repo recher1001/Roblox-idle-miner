@@ -10,8 +10,8 @@
   var IM = root.IM;
   var Be = {};
   IM.Belt = Be;
-  var HALF0 = 55; // halbe Länge allein
-  var PER = 11; // so viel mehr pro Mitspieler (je Seite)
+  var HALF0 = 96; // halbe Länge allein: reicht bis zu den ersten Basen an der Straße
+  var PER = 6; // so viel mehr pro Mitspieler (je Seite)
   var MAX = 125;
   var IN = 5; // so tief im Tunnel starten und enden die Manager
   var W = 5.2; // halbe Breite der Öffnung

@@ -3336,6 +3336,124 @@ def m_pineT():
     finish("pineT", 2, .6)
 
 
+# ---- Basen an der Laufband-Straße (street.js): Bodenmitte = Ursprung, Eingang nach +z ----
+def m_basis():
+    global SMALL
+    SMALL = .5
+    rnd = random.Random(21)
+    # Steinplatten mit Holzrahmen
+    for i in range(6):
+        for k in range(7):
+            x0, z0 = -11.4 + i * 3.8, -13 + k * 3.72
+            c = lin(rnd.choice((0xb9b0a2, 0xaaa195, 0xc6beb0, 0xb2a999)))
+            cube(x0 + .05, .02, z0 + .05, x0 + 3.75, .3 + rnd.uniform(0, .03), z0 + 3.67, lambda p, n, c=c: c * (.86 + .25 * nz(p, 1.1, 4)), .05)
+    wd = wood_col(0x8a5a30, 2)
+    for s in (-1, 1):
+        cube(s * 11.7 - .35, 0, -13.4, s * 11.7 + .35, .5, 13.4, wd)
+    cube(-12, 0, -13.7, 12, .5, -13, wd)
+    for s in (-1, 1):
+        cube(s * 8.6 - 3.4, 0, 13, s * 8.6 + 3.4, .5, 13.7, wd)
+    # Haus hinten mit Stollen-Eingang
+    plaster, pl2 = lin(0xfff0d2), lin(0xe6c898)
+    pc = lambda p, n: mix(pl2, plaster, .25 + .8 * nz(p, .5, 2) + .1 * smooth(0, 8, p.y))
+    zf = -6.6
+    cube(-9.6, 0, -12.8, 9.6, 8, -12, pc, 0)
+    for s in (-1, 1):
+        cube(s * 9.2 - .4, 0, -12.8, s * 9.2 + .4, 8, zf, pc, 0)
+        cube(s * 6.5 - 3.1, 0, zf - .8, s * 6.5 + 3.1, 8, zf, pc, 0)
+    cube(-3.4, 6.2, zf - .8, 3.4, 8, zf, pc, 0)
+    for y, hh in ((0, .9), (.9, .8)):
+        for s in (-1, 1):
+            stone_course(3.6 if s > 0 else -9.7, 9.7 if s > 0 else -3.6, zf + .05, y, hh, "x", rnd)
+            stone_course(-12.8, zf, s * 9.65, y, hh, "z", rnd)
+    bc = wood_col(0x7a4a26, 1)
+    for x in (-9.3, -3.7, 3.7, 9.3):
+        cube(x - .38, 1.6, zf - .1, x + .38, 8, zf + .3, bc)
+    for y in (1.6, 7.4):
+        for s in (-1, 1):
+            cube(s * 6.5 - 3.2, y, zf - .1, s * 6.5 + 3.2, y + .6, zf + .34, bc)
+    for s in (-1, 1):
+        window(s * 6.5, 3.4, zf, 2.6, 2.6, "z", 1)
+        flowerbox(s * 6.5, 2.4, zf, 3.0, "z", 1, rnd)
+        # Giebel
+        plate([(-3.4, 0), (3.4, 0), (0, 3.5)], -.25, .25, pc, m=M(s * 9.3, 7.8, -9.7, 0, math.pi / 2, 0))
+    # Stollen: dunkler Gang mit Stützen, Schienen und warmem Licht
+    dark = lambda p, n: mix(lin(0x07060c), lin(0x4a3424), smooth(-11.5, zf, p.z) * .8)
+    cube(-3.2, .3, -12, 3.2, 6.3, -11.8, dark, 0)
+    for s in (-1, 1):
+        cube(s * 3.3 - .15, .3, -12, s * 3.3 + .15, 6.3, zf - .4, dark, 0)
+    cube(-3.3, 6.15, -12, 3.3, 6.35, zf - .4, dark, 0)
+    for z in (zf + .2, -9.6):
+        for s in (-1, 1):
+            cube(s * 3.0 - .4, .3, z - .4, s * 3.0 + .4, 5.9, z + .4, bc, .08)
+        cube(-3.9, 5.7, z - .45, 3.9, 6.6, z + .45, bc, .08)
+    ico(.5, 1, M(0, 4.9, -9.4), 0xffd070, "glow")
+    for s in (-1, 1):
+        cube(s * .95 - .1, .3, -11.8, s * .95 + .1, .52, -5.2, 0x8a8f9c, 0, "metal")
+    for i in range(6):
+        cube(-1.5, .28, -11.4 + i * 1.15, 1.5, .4, -10.9 + i * 1.15, wd, 0)
+    # Zaun an den Seiten mit Steinpfeilern und Laternen
+    st = lambda p, n: lin(0x9a93a0) * (.7 + .5 * nz(p, 1.4, 3))
+    for s in (-1, 1):
+        for z in (-5, 4, 12.9):
+            cube(s * 11.2 - .7, .2, z - .7, s * 11.2 + .7, 3.6, z + .7, st, .14)
+            cube(s * 11.2 - .85, 3.5, z - .85, s * 11.2 + .85, 3.95, z + .85, 0xc4bfd0, .1)
+        lantern(s * 11.2, 3.98, 4)
+        for a, b in ((-4.3, 3.3), (4.7, 12.2)):
+            for y in (.9, 2.1):
+                cube(s * 11.2 - .14, y, a, s * 11.2 + .14, y + .55, b, wd, .04)
+            n = 6
+            for i in range(n):
+                z = a + (i + .5) * (b - a) / n
+                cube(s * 11.2 - .22, .3, z - .3, s * 11.2 + .22, 3.1 + .25 * (i % 2), z + .3, wood_col(0xb07a44, i), .06)
+        # vorne
+        for y in (.9, 2.1):
+            cube(s * 8.1 - 2.4, y, 12.76, s * 8.1 + 2.4, y + .55, 13.04, wd, .04)
+        for i in range(5):
+            x = s * 8.1 - 2 + i
+            cube(x - .33, .3, 12.68, x + .33, 3.1 + .25 * (i % 2), 13.12, wood_col(0xb07a44, i + 7), .06)
+        # Torpfosten
+        cube(s * 5.1 - .95, .2, 11.95, s * 5.1 + .95, 1.7, 13.85, st, .16)
+        cube(s * 5.1 - .55, 1.5, 12.35, s * 5.1 + .55, 9.4, 13.45, bc, .1)
+        cyl(s * 5.1, 9.3, 12.9, .75, .15, 1.0, 0xffc83a, 8, "metal")
+        lantern(s * 6.3, 5.6, 12.9)
+        cube(s * 5.6 - .55, 6.5, 12.8, s * 5.6 + .75, 6.72, 13.0, 0x3a3440, 0, "metal")
+        cube(s * 3.6 - 1.5, 6.2, 12.7, s * 3.6 + 1.5, 6.6, 13.1, bc, .05, rot=(0, 0, s * -.75))
+    # Schild-Balken mit Spitzhacke
+    cube(-5.6, 7.1, 12.45, 5.6, 7.55, 13.35, bc, .08)
+    cube(-4.3, 7.45, 12.6, 4.3, 9.5, 13.2, wood_col(0xc48a4c, 5), .12)
+    cube(-4.0, 7.7, 13.15, 4.0, 9.25, 13.28, 0x3a2414, .04)
+    cube(-.16, 7.7, 13.25, .16, 10.9, 13.55, wood_col(0xa8703c), .05, rot=(0, 0, .0))
+    for s in (-1, 1):
+        cube(s * .95 - .95, 10.35, 13.2, s * .95 + .95, 10.85, 13.6, 0xaeb6c8, .08, "metal", rot=(0, 0, s * -.32))
+    # Kram: Kisten, Fass mit Gold, Goldhaufen
+    crate(-9.0, -3.6, 1.8, .3, .3)
+    crate(-9.2, -5.4, 1.5, -.2, .3)
+    barrel(9.3, -4.6, 1.0, .3, 0xffc21a)
+    for i in range(16):
+        a, r = i * 2.4, math.sqrt((i + .5) / 16) * 1.25
+        cyl(7.3 + math.cos(a) * r, .3 + max(0, .75 - r * .55), -4.7 + math.sin(a) * r * .8, .36, .36, .14, 0xffc21a, 9, "metal", rot=(rnd.uniform(-.4, .4), 0, rnd.uniform(-.4, .4)))
+    finish("basis", 3.2, .8)
+
+
+def m_basisTuch():
+    """Alles in der Farbe des Besitzers (weiß, wird eingefärbt): Dach, Teppich, Fahnen"""
+    rnd = random.Random(8)
+    tile_roof(-10.6, 10.6, -9.7, 3.4, 7.9, 11.4, [0xffffff, 0xe4e4e4, 0xf4f4f4, 0xd4d4d4], rnd, 1.1, 5, 1.3)
+    cube(-2.3, .3, -5.6, 2.3, .4, 13.2, lambda p, n: lin(0xffffff) * (.8 + .2 * nz(p, 3)) * (1 if abs(p.x) < 1.9 else .55), 0)
+    for s in (-1, 1):
+        # Banner an den Torpfosten
+        plate([(-.95, 0), (.95, 0), (.95, -3.2), (0, -4.1), (-.95, -3.2)], -.05, .05, 0xffffff, m=M(s * 5.1, 6.9, 13.62))
+        plate([(-1.3, 0), (1.3, 0), (1.3, -2.2), (0, -3), (-1.3, -2.2)], -.05, .05, 0xf0f0f0, m=M(s * 11.95, 3.3, 8.4, 0, s * math.pi / 2, 0))
+    # Wimpelkette über dem Hof
+    for i in range(9):
+        t = (i + .5) / 9
+        x = -11 + 22 * t
+        y = 8.3 - 4 * t * (1 - t) * 1.6
+        plate([(-.62, 0), (.62, 0), (0, -1.25)], -.03, .03, (0xffffff, 0xb8b8b8)[i % 2], m=M(x, y, 3.4))
+    finish("basisTuch", 2, .55, False)
+
+
 ALL = [k[2:] for k in list(globals()) if k.startswith("m_")]
 if __name__ == "__main__":
     want = [a for a in sys.argv[1:] if not a.startswith("-")] or ALL

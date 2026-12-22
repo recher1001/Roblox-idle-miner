@@ -32,6 +32,10 @@
     portal: [68, 30],
     dance: [100, 112],
   };
+  // Basen am Laufband (street.js), nächste zuerst; Eingang nach +z
+  S.BASES = [-84, 84, -111, 111, -138, 138, -165, 165].map(function (x) {
+    return { x: x, z: 43 };
+  });
   // Achterbahn: x, Höhe der Schiene, z (geschlossener Kreis, fährt nach -z los)
   S.TRACK = [
     [136, 1.6, -100], [136, 1.6, -118], [135, 3, -134], [126, 9, -152], [102, 22, -168], [66, 38, -176], [28, 53, -178], [-8, 63, -172],
@@ -298,8 +302,11 @@
     rect(L.pit.x0 - 6, L.pit.z0 - 6, L.pit.x1 + 6, L.pit.z1 + 5, 0, 0.55);
     rect(L.pit.x0 - 3, L.pit.z0 - 3, L.pit.x1 + 3, L.pit.z1 + 3, 0, 0.5);
     // Trampelpfade in die Wiesen
-    stroke([[-120, L.convZ - 18], [-128, 30], [-150, -20], [-160, -90]], 5, 0, 10);
-    stroke([[120, L.convZ - 18], [136, 20], [118, -50], [150, -120]], 5, 0, 10);
+    stroke([[-68, L.convZ - 18], [-69, 22], [-104, 6], [-146, -24], [-160, -90]], 5, 0, 4);
+    stroke([[68, L.convZ - 18], [69, 22], [104, 4], [118, -50], [150, -120]], 5, 0, 4);
+    S.BASES.forEach(function (b) {
+      rect(b.x - 13.5, b.z - 15, b.x + 13.5, L.convZ - 18, 0, 0.8);
+    });
     stroke([[60, L.convZ + 18], [96, 150], [150, 210], [176, 246]], 5, 0, 10);
     stroke([[L.plaza[0] + 10, L.plaza[2] + 30], [20, 205], [6, 250]], 5, 0, 8);
     splatData = g.getImageData(0, 0, SPLAT_N, SPLAT_N).data;

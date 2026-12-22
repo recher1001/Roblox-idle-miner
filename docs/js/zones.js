@@ -1023,6 +1023,9 @@
   });
 
   Zs.guide = function () {
+    // Mit einem geklauten Manager zählt nur der Weg nach Hause
+    var home = (IM.Street && IM.Street.goal()) || (IM.Bases && IM.Bases.goal && IM.Bases.goal());
+    if (home) return home;
     // eigene Ziele setzt story.js
     return Zs.target ? Zs.target() : null;
   };

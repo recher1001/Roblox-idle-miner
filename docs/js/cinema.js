@@ -919,13 +919,13 @@
         S.cheer(0);
         Vx.dark(0, 0);
         W.hideMarket = false;
-        if (A) A.setOpt("film", 2);
+        if (A) A.setOpt("film", 3);
         if (onEnd) onEnd(skipped);
       },
     });
     if (ok && from)
       for (var i = 0; i < list.length; i++)
-        if (list[i].ch === from) {
+        if (list[i].ch === from || (list[i].cap && list[i].cap.t && list[i].cap.t.indexOf(from) >= 0)) {
           Cn.seek(i);
           break;
         }
@@ -945,7 +945,7 @@
       '<div class="ts-logo"><span class="ts-pick">⛏️</span><span class="lg">IDLE</span><span class="lg b">MINER</span></div>' +
       '<div class="ts-sub">Grabe · Sammle · Kämpfe</div>' +
       '<button class="ts-play" type="button"><span>' + (seen ? "WEITERSPIELEN" : "SPIELEN") + "</span></button>" +
-      (seen ? '<button class="ts-film" type="button">🎬 Video-Anleitung' + (A.opts.film < 2 ? ' <i class="ts-new">NEU</i>' : "") + "</button>" : '<div class="ts-hint">🎬 Zuerst zeigt dir ein kurzer Film, wie alles geht</div>') +
+      (seen ? '<button class="ts-film" type="button">🎬 Video-Anleitung' + (A.opts.film < 3 ? ' <i class="ts-new">NEU</i>' : "") + "</button>" : '<div class="ts-hint">🎬 Zuerst zeigt dir ein kurzer Film, wie alles geht</div>') +
       (name ? '<div class="ts-name">👤 ' + esc(name) + "</div>" : "");
     var ok = Cn.play({
       loop: true,

@@ -767,8 +767,15 @@
   }
   G.weightedPick = weightedPick;
 
+  // Auf dem gemeinsamen Laufband zählt das beste Glück aller Spieler
+  var onBelt = false;
+  function beltLuck() {
+    var l = G.luck();
+    return onBelt && G.roomLuck ? Math.max(l, G.roomLuck()) : l;
+  }
+
   function rollMarketRarity() {
-    var luck = G.luck();
+    var luck = beltLuck();
     var lucky = G.data.Passes.LuckyManagers === true;
     var weights = {};
     var order = [];
@@ -798,7 +805,7 @@
   }
 
   function rollMutation() {
-    var luck = G.luck();
+    var luck = beltLuck();
     var roll = rand();
     var acc = 0;
     for (var i = 0; i < C.Mutations.length; i++) {
@@ -811,7 +818,7 @@
   G.rollMutation = rollMutation;
 
   function rollBrainrot() {
-    var luck = G.luck();
+    var luck = beltLuck();
     var roll = rand();
     var acc = 0;
     var tiers = ["OG", "Secret", "BrainrotGod"];
@@ -831,12 +838,14 @@
     options = options || {};
     var forced = !!options.Brainrot || !!options.Rarity;
     if (G.market.length >= C.ManagerMarket.MaxActive && !forced) return null;
+    onBelt = true;
     var brainrot = options.Brainrot ? F.brainrotDef(options.Brainrot) : options.Rarity ? null : rollBrainrot();
     var rarity = brainrot ? F.rarityDef(brainrot.Rarity) : options.Rarity ? F.rarityDef(options.Rarity) : rollMarketRarity();
     var mutation;
     if (options.Mutation === "None") mutation = null;
     else if (options.Mutation) mutation = F.mutationDef(options.Mutation);
     else mutation = rollMutation();
+    onBelt = false;
     var area = options.Area && AREA_LIST.indexOf(options.Area) !== -1 ? options.Area : weightedPick(C.ManagerMarket.AreaWeights, AREA_LIST);
     var now = G.now();
     var entry = {
@@ -845,11 +854,13 @@
       Rarity: rarity.Id,
       Brainrot: brainrot ? brainrot.Id : null,
       Mutation: mutation ? mutation.Id : null,
-      Look: randInt(1, 999999999),
-      Name: brainrot ? brainrot.Name : C.Managers.Names[randInt(0, C.Managers.Names.length - 1)],
+      Look: options.Look || randInt(1, 999999999),
+      Name: brainrot ? brainrot.Name : options.Name || C.Managers.Names[randInt(0, C.Managers.Names.length - 1)],
       SpawnedAt: now - (options.Progress || 0) * G.travelTime(),
     };
+    if (options.Key) entry.Key = options.Key;
     G.market.push(entry);
+    if (!options.Remote && G.onMarketSpawn) G.onMarketSpawn(entry);
     if (!options.Quiet) {
       var big3d = IM.World && IM.World.ok && IM.SpawnFx; // dort zeigt die Auftritts-Karte alles
       if (big3d) {
@@ -901,6 +912,7 @@
     var price = G.marketPrice(entry);
     if (!G.spendCash(price)) return [false, "Nicht genug Geld – kostet " + F.money(price)];
     G.market.splice(idx, 1);
+    if (G.onMarketBuy) G.onMarketBuy(entry);
     var r = G.hire(entry.Area, { Rarity: entry.Rarity, Free: true, Brainrot: entry.Brainrot, Mutation: entry.Mutation, Look: entry.Look, Name: entry.Name });
     // Brainrots bringen nur in der Basis Einkommen -> sofort einsetzen
     if (entry.Brainrot && r[2]) placeInBase(r[2]);
@@ -916,7 +928,7 @@
     }
     if (now >= G.nextSpawnAt) {
       G.nextSpawnAt = now + C.ManagerMarket.SpawnInterval;
-      G.spawnMarket();
+      if (!G.beltHost || G.beltHost()) G.spawnMarket(); // sonst schickt sie ein Mitspieler
     }
   }
 

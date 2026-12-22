@@ -295,6 +295,7 @@
       if (!world() || !IM.Play || !IM.Play.ready()) return [];
       return [
         [who === "me" ? "🗺️ Hinspringen" : "🗺️ Dorthin schicken", function () { return row(IM.Play.places().map(function (p) { return b("green", p.icon + " " + p.name, "goplace", p.id); }).join("") + b("cyan", "🏝️ Himmelsinseln", "fun", "isles") + b("cyan", "🪩 Tanzspiel", "fun", "dance")); }],
+        ["🏘️ Basen-Straße", function () { return who === "me" && IM.Street && world() ? row(IM.Street.admin.rows().map(function (q) { return b(q[2], esc(q[1]), "street", q[0], q[3]); }).join("")) : ""; }],
         ["🗺️ Abenteuer-Gebiete", function () {
           if (who !== "me" || !IM.Zones) return "";
           return row(IM.Zones.list().map(function (z) { return b("gold", z.icon + " " + z.name, "zone", z.id); }).join("") + b("cyan", "🏠 Zurück zur Mine", "zone", "home") + b("purple", "🔓 Alle Gebiete frei", "zone", "free", IM.Zones.free));
@@ -348,7 +349,7 @@
     { id: "filme", icon: "🎬", name: "Filme", f: function () {
       if (!world() || !IM.Cinema) return [];
       return [
-        ["🎬 Videos", function () { return row(many("gold", "scene", [["intro", "Anleitung"], ["title", "Startbildschirm"]]) + many("cyan", "fun", [["filmneu", "Nur das Neue"], ["park", "Mega-Park"], ["night", "Erste Nacht"], ["filmisles", "Himmelsinseln"]])); }],
+        ["🎬 Videos", function () { return row(many("gold", "scene", [["intro", "Anleitung"], ["title", "Startbildschirm"]]) + many("cyan", "fun", [["filmneu", "Nur das Neue"], ["filmking", "👑 Drei Riesen"], ["filmbrawl", "👊 Freier Kampf"], ["filmbase", "🏘️ Basen-Straße"], ["park", "Mega-Park"], ["night", "Erste Nacht"], ["filmisles", "Himmelsinseln"]])); }],
         ["🎞️ Kleine Szenen", function () { return row(many("purple", "scene", [["rebirth", "⭐ Rebirth"], ["hatch", "🥚 Ei"], ["manager", "👔 Legendärer"], ["brainrot", "🧠 Brainrot"], ["level", "⛏️ Neue Ebene"], ["chest:Gold", "🎁 Goldtruhe"], ["chest:Diamond", "💎 Diamanttruhe"], ["back", "⏰ Zurück"], ["hire", "🤝 Erster Manager"], ["robbed", "🚨 Bestohlen"], ["heist", "🥷 Beute"], ["jackpot", "👑 Jackpot"]])); }],
         ["💥 Kräfte", function () { return row(IM.Combat.POWERS.map(function (p) { return b("red", p.Icon + " " + p.Name, "scene", "power:" + p.Id); }).join("")); }],
       ];

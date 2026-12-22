@@ -1227,6 +1227,63 @@
       });
     })();
 
+    // Basen-Straße: Manager klauen und nach Hause rennen
+    if (IM.Street && S.BASES && S.BASES.length > 3) {
+      shots.push({
+        dur: BAR * 2.4,
+        tr: "wipe",
+        level: 3,
+        cam: function (k, t, o, p, l) {
+          var x = this.x === undefined ? 118 : this.x;
+          if (t < BAR * 0.8) {
+            var e = EASE.out(t / (BAR * 0.8));
+            p.set(lerp(52, 72, e), lerp(30, 19, e), lerp(104, 68, e));
+            l.set(lerp(120, 126, e), 3, 45);
+            o.fov = 60;
+          } else {
+            p.set(x - 13.5, 5.4, 64.6);
+            l.set(x + 4, 4.6, 60);
+            o.fov = 60;
+            o.roll = Math.sin(t * 9) * 0.012;
+          }
+        },
+        cap: { t: "🏘️ Die Basen-Straße", s: "Klau <b>Manager</b> aus fremden Basen und renn nach Hause!" },
+        say: "Hier wohnen alle Spieler. Aber pass auf deine Manager auf!",
+        sayO: BRUNO,
+        lines: "rgba(255,255,255,.35)",
+        enter: function (c) {
+          var sh = this;
+          sh.x = 122;
+          var h = c.hero(122, 0.05, 62, -HP / 2);
+          h.mode = "carry";
+          Mdl.mood(h.g, "big", "grin");
+          var m = c.human(Mdl.hash("film4"), "Legendary", {}, 0, 0, 0, 0);
+          h.g.add(m.g);
+          m.g.position.set(2.6, 7.7, 0);
+          m.g.rotation.set(0, 0, HP / 2);
+          m.g.scale.setScalar(0.85);
+          Mdl.mood(m.g, "big", "open");
+          var d = c.actor(Mdl.human(IM.Brawl.rivalLook(1)), 134, 0.05, 62.6, -HP / 2);
+          d.mode = "run";
+          Mdl.mood(d.g, null, "open", "angry");
+          c.h = h;
+          c.d = d;
+          sfx("whoosh", 0.6);
+          c.at(BAR * 0.8, function () {
+            sfx("gong", 0.6);
+            c.say(d, "Halt! Dieb!", 0, 1.6);
+          });
+        },
+        upd: function (c, t) {
+          var x = 126 - Math.max(0, t - BAR * 0.8) * 13;
+          this.x = x;
+          c.h.g.position.x = x;
+          c.h.g.position.y = 0.05 + Math.abs(Math.sin(t * 9)) * 0.25;
+          c.d.g.position.x = x + 8.5 + Math.sin(t * 2) * 1.2;
+        },
+      });
+    }
+
     // ==================================================================
     // PARK
     // ==================================================================
@@ -1614,7 +1671,7 @@
     if (IM.Zones && IM.Zones.GATE) {
       var ZG = IM.Zones.GATE;
       var LAND = [
-        { id: "tal", t: "🥷 Das Rivalental", s: "Schnapp dir <b>Manager</b> aus fremden Basen – und lauf!", say: "Im Rivalental kannst du dir Manager schnappen!", a: [1.2, -3, 1], b: [1.08, 3, -1] },
+        { id: "tal", t: "🥷 Das Rivalental", s: "Hier wohnen die <b>stärksten Rivalen</b> mit den besten Managern.", say: "Im Rivalental wohnen die stärksten Rivalen!", a: [1.2, -3, 1], b: [1.08, 3, -1] },
         { id: "wald", t: "🌲 Der Flüsterwald", s: "Glühpilze, Rehe – und der <b>Waldkönig</b>!", say: "Im Flüsterwald wartet der Waldkönig!", a: [1.24, 3, 1], b: [1.08, -3, -1] },
         { id: "kueste", t: "🏖️ Die Nebelküste", s: "Such <b>Schätze</b> im Wrack und kämpfe gegen die <b>Königskrabbe</b>!", say: "An der Nebelküste gibt es Schätze!", a: [1.08, -3, 0], b: [1.22, 3, 1] },
         { id: "frost", t: "🏔️ Der Frostgipfel", s: "Kletter hoch, rodel runter – und besiege den <b>Eisriesen</b>!", say: "Und ganz oben im Schnee wohnt der Eisriese!", a: [1.26, 0, -3], b: [1.06, 0, 1] },
@@ -2128,7 +2185,7 @@
     // Zum Schluss ein schneller Zusammenschnitt: vier kurze Stücke, vier Worte
     [
       ["Bau Erz ab!", "GRABEN!"],
-      ["Mega-Park", "SPASS!"],
+      ["Basen-Straße", "KLAUEN!"],
       ["Drei riesige", "KÄMPFEN!"],
       ["Himmelsinseln", "ENTDECKEN!"],
     ].forEach(function (q, i) {

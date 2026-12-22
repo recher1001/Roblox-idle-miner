@@ -62,9 +62,9 @@
     };
     if (r.Taken && typeof r.Taken === "object") {
       Object.keys(r.Taken)
-        .slice(0, 40)
+        .slice(0, 80)
         .forEach(function (k) {
-          if (/^\d:\d$/.test(k)) out.Taken[k] = true;
+          if (/^\d{1,2}:\d$/.test(k)) out.Taken[k] = true;
         });
     }
     if (Array.isArray(r.Revenge)) {
@@ -154,6 +154,17 @@
     { Name: "Gräfin Goldzahn", Icon: "🦷", Mine: "Goldpalast", Lv: 18, W: { Epic: 55, Legendary: 42, Mythic: 3 } },
     { Name: "Doktor Dunkelstein", Icon: "🦹", Mine: "Schattenmine", Lv: 28, W: { Legendary: 78, Mythic: 20, BrainrotGod: 2 } },
   ];
+  /** Nachbarn an der Basen-Straße (street.js): je Basis einer, leichter als die Rivalen */
+  R.NEIGH = [
+    { Name: "Nachbar Norbert", Icon: "🧔", Lv: 1, W: { Common: 80, Rare: 20 } },
+    { Name: "Tante Trude", Icon: "👵", Lv: 1, W: { Common: 70, Rare: 30 } },
+    { Name: "Bohrer-Bodo", Icon: "🔧", Lv: 3, W: { Common: 45, Rare: 55 } },
+    { Name: "Glitzer-Gitta", Icon: "💅", Lv: 4, W: { Common: 35, Rare: 60, Epic: 5 } },
+    { Name: "Funken-Fritz", Icon: "🧨", Lv: 6, W: { Rare: 88, Epic: 12 } },
+    { Name: "Käthe Kristall", Icon: "🔮", Lv: 8, W: { Rare: 80, Epic: 20 } },
+    { Name: "Pickel-Paule", Icon: "⛏️", Lv: 11, W: { Rare: 65, Epic: 35 } },
+    { Name: "Baroness Brillant", Icon: "👒", Lv: 14, W: { Rare: 50, Epic: 47, Legendary: 3 } },
+  ];
   function rng(seed) {
     var s = seed >>> 0;
     return function () {
@@ -179,10 +190,10 @@
       r.Taken = {};
     }
     if (offerCache && offerCache.w === w) return offerCache.list;
-    var list = R.RIVALS.map(function (rv, i) {
+    var list = R.RIVALS.concat(R.NEIGH).map(function (rv, i) {
       var rnd = rng(w * 7919 + i * 104729 + 17);
       var out = [];
-      for (var j = 0; j < 3; j++) {
+      for (var j = 0; j < (i < R.RIVALS.length ? 3 : 4); j++) {
         var tot = 0;
         var k;
         for (k in rv.W) tot += rv.W[k];
@@ -350,7 +361,8 @@
     if (!d || !Cb.data()) return null;
     var why = safeWhy();
     var list = sorted();
-    var pick = why ? [] : list.slice(RC.Protected, RC.Protected + 4);
+    // Mit Schutz sieht man sie nur auf ihren Podesten stehen (s verbietet das Klauen)
+    var pick = why ? list.slice(0, 4) : list.slice(RC.Protected, RC.Protected + 4);
     // Beute von anderen dürfen sich die Besitzer immer zurückholen
     list.forEach(function (m) {
       if (m.Stolen && pick.indexOf(m) < 0 && pick.length < 8 && /^[A-Za-z0-9_ÄÖÜäöüß]+$/.test(m.Stolen)) pick.push(m);
@@ -428,7 +440,7 @@
     return [true, null];
   };
 
-  /** Rivalental: Manager eines Mitspielers hochgehoben. Rückgabe: Fehlertext oder "" */
+  /** Basen-Straße: Manager eines Mitspielers hochgehoben. Rückgabe: Fehlertext oder "" */
   R.grabPeer = function (id, mid) {
     var why = canStart();
     if (why) return why;
@@ -623,11 +635,11 @@
       }
       lastFrom[from] = t;
       if (m.k === "gb") {
-        // jemand trägt gerade einen Manager aus meiner Basis im Rivalental
+        // jemand trägt gerade einen Manager aus meiner Basis
         inc = { id: from, n: m.n, name: name, mid: mg.Id, mgr: mg, t: t, state: "carry" };
         if (IM.Audio) IM.Audio.sfx("gong", 0.5);
         U().news("🚨 " + name + " trägt " + mg.Name + " weg! Hau zu, dann fällt er runter!", "warn", function () {
-          if (IM.Zones) IM.Zones.enter("tal", "camp");
+          if (IM.Street) IM.Street.home();
         }, true);
         return;
       }
@@ -802,6 +814,7 @@
     html += '<div class="rt-box"><span class="rt-k">Schutzschild</span><span class="rt-v">' + (sh > 0 ? "🛡️ " + F.formatDuration(Math.ceil(sh)) : "aus") + '</span><span class="rt-s">' + r.Stolen + " gestohlen · " + r.Lost + " verloren</span></div></div>";
     if (lv < RC.MinLevel) return html + '<p class="note">🔒 Überfälle gibt es ab <b>Level ' + RC.MinLevel + "</b>. Mach weiter so!</p>";
     html += '<p class="note">Besiege die Wache und der Manager gehört <b>dir</b>! Gestohlene Manager bringen +' + Math.round(RC.LootBonus * 100) + " % Einkommen extra. Deine besten " + RC.Protected + " Manager kann niemand stehlen.</p>";
+    if (IM.Street && IM.World && IM.World.ok) html += '<div class="mine-card"><div class="mc-head"><span class="mc-ic">🏘️</span><div><h3>Basen-Straße</h3><span class="sub">Lauf in die Basen am Laufband und trag Manager einfach weg!</span></div>' + h.btn("btn-green btn-small", "🏠 Hin", "streetHome") + "</div></div>";
     var N = IM.Net;
     var peers = N && N.peers ? N.peers() : {};
     var ids = Object.keys(peers).filter(function (id) {
@@ -907,5 +920,11 @@
       R.defend();
     };
     u.ACTIONS.raidGuards = R.sendGuards;
+    u.ACTIONS.streetHome = function () {
+      if (IM.Fight.active() || !IM.Street) return;
+      u.closePanel();
+      var r = IM.Street.home();
+      if (!r[0]) u.toast(r[1], "warn");
+    };
   };
 })(typeof window !== "undefined" ? window : globalThis);

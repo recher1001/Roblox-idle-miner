@@ -150,9 +150,15 @@
       p.raid = IM.Raid ? IM.Raid.cleanInfo(m.rd) : null;
       p.size = fnum(m.sz, 0.35, 3, 1);
       p.look = IM.Look ? IM.Look.clean(m.lk) : "";
+      p.slot = fnum(m.sl, -1, 15, -1) | 0; // Basis an der Straße
+      p.up = fnum(m.up, 0, 1e8, 0); // so lange ist er schon da
+      p.upAt = t;
+      p.luck = fnum(m.lu, 1, 1e6, 1);
+      p.cr = m.cr && IM.Raid ? IM.Raid.cleanMgr(m.cr) : null;
       if (m.t === "hello") sendState(true);
       if (wasNew) {
         N.changed = true;
+        if (N.onJoin) N.onJoin(m.id, p);
         if (G && G.emit) G.emit("effect", "PlayerJoin", { Name: p.name });
       }
     } else if (m.t === "chat") {
@@ -192,6 +198,9 @@
       }
     } else if (m.t === "boss") {
       if (p.name && N.onBoss) N.onBoss(m.id, { s: fnum(m.s, 0, 1e12, 0), d: fnum(m.d, 0, 1e6, 0), k: m.k ? 1 : 0, a: fnum(m.a, 0, 9, 0) | 0 }, p);
+    } else if (m.t === "mk") {
+      // gemeinsames Laufband (Inhalt prüft street.js)
+      if (p.name && N.onMarket) N.onMarket(m.id, m, p);
     } else if (m.t === "juke") {
       // jemand hat an der Jukebox ein Lied gewählt
       if (p.name && N.onJuke && t - (p.jukeT || 0) > 8) {
@@ -323,6 +332,12 @@
     msg.t = "boss";
     send(msg);
   };
+  /** gemeinsames Laufband */
+  N.sendMarket = function (msg) {
+    if (!started) return;
+    msg.t = "mk";
+    send(msg);
+  };
   /** Meteorit: meine Treffer insgesamt */
   N.sendMeteor = function (msg) {
     if (!started) return;
@@ -389,7 +404,7 @@
   function sendState(force) {
     var d = G.data;
     if (!d) return;
-    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash), rd: IM.Raid ? IM.Raid.publicInfo() : null, lk: IM.Look ? IM.Look.code() : "", sz: IM.World && IM.World.tune ? IM.World.tune.size : 1 });
+    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash), rd: IM.Raid ? IM.Raid.publicInfo() : null, lk: IM.Look ? IM.Look.code() : "", sz: IM.World && IM.World.tune ? IM.World.tune.size : 1, sl: IM.Street ? IM.Street.slot : -1, up: Math.round(IM.Street ? IM.Street.age() : 0), lu: G.luck ? G.luck() : 1, cr: IM.Street ? IM.Street.netCarry() : null });
   }
   N.juke = function (i) {
     send({ t: "juke", i: i });

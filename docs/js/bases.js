@@ -1,9 +1,9 @@
 /*
   bases.js - Rivalental: echte Basen, aus denen man Manager heraustragen kann
   ============================================================================
-  Fünf Rivalen und bis zu vier Mitspieler haben hier ihre Basis. Manager
-  packen (E halten), zum eigenen Lager rennen, fertig. Wer getroffen wird,
-  verliert ihn wieder. Bei Mitspielern läuft die Übergabe über raid.js.
+  Fünf starke Rivalen haben hier ihre Basis. Manager packen (E halten), zum
+  eigenen Lager rennen, fertig. Wer getroffen wird, verliert ihn wieder.
+  Die Basen der Mitspieler stehen in der Hauptwelt (street.js).
 */
 (function (root) {
   "use strict";
@@ -21,7 +21,7 @@
   var Z = null;
   var CAMP = [0, 62];
   var SPOT = [[-104, 8], [104, -4], [-128, -128], [128, -132], [0, -196]];
-  var PLOT = [[-168, 96], [168, 92], [-78, 168], [78, 170]];
+  var PLOT = []; // Mitspieler wohnen jetzt an der Straße in der Hauptwelt (street.js)
   var COL = [0xd8a03a, 0xd0623a, 0x4a5a78, 0xe0b83a, 0x7a4ad0];
   var WAYS = SPOT.concat(PLOT).map(function (p) {
     return [CAMP, [(CAMP[0] + p[0]) * 0.5 + p[1] * 0.08, (CAMP[1] + p[1]) * 0.5 - p[0] * 0.05], p];
@@ -464,7 +464,7 @@
     if (Bs.onSteal) Bs.onSteal(u.m, u.pd.ref.npc);
   }
   Bs.goal = function () {
-    if (!run || !Z) return null;
+    if (!run || !Z || Zs.cur !== Z) return null;
     return { x: Z.ox + CAMP[0], y: 13, z: Z.oz + CAMP[1] };
   };
   Bs.near = function (i) {

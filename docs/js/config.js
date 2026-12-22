@@ -135,7 +135,7 @@
   // Manager-Laufband
   C.ManagerMarket = {
     SpawnInterval: 5,
-    TravelTime: 45, // Sekunden von rechts nach links über das Laufband
+    TravelTime: 76, // Sekunden über das ganze Laufband (belt3d.js: 2,67 Einheiten pro Sekunde)
     MaxActive: 24,
     RarityPrice: { Common: 1, Rare: 2.5, Epic: 6, Legendary: 15, Mythic: 50, BrainrotGod: 400, Secret: 5000, OG: 50000 },
     AreaWeights: { Shaft: 6, Elevator: 2, Warehouse: 2 },

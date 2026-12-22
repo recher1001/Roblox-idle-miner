@@ -1625,7 +1625,7 @@ var rebirthPop = function () {
     if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
     if (t === "set") {
       if (w3m && IM.Cinema) {
-        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in gut 2 Minuten, wie alles geht. <b class="fc-new">NEU:</b> Goldader, Himmelsinseln, Kleiderschrank und Tanzfläche!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Goldader") + "</div></div>";
+        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in knapp 3 Minuten, wie alles geht. <b class="fc-new">NEU:</b> Basen-Straße, Sonnenstein, vier riesige Gebiete und drei Riesen!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Abenteuer") + "</div></div>";
       }
       html += '<div class="set-list">';
       html += setRow("🔊 Sound", "", btn(d.Settings.Sound ? "btn-green btn-small" : "btn-red btn-small", d.Settings.Sound ? "🔊 Sound: an" : "🔇 Sound: aus", "sound"));
@@ -1874,7 +1874,7 @@ var rebirthPop = function () {
       case "bossagain": r = IM.Boss.admin.again(); break;
       case "meteor": r = IM.Meteor.admin.call(arg); break;
       case "goplace": r = IM.Play.admin.go(arg); if (r[0]) U.closePanel(); break;
-      case "fun": if (arg === "vein") { r = IM.Dig.admin(); } else if (arg === "crystals") r = IM.Isles.reset(); else if (arg === "isles") r = IM.Isles.go(true); else if (arg === "dance") r = IM.Dance.start(); else if (arg === "shards") r = IM.Look.admin("shards"); else if (arg === "clothes") r = IM.Look.admin("all"); else if (arg === "noclothes") r = IM.Look.admin("reset"); else if (arg === "ward") r = IM.Look.admin("open"); else if (arg === "map") { r = IM.More.startHunt(true); if (r[0]) U.closePanel(); } else if (arg === "weekend") { IM.More.force = !IM.More.force; r = [true, IM.More.weekend() ? "🎉 Wochenend-Bonus an" : "Wochenend-Bonus aus"]; } else if (arg === "fever") r = IM.Show.fever(); else if (arg === "filmneu") { U.closePanel(); r = [IM.Cinema.intro(null, "Goldader"), "🎬 Video: das Neue"]; } else if (arg === "tour") r = IM.Progress.restartTour(); else if (arg === "tournext") { var tq0 = IM.Progress.tourQuest(); r = tq0 ? [true, "🧭 Schritt fertig – jetzt abholen!"] : [false, "Die Tour läuft gerade nicht"]; if (tq0) tq0.Done = true; } else if (arg === "learn") { delete IM.Extra.data().Seen.digtut; delete IM.Extra.data().Seen.dancetut; r = [true, "👆 Hack-Spiel und Tanzspiel zeigen wieder, wie es geht"]; } else if (arg === "filmisles") r = IM.Show.film("isles"); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
+      case "fun": if (arg === "vein") { r = IM.Dig.admin(); } else if (arg === "crystals") r = IM.Isles.reset(); else if (arg === "isles") r = IM.Isles.go(true); else if (arg === "dance") r = IM.Dance.start(); else if (arg === "shards") r = IM.Look.admin("shards"); else if (arg === "clothes") r = IM.Look.admin("all"); else if (arg === "noclothes") r = IM.Look.admin("reset"); else if (arg === "ward") r = IM.Look.admin("open"); else if (arg === "map") { r = IM.More.startHunt(true); if (r[0]) U.closePanel(); } else if (arg === "weekend") { IM.More.force = !IM.More.force; r = [true, IM.More.weekend() ? "🎉 Wochenend-Bonus an" : "Wochenend-Bonus aus"]; } else if (arg === "fever") r = IM.Show.fever(); else if (arg === "filmneu") { U.closePanel(); r = [IM.Cinema.intro(null, "Abenteuer"), "🎬 Video: das Neue"]; } else if (arg === "filmking" || arg === "filmbrawl" || arg === "filmbase") { U.closePanel(); r = [IM.Cinema.intro(null, arg === "filmking" ? "Drei riesige" : arg === "filmbase" ? "Basen-Straße" : "Kämpfen geht"), arg === "filmking" ? "👑 Die drei Riesen" : arg === "filmbase" ? "🏘️ Die Basen-Straße" : "👊 Kämpfen geht überall"]; } else if (arg === "tour") r = IM.Progress.restartTour(); else if (arg === "tournext") { var tq0 = IM.Progress.tourQuest(); r = tq0 ? [true, "🧭 Schritt fertig – jetzt abholen!"] : [false, "Die Tour läuft gerade nicht"]; if (tq0) tq0.Done = true; } else if (arg === "learn") { delete IM.Extra.data().Seen.digtut; delete IM.Extra.data().Seen.dancetut; r = [true, "👆 Hack-Spiel und Tanzspiel zeigen wieder, wie es geht"]; } else if (arg === "filmisles") r = IM.Show.film("isles"); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
       case "extra": r = IM.Extra.admin.run(arg); break;
       case "brawl": {
         var bw = String(arg).split(":");
@@ -1893,12 +1893,23 @@ var rebirthPop = function () {
         } else {
           U.closePanel();
           if (arg === "home") IM.Zones.leave();
-          else IM.Zones.enter(arg);
+          else {
+            // der Admin darf überall hin, auch wenn das Gebiet noch zu ist
+            var zf = IM.Zones.free;
+            IM.Zones.free = true;
+            IM.Zones.enter(arg);
+            IM.Zones.free = zf;
+          }
           r = [true, "🗺️ Los geht's!"];
         }
         break;
       case "skytime": r = IM.Sky.admin.time(arg); break;
       case "klang": r = IM.Audio.test(arg); break;
+      case "frost": r = IM.Frost.admin.run(arg); break;
+      case "street":
+        r = IM.Street.admin.run(arg);
+        if (r[0] && /^(go|home|win)/.test(arg)) U.closePanel();
+        break;
       case "skyweather": r = IM.Sky.admin.weather(arg); break;
       case "belttest":
         IM.Belt.test = parseInt(arg, 10) || 0;

@@ -27,7 +27,7 @@
     if (raw && typeof raw === "object") {
       if (raw.music === false) opts.music = false;
       if (raw.wmusic === false) opts.wmusic = false;
-      if (raw.film) opts.film = raw.film === 2 ? 2 : 1; // 2 = kennt auch die neuen Kapitel
+      if (raw.film) opts.film = Math.min(3, Math.max(1, +raw.film || 1)); // 3 = kennt auch die Abenteuer-Kapitel
       // 0 = aus, 1 = Figuren murmeln, 2 = Gerät liest vor
       if (raw.voice === false || raw.voice === 0) opts.voice = 0;
       else if (raw.voice === 2) opts.voice = 2;
