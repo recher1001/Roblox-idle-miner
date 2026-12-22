@@ -1250,10 +1250,12 @@
     admin: [["hafen", "⚓ Hafen"], ["wrack", "🏴‍☠️ Wrack"], ["leuchtturm", "🗼 Leuchtturm"], ["turmoben", "🔝 Turm oben"], ["bucht", "🦀 Bucht"], ["insel", "🏝️ Insel"], ["feuer", "🔥 Leuchtfeuer an/aus"], ["boss", "👑 Königskrabbe neu"], ["sachen", "🐚 Alles wieder da"]],
     adminRun: function (a) {
       if (Zs.cur !== Z || !Z) {
+        var was = Zs.free;
         Zs.free = true;
         IM.UI.closePanel();
-        Zs.enter("kueste", a);
-        return [true, "🏖️ Auf zur Nebelküste!"];
+        var ok = Zs.enter("kueste", a);
+        Zs.free = was;
+        return ok ? [true, "🏖️ Auf zur Nebelküste!"] : [false, "Geht gerade nicht"];
       }
       if (a === "feuer") {
         if (lit) setLit(false);
