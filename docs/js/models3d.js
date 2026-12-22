@@ -336,6 +336,15 @@
   // Gesichter (Canvas-Textur)
   // ------------------------------------------------------------------
   var faceMats = {};
+  function starPath(x, cx, cy, r) {
+    x.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var a = -Math.PI / 2 + (i * Math.PI) / 5;
+      var q = i % 2 ? r * 0.5 : r;
+      x.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q);
+    }
+    x.closePath();
+  }
   function faceMaterial(f) {
     var key = [f.eye, f.eyeColor, f.mouth, f.brow, f.blush ? 1 : 0, f.glasses, f.stache ? f.stache : 0, f.freckles ? 1 : 0, f.bm || ""].join("|");
     if (faceMats[key]) return faceMats[key];
@@ -382,6 +391,28 @@
         x.stroke();
         return;
       }
+      if (f.eye === "wink" && side) {
+        x.strokeStyle = "#2a1a14";
+        x.lineWidth = 7;
+        x.beginPath();
+        x.arc(ex, 66, 11, Math.PI * 1.15, Math.PI * 1.85);
+        x.stroke();
+        return;
+      }
+      if (f.eye === "star") {
+        x.fillStyle = "#ffffff";
+        x.beginPath();
+        x.ellipse(ex, 60, 16, 18, 0, 0, Math.PI * 2);
+        x.fill();
+        x.fillStyle = hx(f.eyeColor);
+        starPath(x, ex, 61, 14);
+        x.fill();
+        x.fillStyle = "#ffffff";
+        x.beginPath();
+        x.arc(ex - 3, 57, 3, 0, Math.PI * 2);
+        x.fill();
+        return;
+      }
       var big = f.eye === "big";
       var rw = big ? 15 : 12, rh = big ? 18 : 15;
       x.fillStyle = "#ffffff";
@@ -404,6 +435,15 @@
       x.arc(ex + (side ? -1 : 1) + 3, 66, 1.6, 0, Math.PI * 2);
       x.fill();
     });
+    // müde-cool: Lid halb zu
+    if (f.eye === "cool") {
+      x.fillStyle = "#2a1a14";
+      [40, 88].forEach(function (ex) {
+        x.beginPath();
+        x.ellipse(ex, 57, 14, 13, 0, Math.PI, Math.PI * 2);
+        x.fill();
+      });
+    }
     // Augenbrauen
     x.strokeStyle = hx(f.brow);
     x.lineWidth = 6;
@@ -424,6 +464,42 @@
       x.arc(88, 60, 18, 0, Math.PI * 2);
       x.moveTo(58, 58);
       x.lineTo(70, 58);
+      x.stroke();
+    } else if (f.glasses === "star" || f.glasses === "heart") {
+      [40, 88].forEach(function (ex) {
+        if (f.glasses === "star") starPath(x, ex, 61, 26);
+        else {
+          x.beginPath();
+          x.moveTo(ex, 82);
+          x.bezierCurveTo(ex - 34, 60, ex - 18, 34, ex, 50);
+          x.bezierCurveTo(ex + 18, 34, ex + 34, 60, ex, 82);
+          x.closePath();
+        }
+        x.fillStyle = f.glasses === "star" ? "#ffd21a" : "#ff3a7a";
+        x.fill();
+        x.lineWidth = 4;
+        x.strokeStyle = f.glasses === "star" ? "#b06a00" : "#8a0a3a";
+        x.stroke();
+        x.fillStyle = "rgba(255,255,255,0.65)";
+        x.beginPath();
+        x.ellipse(ex - 7, 55, 5, 3, -0.6, 0, Math.PI * 2);
+        x.fill();
+      });
+      x.lineWidth = 5;
+      x.beginPath();
+      x.moveTo(60, 58);
+      x.lineTo(68, 58);
+      x.stroke();
+    } else if (f.glasses === "mono") {
+      x.strokeStyle = "#e0a820";
+      x.lineWidth = 5;
+      x.beginPath();
+      x.arc(88, 60, 19, 0, Math.PI * 2);
+      x.stroke();
+      x.lineWidth = 2.5;
+      x.beginPath();
+      x.moveTo(105, 68);
+      x.quadraticCurveTo(118, 90, 110, 126);
       x.stroke();
     } else if (f.glasses === "sun") {
       x.fillStyle = "#0e0e14";
@@ -654,8 +730,9 @@
   function hairA(mg, L) {
     var st = L.hairStyle;
     if (st === "bald") return;
-    var hat = L.hat !== "none";
+    var hat = L.hat !== "none" && !OPEN_HATS[L.hat];
     var h = L.hair;
+    if (L.hat === "frog") return;
     mg.asset(hn("h_hairBase"), 0, 0, 0, h);
     if (!hat) {
       if (st === "spiky") mg.asset(hn("h_hairSpiky"), 0, 0, 0, h);
@@ -672,11 +749,111 @@
     }
   }
 
+  // Hüte, unter denen man die Frisur noch sieht
+  var OPEN_HATS = { phones: 1, halo: 1, cat: 1 };
   function hatA(mg, L) {
     var c = L.hatColor;
     var m = { helmet: "h_helmet", cap: "h_cap", beanie: "h_beanie", tophat: "h_tophat", cowboy: "h_cowboy", crown: "h_crown" }[L.hat];
     if (m) mg.asset(hn(m), 0, 0, 0, c);
+    else if (L.hat !== "none" && L.hat !== "halo" && IM.Assets.has("w_" + L.hat)) mg.asset("w_" + L.hat, 0, 0, 0, c);
   }
+  // Rückenteile und bewegliche Hüte (Kleiderschrank, look3d.js)
+  function wearParts(g, L, upper, head) {
+    if (!hasH()) return;
+    var w = null;
+    function piece(name, parent, hex, x, y, z) {
+      if (!IM.Assets.has(name)) return null;
+      var mg = new Merger(L._mut);
+      mg.asset(name, 0, 0, 0, hex === undefined ? 0xffffff : hex);
+      var o = mg.build();
+      o.position.set(x || 0, y || 0, z || 0);
+      parent.add(o);
+      return o;
+    }
+    if (L.hat === "prop") {
+      w = w || {};
+      w.prop = piece("w_propB", head, 0xffffff, 0, 2.24, 0);
+    } else if (L.hat === "halo") {
+      w = w || {};
+      w.halo = piece("w_halo", head);
+    }
+    if (L.back === "pack" || L.back === "jet") {
+      piece("b_" + L.back, upper, L.backColor);
+      if (L.back === "jet") {
+        w = w || {};
+        w.jet = [];
+        [-0.48, 0.48].forEach(function (x) {
+          var m = new Merger();
+          m.add("cone", 0, -0.42, 0, 0.42, 0.95, 0.42, 0xffa02a, Math.PI, 0, 0, "glow", true);
+          m.add("cone", 0, -0.28, 0, 0.24, 0.6, 0.24, 0xfff6c0, Math.PI, 0, 0, "glow", true);
+          var f = m.build(false);
+          f.position.set(x, 1.7, -0.98);
+          upper.add(f);
+          w.jet.push(f);
+        });
+      }
+    } else if (L.back === "angel" || L.back === "bat" || L.back === "ice") {
+      w = w || {};
+      w.wings = [1, -1].map(function (s) {
+        var pv = pivot(0.32 * s, 3.25, -0.6);
+        var mg = new Merger(L._mut);
+        mg.asset("b_" + L.back, 0, 0, 0, 0xffffff);
+        var o = mg.build();
+        if (s < 0) {
+          // spiegeln: Dreiecke umdrehen, damit die Vorderseite vorn bleibt
+          o.children.forEach(function (m) {
+            var p = m.geometry.attributes.position.array;
+            var n = m.geometry.attributes.normal.array;
+            var c = m.geometry.attributes.color.array;
+            for (var i = 0; i < p.length; i += 3) {
+              p[i] = -p[i];
+              n[i] = -n[i];
+            }
+            [p, n, c].forEach(function (a) {
+              for (var j = 0; j < a.length; j += 9)
+                for (var k = 0; k < 3; k++) {
+                  var t = a[j + 3 + k];
+                  a[j + 3 + k] = a[j + 6 + k];
+                  a[j + 6 + k] = t;
+                }
+            });
+          });
+        }
+        pv.add(o);
+        upper.add(pv);
+        return pv;
+      });
+    }
+    if (w) {
+      w.t = Math.random() * 6;
+      g.userData.wear = w;
+    }
+  }
+  function wearTick(g, dt) {
+    var w = g.userData.wear;
+    if (!w) return;
+    w.t += dt;
+    var o = g.userData.pose;
+    // Flügel schlagen schneller, wenn die Arme oben sind (Sprung, Gleiten)
+    var up = o && Math.abs(o[ARM_UP]) > 1.3 ? 1 : 0;
+    w.f = (w.f || 0) + (up - (w.f || 0)) * Math.min(1, dt * 6);
+    w.ph = (w.ph || 0) + dt * (2.2 + w.f * 11);
+    if (w.wings) {
+      var a = -0.42 + Math.sin(w.ph) * (0.14 + w.f * 0.4);
+      w.wings[0].rotation.set(0, -a, 0);
+      w.wings[1].rotation.set(0, a, 0);
+    }
+    if (w.prop) w.prop.rotation.y = w.ph * 1.6;
+    if (w.halo) {
+      w.halo.position.y = Math.sin(w.t * 2) * 0.07;
+      w.halo.rotation.z = Math.sin(w.t * 1.3) * 0.05;
+    }
+    if (w.jet) w.jet.forEach(function (f, i) {
+      var s = 0.55 + w.f * 0.9 + Math.sin(w.t * 31 + i * 2) * 0.14;
+      f.scale.set(0.8 + s * 0.2, s, 0.8 + s * 0.2);
+    });
+  }
+  var ARM_UP = 6; // Schulter links (anim3d.js)
 
   function torsoA(mg, L) {
     var s = L.shirt;
@@ -997,6 +1174,7 @@
       var cape = cm.build();
       upper.add(cape);
     }
+    wearParts(g, L, upper, head);
     if (L.scale !== 1) g.scale.setScalar(L.scale);
     g.userData.limbs = { root: rt, hipL: hipL, hipR: hipR, knL: knL, knR: knR, shL: shL, shR: shR, elL: elL, elR: elR, loL: loL, loR: loR, wrR: wrR, head: head, upper: upper };
     g.userData.kind = "human";
@@ -1005,13 +1183,14 @@
 
   /** Gesicht lebt: blinzeln, sprechen (talk = Sekunden), Laune (mood = {eye, mouth} oder null) */
   M.faceTick = function (g, dt) {
+    wearTick(g, dt);
     var o = g.userData.face;
     if (!o) return;
     o.t -= dt;
     if (o.t < -0.13) o.t = 1.6 + Math.random() * 3.6;
     var eye = (o.mood && o.mood.eye) || o.f.eye;
     var mouth = (o.mood && o.mood.mouth) || o.f.mouth;
-    if (o.t < 0 && eye !== "happy") eye = "blink";
+    if (o.t < 0 && eye !== "happy" && eye !== "wink") eye = "blink";
     if (o.talk > 0) {
       o.talk -= dt;
       o.tp = (o.tp || 0) + dt * 9;
@@ -1033,6 +1212,11 @@
   };
   M.talk = function (g, sec) {
     if (g.userData.face) g.userData.face.talk = sec;
+  };
+
+  /** Spitzhacke für die Hand (limbs.wrR) */
+  M.pickaxe = function () {
+    return buildPickaxe({});
   };
 
   // Bewegungen der Menschen: siehe anim3d.js

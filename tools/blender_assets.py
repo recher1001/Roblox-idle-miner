@@ -2449,6 +2449,484 @@ def m_coasterStation():
     finish("coasterStation", 3.5, .65, True, .3)
 
 
+# ---------------------------------------------------------------- Kleiderschrank: Hüte und Rücken
+# Kopf: 1.5er Würfel, Mitte y=.75; Rücken bei z=-.55, Schultern y=3.95
+def sweep(pts, rads, color, seg=8, mat="std", deg=70, ao=1.0):
+    """Schlauch entlang von Punkten"""
+    bm = bmesh.new()
+    P = [Vector(p) for p in pts]
+    rings = []
+    for i, p in enumerate(P):
+        d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        u = d.cross(Vector((0, 0, 1)) if abs(d.z) < .9 else Vector((1, 0, 0))).normalized()
+        w = d.cross(u)
+        rings.append([bm.verts.new(p + (u * math.cos(k / seg * 6.28318) + w * math.sin(k / seg * 6.28318)) * max(rads[i], .004)) for k in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(seg):
+            bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+    bm.faces.new(rings[0]); bm.faces.new(rings[-1])
+    add(bm, color, mat, deg, ao)
+
+
+def torus(x, y, z, R, r, color, mat="std", rot=(0, 0, 0), a=28, b=8, a0=0, a1=1):
+    pts = []
+    m = Matrix.Translation((x, y, z)) @ Euler(rot).to_matrix().to_4x4()
+    n = max(4, int(a * (a1 - a0)))
+    bm = bmesh.new()
+    full = a1 - a0 >= .999
+    rings = []
+    for i in range(n if full else n + 1):
+        t = (a0 + (a1 - a0) * i / n) * 6.28318
+        rings.append([bm.verts.new(m @ Vector((math.cos(t) * (R + math.cos(k / b * 6.28318) * r), math.sin(k / b * 6.28318) * r, math.sin(t) * (R + math.cos(k / b * 6.28318) * r)))) for k in range(b)])
+    for i in range(len(rings) if full else len(rings) - 1):
+        A, B = rings[i], rings[(i + 1) % len(rings)]
+        for k in range(b):
+            bm.faces.new((A[k], A[(k + 1) % b], B[(k + 1) % b], B[k]))
+    if not full:
+        bm.faces.new(rings[0]); bm.faces.new(rings[-1])
+    add(bm, color, mat, 80)
+
+
+def plate(poly, z0, z1, color, mat="std", m=None, bev=0, deg=30, ao=1.0):
+    """Flache Form aus Umriss (x,y), Dicke z0..z1"""
+    bm = bmesh.new()
+    A = [bm.verts.new((x, y, z0)) for x, y in poly]
+    B = [bm.verts.new((x, y, z1)) for x, y in poly]
+    bm.faces.new(A); bm.faces.new(B)
+    n = len(poly)
+    for i in range(n):
+        bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]))
+    if m:
+        bmesh.ops.transform(bm, matrix=m, verts=bm.verts[:])
+    add(bm, color, mat, deg, ao)
+
+
+def wfin(name):
+    finish(name, .9, .5, False, .5)
+
+
+def star_poly(r, k=.45, n=5, cx=0, cy=0, a0=math.pi / 2):
+    return [(cx + math.cos(a0 + i * math.pi / n) * (r if i % 2 == 0 else r * k), cy + math.sin(a0 + i * math.pi / n) * (r if i % 2 == 0 else r * k)) for i in range(n * 2)]
+
+
+def m_wear():
+    # Partyhut
+    cols = [lin(0xff4f8b), lin(0xffd83a), lin(0x3ac8ff)]
+    cyl(0, 1.42, 0, .74, .04, 1.75, lambda p, n: cols[int((p.y * 1.7 + math.atan2(p.z, p.x) / 6.28318 * 3) % 3)], 30, "gloss", deg=70, cuts=14)
+    for i in range(12):
+        a = i / 12 * 6.28318
+        ico(.15, 1, M(math.cos(a) * .74, 1.46, math.sin(a) * .74), 0xffffff, "fix")
+    ico(.28, 2, M(0, 3.2, 0), 0xffffff, "fix", fn=lambda v: v.__imul__(1 + .18 * (nz(v, 9) - .5)))
+    wfin("w_party")
+    # Wikinger
+    dome(0, 1.22, 0, 1.0, .85, 1.0, 18, 0, "metal", 5)
+    parts[-1]["color"] = lambda p, n: lin(0xa8b0bc) * (.85 + .3 * nz(p, 4))
+    torus(0, 1.27, 0, .98, .11, 0xd8a030, "metal")
+    torus(0, 1.27, 0, .98, .1, 0xd8a030, "metal", (0, 0, math.pi / 2), 14, 8, .0, .5)
+    for i in range(10):
+        a = i / 10 * 6.28318
+        ico(.085, 1, M(math.cos(a) * 1.08, 1.27, math.sin(a) * 1.08), 0xffe08a, "metal")
+    for s in (-1, 1):
+        pts = [(s * (.9 + .75 * math.sin(t * 1.5)), 1.55 + 1.35 * t * t + .12 * t, .1 * t) for t in [k / 9 for k in range(10)]]
+        sweep(pts, [.3 * (1 - (k / 9) ** 1.5) + .02 for k in range(10)], lambda p, n: mix(lin(0xb89a6a), lin(0xfff4dc), smooth(1.5, 2.3, p.y)), 9, "gloss")
+        torus(s * .98, 1.62, 0, .29, .07, 0xd8a030, "metal", (0, 0, math.pi / 2 - s * .5), 16, 6)
+    wfin("w_viking")
+    # Kopfhörer
+    torus(0, .78, 0, .98, .1, WH_, "gloss", (math.pi / 2, 0, 0), 32, 8, .02, .48)
+    torus(0, .78, 0, .9, .07, 0x22222c, "fix", (math.pi / 2, 0, 0), 32, 6, .06, .44)
+    for s in (-1, 1):
+        cyl(s * .78, .72, 0, .44, .4, .2, 0x22222c, 18, "fix", rot=(0, 0, -s * math.pi / 2), bev=.05)
+        cyl(s * .95, .72, 0, .44, .36, .24, WH_, 18, "gloss", rot=(0, 0, -s * math.pi / 2), bev=.06)
+        torus(s * 1.2, .72, 0, .24, .035, 0x4af0ff, "glow", (0, 0, math.pi / 2), 18, 6)
+    wfin("w_phones")
+    # Propellerkappe
+    pc = [lin(0xff4a4a), lin(0xffd83a), lin(0x3a9aff), lin(0x4ad05a)]
+    dome(0, 1.28, 0, .97, .7, .97, 24, 0, "gloss", 5)
+    parts[-1]["mat"] = "fix"
+    parts[-1]["color"] = lambda p, n: pc[int(((math.atan2(p.z + n.z * .01, p.x + n.x * .01) / 6.28318) % 1) * 8) % 4]
+    rb(0, 1.34, .98, 1.3, .1, .8, .05, 1, 0xff4a4a, None, "fix")
+    cyl(0, 1.95, 0, .07, .07, .32, 0xd8dce4, 8, "metal")
+    ico(.12, 1, M(0, 2.32, 0), 0xffd83a, "metal")
+    wfin("w_prop")
+    for s in (-1, 1):
+        rb(s * .5, 0, 0, .95, .06, .3, .03, 1, 0xff4a4a if s > 0 else 0x3a9aff, None, "gloss", (s * .35, 0, 0))
+        parts[-1]["mat"] = "fix"
+    wfin("w_propB")
+    # Kochmütze
+    cyl(0, 1.28, 0, .92, .94, .62, 0xffffff, 22, "fix", bev=.04)
+    puffy = remeshed([(math.cos(i / 6 * 6.283) * .52, 2.25, math.sin(i / 6 * 6.283) * .52, .56, .9) for i in range(6)] + [(0, 2.45, 0, .62, .8)], .1, 700, .05, 1.5, 3, None, 2)
+    add(puffy, lambda p, n: mix(lin(0xc8ccd8), lin(0xffffff), .55 + .45 * n.y), "fix", 180)
+    wfin("w_chef")
+    # Heiligenschein
+    torus(0, 2.35, 0, .78, .1, 0xffe884, "glow", (.12, 0, 0), 32, 8)
+    wfin("w_halo")
+    # Katzenohren
+    torus(0, .8, -.05, .98, .06, 0x2a2430, "fix", (math.pi / 2, 0, 0), 30, 6, .06, .44)
+    for s in (-1, 1):
+        for k, (sc, zz, c, mt) in enumerate(((1, 0, WH_, "std"), (.62, .12, 0xff9ab8, "fix"))):
+            bm = bmesh.new()
+            q = [(-.42 * sc, 0, -.12 + zz), (.42 * sc, 0, -.12 + zz), (.36 * sc, 0, .16 + zz), (-.36 * sc, 0, .16 + zz)]
+            v = [bm.verts.new(x) for x in q] + [bm.verts.new((s * .08, .86 * sc, zz * .75))]
+            for i in range(4):
+                bm.faces.new((v[i], v[(i + 1) % 4], v[4]))
+            bm.faces.new(v[:4])
+            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.05, segments=2, affect="EDGES", profile=.6)
+            bmesh.ops.transform(bm, matrix=M(s * .52, 1.52 + (.05 if k else 0), 0, 0, 0, -s * .3), verts=bm.verts[:])
+            add(bm, c, mt, 50)
+    wfin("w_cat")
+    # Zauberhut
+    lathe(0, 1.4, 0, [(0, 0), (1.55, .02), (1.62, .1), (1.5, .16), (.84, .14), (0, .12)], WH_, 28, "std", 60)
+    pts = [(0, 1.5 + t * 2.2, -t * t * .9) for t in [k / 8 for k in range(9)]]
+    pts[-1] = (0, 3.35, -1.25); pts[-2] = (0, 3.3, -.85)
+    sweep(pts, [.84, .76, .66, .56, .46, .36, .26, .17, .05], WH_, 20, "std", 60)
+    cyl(0, 1.5, 0, .86, .82, .26, 0xffc83a, 22, "metal", deg=60)
+    for i in range(7):
+        a, yy = i * 1.9 + .4, 1.98 + i * .16
+        r = .84 - (yy - 1.5) * .3
+        plate(star_poly(.15), -.02, .05, 0xffe884, "glow", M(math.sin(a) * r, yy, math.cos(a) * r - (yy - 1.5) ** 2 * .19, -.25, a, 0))
+    wfin("w_wizard")
+    # Froschkapuze
+    rnd = random.Random(4)
+    dome(0, .62, 0, 1.02, 1.18, 1.0, 22, 0, "std", 6)
+    for s in (-1, 1):
+        ico(.36, 2, M(s * .55, 1.82, .3), WH_, "std")
+        ico(.25, 2, M(s * .57, 1.88, .46), 0xffffff, "fix")
+        ico(.14, 2, M(s * .58, 1.9, .62), 0x14141c, "fix")
+    # Gesicht frei lassen: vordere Flächen wegnehmen
+    bm = parts[0]["bm"]
+    bmesh.ops.delete(bm, geom=[f_ for f_ in bm.faces if f_.calc_center_median().z > .35 and f_.calc_center_median().y < 1.42], context="FACES")
+    wfin("w_frog")
+    # Kristallkrone
+    cyl(0, 1.44, 0, .82, .82, .26, 0xe8e4ff, 14, "metal", bev=.03, deg=50)
+    ck = [0x6af0ff, 0xb48aff, 0xff8ae0]
+    for i in range(9):
+        a = i / 9 * 6.28318
+        h = 1.15 if i % 3 == 0 else .72
+        cyl(math.sin(a) * .76, 1.6, math.cos(a) * .76, .17, .13, h * .62, ck[i % 3], 5, "glow", rot=(math.cos(a) * .22, 0, -math.sin(a) * .22), deg=5)
+        cyl(math.sin(a) * (.76 + h * .135), 1.6 + h * .6, math.cos(a) * (.76 + h * .135), .13, .01, h * .38, ck[i % 3], 5, "glow", rot=(math.cos(a) * .22, 0, -math.sin(a) * .22), deg=5)
+    wfin("w_ice")
+
+
+def feather(x, y, z, L, w, ang, color, mat="std", dz=0):
+    pol = [(0, -w * .3), (L * .3, -w * .5), (L * .75, -w * .42), (L, 0), (L * .8, w * .4), (L * .3, w * .5), (0, w * .3)]
+    plate(pol, -.035, .035, color, mat, M(x, y, z, 0, 0, ang), deg=40, ao=.8)
+
+
+def m_back():
+    # Engelsflügel (rechter Flügel, Ansatz im Ursprung)
+    wh = lambda p, n: mix(lin(0xc4d4f4), lin(0xffffff), smooth(0, 2.4, p.x + p.y * .6))
+    for r, (cnt, L0, w, z) in enumerate(((7, 2.2, .52, 0), (6, 1.5, .46, .07), (5, .95, .42, .13))):
+        for i in range(cnt):
+            t = i / (cnt - 1)
+            feather(.25 + t * 1.25, .1 + math.sin(t * 1.5) * 1.05, z + t * .02, L0 * (.62 + .5 * t), w, -1.25 + t * 1.6, wh)
+    sweep([(0, 0, .1), (.5, .55, .12), (1.1, .98, .12), (1.65, 1.12, .1)], [.16, .2, .17, .08], 0xffffff, 8)
+    wfin("b_angel")
+    # Fledermausflügel
+    dk = lambda p, n: mix(lin(0x3a1450), lin(0x8a2ab0), smooth(-1.4, 1.2, p.y))
+    tips = [(2.9, .7), (2.35, -.75), (1.35, -1.35), (.35, -1.0)]
+    out = [(0, .15), (.75, 1.1), (1.5, 1.5)]
+    for i in range(len(tips)):
+        out.append(tips[i])
+        if i < len(tips) - 1:
+            a, b = tips[i], tips[i + 1]
+            out.append(((a[0] + b[0]) / 2 * .84 + .12, (a[1] + b[1]) / 2 * .72 + .22))
+    plate(out, -.03, .03, dk, "std", deg=30)
+    for tx, ty in tips[:3]:
+        sweep([(1.5, 1.5, 0), ((1.5 + tx) / 2 + .1, (1.5 + ty) / 2 + .12, .05), (tx, ty, 0)], [.09, .07, .03], 0x2a0e3a, 6)
+    sweep([(0, 0, 0), (.75, 1.05, .04), (1.5, 1.5, 0)], [.14, .13, .09], 0x2a0e3a, 7)
+    cyl(1.5, 1.5, 0, .09, .01, .42, 0xffe0a0, 6, "gloss")
+    parts[-1]["mat"] = "fix"
+    wfin("b_bat")
+    # Kristallflügel
+    ck = [0x6af0ff, 0x8ab4ff, 0xb48aff, 0xff8ae0]
+    for i in range(7):
+        t = i / 6
+        L = 1.5 + 1.3 * math.sin(.5 + t * 1.6)
+        ang = -1.15 + t * 2.0
+        w = .3
+        m = M(.18 + t * .25, .1 + t * .5, t * .05, 0, 0, ang)
+        bm = bmesh.new()
+        c = [bm.verts.new(v) for v in ((0, -.08, 0), (0, .08, 0), (L * .62, -w, 0), (L * .62, w, 0), (L, 0, 0), (L * .55, 0, .13), (L * .55, 0, -.13))]
+        for q in ((0, 2, 5), (2, 4, 5), (4, 3, 5), (3, 1, 5), (1, 0, 5), (2, 0, 6), (4, 2, 6), (3, 4, 6), (1, 3, 6), (0, 1, 6)):
+            bm.faces.new([c[k] for k in q])
+        bmesh.ops.transform(bm, matrix=m, verts=bm.verts[:])
+        cc = lin(ck[i % 4])
+        add(bm, lambda p, n, cc=cc: cc * (.62 + .5 * abs(n.y) + .3 * abs(n.x)), "glow", 5)
+    ico(.26, 1, M(.05, .1, 0), 0xd8dcf0, "metal", 30)
+    wfin("b_ice")
+    # Rucksack mit Schlafrolle und Spitzhacke
+    br = lambda p, n: lin(0xa86a34) * (.8 + .35 * nz(p, 5))
+    rb(0, 2.95, -.98, 1.5, 1.75, .85, .2, 2, br)
+    rb(0, 2.55, -1.42, 1.0, .75, .3, .12, 1, lambda p, n: lin(0x8a5224) * (.85 + .3 * nz(p, 5)))
+    rb(0, 3.62, -1.02, 1.56, .42, .95, .16, 1, 0x7a4a20)
+    cyl(-.95, 4.05, -1.0, .32, .32, 1.9, lambda p, n: lin(0x3a8a5a) * (.85 + .3 * nz(p, 3)), 14, rot=(0, 0, -math.pi / 2), bev=.07)
+    for x in (-.5, .5):
+        torus(x, 4.05, -1.0, .33, .05, 0x5a3418, "std", (0, 0, math.pi / 2), 14, 5)
+        cube(x - .1, 3.0, -1.52, x + .1, 3.75, -1.44, 0x5a3418, .02)
+        cube(x - .13, 3.1, -1.6, x + .13, 3.32, -1.5, 0xffc83a, .02, "metal")
+    for s in (-1, 1):
+        rb(s * .72, 3.35, .53, .24, 1.4, .1, .04, 1, 0x7a4a20)
+    cyl(.95, 2.1, -1.1, .07, .07, 2.6, 0x9a6a38, 7, rot=(0, 0, .1), deg=60)
+    sweep([(.1, 4.45, -1.1), (.4, 4.72, -1.1), (.72, 4.78, -1.1), (1.05, 4.62, -1.1), (1.3, 4.3, -1.1)], [.02, .1, .13, .1, .02], 0xc8d0dc, 6, "metal")
+    cube(-1.0, 2.2, -1.1, -.78, 2.9, -.7, 0xffc83a, .06, "metal")
+    ico(.16, 1, M(-.89, 2.5, -1.12), 0xfff0a0, "glow")
+    wfin("b_pack")
+    # Düsenrucksack
+    for s in (-1, 1):
+        lathe(s * .48, 1.95, -.98, [(0, 0), (.26, 0), (.32, .3), (.4, .42), (.42, 1.6), (.34, 2.0), (.16, 2.25), (0, 2.32)], lambda p, n: lin(0xe83a3a) if p.y > 3.72 else lin(0xe8ecf4), 16, "metal", 50)
+        cyl(s * .48, 1.68, -.98, .34, .24, .32, 0x3a3a48, 14, "metal")
+        torus(s * .48, 3.3, -.98, .43, .05, 0xffc83a, "metal", (0, 0, 0), 18, 6)
+        cube(s * .48 - .04 + s * .42, 2.2, -1.2, s * .48 + .04 + s * .62, 3.0, -.76, 0xe83a3a, .03, "gloss")
+        rb(s * .72, 3.35, .53, .22, 1.4, .1, .04, 1, 0x3a3a48)
+    rb(0, 3.0, -.9, .5, .9, .5, .1, 1, 0x3a3a48)
+    ico(.15, 1, M(0, 3.15, -1.18), 0x4af0ff, "glow")
+    wfin("b_jet")
+
+
+# ---------------------------------------------------------------- Kristallinseln
+def isle(name, R, H, seed, rings, seg):
+    """Schwebende Insel: Oberseite eben bei y=0 (Radius ~R), unten Felszapfen"""
+    rnd = random.Random(seed)
+    edge = [1 + .09 * math.sin(k / seg * 6.28318 * 3 + seed) + .05 * math.sin(k / seg * 6.28318 * 7 + seed * 2) for k in range(seg)]
+    bm = bmesh.new()
+    prof = [(0, 0), (.35, .02), (.68, .05), (.9, .0), (1.0, -.02 * H), (.985, -.075 * H), (.9, -.13 * H), (.74, -.27 * H), (.56, -.42 * H), (.4, -.6 * H), (.22, -.8 * H), (.07, -1.0 * H)]
+    rr = []
+    for j, (r, y) in enumerate(prof):
+        if r == 0:
+            rr.append([bm.verts.new((0, 0, 0))])
+            continue
+        row = []
+        for k in range(seg):
+            a = k / seg * 6.28318
+            e = edge[k] if r > .3 else 1
+            d = 1
+            yy = y
+            if j > 5:
+                d = 1 + (rnd.random() - .5) * .3
+                yy += (rnd.random() - .5) * H * .07
+            row.append(bm.verts.new((math.cos(a) * r * R * e * d, yy, math.sin(a) * r * R * e * d)))
+        rr.append(row)
+    for A, B in zip(rr, rr[1:]):
+        for k in range(seg):
+            j = (k + 1) % seg
+            if len(A) == 1:
+                bm.faces.new((A[0], B[k], B[j]))
+            else:
+                bm.faces.new((A[k], A[j], B[j], B[k]))
+    bm.faces.new(rr[-1])
+    g0, g1, g2 = lin(0x2aa89a), lin(0x5ae0b8), lin(0xa88af0)
+    r0, r1 = lin(0x4a3a72), lin(0x8a78c0)
+    def col(p, n):
+        if n.y > .5 and p.y > -.05 * H:
+            q = nz(p, .16, seed)
+            c = mix(g0, g1, smooth(.3, .62, q))
+            return mix(c, g2, smooth(.56, .74, nz(p, .1, seed + 9))) * (.85 + .3 * nz(p, 1.3))
+        if p.y > -.1 * H:
+            return mix(g0, g1, nz(p, .8)) * .85
+        band = .5 + .5 * math.sin(p.y * 1.1 + nz(p, .3) * 5)
+        return mix(r0, r1, band * .6 + .3 * nz(p, .5)) * (.75 + .4 * max(0, 1 + p.y / H))
+    add(bm, col, "std", 28)
+    # Überhang aus Gras
+    for k in range(seg):
+        if rnd.random() < .7:
+            a = (k + rnd.random()) / seg * 6.28318
+            e = edge[k]
+            h = rnd.uniform(.08, .2) * H
+            cyl(math.cos(a) * R * .985 * e, -.02 * H - h, math.sin(a) * R * .985 * e, .03, rnd.uniform(.05, .1) * R ** .7 * 1.4, h, lambda p, n: mix(g0, g1, nz(p, .8)) * .9, 6, deg=60)
+    # Kristalle unten
+    ck = [0x6af0ff, 0xb48aff, 0xff8ae0]
+    for i in range(rings):
+        a = i / rings * 6.28318 + rnd.random()
+        t = rnd.uniform(.3, .75)
+        r = R * (1 - t) * .8
+        L = rnd.uniform(.12, .22) * H
+        cyl(math.cos(a) * r, -H * t - L * .25, math.sin(a) * r, .1 * R ** .8 * .8, .01, L, ck[i % 3], 5, "glow", rot=(math.pi + math.sin(a) * -.6, 0, math.cos(a) * -.6), deg=5)
+    finish(name, 5, .5, False, .35)
+
+
+def m_isleBig():
+    isle("isleBig", 24, 26, 3, 14, 44)
+
+
+def m_isleSmall():
+    isle("isleSmall", 10, 13, 8, 7, 26)
+
+
+def m_crysBig():
+    """Großer Kristall zum Abbauen (weiß, wird eingefärbt), Höhe ~6.5"""
+    rnd = random.Random(5)
+    w, d = np.array([1., 1., 1.]), np.array([.36, .36, .46])
+    for i in range(9):
+        h = 6.4 if i == 0 else rnd.uniform(2.2, 4.6)
+        r = 1.15 if i == 0 else rnd.uniform(.5, .85)
+        a = i * 2.4
+        off = 0 if i == 0 else rnd.uniform(.9, 1.7)
+        tilt = .06 if i == 0 else rnd.uniform(.25, .6)
+        bm = bmesh.new()
+        n = 6
+        rings = []
+        for rr, yy in ((r * .75, -.4), (r, h * .28), (r * .94, h * .7), (r * .55, h * .88)):
+            rings.append([bm.verts.new((math.cos(j / n * 6.2832) * rr, yy + (.12 * h * rnd.random() if yy > h * .6 else 0), math.sin(j / n * 6.2832) * rr)) for j in range(n)])
+        t = bm.verts.new((r * .2, h, r * .1))
+        for A, B in zip(rings, rings[1:]):
+            for j in range(n):
+                bm.faces.new((A[j], B[j], B[(j + 1) % n], A[(j + 1) % n]))
+        for j in range(n):
+            bm.faces.new((rings[-1][j], t, rings[-1][(j + 1) % n]))
+        bm.faces.new(rings[0])
+        bmesh.ops.transform(bm, matrix=M(math.cos(a) * off, 0, math.sin(a) * off, math.sin(a) * tilt, a, -math.cos(a) * tilt), verts=bm.verts[:])
+        add(bm, lambda p, nn, s=i: mix(d, w, smooth(-.5, 6, p.y) * .7 + .3 * abs(nn.x) + .22 * nz(nn, 2, s)), "gloss", 5, .5)
+    for i in range(9):
+        a = i / 9 * 6.28318
+        chunk(math.cos(a) * 2.1, .15, math.sin(a) * 2.1, .8, .55, .75, i + 3, 40, 0x6a5a94)
+        parts[-1]["mat"] = "fix"
+    finish("crysBig", 2, .5)
+
+
+def m_crysTree():
+    """Kristallbaum: Stamm + leuchtende Blätter"""
+    rnd = random.Random(2)
+    sweep([(0, -.3, 0), (.15, 1.6, .05), (-.1, 3.2, .1), (.2, 4.8, 0)], [.62, .42, .34, .2], lambda p, n: mix(lin(0x5a4a86), lin(0xa894e0), smooth(0, 5, p.y)), 9)
+    for i in range(4):
+        a = i * 1.7
+        sweep([(0, 2.8 + i * .4, 0), (math.cos(a) * .9, 3.8 + i * .4, math.sin(a) * .9), (math.cos(a) * 1.7, 4.4 + i * .4, math.sin(a) * 1.7)], [.2, .15, .07], 0x8a78c0, 6)
+    ck = [0x18c8e8, 0x4a8aff, 0x9a4af8, 0xff4ac8]
+    for i in range(34):
+        a, b = i * 2.39996, math.acos(1 - 2 * (i + .5) / 34)
+        r = 2.1 + rnd.random() * .5
+        p = Vector((math.sin(b) * math.cos(a) * r, 5.7 + math.cos(b) * r * .8, math.sin(b) * math.sin(a) * r))
+        cc = lin(ck[i % 4])
+        ico(1, 1, M(p.x, p.y, p.z, a, b, a * .5, .5, .95, .5), lambda q, n, cc=cc: cc * (.5 + .5 * abs(n.y) + .25 * n.x), "gloss", 5)
+        parts[-1]["mat"] = "fix" if i % 5 else "glow"
+    finish("crysTree", 2.5, .5)
+
+
+def m_portal():
+    """Steinring mit Runen: Mitte y=6, Öffnung Radius 4"""
+    rnd = random.Random(6)
+    n = 18
+    for i in range(n):
+        a = i / n * 6.28318
+        if 4.45 < a < 4.98:
+            continue
+        w = 1.86
+        m = M(math.cos(a) * 5, 6 + math.sin(a) * 5, 0, 0, 0, a)
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1)
+        s = 1 + rnd.uniform(-.06, .1)
+        bmesh.ops.transform(bm, matrix=m @ Matrix.Diagonal((1.7 * s, w * .94, 1.9 * s, 1)), verts=bm.verts[:])
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.14, segments=2, affect="EDGES", profile=.6)
+        t = rnd.uniform(.85, 1.1)
+        add(bm, lambda p, nn, t=t: mix(lin(0x5a5478), lin(0x9a94b8), nz(p, 1.1)) * t, "std", 35)
+        if i % 2 == 0:
+            for z in (.98, -.98):
+                plate(star_poly(.36, .5, 4), -.06, .06, [0x6af0ff, 0xc88aff][i // 2 % 2], "glow", M(math.cos(a) * 5, 6 + math.sin(a) * 5, z, 0, 0, a))
+    for i in range(3):
+        lathe(0, i * .42 - .05, 0, [(0, 0), (6.8 - i * .9, 0), (6.8 - i * .9, .42), (0, .42)], lambda p, nn: mix(lin(0x6a6488), lin(0xa8a2c4), nz(p, .8)), 24, "std", 30)
+    ck = [0x6af0ff, 0xb48aff, 0xff8ae0]
+    for s in (-1, 1):
+        for k in range(4):
+            h = [3.2, 2.0, 1.6, 2.5][k]
+            x, z = s * (5.6 + [0, .9, -.2, .7][k]), [0, 1.0, 1.5, -1.1][k]
+            cyl(x, .3, z, .42 * h ** .4, .3 * h ** .4, h * .72, ck[(k + (s > 0)) % 3], 6, "glow", rot=(z * .12, k, -s * .18), deg=5)
+            cyl(x + s * .13 * h, .3 + h * .7, z + z * .085 * h, .3 * h ** .4, .01, h * .34, ck[(k + (s > 0)) % 3], 6, "glow", rot=(z * .12, k, -s * .18), deg=5)
+    finish("portal", 2.5, .6)
+
+
+def m_goldVein():
+    """Goldader an der Wand: Felsplatte in x/y (Mitte 0,0), Gold ragt nach +z"""
+    rnd = random.Random(8)
+    for i in range(9):
+        a = i / 9 * 6.28318
+        r = 0 if i == 0 else 1.55
+        chunk(math.cos(a) * r * 1.3, math.sin(a) * r, -.35, 1.35, 1.2, .75, i + 20, 60, 0x4c3c52)
+    for i in range(24):
+        t = (i / 23 - .5) * 2
+        x = t * 2.7 + rnd.uniform(-.3, .3)
+        y = math.sin(t * 2.4) * 1.0 + rnd.uniform(-.55, .55)
+        s = rnd.uniform(.24, .56) * (1.15 - abs(t) * .4)
+        ico(1, 1, M(x, y, .35 + rnd.uniform(-.1, .15), rnd.random() * 6, rnd.random() * 6, 0, s, s * .85, s), lambda p, n: mix(lin(0xc87a10), lin(0xffe07a), smooth(-.6, 1, n.y + n.z * .7)), "metal", 25)
+    for i in range(7):
+        t = (i / 6 - .5) * 2
+        cyl(t * 2.4, math.sin(t * 2.4) * 1.0 + .5, .5, .17, .01, .75, 0xfff2a0, 5, "glow", rot=(.7, 0, rnd.uniform(-.5, .5)), deg=5)
+    finish("goldVein", 1.5, .5, False, .4)
+
+
+# ---------------------------------------------------------------- Tanzfläche
+def m_jukebox():
+    """Musikbox, ~6.5 hoch, Front +z"""
+    wd = lambda p, n: lin(0x9a4a24) * (.75 + .45 * nz((p.x * 4, p.y * .6, p.z), 2))
+    arc = [(-1.9, 0), (1.9, 0), (1.9, 4.4)] + [(math.cos(t / 10 * math.pi) * 1.9, 4.4 + math.sin(t / 10 * math.pi) * 1.9) for t in range(1, 10)] + [(-1.9, 4.4)]
+    plate(arc, -1.0, .8, wd, deg=40)
+    sc = lambda k: [(x * k, .35 + (y - .35) * k if y > 0 else .35) for x, y in arc]
+    for k, c in ((.93, 0xff3a8a), (.82, 0xffb82a), (.71, 0x3ae0ff)):
+        pts = [(1.9 * k, .5, .86)] + [(math.cos(t / 14 * math.pi) * 1.9 * k, 4.4 + math.sin(t / 14 * math.pi) * 1.9 * k, .86) for t in range(15)] + [(-1.9 * k, .5, .86)]
+        sweep(pts, [.12] * len(pts), c, 8, "glow")
+    cube(-1.2, 3.1, .7, 1.2, 4.9, .95, 0x1c1430, .05)
+    for i in range(5):
+        cyl(-.95 + i * .48, 3.95, .95, .5, .5, .07, [0xff5a5a, 0xffd83a, 0x5ad86a, 0x3ab0f0, 0xc86af0][i], 18, "gloss", rot=(math.pi / 2, 0, .25))
+        parts[-1]["mat"] = "fix"
+        cyl(-.95 + i * .48, 3.95, 1.0, .16, .16, .08, 0x14101c, 12, "std", rot=(math.pi / 2, 0, .25))
+    cube(-1.25, 2.35, .7, 1.25, 2.85, 1.15, 0xe8ecf4, .06, "metal")
+    for i in range(8):
+        cube(-1.1 + i * .29, 2.45, 1.1, -.9 + i * .29, 2.72, 1.24, [0xff5a5a, 0xffd83a, 0x5ad86a, 0x3ab0f0][i % 4], .03, "glow")
+    for i in range(6):
+        cube(-1.15, .65 + i * .26, .78, 1.15, .78 + i * .26, .95, 0xffc83a, .04, "metal")
+    cube(-2.15, -.02, -1.15, 2.15, .35, 1.1, 0x5a2a14, .08)
+    plate(star_poly(.55), 0, .2, 0xffe884, "glow", M(0, 6.55, .75))
+    finish("jukebox", 1.6, .6)
+
+
+def m_speaker():
+    cube(-1.3, 0, -1.0, 1.3, 5, 1.0, lambda p, n: lin(0x2a2438) * (.85 + .3 * nz(p, 3)), .14, seg=2)
+    for y, r in ((1.45, 1.0), (3.6, .74)):
+        torus(0, y, 1.04, r, .1, 0xc8ccd8, "metal", (math.pi / 2, 0, 0), 26, 8)
+        lathe(0, 0, 0, [(0, -.12), (r * .32, -.1), (r * .4, -.3), (r * .95, .02), (0, .02)], 0x14101c, 22, "std", 50)
+        bmesh.ops.transform(parts[-1]["bm"], matrix=M(0, y, 1.04, math.pi / 2, 0, 0), verts=parts[-1]["bm"].verts[:])
+        ico(r * .3, 2, M(0, y, 1.0), 0xff4f8b, "glow")
+    for x in (-1.05, 1.05):
+        for y in (.25, 4.75):
+            ico(.1, 1, M(x, y, 1.0), 0xc8ccd8, "metal")
+    finish("speaker", 1.4, .55)
+
+
+def m_discoBall():
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1.5)
+    rnd = random.Random(3)
+    add(bm, lambda p, n: lin(0xdfe6f8) * (.55 + .6 * nz(n, 4.3)), "metal", 2)
+    cyl(0, 1.45, 0, .2, .16, .4, 0x8a8a98, 10, "metal")
+    finish("discoBall", 1, .2, False)
+
+
+def m_wardrobe():
+    """Kleiderschrank mit Spiegel, Front +z"""
+    wd = lambda p, n: lin(0xb0683a) * (.75 + .45 * nz((p.x * 3, p.y * .5, p.z * 3), 1.6))
+    cube(-3, .3, -1.2, 3, 7.4, 1.0, wd, .12, seg=2)
+    cube(-3.3, 7.3, -1.4, 3.3, 7.8, 1.25, 0x7a3e1e, .1)
+    cube(-3.2, 0, -1.3, 3.2, .4, 1.15, 0x7a3e1e, .08)
+    arc = [(-3.0, 0), (3.0, 0)] + [(math.cos(t / 8 * math.pi) * 3.0, math.sin(t / 8 * math.pi) * 1.1) for t in range(1, 8)]
+    plate(arc, -.5, .5, 0x9a5228, m=M(0, 7.75, 0), deg=40)
+    plate(star_poly(.62), 0, .22, 0xffe07a, "glow", M(0, 8.25, .5))
+    # Spiegeltür
+    cube(-2.7, .8, .95, -.1, 7.0, 1.15, 0xffc83a, .08, "metal")
+    cube(-2.45, 1.05, 1.1, -.35, 6.75, 1.2, lambda p, n: mix(lin(0x9ad8f8), lin(0xf4fcff), .5 + .5 * math.sin(p.x * 2.2 + p.y * 1.4)), .03, "gloss")
+    parts[-1]["mat"] = "metal"
+    # offene Seite mit Kleidern
+    cube(.15, .8, .9, 2.75, 7.0, 1.05, 0x3a1e10, .02)
+    cyl(.2, 6.3, 1.25, .07, .07, 2.5, 0xd8dce4, 8, "metal", rot=(0, 0, -math.pi / 2))
+    for i in range(5):
+        c = [0xff4f8b, 0x3a9aff, 0xffd83a, 0x4ad05a, 0xa05af0][i]
+        x = .5 + i * .48
+        rb(x, 4.75, 1.3, .36, 2.5 - (i % 2) * .5, .62, .1, 1, c)
+        torus(x, 6.2, 1.3, .16, .035, 0xd8dce4, "metal", (0, 0, math.pi / 2), 12, 5)
+    dome(1.0, 1.5, 1.3, .55, .5, .55, 14, 0, "gloss", 3)
+    parts[-1]["mat"] = "fix"; parts[-1]["color"] = lambda p, n: lin(0xffc21a)
+    rb(2.1, 1.35, 1.35, .75, .5, .9, .12, 1, 0xe83a3a)
+    cube(.2, .85, .95, 2.7, 1.12, 1.95, 0x8a4a24, .05)
+    finish("wardrobe", 2, .6)
+
+
 ALL = [k[2:] for k in list(globals()) if k.startswith("m_")]
 if __name__ == "__main__":
     want = [a for a in sys.argv[1:] if not a.startswith("-")] or ALL

@@ -87,6 +87,10 @@
     { Id: "ghost", Icon: "👻", Name: "Geisterjäger", Text: "Fange % Nachtgeister", T: [5, 50, 250] },
     { Id: "fever", Icon: "🔥", Name: "Fieberkopf", Text: "Starte %-mal den Fieber-Modus", T: [3, 30, 150] },
     { Id: "dance", Icon: "🕺", Name: "Partymaus", Text: "Tanze %-mal", T: [3, 30, 150] },
+    { Id: "party", Icon: "🪩", Name: "Tanzstar", Text: "Hole % Sterne auf der Tanzfläche", T: [3, 40, 200] },
+    { Id: "crystal", Icon: "💠", Name: "Kristallsammler", Text: "Baue % Kristalle auf den Himmelsinseln ab", T: [3, 40, 200] },
+    { Id: "vein", Icon: "🌟", Name: "Goldnase", Text: "Hacke % Goldadern in der Mine auf", T: [1, 15, 80] },
+    { Id: "wear", Icon: "🎩", Name: "Modestar", Text: "Besitze % besondere Kleidungsstücke", T: [1, 8, 18], val: function () { return IM.Look ? IM.Look.owned() : 0; } },
     { Id: "wheel", Icon: "🎡", Name: "Glückspilz", Text: "Drehe %-mal am Glücksrad", T: [3, 20, 100] },
     { Id: "work", Icon: "⛏️", Name: "Fleißiger Kumpel", Text: "Lass %-mal arbeiten", T: [100, 1500, 10000], val: function () { return G.data.Counters.Work || 0; } },
     { Id: "duel", Icon: "⚔️", Name: "Champion", Text: "Gewinne % Kämpfe", T: [3, 25, 120], val: function () { return G.data.Counters.Duel || 0; } },
@@ -144,7 +148,7 @@
   // ------------------------------------------------------------------
   // Spielstand
   // ------------------------------------------------------------------
-  var STATS = ["flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel"];
+  var STATS = ["flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel", "vein", "crystal", "party", "wear"];
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
   }
@@ -158,7 +162,7 @@
   }
   function clean(r) {
     r = isObj(r) ? r : {};
-    var d = { S: {}, Fish: {}, Best: {}, Ach: {}, PassXp: int(r.PassXp, 0, 1e9), PassLv: int(r.PassLv, 0, 9999), PassGot: int(r.PassGot, 0, 9999), Spins: int(r.Spins, 0, 999), WheelDay: typeof r.WheelDay === "string" ? r.WheelDay.slice(0, 12) : "", NugDay: typeof r.NugDay === "string" ? r.NugDay.slice(0, 12) : "", Nug: [], Mount: has(MOUNTS, r.Mount) ? r.Mount : "", Trail: has(TRAILS, r.Trail) ? r.Trail : "", ObbyBest: 0, MapDay: typeof r.MapDay === "string" ? r.MapDay.slice(0, 12) : "", MapN: int(r.MapN, 0, 99), RideBest: int(r.RideBest, 0, 9999), Seen: {} };
+    var d = { S: {}, Fish: {}, Best: {}, Ach: {}, PassXp: int(r.PassXp, 0, 1e9), PassLv: int(r.PassLv, 0, 9999), PassGot: int(r.PassGot, 0, 9999), Spins: int(r.Spins, 0, 999), WheelDay: typeof r.WheelDay === "string" ? r.WheelDay.slice(0, 12) : "", NugDay: typeof r.NugDay === "string" ? r.NugDay.slice(0, 12) : "", Nug: [], Mount: has(MOUNTS, r.Mount) ? r.Mount : "", Trail: has(TRAILS, r.Trail) ? r.Trail : "", ObbyBest: 0, MapDay: typeof r.MapDay === "string" ? r.MapDay.slice(0, 12) : "", MapN: int(r.MapN, 0, 99), RideBest: int(r.RideBest, 0, 9999), Seen: {}, Look: IM.Look ? IM.Look.clean(r.Look) : "", Shards: int(r.Shards, 0, 1e7), Own: {}, CrT: {}, DanceBest: {} };
     STATS.forEach(function (k) {
       d.S[k] = int(isObj(r.S) ? r.S[k] : 0, 0, 1e9);
     });
@@ -175,7 +179,11 @@
     });
     if (Array.isArray(r.Nug)) d.Nug = r.Nug.filter(function (n) { return typeof n === "number" && n >= 0 && n < 50; }).slice(0, 50);
     if (typeof r.ObbyBest === "number" && r.ObbyBest > 5 && r.ObbyBest < 3600) d.ObbyBest = Math.round(r.ObbyBest * 100) / 100;
-    if (isObj(r.Seen)) Object.keys(r.Seen).slice(0, 40).forEach(function (k) { d.Seen[k.slice(0, 16)] = 1; });
+    // Kleiderschrank, Kristalle, Tanz-Rekorde
+    if (isObj(r.Own)) Object.keys(r.Own).slice(0, 120).forEach(function (k) { if (IM.Look && IM.Look.known(k)) d.Own[k] = 1; });
+    if (isObj(r.CrT)) for (var ci = 0; ci < 12; ci++) if (r.CrT[ci]) d.CrT[ci] = int(r.CrT[ci], 0, 4e9);
+    if (isObj(r.DanceBest)) for (var di = 0; di < 8; di++) if (r.DanceBest[di]) d.DanceBest[di] = int(r.DanceBest[di], 0, 999999);
+    if (isObj(r.Seen)) Object.keys(r.Seen).slice(0, 80).forEach(function (k) { d.Seen[k.slice(0, 16)] = 1; });
     return d;
   }
   var before = G.sanitizeExtra;
@@ -227,6 +235,10 @@
       E.data().Spins += r.spin;
       parts.push("🎡 +" + r.spin);
     }
+    if (r.shards) {
+      E.shards(r.shards);
+      parts.push("💠 " + r.shards);
+    }
     if (r.xp) {
       E.xp(r.xp);
       parts.push("🎫 +" + r.xp + " Pass-XP");
@@ -234,6 +246,12 @@
     return parts.join(" · ");
   }
   E.give = give;
+  /** Kristallsplitter: nur für Kleidung */
+  E.shards = function (n) {
+    var d = E.data();
+    d.Shards = Math.max(0, Math.min(1e7, d.Shards + Math.floor(n)));
+    return d.Shards;
+  };
   /** Pass-Punkte (kommen von fast allem, was Spaß macht) */
   E.xp = function (n) {
     var d = E.data();
@@ -339,7 +357,7 @@
   // ------------------------------------------------------------------
   // Fenster
   // ------------------------------------------------------------------
-  var TABS = [["wheel", "🎡 Glücksrad"], ["pass", "🎫 Minenpass"], ["ach", "🏅 Erfolge"], ["fish", "🐟 Album"], ["look", "🐷 Reittiere"], ["play", "🗺️ Orte"]];
+  var TABS = [["wheel", "🎡 Glücksrad"], ["pass", "🎫 Minenpass"], ["ach", "🏅 Erfolge"], ["fish", "🐟 Album"], ["look", "👕 Stil"], ["play", "🗺️ Orte"]];
   var tab = "wheel";
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
@@ -418,7 +436,8 @@
     return html + "</div>";
   }
   function lookHtml(d) {
-    var html = '<h3>🐷 Reittiere</h3><p class="note">Auf- und absteigen: ' + (IM.UI.touch ? "Knopf mit dem Tier neben dem Sprung-Knopf" : "Taste <b>Y</b>") + '.</p><div class="lk-grid">';
+    var html = '<div class="lk-ward"><div class="lk-i">👕</div><div><b>Kleiderschrank</b><small>Hüte, Flügel, Brillen, Frisuren … bezahlt mit 💠 Kristallsplittern (du hast ' + d.Shards + ")</small></div>" + btn("btn-gold", "Öffnen", "wardOpen", "") + "</div>";
+    html += '<h3>🐷 Reittiere</h3><p class="note">Auf- und absteigen: ' + (IM.UI.touch ? "Knopf mit dem Tier neben dem Sprung-Knopf" : "Taste <b>Y</b>") + '.</p><div class="lk-grid">';
     MOUNTS.forEach(function (m) {
       var ok = m.has(d);
       var on = d.Mount === m.Id;

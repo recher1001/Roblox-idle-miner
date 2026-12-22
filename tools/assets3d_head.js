@@ -58,10 +58,11 @@
       q: q > 0,
       std: low ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }),
       metal: low ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.35 }),
+      gloss: low ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05 }),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     };
     mats.glow.color.setRGB(1.55, 1.45, 1.3);
-    ["std", "metal", "glow"].forEach(function (k) {
+    ["std", "metal", "gloss", "glow"].forEach(function (k) {
       mats[k].userData.shared = true;
     });
     return mats;
@@ -73,7 +74,8 @@
     var m = As.mats(THREE, q);
     var g = new THREE.Group();
     Object.keys(d).forEach(function (part) {
-      var mesh = new THREE.Mesh(As.geo(THREE, name, part), m[part]);
+      // "fix" ist matt wie "std", "gloss" glänzt
+      var mesh = new THREE.Mesh(As.geo(THREE, name, part), m[part] || (part === "gloss" ? m.gloss : m.std));
       mesh.castShadow = part !== "glow" && q >= 1;
       mesh.receiveShadow = q >= 1 && part !== "glow";
       g.add(mesh);

@@ -377,6 +377,70 @@
       tone(b, t + s16 * 3, "sine", hz(T.root * 2, n - 12), 0, s16 * 4, 0.035, 0.004);
     }
   }
+  // ---- Lieder der Jukebox ----
+  // drum/clap/hat/bass/stab: je 16 Schritte; lead: 64 Schritte (4 Takte), "." = Pause,
+  // Ziffern/Buchstaben = Halbtöne über dem Grundton (base36)
+  function song(o) {
+    o.party = 1;
+    o.tune = o.lead.replace(/\s/g, "").split("").map(function (c) {
+      return c === "." ? null : parseInt(c, 36);
+    });
+    return o;
+  }
+  TRACKS.party0 = song({ Name: "Disco im Stollen", Icon: "🪩", bpm: 120, root: 110, chords: [[0, 3, 7], [5, 8, 12], [-2, 2, 5], [3, 7, 10]], kick: "x...x...x...x...", clap: "....x.......x...", hat: "..x...x...x...x.", bass: "x.o.x.o.x.o.x.o.", stab: "..x..x....x..x..", wave: "square", lead: "c...c.f...h...f. c...c.f.k...h... a...a.e...h...e. f...a.c...c....." });
+  TRACKS.party1 = song({ Name: "Kristall-Pop", Icon: "💎", bpm: 128, root: 130.8, chords: [[0, 4, 7], [7, 11, 14], [-3, 0, 4], [5, 9, 12]], kick: "x...x...x...x...", clap: "....x.......x..x", hat: "x.x.x.x.x.x.x.xx", bass: "x..x..x.x..x..x.", stab: "x.....x.........", wave: "triangle", lead: "g...j...o...j... i...j...n....... g...j...l...o... l...j.g.e......." });
+  TRACKS.party2 = song({ Name: "Loren-Rave", Icon: "🛤️", bpm: 140, root: 98, chords: [[0, 3, 7], [0, 3, 7], [-4, 0, 3], [-2, 2, 5]], kick: "x...x...x...x.x.", clap: "....x.......x...", hat: "..x...x...x...x.", bass: "..xx..xx..xx..xx", stab: "x..x..x...x..x..", wave: "sawtooth", lead: "c.c.f...c.c.h... c.c.f...j.h.f... c.c.f...k.k.j... h...f...e...a..." });
+  TRACKS.party3 = song({ Name: "Goldrausch-Hopser", Icon: "🤠", bpm: 116, root: 123.5, chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], kick: "x.......x.......", clap: "....x.......x...", hat: "x.xxx.xxx.xxx.xx", bass: "x.......o.......", stab: "....x.......x...", wave: "triangle", pluck: 1, lead: "c.e.g...j.g.e... h.h.l...j...h... g.g.j...l.j.g... e...g...e.b.c..." });
+  TRACKS.party4 = song({ Name: "Neon-Nacht", Icon: "🌃", bpm: 104, root: 110, chords: [[-4, 0, 3, 7], [-2, 2, 5, 9], [0, 3, 7, 10], [0, 3, 7, 10]], kick: "x.......x..x....", clap: "....x.......x...", hat: "x.x.x.x.x.x.x.x.", bass: "x.x.x.x.x.x.x.x.", stab: "x...............", wave: "sawtooth", arp: 1, lead: "j.....h...f..... h...f...e....... c.....f...j..... m...j...h......." });
+  TRACKS.party5 = song({ Name: "Tropen-Tunnel", Icon: "🌴", bpm: 100, root: 116.5, chords: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], kick: "x...x...x...x...", clap: "...x..x....x..x.", hat: "..x...x...x...x.", bass: "x..x..x.x..x..x.", stab: "...x..x....x..x.", wave: "sine", pluck: 1, lead: "g..g..j...g.e... g..g..l...j.g... h..h..l...o.l... j..i..j...n....." });
+  A.PARTY = ["party0", "party1", "party2", "party3", "party4", "party5"].map(function (id) {
+    return { Id: id, T: TRACKS[id] };
+  });
+  function partyStep(m, t) {
+    var T = m.T;
+    var i = m.i % 16;
+    var ch = T.chords[Math.floor(m.i / 16) % T.chords.length];
+    var b = musicBus;
+    var s16 = 60 / T.bpm / 4;
+    // alle 16 Takte: 2 Takte ohne Schlagzeug, dann geht es wieder los
+    var bar = Math.floor(m.i / 16) % 16;
+    var brk = bar === 15 && m.level < 3;
+    if (T.kick[i] === "x" && !brk) {
+      tone(b, t, "sine", 155, 44, 0.19, 0.8);
+      noise(b, t, "lowpass", 1400, 200, 0.025, 0.2);
+    }
+    if (T.clap[i] === "x") {
+      noise(b, t, "bandpass", 1700, 1200, 0.16, 0.42, 0.002, 0.8);
+      noise(b, t + 0.012, "bandpass", 2300, 1500, 0.1, 0.2, 0.002, 0.8);
+    }
+    if (T.hat[i] === "x") noise(b, t, "highpass", 8500, 8500, i % 4 === 2 ? 0.075 : 0.03, 0.11);
+    if (bar % 8 === 0 && i === 0) noise(b, t, "highpass", 4200, 3000, 1.2, 0.18);
+    var bs = T.bass[i];
+    if (bs !== ".") tone(b, t, T.wave === "sine" ? "triangle" : "sawtooth", hz(T.root / 2, ch[0] + (bs === "o" ? 12 : 0)), 0, s16 * 1.6, 0.32, 0.006, 700);
+    if (T.stab[i] === "x") {
+      ch.forEach(function (n) {
+        tone(b, t, T.pluck ? "triangle" : "sawtooth", hz(T.root * 2, n), 0, s16 * (T.stab.indexOf("x", 1) < 0 ? 15 : 1.5), T.pluck ? 0.12 : 0.065, 0.008, 2200);
+      });
+    }
+    if (T.arp) tone(b, t, "square", hz(T.root * 4, ch[i % ch.length]), 0, s16 * 0.9, 0.022, 0.004, 2600);
+    var n2 = T.tune[m.i % 64];
+    if (n2 !== null) {
+      tone(b, t, T.wave, hz(T.root * 2, n2), 0, s16 * 2.4, T.wave === "triangle" || T.wave === "sine" ? 0.17 : 0.075, 0.006, 3600);
+      tone(b, t + s16 * 3, T.wave, hz(T.root * 2, n2), 0, s16 * 1.8, 0.025, 0.006, 2400);
+    }
+  }
+  /** Lautstärke der Jukebox (weiter weg = leiser), 0-1 */
+  A.partyVol = function (v) {
+    if (!ctx || !musicBus || !mus || !mus.T.party || Math.abs((mus.vol === undefined ? 1 : mus.vol) - v) < 0.02) return;
+    mus.vol = v;
+    musicBus.gain.cancelScheduledValues(ctx.currentTime);
+    musicBus.gain.setTargetAtTime(0.4 * v, ctx.currentTime, 0.12);
+  };
+  /** Stelle im Lied in Sekunden (null = es läuft nichts Hörbares) */
+  A.songPos = function () {
+    if (!mus || !ctx || ctx.state !== "running" || !soundOn() || !mus.next) return null;
+    return mus.i * (60 / mus.T.bpm / 4) - (mus.next - ctx.currentTime);
+  };
   /** von der Welt jede Sekunde gerufen: name = "day" / "night" / null */
   A.worldMusic = function (name) {
     if (mus && !mus.T.soft) return;
@@ -398,6 +462,7 @@
   function step(m, t) {
     var T = m.T;
     if (T.soft) return softStep(m, t);
+    if (T.party) return partyStep(m, t);
     var i = m.i % 16;
     var bar = Math.floor(m.i / 16) % T.chords.length;
     var ch = T.chords[bar];

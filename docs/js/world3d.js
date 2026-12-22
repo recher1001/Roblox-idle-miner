@@ -3203,6 +3203,9 @@
       if (Math.abs(x - SPAWN[0]) < 5 && Math.abs(z - SPAWN[2]) < 5) continue;
       if (hitAny(x, 0.6, z) || hitAny(x, 2.5, z)) continue;
       if (Math.hypot(x - PLAZA[0], z - PLAZA[2]) < 15) continue;
+      // Tanzfläche, Portal und Kleiderschrank (werden erst später gebaut)
+      var Sq = IM.Scenery.SPOTS;
+      if (Math.max(Math.abs(x - Sq.dance[0]), Math.abs(z - Sq.dance[1])) < 16 || Math.hypot(x - Sq.portal[0], z - Sq.portal[1]) < 7.5 || Math.hypot(x - Sq.wardrobe[0], z - Sq.wardrobe[1]) < 3) continue;
       var sc = r(0.8, 1.4);
       e.set(0, r(0, Math.PI), 0);
       q.setFromEuler(e);
@@ -3591,10 +3594,14 @@
       els[i].removeAttribute("data-pk");
     }
   }
-  W.portrait = function (m) {
+  /** Bild einer Figur für Knöpfe: view = {y, d, s (Drehung)} */
+  W.snap = function (make, view) {
+    return W.portrait(null, make, view);
+  };
+  W.portrait = function (m, make, view) {
     if (!W.ok || contextLost) return null;
-    var key = portraitKey(m);
-    if (portraitCache[key]) return portraitCache[key];
+    var key = make ? "" : portraitKey(m);
+    if (!make && portraitCache[key]) return portraitCache[key];
     try {
       if (!portrait) {
         portrait = { rt: new THREE.WebGLRenderTarget(256, 256), scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, 0.5, 100) };
@@ -3605,7 +3612,7 @@
         portrait.scene.add(dl);
         portrait.scene.environment = envTex;
       }
-      var fig = managerFigure(m);
+      var fig = make ? make() : managerFigure(m);
       if (fig.userData.spark) fig.userData.spark.visible = false;
       if (fig.userData.ring) fig.userData.ring.visible = false;
       fig.traverse(function (o) {
@@ -3635,6 +3642,12 @@
           h = ext;
         }
       }
+      if (view) {
+        fig.rotation.y = view.s === undefined ? 0.45 : view.s;
+        look = view.y;
+        dist = view.d;
+        h = 0;
+      }
       portrait.cam.position.set(side, look + h * 0.06, dist);
       portrait.cam.lookAt(side, look, 0);
       var prevTarget = renderer.getRenderTarget();
@@ -3663,6 +3676,7 @@
       }
       cv.g.putImageData(img, 0, 0);
       var url = cv.cv.toDataURL("image/png");
+      if (make) return url;
       var keys = Object.keys(portraitCache);
       if (keys.length > 140) delete portraitCache[keys[0]];
       portraitCache[key] = url;
@@ -3750,12 +3764,11 @@
 
   // Spieler-Aussehen nach dem Namen
   function syncPlayerLook() {
-    var name = (G.data && G.data.PlayerName) || "player";
-    var seed = Mdl.hash(name);
-    if (seed === player.lookSeed) return;
-    player.lookSeed = seed;
+    var key = IM.Look.key();
+    if (key === player.lookSeed) return;
+    player.lookSeed = key;
     var old = player.model;
-    var nm = Mdl.human(Mdl.lookFor(seed, null, { player: true }));
+    var nm = Mdl.human(IM.Look.mine());
     nm.position.copy(old.position);
     nm.rotation.copy(old.rotation);
     dynGroup.remove(old);
@@ -3804,7 +3817,7 @@
         if (r) r.g.visible = false;
         return;
       }
-      var seed = Mdl.hash(p.name);
+      var seed = p.name + "|" + (p.look || "");
       if (r && r.seed !== seed) {
         dynGroup.remove(r.g);
         disposeTree(r.g);
@@ -3813,7 +3826,7 @@
         r = null;
       }
       if (!r) {
-        var g = Mdl.human(Mdl.lookFor(seed, null, { player: true }));
+        var g = Mdl.human(IM.Look.of(p.name, p.look));
         g.position.set(p.x, p.y, p.z);
         dynGroup.add(g);
         var L = addLabel("wl-player", remoteLabelHtml(p), p.x, p.y + 7.2, p.z, 140);

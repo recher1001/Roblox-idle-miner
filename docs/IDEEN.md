@@ -26,8 +26,8 @@
 17. ✅ Goldhuhn-Jagd (für alle gleichzeitig)
 18. ✅ Nachtgeister fangen
 19. ✅ Zwölf Goldnuggets am Tag
-20. 🔜 Goldader-Minispiel in der Mine
-21. 🔜 Portal in eine Kristallwelt
+20. ✅ Goldader-Minispiel in der Mine (Hack-Spiel im richtigen Moment)
+21. ✅ Portal zu den Himmelsinseln mit 7 Kristallen, Trittsteinen und Schleuder
 22. ✅ Schatzkarte mit Buddelstelle
 23. ✅ Wochenend-Ereignis mit 50 % mehr Geld
 
@@ -38,7 +38,7 @@
 27. ✅ Minenpass mit 30 Stufen, alles gratis
 28. ✅ Fieber-Modus: doppeltes Geld für 15 Sekunden
 29. ✅ Statue des besten Managers auf dem Platz
-30. 🔜 Outfits für die eigene Figur
+30. ✅ Kleiderschrank: 17 Hüte, 6 Flügel und Rucksäcke, Brillen, Frisuren, Farben – alle Spieler sehen es
 
 ## Filme und Effekte
 31. ✅ Film: Rundflug über den Mega-Park
@@ -46,7 +46,7 @@
 33. ✅ Feuerwerk beim Levelaufstieg und auf dem Gipfel
 34. ✅ Einschlag in die Arena-Bande im Kampf
 35. ✅ Fotomodus
-36. 🔜 Jukebox auf dem Platz
+36. ✅ Tanzfläche mit Jukebox, 6 eigenen Liedern und Tanzspiel
 37. ✅ Neue Video-Anleitung mit Opa Bruno, Kapiteln und Finger, der zeigt, wo man tippt
 38. ✅ Alle 37 Tiere als echte 3D-Figuren, die hinter dir herlaufen
 39. ✅ Gesichter, die blinzeln, sprechen und traurig oder wütend schauen
@@ -57,3 +57,5 @@
 44. ✅ Film: Bestohlen und Beute nach Hause bringen
 45. ✅ Film: Jackpot am Glücksrad
 46. ✅ Zeitlupe bei großen Treffern im Film
+47. ✅ Film: Ankunft auf den Himmelsinseln
+48. ✅ Kristallsplitter 💠 als Sammelwährung nur für Kleidung

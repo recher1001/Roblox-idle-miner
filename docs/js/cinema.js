@@ -243,8 +243,7 @@
     return this.actor(Mdl.human(Mdl.lookFor(seed, rarity, opts || {})), x, y, z, face);
   };
   Ctx.prototype.hero = function (x, y, z, face) {
-    var name = (G.data && G.data.PlayerName) || "player";
-    return this.human(Mdl.hash(name), null, { player: true }, x, y, z, face);
+    return this.actor(Mdl.human(IM.Look.mine()), x, y, z, face);
   };
   // ---- Bedienung zeigen: echte Knöpfe, Finger, Tasten, Sprechblasen ----
   var pv = null;

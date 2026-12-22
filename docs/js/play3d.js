@@ -690,12 +690,12 @@
     { Id: "sit", Name: "Hinsetzen", Icon: "🧘" },
   ];
   var dance = null;
-  Pl.dance = function (i) {
+  Pl.dance = function (i, auto) {
     var d = Pl.DANCES[i];
     if (!d || !X || busy() || mode) return;
     dismount(true);
     dance = { i: i, t: 0 };
-    if (d.Id !== "sit") IM.Extra.count("dance");
+    if (d.Id !== "sit" && !auto) IM.Extra.count("dance");
   };
 
   // ------------------------------------------------------------------
@@ -742,6 +742,9 @@
     if (S.land > 0 && pl.onGround && pl.speed < 0.3) return { mode: "land", t: 1 - S.land / 0.3 };
     if (dance) return { mode: Pl.DANCES[dance.i].Id, t: dance.t };
     return null;
+  };
+  Pl.dancing = function () {
+    return dance;
   };
   /** Code für andere Spieler (0-3 sind vergeben) */
   Pl.code = function () {
@@ -889,10 +892,16 @@
       places.filter(function (p) {
         return p.id === id;
       })[0] || null;
+    // wandernde Orte (Goldader) sind nicht immer da
+    if (goal && goal.where && !goal.where()) {
+      IM.UI.toast(goal.icon + " " + goal.gone, "info");
+      goal = null;
+    }
     if (goal) IM.UI.toast(goal.icon + " Folge dem gelben Pfeil zu: " + goal.name, "gold");
   };
   function reachGuide() {
-    if (goal && Math.hypot(X.player.p.x - goal.x, X.player.p.z - goal.z) < 16) goal = null;
+    if (goal && goal.where && !goal.where()) goal = null;
+    if (goal && Math.hypot(X.player.p.x - goal.x, X.player.p.z - goal.z) < 16 && Math.abs((goal.y || 0) - X.player.p.y) < 12) goal = null;
   }
   Pl.guide = function () {
     var fg = IM.Fun && IM.Fun.guide && !mode ? IM.Fun.guide() : null;
@@ -951,6 +960,7 @@
     else if (a === 6) IM.Models.animHuman(M, clock, "dive", 1);
     else if (a === 7) IM.Models.animHuman(M, clock, "ride", 1);
     else if (a === 8) IM.Models.animHuman(M, clock, "fishing", 1);
+    else if (a === 9) IM.Models.animHuman(M, clock * 4, "dig", 1);
     else if (a >= 10 && a < 10 + Pl.DANCES.length) IM.Models.animHuman(M, r.t, Pl.DANCES[a - 10].Id, 1);
     else return false;
     return true;
@@ -989,7 +999,7 @@
           if (root.console) root.console.error(e);
         }
       }
-      X.addLabel("wl-npc wl-place", '<div class="wl-t">' + p.icon + " " + p.name + "</div>", p.x, p.ly || 9.5, p.z, 120);
+      if (!p.where) X.addLabel("wl-npc wl-place", '<div class="wl-t">' + p.icon + " " + p.name + "</div>", p.x, p.ly || 9.5, p.z, 120);
     });
     var b = doc.getElementById("mountBtn");
     if (b)

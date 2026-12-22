@@ -28,6 +28,9 @@
     station: [136, -112],
     obby: [-160, -96],
     pond: [172, 226],
+    wardrobe: [31, 45],
+    portal: [68, 30],
+    dance: [100, 112],
   };
   // Achterbahn: x, Höhe der Schiene, z (geschlossener Kreis, fährt nach -z los)
   S.TRACK = [
@@ -939,7 +942,7 @@
     // großes Schild
     if (Math.abs(x) < 28 && z > 150 && z < 172) return true;
     var Sp = S.SPOTS;
-    if (near(Sp.cannon[0], Sp.cannon[1], 19) || near(Sp.station[0] + 6, Sp.station[1], 22) || near(Sp.obby[0], Sp.obby[1], 40) || near(Sp.pond[0], Sp.pond[1], 28)) return true;
+    if (near(Sp.cannon[0], Sp.cannon[1], 19) || near(Sp.station[0] + 6, Sp.station[1], 22) || near(Sp.obby[0], Sp.obby[1], 40) || near(Sp.pond[0], Sp.pond[1], 28) || near(Sp.wardrobe[0], Sp.wardrobe[1], 9) || near(Sp.portal[0], Sp.portal[1], 14) || near(Sp.dance[0], Sp.dance[1], 20)) return true;
     for (i = 0; i < Sp.tramps.length; i++) if (near(Sp.tramps[i][0], Sp.tramps[i][1], 8)) return true;
     for (i = 0; i < S.TRACK.length; i++) {
       // unter der Achterbahn ist Platz

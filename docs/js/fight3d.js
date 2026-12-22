@@ -513,7 +513,7 @@
     } else if (cfg.manager) {
       g = Mdl.human(Mdl.lookFor(lookSeedOf(cfg.manager), cfg.manager.Rarity, { name: cfg.manager.Name }), { mutation: cfg.mutation || null });
     } else if (cfg.pvp) {
-      g = Mdl.human(Mdl.lookFor(Mdl.hash(cfg.name), null, { player: true }));
+      g = Mdl.human(IM.Look.byName(cfg.name));
     } else {
       g = Mdl.human(Mdl.lookFor(Mdl.hash("liga|" + cfg.name), cfg.rarity || "Common", {}));
     }
@@ -1937,7 +1937,7 @@
       saved: { yaw: X.cam.yaw, pitch: X.cam.pitch, dist: X.cam.dist },
     };
     // Figuren
-    var myLook = Mdl.lookFor(Mdl.hash((G.data && G.data.PlayerName) || "player"), null, { player: true });
+    var myLook = IM.Look.mine();
     myLook.pickaxe = false;
     var pm = Mdl.human(myLook);
     pm.traverse(function (c) {

@@ -146,6 +146,7 @@
       p.rebirths = fnum(m.rb, 0, 1e9, 0) | 0;
       p.cash = cleanCash(m.cash);
       p.raid = IM.Raid ? IM.Raid.cleanInfo(m.rd) : null;
+      p.look = IM.Look ? IM.Look.clean(m.lk) : "";
       if (m.t === "hello") sendState(true);
       if (wasNew) {
         N.changed = true;
@@ -188,6 +189,12 @@
       }
     } else if (m.t === "boss") {
       if (p.name && N.onBoss) N.onBoss(m.id, { s: fnum(m.s, 0, 1e12, 0), d: fnum(m.d, 0, 1e6, 0), k: m.k ? 1 : 0, a: fnum(m.a, 0, 9, 0) | 0 }, p);
+    } else if (m.t === "juke") {
+      // jemand hat an der Jukebox ein Lied gewählt
+      if (p.name && N.onJuke && t - (p.jukeT || 0) > 8) {
+        p.jukeT = t;
+        N.onJuke(fnum(m.i, 0, 5, 0) | 0, p);
+      }
     } else if (m.t === "mt") {
       if (p.name && N.onMeteor) N.onMeteor(m.id, { s: fnum(m.s, 0, 1e12, 0), d: fnum(m.d, 0, 1e5, 0), k: m.k ? 1 : 0 }, p);
     } else if (m.t === "bye") {
@@ -358,8 +365,14 @@
   function sendState(force) {
     var d = G.data;
     if (!d) return;
-    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash), rd: IM.Raid ? IM.Raid.publicInfo() : null });
+    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash), rd: IM.Raid ? IM.Raid.publicInfo() : null, lk: IM.Look ? IM.Look.code() : "" });
   }
+  N.juke = function (i) {
+    send({ t: "juke", i: i });
+  };
+  N.pushState = function () {
+    sendState(true);
+  };
   N.chat = function (idx) {
     if (typeof idx !== "number" || idx < 0 || idx >= N.PHRASES.length) return false;
     var t = now();

@@ -216,6 +216,61 @@
       ],
     });
   };
+  /** Ankunft auf den Himmelsinseln */
+  Sh.isles = function (after) {
+    var C = IM.Isles.C;
+    var N = IM.Isles._();
+    var big = N.nodes[N.nodes.length - 1];
+    function v(x, y, z) {
+      return [C[0] + x, C[1] + y, C[2] + z];
+    }
+    return IM.Cinema.play({
+      music: "title",
+      me: false,
+      level: 1,
+      day: 0.27,
+      cls: "film",
+      tapSkip: true,
+      endFlash: "rgba(255,255,255,.7)",
+      onEnd: after || null,
+      shots: [
+        {
+          dur: 3.8,
+          flash: "#fff",
+          flashMs: 600,
+          cam: pan(v(-78, -22, 74), v(-58, 24, 82), v(0, -4, 0), v(0, 6, -10), 58, 62),
+          cap: { t: "Die Himmelsinseln", s: "Hoch über deiner Mine wachsen Kristalle." },
+          enter: function () {
+            A().sfx("bigwhoosh");
+          },
+        },
+        {
+          dur: 3.6,
+          tr: "wipe",
+          cam: pan(v(27, 9, -30), v(21, 7, -62), v(10, 8, -49), v(6, 26, -92), 60, 64),
+          cap: { t: "Spring von Stein zu Stein", s: "Ganz oben wartet der Riesenkristall. Die goldene Schleuder wirft dich hinauf!" },
+          enter: function () {
+            A().sfx("whoosh");
+          },
+        },
+        {
+          dur: 3.6,
+          tr: "wipe",
+          cam: pan([big.x + 13, big.y + 5, big.z + 11], [big.x + 9, big.y + 3, big.z + 10], [big.x, big.y + 4, big.z], [big.x, big.y + 3.6, big.z], 56, 48),
+          cap: { t: "💠 Kristalle geben Splitter", s: "Damit kaufst du Hüte, Flügel und Brillen im Kleiderschrank." },
+          enter: function (c) {
+            var h = c.hero(big.x + 4.4, big.y + 0.03, big.z + 2.6, -1.05);
+            h.mode = "victory";
+            A().sfx("sparkle");
+            for (var i = 0; i < 4; i++)
+              c.at(0.3 + i * 0.6, function () {
+                IM.Vfx.sparks(big.x, big.y + 5, big.z, 24, [0xffffff, 0xffd23a, 0x8af0ff], { speed: 9, up: 9, life: 1.1 });
+              });
+          },
+        },
+      ],
+    });
+  };
   /** Die erste Nacht: Zeitraffer vom Abend in die Nacht */
   Sh.night = function (after) {
     var Cn = IM.Cinema;
@@ -275,15 +330,18 @@
     };
     return Cn.play(film);
   };
-  if (IM.Sky)
+  if (IM.Sky) {
+    var hold0 = IM.Sky.hold; // Kleiderschrank
     IM.Sky.hold = function () {
       var c = IM.Cinema && IM.Cinema._cur && IM.Cinema._cur();
-      return c && c.film.day !== undefined ? c.film.day : null;
+      return c && c.film.day !== undefined ? c.film.day : hold0 ? hold0() : null;
     };
+  }
   Sh.film = function (id) {
     if (!IM.World.ok || IM.Fight.active() || IM.Cinema.active() || IM.Play.mode()) return [false, "Gerade nicht möglich"];
     IM.UI.closePanel();
     if (id === "park") Sh.park();
+    else if (id === "isles") Sh.isles();
     else Sh.night();
     return [true, "🎬 Film läuft"];
   };
