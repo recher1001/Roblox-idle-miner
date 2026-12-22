@@ -61,6 +61,7 @@
   // Materialien (PBR je nach Grafikstufe)
   // ------------------------------------------------------------------
   M.mats = {};
+  var figMat, figGlow, figDepth;
   function makeMats() {
     var low = M.quality <= 0;
     function std(rough, metal, extra) {
@@ -86,6 +87,25 @@
     M.mats.glow.color.setRGB(2.2, 2.2, 2.2); // > 1 => leuchtet (Bloom)
     M.mats.glow.toneMapped = true;
     M.matList = [M.mats.std, M.mats.gloss, M.mats.metal, M.mats.glass, M.mats.glow];
+    // Figuren: ein Material für alles (Glanz, Metall und Spiegelung stehen je Punkt im Attribut "rm")
+    figGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
+    figGlow.color = M.mats.glow.color; // dieselbe Farbe: Tag/Nacht wirkt mit
+    figMat = std(1, 1);
+    if (!low) {
+      figMat.onBeforeCompile = function (sh) {
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 rm;\nvarying vec3 vRM;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRM = rm;");
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vRM;")
+          .replace("#include <envmap_physical_pars_fragment>", "#define envMapIntensity vRM.z\n#include <envmap_physical_pars_fragment>")
+          .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = vRM.x;")
+          .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = vRM.y;");
+      };
+      figMat.customProgramCacheKey = function () {
+        return "fig1";
+      };
+      M.matList.push(figMat);
+    }
+    figDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   }
   M.setEnv = function (env) {
     (M.matList || []).forEach(function (m) {
@@ -163,7 +183,7 @@
         }
       }
     });
-    return { p: new Float32Array(P), n: new Float32Array(N) };
+    return weld(P, N);
   }
   function geoArrays(name) {
     if (GEO[name]) return GEO[name];
@@ -179,8 +199,22 @@
     else if (name === "tube") g = new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 1, true);
     else if (name === "tor") g = new THREE.TorusGeometry(0.5, 0.08, 6, 28);
     var ni = g.index ? g.toNonIndexed() : g;
-    GEO[name] = { p: ni.attributes.position.array, n: ni.attributes.normal.array };
-    return GEO[name];
+    return (GEO[name] = weld(ni.attributes.position.array, ni.attributes.normal.array));
+  }
+  // gleiche Ecken nur einmal speichern
+  function weld(p, n) {
+    var P = [], N = [], ix = [], seen = {};
+    for (var i = 0; i < p.length; i += 3) {
+      var k = "";
+      for (var j = 0; j < 3; j++) k += Math.round(p[i + j] * 1e4) + "," + Math.round(n[i + j] * 1e3) + ",";
+      if (seen[k] === undefined) {
+        seen[k] = P.length / 3;
+        P.push(p[i], p[i + 1], p[i + 2]);
+        N.push(n[i], n[i + 1], n[i + 2]);
+      }
+      ix.push(seen[k]);
+    }
+    return { p: new Float32Array(P), n: new Float32Array(N), ix: ix };
   }
 
   var tm4, tn3, tq, te, ts, tp, tv, tc;
@@ -195,7 +229,7 @@
       hex = res[0];
       mat = res[1];
     }
-    var bucket = this.b[mat] || (this.b[mat] = { p: [], n: [], c: [], t: mat === "world" && IM.Tex && IM.Tex.on ? [] : null });
+    var bucket = this.b[mat] || (this.b[mat] = { p: [], n: [], c: [], ix: [], t: mat === "world" && IM.Tex && IM.Tex.on ? [] : null });
     var A = geoArrays(geo);
     tp.set(cx, cy, cz);
     te.set(rx || 0, ry || 0, rz || 0);
@@ -211,6 +245,8 @@
       var tilt = Math.max(Math.abs(Math.sin(rx || 0)), Math.abs(Math.sin(rz || 0)));
       tx = IM.Tex.classify(tc.r, tc.g, tc.b, Math.abs(sx), Math.abs(sy), Math.abs(sz), geo === "box" && tilt > 0.2 && tilt < 0.95 ? 0.6 : 0);
     }
+    var base = P.length / 3;
+    for (var q = 0; q < A.ix.length; q++) bucket.ix.push(base + A.ix[q]);
     for (var i = 0; i < A.p.length; i += 3) {
       tv.set(A.p[i], A.p[i + 1], A.p[i + 2]).applyMatrix4(tm4);
       P.push(tv.x, tv.y, tv.z);
@@ -244,6 +280,21 @@
       var tint = pp[2];
       var h = hex === undefined ? 0xffffff : hex;
       tc.setHex(h);
+      if (!self.colorFn || keep) {
+        // ohne Mutation: Ecken einfach übernehmen
+        var bk = self.b[pp[1]] || (self.b[pp[1]] = { p: [], n: [], c: [], ix: [] });
+        var b0 = bk.p.length / 3;
+        var r = tint ? tc.r : 1, gr = tint ? tc.g : 1, bl = tint ? tc.b : 1;
+        for (var v = 0; v < pos.length; v += 3) {
+          tv.set(pos[v], pos[v + 1], pos[v + 2]).applyMatrix4(tm4);
+          bk.p.push(tv.x, tv.y, tv.z);
+          tv.set(nor[v], nor[v + 1], nor[v + 2]).applyMatrix3(tn3).normalize();
+          bk.n.push(tv.x, tv.y, tv.z);
+          bk.c.push(col[v] * r, col[v + 1] * gr, col[v + 2] * bl);
+        }
+        for (v = 0; v < idx.length; v++) bk.ix.push(b0 + idx[v]);
+        return;
+      }
       for (var t = 0; t < idx.length; t += 3) {
         var mat = pp[1];
         var mutated = false;
@@ -255,10 +306,11 @@
           tcA.setHex(res[0]);
           mutated = true;
         }
-        var bucket = self.b[mat] || (self.b[mat] = { p: [], n: [], c: [] });
+        var bucket = self.b[mat] || (self.b[mat] = { p: [], n: [], c: [], ix: [] });
         for (var k = 0; k < 3; k++) {
           var j = idx[t + k] * 3;
           tv.set(pos[j], pos[j + 1], pos[j + 2]).applyMatrix4(tm4);
+          bucket.ix.push(bucket.p.length / 3);
           bucket.p.push(tv.x, tv.y, tv.z);
           tv.set(nor[j], nor[j + 1], nor[j + 2]).applyMatrix3(tn3).normalize();
           bucket.n.push(tv.x, tv.y, tv.z);
@@ -297,6 +349,7 @@
       geo.setAttribute("normal", new THREE.Float32BufferAttribute(bk.n, 3));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(bk.c, 3));
       if (bk.t && bk.t.length * 3 === bk.p.length) geo.setAttribute("tx", new THREE.Float32BufferAttribute(bk.t, 1));
+      geo.setIndex(bk.ix);
       geo.computeBoundingSphere();
       var mesh = new THREE.Mesh(geo, M.mats[k] || M.mats.std);
       mesh.castShadow = shadow !== false && k !== "glow";
@@ -775,15 +828,15 @@
     else if (L.hat !== "none" && L.hat !== "halo" && IM.Assets.has("w_" + L.hat)) mg.asset("w_" + L.hat, 0, 0, 0, c);
   }
   // Rückenteile und bewegliche Hüte (Kleiderschrank, look3d.js)
-  function wearParts(g, L, upper, head) {
+  function wearParts(g, L, upper, head, part) {
     if (!hasH()) return;
     var w = null;
     function piece(name, parent, hex, x, y, z) {
       if (!IM.Assets.has(name)) return null;
-      var mg = new Merger(L._mut);
-      mg.asset(name, 0, 0, 0, hex === undefined ? 0xffffff : hex);
-      var o = mg.build();
-      o.position.set(x || 0, y || 0, z || 0);
+      var o = pivot(x || 0, y || 0, z || 0);
+      part(o, function (mg) {
+        mg.asset(name, 0, 0, 0, hex === undefined ? 0xffffff : hex);
+      });
       parent.add(o);
       return o;
     }
@@ -800,11 +853,11 @@
         w = w || {};
         w.jet = [];
         [-0.48, 0.48].forEach(function (x) {
-          var m = new Merger();
+          var f = pivot(x, 1.7, -0.98);
+          part(f, function (m) {
           m.add("cone", 0, -0.42, 0, 0.42, 0.95, 0.42, 0xffa02a, Math.PI, 0, 0, "glow", true);
           m.add("cone", 0, -0.28, 0, 0.24, 0.6, 0.24, 0xfff6c0, Math.PI, 0, 0, "glow", true);
-          var f = m.build(false);
-          f.position.set(x, 1.7, -0.98);
+          }, { raw: true });
           upper.add(f);
           w.jet.push(f);
         });
@@ -813,30 +866,9 @@
       w = w || {};
       w.wings = [1, -1].map(function (s) {
         var pv = pivot(0.32 * s, 3.25, -0.6);
-        var mg = new Merger(L._mut);
-        mg.asset("b_" + L.back, 0, 0, 0, 0xffffff);
-        var o = mg.build();
-        if (s < 0) {
-          // spiegeln: Dreiecke umdrehen, damit die Vorderseite vorn bleibt
-          o.children.forEach(function (m) {
-            var p = m.geometry.attributes.position.array;
-            var n = m.geometry.attributes.normal.array;
-            var c = m.geometry.attributes.color.array;
-            for (var i = 0; i < p.length; i += 3) {
-              p[i] = -p[i];
-              n[i] = -n[i];
-            }
-            [p, n, c].forEach(function (a) {
-              for (var j = 0; j < a.length; j += 9)
-                for (var k = 0; k < 3; k++) {
-                  var t = a[j + 3 + k];
-                  a[j + 3 + k] = a[j + 6 + k];
-                  a[j + 6 + k] = t;
-                }
-            });
-          });
-        }
-        pv.add(o);
+        part(pv, function (mg) {
+          mg.asset("b_" + L.back, 0, 0, 0, 0xffffff);
+        }, { flip: s < 0 });
         upper.add(pv);
         return pv;
       });
@@ -1054,8 +1086,7 @@
   // Gelenke: Ellbogen und Knie sitzen auf dieser Höhe unter Schulter und Hüfte
   var ELBOW = 0.86;
   var KNEE = 0.92;
-  function buildUpperArm(L) {
-    var mg = new Merger(L._mut);
+  function buildUpperArm(mg, L) {
     var sleeve = L.outfit === "suit" || L.outfit === "royal" ? L.jacket : L.shirt;
     if (hasH()) {
       mg.asset(hn(L.sleeves === "long" ? "h_armUpL" : "h_sleeveS"), 0, 0, 0, sleeve);
@@ -1063,10 +1094,8 @@
       if (L.outfit === "royal") mg.asset(hn("h_crystalPad"), 0, 0, 0, 0xffffff);
       else if (L.epaulets) mg.asset(hn("h_epaulet"), 0, 0, 0, 0xffffff);
     } else mg.rbox(-0.48, -0.95, -0.48, 0.48, 0.05, 0.48, sleeve);
-    return mg.build();
   }
-  function buildLowerArm(L, side) {
-    var mg = new Merger(L._mut);
+  function buildLowerArm(mg, L, side) {
     var sleeve = L.outfit === "suit" || L.outfit === "royal" ? L.jacket : L.shirt;
     var y = ELBOW;
     if (hasH()) {
@@ -1079,46 +1108,199 @@
       mg.rbox(-0.43, y - 1.65, -0.43, 0.43, y - 0.72, 0.43, L.sleeves === "long" ? sleeve : L.skin);
       mg.rbox(-0.44, y - 2.05, -0.44, 0.44, y - 1.5, 0.44, L.skin);
     }
-    return mg.build();
   }
-  function buildPickaxe(L) {
-    var mg = new Merger(L._mut);
+  function buildPickaxe(mg) {
     mg.add("cyl", 0, 0, 0.9, 0.2, 2.8, 0.2, 0x8a5a32, Math.PI / 2, 0, 0);
     mg.add("box", 0, 0, 2.25, 0.34, 1.9, 0.26, 0x9aa4b0, 0, 0, 0, "metal");
     mg.add("cone", 0, 1.05, 2.25, 0.3, 0.4, 0.3, 0x9aa4b0, 0, 0, 0, "metal");
     mg.add("cone", 0, -1.05, 2.25, 0.3, 0.4, 0.3, 0x9aa4b0, Math.PI, 0, 0, "metal");
-    return mg.build();
   }
-  function buildUpperLeg(L) {
-    var mg = new Merger(L._mut);
+  function buildUpperLeg(mg, L) {
     if (hasH()) mg.asset(hn("h_thigh"), 0, 0, 0, L.pants);
     else mg.rbox(-0.48, -1.0, -0.48, 0.48, 0.1, 0.48, L.pants);
-    return mg.build();
   }
-  function buildLowerLeg(L) {
-    var mg = new Merger(L._mut);
+  function buildLowerLeg(mg, L) {
     var y = KNEE;
     if (hasH()) {
       mg.asset(hn("h_shin"), 0, y, 0, L.pants);
       mg.asset(hn("h_shoe"), 0, y, 0, L.shoes);
       mg.asset(hn("h_lace"), 0, y, 0, 0xffffff);
       mg.asset(hn("h_sole"), 0, y, 0, lerpHex(L.shoes, 0xffffff, 0.6));
-      return mg.build();
+      return;
     }
     mg.rbox(-0.46, y - 1.62, -0.46, 0.46, y - 0.8, 0.46, L.pants);
     mg.rbox(-0.5, y - 2.0, -0.52, 0.5, y - 1.5, 0.68, L.shoes, "gloss");
     mg.box(-0.52, y - 2.0, -0.54, 0.52, y - 1.86, 0.7, lerpHex(L.shoes, 0xffffff, 0.6));
-    return mg.build();
   }
+
+  // ------------------------------------------------------------------
+  // Figuren backen: alle Teile einer Figur in EIN Netz (Gelenke = Knochen).
+  // Gleicher Look -> gleiche Geometrie (Zwischenspeicher), fern -> einfache Stufe.
+  // ------------------------------------------------------------------
+  var RM = { std: [0.78, 0, 0.7, 0.94, 0.94, 0.93], gloss: [0.42, 0, 0.75, 0.95, 0.95, 0.94], metal: [0.28, 0.95, 1, 1, 1, 1], glass: [0.06, 0.25, 2.2, 1, 1, 1] };
+  var geoCache = {};
+  var geoKeys = [];
+  var GEO_MAX = 70;
+  function cached(key, make) {
+    var e = geoCache[key];
+    var i = geoKeys.indexOf(key);
+    if (i >= 0) geoKeys.splice(i, 1);
+    geoKeys.push(key);
+    if (!e) {
+      e = geoCache[key] = make();
+      if (geoKeys.length > GEO_MAX) {
+        // älteste wegräumen; wird sie noch gezeigt, lädt three.js sie einfach neu hoch
+        var old = geoKeys.shift();
+        geoCache[old].forEach(function (g) {
+          if (g) g.dispose();
+        });
+        delete geoCache[old];
+      }
+    }
+    return e;
+  }
+  function shareTree(g) {
+    var l = [];
+    g.traverse(function (o) {
+      if (o.geometry) {
+        o.geometry.userData.shared = true;
+        l.push(o.geometry);
+      }
+    });
+    return l;
+  }
+  function bake(parts, low) {
+    figLow = low;
+    var out = [null, null];
+    var B = [0, 1].map(function () {
+      return { p: [], n: [], c: [], r: [], ix: [], s: [] };
+    });
+    parts.forEach(function (pt, bone) {
+      var mg = new Merger(pt.raw ? null : pt.mut);
+      pt.fn(mg);
+      for (var k in mg.b) {
+        var a = mg.b[k];
+        var o = B[k === "glow" ? 1 : 0];
+        var m = M.quality > 0 && RM[k] ? RM[k] : [0, 0, 0, 1, 1, 1];
+        var b0 = o.p.length / 3;
+        var f = pt.flip ? -1 : 1;
+        for (var i = 0; i < a.p.length; i += 3) {
+          o.p.push(a.p[i] * f, a.p[i + 1], a.p[i + 2]);
+          o.n.push(a.n[i] * f, a.n[i + 1], a.n[i + 2]);
+          o.c.push(a.c[i] * m[3], a.c[i + 1] * m[4], a.c[i + 2] * m[5]);
+          o.r.push(m[0], m[1], m[2]);
+          o.s.push(bone, 0, 0, 0);
+        }
+        for (i = 0; i < a.ix.length; i += 3) o.ix.push(b0 + a.ix[i], b0 + a.ix[i + (pt.flip ? 2 : 1)], b0 + a.ix[i + (pt.flip ? 1 : 2)]);
+      }
+    });
+    B.forEach(function (o, i) {
+      if (!o.p.length) return;
+      var g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(o.p, 3));
+      g.setAttribute("normal", new THREE.Float32BufferAttribute(o.n, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(o.c, 3));
+      if (!i && M.quality > 0) g.setAttribute("rm", new THREE.Float32BufferAttribute(o.r, 3));
+      var w = new Uint8Array(o.s.length);
+      for (var j = 0; j < w.length; j += 4) w[j] = 255;
+      g.setAttribute("skinIndex", new THREE.Uint8BufferAttribute(o.s, 4));
+      g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4, true));
+      g.setIndex(o.ix);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 8);
+      g.userData.shared = true;
+      out[i] = g;
+    });
+    return out;
+  }
+  function noop() {}
+  var pickTpl = {};
+  var NOKEY = { _mut: 1, face: 1, scale: 1, pickaxe: 1, name: 1, seed: 1 };
+  function lookKey(L) {
+    return Object.keys(L).sort().map(function (k) {
+      var v = L[k];
+      return NOKEY[k] || v === undefined || v === null || v === false ? "" : k + (typeof v === "object" ? JSON.stringify(v) : v);
+    }).join(",");
+  }
+  function boneUpdate(sk) {
+    var bm = sk.boneMatrices;
+    for (var i = 0; i < sk.bones.length; i++) bm.set(sk.bones[i].matrixWorld.elements, i * 16);
+    if (sk.boneTexture) sk.boneTexture.needsUpdate = true;
+  }
+  M.cam = null; // Kamera der Welt (setzt world3d.js); null = immer fein (Porträts)
+  var FAR = [16, 30, 42, 60];
+  function farStep(g, near) {
+    // 0 = nah, 1 = fern (einfache Form), 2 = sehr fern; Grenzen mit etwas Spielraum gegen Flackern
+    var c = M.cam;
+    if (!c) return 0;
+    var a = g.matrixWorld.elements, b = c.matrixWorld.elements;
+    var dx = a[12] - b[12], dy = a[13] - b[13], dz = a[14] - b[14];
+    var d = (Math.sqrt(dx * dx + dy * dy + dz * dz) * Math.tan(c.fov * 0.00873)) / 0.7;
+    var f = FAR[M.quality] * (near ? 1.08 : 1);
+    return d < f ? 0 : d < f * 2 ? 1 : 2;
+  }
+  function assemble(g, parts, key, hi) {
+    var bones = parts.map(function (p) {
+      return p.b;
+    });
+    var inv = bones.map(function () {
+      return new THREE.Matrix4();
+    });
+    var sk = new THREE.Skeleton(bones, inv);
+    sk.update = noop; // rechnen wir selbst, sobald alle Gelenke stehen
+    var onlyLow = M.quality <= 0 || (M.quality === 1 && !hi);
+    function geos(low) {
+      return cached(key + (low ? "|l" : "|h"), function () {
+        return bake(parts, low);
+      });
+    }
+    var isLow = onlyLow || (!hi && !!M.cam);
+    var gs = geos(isLow);
+    var ms = [];
+    [figMat, figGlow].forEach(function (mat, i) {
+      if (!gs[i]) return;
+      var m = new THREE.SkinnedMesh(gs[i], mat);
+      m.bindMode = "attached";
+      m.skeleton = sk;
+      m.userData.mat = i ? "glow" : "std";
+      m.castShadow = !i;
+      m.customDepthMaterial = figDepth;
+      ms[i] = m;
+      g.add(m);
+    });
+    var first = ms[0];
+    var up = first.updateMatrixWorld;
+    first.updateMatrixWorld = function (force) {
+      up.call(this, force);
+      boneUpdate(sk);
+      if (hi) return;
+      var st = farStep(g, !isLow);
+      g.userData.far = st;
+      if (onlyLow || !g.visible) return;
+      if (st > 0 !== isLow) {
+        isLow = st > 0;
+        var q = geos(isLow);
+        if (ms[0] && q[0]) ms[0].geometry = q[0];
+        if (ms[1] && q[1]) ms[1].geometry = q[1];
+      }
+    };
+  }
+  /** Standbild einer Figur (Nachbilder): eigenes, eingefrorenes Skelett */
+  M.frozen = function (src, mat) {
+    var m = new THREE.SkinnedMesh(src.geometry, mat);
+    var sk = new THREE.Skeleton(src.skeleton.bones, src.skeleton.boneInverses);
+    sk.update = noop;
+    sk.boneMatrices.set(src.skeleton.boneMatrices.subarray(0, sk.boneMatrices.length));
+    m.skeleton = sk;
+    return m;
+  };
 
   /**
    * Menschliche Figur. look von lookFor(). opts.mutation färbt alles.
    * userData.limbs: root, hipL, hipR, knL, knR, shL, shR, elL, elR, wrR (Hand), head, upper
    * Am Unterarm (loL, loR) gelten dieselben Maße wie an der Schulter: Hand bei y = -1.8
    */
-  function capeFor(L, upper) {
+  function capeFor(cm, L) {
     if (!L.cape) return;
-    var cm = new Merger(L._mut);
     if (hasH()) {
       cm.asset(hn("h_cape"), 0, 0, 0, L.cape);
       cm.asset(hn("h_clasp"), 0, 0, 0, 0xffffff);
@@ -1126,12 +1308,12 @@
       cm.add("box", 0, 2.6, -0.72, 2.3, 3.0, 0.1, L.cape, 0.12, 0, 0);
       cm.box(-1.15, 3.85, -0.8, 1.15, 4.1, -0.55, 0xffd34a, "metal");
     }
-    return hang(cm, upper, 0, 3.95, -0.5);
   }
-  // Teil an ein eigenes Gelenk hängen, damit es wehen kann (anim3d.js, sway)
-  function hang(mg, parent, x, y, z) {
-    var o = mg.build();
-    o.position.set(-x, -y, -z);
+  // Teil an ein eigenes Gelenk hängen, damit es wehen kann (anim3d.js, sway).
+  // Der Knochen sitzt zurückversetzt im Gelenk: die Maße im Teil bleiben dieselben.
+  function hang(part, parent, x, y, z, fn) {
+    var o = pivot(-x, -y, -z);
+    part(o, fn);
     var pv = pivot(x, y, z);
     pv.add(o);
     parent.add(pv);
@@ -1139,9 +1321,17 @@
   }
   M.human = function (L, opts) {
     opts = opts || {};
+    // eigene Kopie: die einfache/feine Stufe wird vielleicht erst später gebaut
+    var L0 = L;
+    L = {};
+    for (var lk in L0) L[lk] = L0[lk];
     L._mut = mutationFn(opts.mutation, 6);
-    figLow = M.quality <= 0 || (M.quality === 1 && !opts.hi);
     var g = new THREE.Group();
+    var mut = L._mut;
+    var parts = [];
+    function part(bone, fn, o) {
+      parts.push({ b: bone, fn: fn, mut: mut, flip: o && o.flip, raw: o && o.raw });
+    }
     var rt = new THREE.Group();
     g.add(rt);
     var upper = new THREE.Group();
@@ -1150,25 +1340,38 @@
     var hipR = pivot(0.5, 2, 0);
     var knL = pivot(0, -KNEE, 0);
     var knR = pivot(0, -KNEE, 0);
-    hipL.add(buildUpperLeg(L));
-    hipR.add(buildUpperLeg(L));
-    knL.add(buildLowerLeg(L));
-    knR.add(buildLowerLeg(L));
+    var leg = function (mg) {
+      buildUpperLeg(mg, L);
+    };
+    var shin = function (mg) {
+      buildLowerLeg(mg, L);
+    };
+    part(hipL, leg);
+    part(hipR, leg);
+    part(knL, shin);
+    part(knR, shin);
     hipL.add(knL);
     hipR.add(knR);
     rt.add(hipL);
     rt.add(hipR);
-    var body = new Merger(L._mut);
-    buildTorso(body, L);
-    upper.add(body.build());
+    part(upper, function (mg) {
+      buildTorso(mg, L);
+    });
     var shL = pivot(-1.5, 3.95, 0);
     var shR = pivot(1.5, 3.95, 0);
     var elL = pivot(0, -ELBOW, 0);
     var elR = pivot(0, -ELBOW, 0);
-    shL.add(buildUpperArm(L));
-    shR.add(buildUpperArm(L));
-    elL.add(buildLowerArm(L, -1));
-    elR.add(buildLowerArm(L, 1));
+    var arm = function (mg) {
+      buildUpperArm(mg, L);
+    };
+    part(shL, arm);
+    part(shR, arm);
+    part(elL, function (mg) {
+      buildLowerArm(mg, L, -1);
+    });
+    part(elR, function (mg) {
+      buildLowerArm(mg, L, 1);
+    });
     shL.add(elL);
     shR.add(elR);
     var loL = pivot(0, ELBOW, 0);
@@ -1177,11 +1380,11 @@
     elR.add(loR);
     var wrR = pivot(0, -1.8, 0);
     loR.add(wrR);
-    if (L.pickaxe) wrR.add(buildPickaxe(L));
+    if (L.pickaxe) wrR.add(M.pickaxe(opts.mutation));
     upper.add(shL);
     upper.add(shR);
     var head = pivot(0, 4.02, 0);
-    var hm = new Merger(L._mut);
+    part(head, function (hm) {
     if (hasH()) {
       hm.asset(hn("h_head"), 0, 0, 0, L.skin);
       hairA(hm, L);
@@ -1195,7 +1398,7 @@
       buildHair(hm, L);
       buildHat(hm, L);
     }
-    head.add(hm.build());
+    });
     if (!faceGeo) {
       faceGeo = new THREE.PlaneGeometry(1.5, 1.5, 14, 14);
       // liegt wie ein Aufkleber auf der runden Kopfform (gleiche Formel wie in tools/blender_human.py)
@@ -1218,14 +1421,20 @@
     head.add(face);
     upper.add(head);
     var tails = [];
-    var cape = capeFor(L, upper);
-    if (cape) tails.push({ g: cape, x0: 0, min: -0.02, max: 1.35, k: 1, w: 3.1, b: 0.035, u: 0 });
-    if (hasH() && L.hairStyle === "ponytail" && L.hat !== "frog") {
-      var tm = new Merger(L._mut);
-      tm.asset(hn("h_tailPony"), 0, 0, 0, L.hair);
-      tails.push({ g: hang(tm, head, 0, 1.12, -0.86), x0: 0, min: -0.12, max: 0.9, k: 0.75, w: 2.3, b: 0.03, u: 0.4 });
+    if (L.cape) {
+      var cape = hang(part, upper, 0, 3.95, -0.5, function (mg) {
+        capeFor(mg, L);
+      });
+      tails.push({ g: cape, x0: 0, min: -0.02, max: 1.35, k: 1, w: 3.1, b: 0.035, u: 0 });
     }
-    wearParts(g, L, upper, head);
+    if (hasH() && L.hairStyle === "ponytail" && L.hat !== "frog") {
+      var tail = hang(part, head, 0, 1.12, -0.86, function (mg) {
+        mg.asset(hn("h_tailPony"), 0, 0, 0, L.hair);
+      });
+      tails.push({ g: tail, x0: 0, min: -0.12, max: 0.9, k: 0.75, w: 2.3, b: 0.03, u: 0.4 });
+    }
+    wearParts(g, L, upper, head, part);
+    assemble(g, parts, "h|" + (opts.mutation || "") + "|" + lookKey(L), !!opts.hi);
     if (L.scale !== 1) g.scale.setScalar(L.scale);
     g.userData.limbs = { root: rt, hipL: hipL, hipR: hipR, knL: knL, knR: knR, shL: shL, shR: shR, elL: elL, elR: elR, loL: loL, loR: loR, wrR: wrR, head: head, upper: upper, tails: tails.length ? tails : null };
     g.userData.kind = "human";
@@ -1266,8 +1475,15 @@
   };
 
   /** Spitzhacke für die Hand (limbs.wrR) */
-  M.pickaxe = function () {
-    return buildPickaxe({});
+  M.pickaxe = function (mut) {
+    var tpl = pickTpl[mut || ""];
+    if (!tpl) {
+      var mg = new Merger(mutationFn(mut, 6));
+      buildPickaxe(mg);
+      tpl = pickTpl[mut || ""] = mg.build();
+      shareTree(tpl);
+    }
+    return tpl.clone();
   };
 
   // Bewegungen der Menschen: siehe anim3d.js
@@ -1562,21 +1778,35 @@
   };
 
   /** Brainrot-Modell. opts.mutation färbt das Modell. */
+  var brInfo = {};
   M.brainrot = function (id, opts) {
     opts = opts || {};
     var builder = BR[id];
-    var mg = new Merger(mutationFn(opts.mutation, 7));
-    var info = builder ? builder(mg) : (BR.Tralalero(mg), { h: 5 });
-    if (!info) info = { h: 5 };
+    var bkey = "b|" + id + "|" + (opts.mutation || "") + "|";
+    var info = brInfo[id];
+    var exN = 0;
+    function shared(key, fn) {
+      var tpl = null;
+      var gl = cached(bkey + key, function () {
+        var mg = new Merger(mutationFn(opts.mutation, 7));
+        figLow = M.quality <= 1;
+        fn(mg);
+        tpl = mg.build();
+        var l = shareTree(tpl);
+        l.tpl = tpl;
+        return l;
+      });
+      return gl.tpl.clone();
+    }
+    var body = shared("", function (mg) {
+      info = brInfo[id] = (builder ? builder(mg) : (BR.Tralalero(mg), { h: 5 })) || { h: 5 };
+    });
     var g = new THREE.Group();
-    var body = mg.build();
     g.add(body);
     var parts = { body: body };
     // bewegliche Extras
     function extra(fn) {
-      var em = new Merger(mutationFn(opts.mutation, 7));
-      fn(em);
-      var o = em.build();
+      var o = shared("x" + exN++, fn);
       g.add(o);
       return o;
     }
@@ -1731,6 +1961,20 @@
     tc = new THREE.Color();
     M.quality = quality;
     makeMats();
+    // ferne Figuren seltener bewegen (die Haltung bleibt einfach stehen)
+    if (M.animHuman && !M.animHuman.lazy) {
+      var full = M.animHuman;
+      M.animHuman = function (gr, t, mode, amt) {
+        var u = gr.userData;
+        if (u.far && u.pose && u.lastMode === mode) {
+          u.sk = ((u.sk || 0) + 1) % (u.far > 1 ? 4 : 2);
+          if (u.sk) return;
+        }
+        u.lastMode = mode;
+        full(gr, t, mode, amt);
+      };
+      M.animHuman.lazy = true;
+    }
     M.ready = true;
   };
 

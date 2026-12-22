@@ -21,18 +21,46 @@
     }
   }
 
+  // Ladebalken (index.html): p = 0..100, 100 blendet aus
+  function bar(p) {
+    if (root.imLoad) root.imLoad(p);
+  }
   function boot() {
     G.on(U.onGame);
     U.init();
-    // 3D-Welt starten; ohne WebGL bleibt die 2D-Ansicht
-    var is3d = false;
-    try {
-      is3d = !!(IM.World && IM.World.init());
-    } catch (err) {
+    // 3D-Welt in kleinen Schritten starten (der Balken bewegt sich); ohne WebGL bleibt die 2D-Ansicht
+    var W = IM.World;
+    function broken(err) {
       if (root.console) root.console.error(err);
-      is3d = false;
-      if (IM.World) IM.World.ok = false;
+      if (W) W.ok = false;
+      go(false);
     }
+    try {
+      if (!W || !W.begin()) return go(false);
+    } catch (err) {
+      return broken(err);
+    }
+    var i = 0;
+    var wait = 0;
+    (function next() {
+      var n = W.initSteps.length;
+      if (i >= n) return go(true);
+      bar(60 + (i / n) * 34 + 3 * (1 - Math.exp(-wait / 25)));
+      // erst malen lassen, dann weiterbauen
+      root.setTimeout(function () {
+        try {
+          // true = noch nicht fertig (Shader): gleich noch einmal fragen
+          if (W.initSteps[i]()) wait++;
+          else i++;
+        } catch (err) {
+          return broken(err);
+        }
+        next();
+      }, wait ? 50 : 0);
+    })();
+  }
+  function go(is3d) {
+    bar(95);
     doc.body.classList.toggle("mode3d", is3d);
     var touchCapable = (root.matchMedia && root.matchMedia("(any-pointer: coarse)").matches) || (root.navigator && root.navigator.maxTouchPoints > 0);
     if (touchCapable) U.setTouch(true);
@@ -86,7 +114,9 @@
 
     // Anzeige
     var lastNet = 0;
+    var shown = 0;
     var loop = function (ts) {
+      if (shown < 3 && ++shown === 3) bar(100); // erst zeigen, wenn die Welt gemalt ist
       try {
         U.frame();
       } catch (err) {

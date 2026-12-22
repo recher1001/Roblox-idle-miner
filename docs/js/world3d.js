@@ -404,6 +404,7 @@
     obj.traverse(function (o) {
       if (o.geometry && o.geometry !== unitBox && !o.geometry.userData.shared) o.geometry.dispose();
       if (o.isInstancedMesh) o.dispose();
+      if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
       if (o.userData && o.userData.disposable && o.material && !(o.material.userData && o.material.userData.shared)) {
         if (o.material.map) o.material.map.dispose();
         o.material.dispose();
@@ -2893,7 +2894,7 @@
     // mehr Pixel auf starken Geräten: Obergrenze je Stufe + Pixel-Budget
     var cap = [1, 1.5, 2, 2.5][Q];
     var budget = [1.1e6, 2.2e6, 3.6e6, 5.2e6][Q];
-    var dpr = Math.min(root.devicePixelRatio || 1, cap, Math.max(1, Math.sqrt(budget / Math.max(1, w * h))));
+    var dpr = Math.min(root.devicePixelRatio || 1, cap, Math.max(1, Math.sqrt(budget / Math.max(1, w * h)))) * resK;
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     sizePost(w, h);
@@ -2902,7 +2903,15 @@
     camera.updateProjectionMatrix();
   }
 
+  /** Start: baut alles in einem Rutsch. main.js nimmt lieber W.initSteps (Ladebalken) */
   W.init = function () {
+    if (!W.begin()) return false;
+    W.initSteps.forEach(function (f) {
+      f();
+    });
+    return true;
+  };
+  W.begin = function () {
     THREE = root.THREE;
     // Ohne Nachbearbeitung (niedrige Stufen): Farben direkt im Material kräftiger machen
     G = IM.Game;
@@ -2924,6 +2933,8 @@
       renderer = null;
       return false;
     }
+    // Fehlerprüfung zwingt den Browser, auf jeden Shader einzeln zu warten
+    renderer.debug.checkShaderErrors = /[?&]shaderlog\b/.test(root.location.search);
     host.insertBefore(canvas, host.firstChild);
     labelsLayer = $("labels");
     promptEl = $("prompt");
@@ -2970,6 +2981,7 @@
     scene.background = new THREE.Color(0x9cc8f5);
     scene.fog = new THREE.Fog(0xd4e2f2, 240, 700);
     camera = new THREE.PerspectiveCamera(70, 1, 0.3, 1600);
+    Mdl.cam = camera;
     hemiLight = new THREE.HemisphereLight(0xcfe2ff, 0x4a5a32, 0.6);
     scene.add(hemiLight);
     sunLight = new THREE.DirectionalLight(0xfff0dc, 2.1);
@@ -2994,8 +3006,9 @@
     player.p = new THREE.Vector3(SPAWN[0], 0.1, SPAWN[2]);
     player.v = new THREE.Vector3();
 
-    buildSky();
-    buildStatic();
+    return true;
+  };
+  function initPlayer() {
     player.model = Mdl.human(Mdl.lookFor(Mdl.hash("player"), null, { player: true }), { hi: true });
     player.lookSeed = -1;
     dynGroup.add(player.model);
@@ -3004,12 +3017,14 @@
     shadow.scale.set(0.6, 0.6, 0.6);
     dynGroup.add(shadow);
     player.shadow = shadow;
-    buildGrass();
+  }
+  function initLight() {
     if (IM.Sky) initSky();
     setupParticles();
     buildGuide();
     applyQuality();
-
+  }
+  function initInput() {
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
@@ -3036,18 +3051,67 @@
     setupTouch();
     W.ok = true;
     resize();
-    if (IM.Fight && IM.Fight.onWorldReady) {
+  }
+  // Alle Shader auf einmal anstoßen und warten, bis die Grafikkarte sie nebenbei übersetzt hat
+  // (sonst steht das erste Bild sekundenlang). Gibt true zurück, solange noch etwas fehlt.
+  var comp = null;
+  function initShaders() {
+    if (!comp) {
+      var gl = renderer.getContext();
+      comp = { gl: gl, ext: gl.getExtension("KHR_parallel_shader_compile"), t: Date.now() };
+      scene.updateMatrixWorld();
+      // genau wie beim echten Bild: gleiches Ziel (sonst andere Shader), nur was sichtbar ist
+      if (post) renderer.setRenderTarget(post.scene);
+      scene.traverse = scene.traverseVisible;
+      renderer.compile(scene, camera);
+      delete scene.traverse;
+      renderer.setRenderTarget(null);
+      return !!comp.ext;
+    }
+    if (!comp.ext || Date.now() - comp.t > 12000) return false;
+    var l = renderer.info.programs;
+    for (var i = 0; i < l.length; i++) if (!comp.gl.getProgramParameter(l[i].program, comp.ext.COMPLETION_STATUS_KHR)) return true;
+    return false;
+  }
+  var extrasBroken = false;
+  function extra(fn) {
+    return function () {
+      if (extrasBroken || !IM.Fight || !IM.Fight.onWorldReady) return;
       try {
-        IM.Fight.onWorldReady();
-        if (IM.Play) IM.Play.onWorldReady();
-        if (IM.Zones) IM.Zones.init(W.internals());
-        if (IM.Brawl) IM.Brawl.init();
+        fn();
       } catch (err) {
+        extrasBroken = true;
         if (root.console) root.console.error(err);
       }
-    }
-    return true;
-  };
+    };
+  }
+  W.initSteps = [
+    function () {
+      buildSky();
+    },
+    function () {
+      buildStatic();
+    },
+    initPlayer,
+    function () {
+      buildGrass();
+    },
+    initLight,
+    initInput,
+    extra(function () {
+      IM.Fight.onWorldReady();
+    }),
+    extra(function () {
+      if (IM.Play) IM.Play.onWorldReady();
+    }),
+    extra(function () {
+      if (IM.Zones) IM.Zones.init(W.internals());
+    }),
+    extra(function () {
+      if (IM.Brawl) IM.Brawl.init();
+    }),
+    initShaders,
+  ];
 
   // ==================================================================
   // GRAFIK: Qualitätsstufen, Umgebungslicht, Schatten, Bloom, Gras,
@@ -3303,7 +3367,7 @@
     var shadows = Q >= 1;
     renderer.shadowMap.enabled = shadows;
     renderer.shadowMap.type = Q >= 3 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-    renderer.shadowMap.autoUpdate = Q >= 2;
+    renderer.shadowMap.autoUpdate = Q >= 3; // Stufe 2: jedes zweite Bild (updateSun)
     renderer.shadowMap.needsUpdate = true;
     if (sunLight) {
       sunLight.castShadow = shadows;
@@ -3375,26 +3439,65 @@
       }
     }
     fpsWatch = { t: 0, frames: 0, checks: 0 };
+    resK = 1;
     applyQuality();
+    resize();
     // Materialart (einfach/PBR) wird beim Start festgelegt -> neu laden
     return (before === 0) !== (Q === 0);
   };
 
-  // Automatisch runterschalten, wenn es ruckelt
+  // Automatisch anpassen: erst etwas weniger Bildpunkte, dann eine Stufe runter.
+  // Läuft es lange flüssig, geht es vorsichtig wieder hoch (nie über die Start-Stufe).
   var fpsWatch = { t: 0, frames: 0, checks: 0 };
+  var resK = 1; // Anteil der Bildpunkte je Achse
+  var shadowOdd = false;
   function watchFps(dt) {
-    if (!qualityAuto || Q === 0 || fpsWatch.checks >= 3 || doc.hidden) return;
-    fpsWatch.t += dt;
-    fpsWatch.frames++;
-    if (fpsWatch.t >= 5) {
-      var fps = fpsWatch.frames / fpsWatch.t;
-      fpsWatch.checks++;
-      if (fps < 28) {
+    var f = fpsWatch;
+    if (!qualityAuto || doc.hidden || W.cine) return;
+    if (f.top === undefined) {
+      f.top = Q;
+      f.wait = 4; // Start: Laden und Übersetzen nicht mitzählen
+      f.good = 0;
+      f.lock = 0;
+    }
+    if (f.wait > 0) {
+      f.wait -= dt;
+      return;
+    }
+    f.t += dt;
+    f.frames++;
+    if (f.t < 3) return;
+    var fps = f.frames / f.t;
+    f.t = f.frames = 0;
+    if (fps < 32) {
+      f.good = 0;
+      if (f.up) f.lock++; // hochschalten war zu viel: seltener probieren
+      f.up = false;
+      if (resK > 0.8 && fps > 18) resK = 0.8;
+      else if (Q > 0) {
         Q -= 1;
+        resK = 1;
         applyQuality();
-      }
-      fpsWatch.t = 0;
-      fpsWatch.frames = 0;
+      } else if (resK > 0.7) resK = 0.7;
+      else return;
+      resize();
+      f.wait = 2;
+    } else if (fps > 52) {
+      f.good++;
+      if (f.good < 8 * (1 + f.lock * 3) || f.lock > 2) return;
+      f.good = 0;
+      if (resK < 1) resK = 1;
+      else if (Q < f.top) {
+        Q += 1;
+        resK = 0.8;
+        applyQuality();
+      } else return;
+      f.up = true;
+      resize();
+      f.wait = 2;
+    } else {
+      f.good = 0;
+      f.up = false;
     }
   }
 
@@ -4026,6 +4129,7 @@
         portrait.scene.add(dl);
         portrait.scene.environment = envTex;
       }
+      Mdl.cam = null; // Porträt: immer feine Figur
       var fig = make ? make() : managerFigure(m);
       if (fig.userData.spark) fig.userData.spark.visible = false;
       if (fig.userData.ring) fig.userData.ring.visible = false;
@@ -4073,6 +4177,7 @@
       renderer.setClearColor(0x000000, 0);
       renderer.clear();
       renderer.render(portrait.scene, portrait.cam);
+      Mdl.cam = camera;
       var px = new Uint8Array(256 * 256 * 4);
       renderer.readRenderTargetPixels(portrait.rt, 0, 0, 256, 256, px);
       renderer.setRenderTarget(prevTarget);
@@ -4152,6 +4257,10 @@
     sunLight.target.position.set(cx, 0, cz);
     sunLight.target.updateMatrixWorld();
     // mittlere Stufe: Schatten nur alle paar Sekunden neu zeichnen
+    if (Q === 2) {
+      shadowOdd = !shadowOdd;
+      if (shadowOdd) renderer.shadowMap.needsUpdate = true;
+    }
     if (Q === 1 && clock - shadowAt > 6) {
       shadowAt = clock;
       renderer.shadowMap.needsUpdate = true;
