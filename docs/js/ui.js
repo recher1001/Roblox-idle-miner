@@ -1622,6 +1622,7 @@ var rebirthPop = function () {
         var ao = IM.Audio.opts;
         html += setRow("🎵 Musik", "", setTab("music", 1, ao.music, "An") + setTab("music", 0, !ao.music, "Aus"));
         if (ao.music) html += setRow("🎶 Musik beim Laufen", "Leise Musik für Tag und Nacht", setTab("wmusic", 1, ao.wmusic, "An") + setTab("wmusic", 0, !ao.wmusic, "Aus"));
+        html += setRow("🍃 Umgebung", "Wind, Tiere, Wasser und Schritte", setTab("amb", 2, ao.amb === 2, "An") + setTab("amb", 1, ao.amb === 1, "Leise") + setTab("amb", 0, !ao.amb, "Aus"));
         html += setRow("🎬 Szenen", "Kleine Filme bei besonderen Momenten", setTab("cuts", 2, ao.cuts === 2, "Alle") + setTab("cuts", 1, ao.cuts === 1, "Nur wichtige") + setTab("cuts", 0, ao.cuts === 0, "Aus"));
         html += setRow("🗣️ Stimmen", "So reden Opa Bruno und die anderen in den Filmen", setTab("voice", 1, ao.voice === 1, "Murmeln") + (IM.Audio.hasVoice() ? setTab("voice", 2, ao.voice === 2, "Vorlesen") : "") + setTab("voice", 0, !ao.voice, "Aus"));
         html += setRow("🎯 Kampf-Kamera", "Dreht sich von selbst zum Gegner", setTab("lock", 1, ao.lock !== false, "An") + setTab("lock", 0, ao.lock === false, "Aus"));
@@ -1882,6 +1883,7 @@ var rebirthPop = function () {
         }
         break;
       case "skytime": r = IM.Sky.admin.time(arg); break;
+      case "klang": r = IM.Audio.test(arg); break;
       case "skyweather": r = IM.Sky.admin.weather(arg); break;
       case "belttest":
         IM.Belt.test = parseInt(arg, 10) || 0;
@@ -2160,7 +2162,7 @@ var rebirthPop = function () {
     },
     setOpt: function (key, v) {
       var n = parseInt(v, 10);
-      IM.Audio.setOpt(key, key === "cuts" || key === "voice" ? n : n === 1);
+      IM.Audio.setOpt(key, key === "cuts" || key === "voice" || key === "amb" ? n : n === 1);
       U.refreshPanel(true);
     },
     setName: function () {

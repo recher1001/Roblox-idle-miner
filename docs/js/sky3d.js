@@ -538,7 +538,7 @@
     o.flash = 1;
     if (IM.Audio && !quiet())
       root.setTimeout(function () {
-        IM.Audio.sfx("thunder", 0.28);
+        IM.Audio.sfx("donner", 0.4);
       }, 350 + R * 3);
   }
   Sk.strike = strike;
