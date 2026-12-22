@@ -1169,6 +1169,63 @@
     }
     shots.push(ult("fire", 0xff5a14, "Inferno", "🔥", "7 Kräfte mit je 4 Fähigkeiten warten auf dich."));
     shots.push(ult("crystal", 0xd86bff, "Prisma-Strahl", "🌈", "Hol dir Pokale und steig in der Rangliste auf!"));
+    // ohne Arena: beim Herumlaufen einfach zuschlagen
+    (function () {
+      var FX = 146; // Blumenwiese beim Angelsee
+      var FZ = 190;
+      var HIT = [0.75, 1.2, 1.65, 2.25];
+      shots.push({
+        dur: BAR * 1.9,
+        tr: "wipe",
+        level: 3,
+        cam: function (k, t, o, p, l) {
+          var a = HP + 0.2 - k * 0.45;
+          p.set(FX + Math.sin(a) * 12.5, lerp(3, 4.6, k), FZ + Math.cos(a) * 12.5);
+          l.set(FX + 1, 3.3, FZ);
+          o.fov = lerp(58, 50, k);
+        },
+        cap: { t: "👊 Kämpfen geht überall!", s: touch ? "Lauf zu jemandem hin und tippe auf den <b>Schlag-Knopf</b>." : "Lauf zu jemandem hin und <b>klick</b> einfach." },
+        say: "Grummelige Raufbolde? Ein paar Klapse, und alle sind wieder nett!",
+        sayO: BRUNO,
+        enter: function (c) {
+          var h = c.hero(FX - 2.2, 0.05, FZ, HP / 2);
+          var e = c.actor(Mdl.human(IM.Brawl.rivalLook(0)), FX + 2.2, 0.05, FZ, -HP / 2);
+          h.mode = e.mode = "guard";
+          Mdl.mood(h.g, null, "grin", "angry");
+          Mdl.mood(e.g, null, "smirk", "angry");
+          c.h = h;
+          c.e = e;
+          c.push = 0;
+          HIT.forEach(function (T, i) {
+            var last = i === HIT.length - 1;
+            c.at(T - 0.16, function () {
+              h.play(["punchR", "punchL", "punchR", "slam"][i], last ? 0.6 : 0.36);
+              sfx("whoosh", 0.5);
+            });
+            c.at(T, function () {
+              sfx(last ? "mega" : "punch", last ? 0.8 : 0.7);
+              Vx.sparks(FX + 1.6, 4, FZ, last ? 46 : 16, [0xffffff, 0xffd23a, 0xff8a3a], { speed: last ? 15 : 9, up: 5, life: 0.5 });
+              Vx.flare(FX + 1.5, 4, FZ, last ? 9 : 4, { color: 0xfff0b0, life: 0.18 });
+              Vx.shake(last ? 0.8 : 0.25);
+              Mdl.mood(e.g, "big", "open", "sad");
+              if (!last) e.play("stun", 0.35);
+              else c.push = 1;
+            });
+          });
+          c.at(HIT[3] + 0.75, function () {
+            Mdl.mood(e.g, "big", "grin");
+            Vx.sparks(FX + 8, 5, FZ, 30, [0xff7ab8, 0xffffff, 0x7aff9a], { speed: 5, up: 7, life: 1 });
+            sfx("sparkle", 0.7);
+          });
+        },
+        upd: function (c, t) {
+          var q = clamp((t - HIT[3]) / 0.6, 0, 1);
+          c.e.g.position.x = FX + 2.2 + EASE.out(q) * 6;
+          c.e.g.position.y = 0.05 + Math.sin(q * HP) * 2.4;
+          c.e.g.rotation.x = -Math.sin(q * HP) * 0.9;
+        },
+      });
+    })();
 
     // ==================================================================
     // PARK
@@ -1557,6 +1614,7 @@
     if (IM.Zones && IM.Zones.GATE) {
       var ZG = IM.Zones.GATE;
       var LAND = [
+        { id: "tal", t: "🥷 Das Rivalental", s: "Schnapp dir <b>Manager</b> aus fremden Basen – und lauf!", say: "Im Rivalental kannst du dir Manager schnappen!", a: [1.2, -3, 1], b: [1.08, 3, -1] },
         { id: "wald", t: "🌲 Der Flüsterwald", s: "Glühpilze, Rehe – und der <b>Waldkönig</b>!", say: "Im Flüsterwald wartet der Waldkönig!", a: [1.24, 3, 1], b: [1.08, -3, -1] },
         { id: "kueste", t: "🏖️ Die Nebelküste", s: "Such <b>Schätze</b> im Wrack und kämpfe gegen die <b>Königskrabbe</b>!", say: "An der Nebelküste gibt es Schätze!", a: [1.08, -3, 0], b: [1.22, 3, 1] },
         { id: "frost", t: "🏔️ Der Frostgipfel", s: "Kletter hoch, rodel runter – und besiege den <b>Eisriesen</b>!", say: "Und ganz oben im Schnee wohnt der Eisriese!", a: [1.26, 0, -3], b: [1.06, 0, 1] },
@@ -1566,10 +1624,75 @@
         im.src = "img/zone_" + q.id + ".webp";
         return im;
       });
+      // Opa Bruno und der Sonnenstein: vier Splitter fliegen zusammen
+      (function () {
+        var SX = 146;
+        var SZ = 190;
+        var COL = [0xffb020, 0x4ae07a, 0x3ab8ff, 0xc9a4ff];
+        shots.push({
+          ch: "Abenteuer",
+          dur: BAR * 2,
+          tr: "iris",
+          level: 3,
+          cam: function (k, t, o, p, l) {
+            var e = EASE.io(k);
+            p.set(SX + lerp(9, 1, e), lerp(3.2, 4.4, e), SZ - lerp(13, 15.5, e));
+            l.set(SX, lerp(5.4, 5.9, e), SZ);
+            o.fov = lerp(62, 54, e);
+          },
+          cap: { no: 14, t: "Finde den Sonnenstein!", s: "Vier Splitter, vier Kapitel – immer nur <b>ein Ziel</b> und nie Zeitdruck." },
+          say: "Mein Sonnenstein ist zersprungen! Hilfst du mir, ihn zu finden?",
+          sayO: BRUNO,
+          enter: function (c) {
+            var THREE = K.T;
+            var b = bruno(c, SX + 4.6, 0.05, SZ - 1.5, HP + 0.75);
+            b.mode = "talk";
+            var h = c.hero(SX - 4.6, 0.05, SZ - 1.5, HP - 0.75);
+            Mdl.mood(h.g, "big", "open");
+            c.h = h;
+            Vx.dark(0.55, 0.4);
+            c.gem = COL.map(function (q) {
+              var m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: q, emissive: q, emissiveIntensity: 0.9, roughness: 0.2, flatShading: true }));
+              return c.add(m);
+            });
+            c.sun = c.add(new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0xffc020, emissiveIntensity: 1.3, roughness: 0.2, flatShading: true })));
+            c.sun.visible = false;
+            sfx("riser", 0.6);
+            c.at(BAR * 1.15, function () {
+              c.sun.visible = true;
+              c.gem.forEach(function (g) {
+                g.visible = false;
+              });
+              Vx.dark(0, 0.3);
+              Vx.flare(SX, 6.4, SZ, 26, { color: 0xffe9a0, life: 0.6 });
+              Vx.sparks(SX, 6.4, SZ, 90, [0xffffff, 0xffd23a].concat(COL), { speed: 17, up: 8, life: 1.2 });
+              Cn.flash("rgba(255,240,190,.95)", 420);
+              Vx.shake(0.5);
+              sfx("fanfare", 0.7);
+              h.play("castUp", 1.4);
+            });
+          },
+          upd: function (c, t) {
+            var q = clamp(t / (BAR * 1.15), 0, 1);
+            var r = lerp(5.2, 0.5, EASE.in(q));
+            c.gem.forEach(function (g, i) {
+              var w = t * (1.4 + q * 7) + (i * HP) / 2;
+              g.position.set(SX + Math.cos(w) * r, 6.2 + Math.sin(t * 2 + i) * 0.3, SZ + Math.sin(w) * r * 0.6);
+              g.scale.set(0.55, 1.1, 0.55);
+              g.rotation.y = w;
+            });
+            var z = clamp((t - BAR * 1.15) / 0.35, 0, 1);
+            c.sun.position.set(SX, 6.4 + Math.sin(t * 2) * 0.2, SZ);
+            c.sun.scale.set(1.35 * z + 0.01, 2.5 * z + 0.01, 1.35 * z + 0.01);
+            c.sun.rotation.y = t * 1.6;
+          },
+          exit: function () {
+            Vx.dark(0, 0);
+          },
+        });
+      })();
       shots.push({
-        ch: "Abenteuer",
-        dur: BAR * 1.7,
-        tr: "iris",
+        dur: BAR * 1.5,
         level: 3,
         cam: function (k, t, o, p, l) {
           var e = EASE.io(k);
@@ -1577,7 +1700,7 @@
           l.set(ZG[0] - lerp(5, 0, e), lerp(4.4, 6, e), ZG[1]);
           o.fov = lerp(60, 48, e);
         },
-        cap: { no: 14, t: "Geh auf Abenteuer!", s: "Durch das <b>Reise-Tor</b> in riesige neue Gebiete – mit Missionen, wann du willst." },
+        cap: { t: "🗺️ Geh auf Abenteuer!", s: "Durch das <b>Reise-Tor</b> in riesige neue Gebiete – mit Missionen, wann du willst." },
         say: "Das Reise-Tor bringt dich auf große Abenteuer!",
         sayO: BRUNO,
         enter: function (c) {
@@ -1588,7 +1711,7 @@
           c.p1 = hammy(c, ZG[0] - 20, 0.05, ZG[1] + 1.8, HP / 2);
           c.p1.sp = 1.2;
           sfx("riser", 0.6);
-          c.at(BAR * 1.45, function () {
+          c.at(BAR * 1.25, function () {
             h.g.visible = c.p1.g.visible = false;
             Vx.flare(ZG[0], 6, ZG[1], 15, { color: 0xffd060, life: 0.4 });
             Vx.sparks(ZG[0] - 0.6, 5, ZG[1], 50, [0xffffff, 0xffd060, 0xff8a3a], { speed: 13, up: 8, life: 0.9 });
@@ -1598,7 +1721,7 @@
         },
         upd: function (c, t) {
           [c.h, c.p1].forEach(function (a, i) {
-            var x = ZG[0] - 17 - i * 3 + clamp(t / (BAR * 1.45), 0, 1) * 17;
+            var x = ZG[0] - 17 - i * 3 + clamp(t / (BAR * 1.25), 0, 1) * 17;
             var d = ZG[0] - x;
             a.g.position.x = x;
             a.g.position.y = d < 4.6 ? 1.22 : d < 5.5 ? 0.8 : d < 6.4 ? 0.38 : 0.05;
@@ -1607,7 +1730,7 @@
       });
       LAND.forEach(function (q, i) {
         shots.push({
-          dur: BAR * 1.75,
+          dur: BAR * 1.5,
           flash: "rgba(255,250,235,.9)",
           flashMs: 380,
           level: 3,
@@ -1624,14 +1747,176 @@
           enter: function (c) {
             var im = pics[i];
             c.pic = c.el("cn-post", im.complete && im.naturalWidth ? '<img alt="" src="' + im.src + '">' : "").firstChild;
-            sfx(["sparkle", "splash", "whoosh"][i], 0.6);
+            sfx(["whoosh", "sparkle", "splash", "whoosh"][i], 0.6);
           },
           upd: function (c, t) {
             if (!c.pic) return;
-            var k = clamp(t / (BAR * 1.75), 0, 1);
+            var k = clamp(t / (BAR * 1.5), 0, 1);
             c.pic.style.transform = "translate3d(" + lerp(q.a[1], q.b[1], k).toFixed(3) + "%," + lerp(q.a[2], q.b[2], k).toFixed(3) + "%,0) scale(" + lerp(q.a[0], q.b[0], k).toFixed(4) + ")";
           },
         });
+      });
+    }
+
+    // ---- die drei Riesen: einmal alle zusammen, dann kracht es ----
+    function giants(c) {
+      var L = [];
+      function put(ns, x, z, ry, scale) {
+        var g = null;
+        try {
+          g = IM[ns] && IM[ns].figure ? IM[ns].figure() : null;
+        } catch (e) {
+          if (root.console) root.console.warn(e);
+        }
+        if (!g) return null;
+        g.position.set(ax + x, 0, az + z);
+        g.rotation.y = ry;
+        g.scale.setScalar(scale);
+        g.traverse(function (m) {
+          if (m.isMesh) m.castShadow = true;
+        });
+        c.add(g);
+        L.push(g);
+        return g;
+      }
+      c.wald = put("Wald", 0, -13, 0, 1.12);
+      c.krabbe = put("Kueste", 13.5, -7, -0.5, 1.05);
+      c.eis = put("Frost", -13.5, -8, 0.5, 0.95);
+      return L;
+    }
+    /** up: Arme hoch (0..1), t: Zeit für kleines Wippen */
+    function roar(c, up, t) {
+      var s = Math.sin(t * 22) * 0.08 * up;
+      if (c.wald)
+        c.wald.userData.k.arms.forEach(function (q, i) {
+          q.rotation.x = -0.15 - 2.5 * up + (i ? s : -s);
+          q.rotation.z = (i ? -1 : 1) * 0.35 * up;
+        });
+      if (c.krabbe)
+        c.krabbe.userData.K.c.forEach(function (q, i) {
+          q.rotation.x = -1.35 * up + (i ? s : -s) * 2;
+        });
+      if (c.eis) {
+        var p = c.eis.userData.p;
+        p.l.rotation.x = 0.1 - 2.6 * up + s;
+        p.r.rotation.x = 0.1 - 2.6 * up - s;
+        p.b.rotation.x = -0.18 * up;
+      }
+    }
+    if (IM.Wald && IM.Wald.figure) {
+      shots.push({
+        dur: BAR * 2.1,
+        flash: "rgba(255,255,255,.95)",
+        flashMs: 300,
+        level: 2,
+        cam: function (k, t, o, p, l) {
+          var e = EASE.out(k);
+          p.set(ax + lerp(-7, 5, k), lerp(1.6, 3.2, e), az + lerp(13, 21, e));
+          l.set(ax, lerp(6, 8.6, e), az - 9);
+          o.fov = lerp(62, 70, e);
+          o.roll = lerp(-0.06, 0.04, k);
+        },
+        cap: { t: "👑 Drei riesige Bosse", s: "Waldkönig, Königskrabbe und Eisriese – <b>traust du dich</b>?" },
+        say: "Und dann sind da noch … die drei Riesen!",
+        sayO: BRUNO,
+        enter: function (c) {
+          giants(c);
+          c.h = c.hero(ax, 0.05, az + 6, HP);
+          c.h.mode = "guard";
+          Cn.hold(c.h.g, Vx.pickaxe(1), 0.5);
+          Vx.dark(0.55, 0.15);
+          sfx("boom", 0.7);
+          [0.35, 0.8, 1.25].forEach(function (T, i) {
+            var x = [-13.5, 13.5, 0][i];
+            c.at(T, function () {
+              Vx.bolt(ax + x + 3, 34, az - 12, ax + x, 1, az - 10, { color: [0x8ad8ff, 0xff8a5a, 0x9aff7a][i], life: 0.35 });
+              Vx.shock(ax + x, az - 9, 11, [0x8ad8ff, 0xff8a5a, 0x9aff7a][i], 0.6);
+              Vx.shake(0.7);
+              sfx("thunder", 0.6);
+            });
+          });
+          c.at(BAR * 1.05, function () {
+            Cn.slam("BOSS-ALARM!", "gold big", BAR * 900);
+            sfx("mega", 0.8);
+            Vx.shake(1);
+            S.cheer(1);
+          });
+        },
+        upd: function (c, t) {
+          roar(c, EASE.out(clamp((t - BAR * 0.95) / 0.4, 0, 1)), t);
+        },
+        exit: function () {
+          Vx.dark(0, 0);
+        },
+      });
+      shots.push({
+        dur: BAR * 2,
+        level: 3,
+        cam: function (k, t, o, p, l) {
+          var hit = t > 1.35;
+          if (!hit) {
+            p.set(ax + lerp(12, 8, t / 1.35), lerp(4, 2.4, t / 1.35), az + lerp(14, 11, t / 1.35));
+            l.set(ax, lerp(4, 9, t / 1.35), az - 3);
+            o.fov = 62;
+          } else {
+            var q = clamp((t - 1.35) / (BAR * 2 - 1.35), 0, 1);
+            p.set(ax + lerp(17, 22, q), lerp(7, 10, q), az + lerp(15, 19, q));
+            l.set(ax, lerp(7, 4, q), az - 8);
+            o.fov = lerp(66, 60, q);
+          }
+        },
+        cap: { t: "💥 Weich den roten Kreisen aus!", s: "Dann schlag zu – für <b>Splitter, Gold und Kisten</b>." },
+        lines: "rgba(255,255,255,.6)",
+        enter: function (c) {
+          c.wald = null;
+          c.eis = null;
+          giants(c);
+          [c.eis, c.krabbe].forEach(function (g) {
+            if (g) g.visible = false;
+          });
+          c.h = c.hero(ax, 0.05, az + 7, HP);
+          c.h.mode = "run";
+          c.h.speed = 1.5;
+          Cn.hold(c.h.g, Vx.pickaxe(1.6), 0.5);
+          sfx("bigwhoosh", 0.7);
+          c.at(0.7, function () {
+            c.h.play("slam", 0.8);
+            Vx.aura(
+              function () {
+                return c.h.g.position;
+              },
+              0xffb020,
+              { life: 0.8 }
+            );
+          });
+          c.at(1.35, function () {
+            Cn.flash("rgba(255,250,220,.95)", 260);
+            Vx.explosion(ax, 8, az - 10, 9, 0xffb020);
+            Vx.shock(ax, az - 10, 20, 0xffd060, 0.8);
+            Vx.crack(ax, az - 9, 10, 0xffb020, 2);
+            Vx.debris(ax, 4, az - 10, 18, {});
+            Vx.shake(1.3);
+            sfx("mega");
+            S.cheer(1);
+          });
+          c.at(1.9, function () {
+            for (var i = 0; i < 4; i++) Vx.sparks(ax - 6 + i * 4, 9, az - 8, 34, [0xffd23a, 0xfff0a0, 0xffb020], { speed: 9, up: 13, life: 1.6 });
+            sfx("fanfare", 0.7);
+          });
+        },
+        upd: function (c, t) {
+          var j = clamp((t - 0.55) / 0.8, 0, 1);
+          c.h.g.position.set(ax, 0.05 + Math.sin(j * HP * 0.62) * 9.5 * (t < 1.35 ? 1 : Math.max(0, 1 - (t - 1.35) * 2.2)), az + 7 - clamp(t / 1.35, 0, 1) * 11.5);
+          if (c.wald) {
+            roar(c, t < 1.35 ? 1 - j * 0.4 : 0, t);
+            var f = EASE.in(clamp((t - 1.45) / 0.9, 0, 1));
+            c.wald.rotation.x = -f * 1.2;
+            c.wald.position.y = -f * 1.5;
+          }
+        },
+        exit: function () {
+          S.cheer(0);
+        },
       });
     }
 
@@ -1840,6 +2125,39 @@
     // ==================================================================
     // LOS GEHT'S - endet genau an der Spieler-Kamera
     // ==================================================================
+    // Zum Schluss ein schneller Zusammenschnitt: vier kurze Stücke, vier Worte
+    [
+      ["Bau Erz ab!", "GRABEN!"],
+      ["Mega-Park", "SPASS!"],
+      ["Drei riesige", "KÄMPFEN!"],
+      ["Himmelsinseln", "ENTDECKEN!"],
+    ].forEach(function (q, i) {
+      var from = shots.filter(function (z) {
+        return z.cap && z.cap.t && z.cap.t.indexOf(q[0]) >= 0;
+      })[0];
+      if (!from) return;
+      var cut = {};
+      for (var key in from) cut[key] = from[key];
+      cut.ch = cut.tr = cut.cap = cut.say = undefined;
+      cut.dur = BAR * 0.75;
+      cut.flash = "rgba(255,255,255,.95)";
+      cut.flashMs = 220;
+      cut.cam = function (k, t, o, pp, l) {
+        // doppelt so schnell durch die alte Fahrt
+        return from.cam.call(from, Math.min(1, (t * 2) / from.dur), Math.min(from.dur - 0.01, t * 2), o, pp, l);
+      };
+      cut.enter = function (c) {
+        if (from.enter) from.enter.call(from, c);
+        // Finger, Knöpfe und spätere Ereignisse gehören zur langen Fassung
+        c.evs = [];
+        c.at(0.05, function () {
+          Cn.slam(q[1], "gold big", BAR * 650);
+          sfx(i === 2 ? "mega" : "bigwhoosh", 0.6);
+          Vx.shake(0.35);
+        });
+      };
+      shots.push(cut);
+    });
     shots.push({
       ch: "Los!",
       dur: BAR * 3,

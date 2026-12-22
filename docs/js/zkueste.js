@@ -895,6 +895,11 @@
   }
   var king = null;
   var marks = [];
+  /** Figur des Bosses für den Film (film3d.js) */
+  Ku.figure = function () {
+    T = T || Pl.X.THREE;
+    return makeKing();
+  };
   function makeKing() {
     var g = new T.Group();
     var b = new T.Group();

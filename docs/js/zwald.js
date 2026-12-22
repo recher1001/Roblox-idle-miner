@@ -1118,6 +1118,11 @@
       if (el.parentNode) el.parentNode.removeChild(el);
     }, 2900);
   }
+  /** Figur des Bosses für den Film (film3d.js) */
+  Wa.figure = function () {
+    T = T || Pl.X.THREE;
+    return makeKing();
+  };
   function makeKing() {
     var g = new T.Group();
     var b = new T.Group();

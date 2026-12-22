@@ -1402,6 +1402,11 @@
     z.scatter({ near: K.iceSpike.near, list: ring, dist: 420, solid: [1, 6], tall: 10 });
     label(z, BOSS[0] - 14, BOSS[1] + 29, 11, "🥶 Eisriese", "Rote Kreise? Weg da!", 110);
   }
+  /** Figur des Bosses für den Film (film3d.js) */
+  Fr.figure = function () {
+    T = T || Pl.X.THREE;
+    return makeGiant();
+  };
   function makeGiant() {
     var g = new T.Group();
     var b = new T.Group();
