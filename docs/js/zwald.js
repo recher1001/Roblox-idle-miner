@@ -1,7 +1,7 @@
 /*
   zwald.js - Flüsterwald: der große Zauberwald
   ============================================
-  Lager mit Bruno, Bach mit Holzbrücke, Blumenlichtung, See mit Wasserfall,
+  Lager mit Förster Falk, Bach mit Holzbrücke, Blumenlichtung, See mit Wasserfall,
   Hütte von Oma Hilde, Moos-Ruine, Pilzhain mit Trampolin-Pilzen und der
   Riesenbaum mit dem Waldkönig. Alles macht auch ohne Mission Spaß.
   Modelle: tools/blender_wald.py -> assets_wald.js. Koordinaten hier sind
@@ -78,9 +78,9 @@
     if (c < 60) h += 25 * sm(CLIFF[2], CLIFF[2] - 9, c + (Zs.fbm(x * 0.09, z * 0.09, 2) - 0.5) * 5);
     // Berge rundherum: erst bewaldete Hänge, dann zackiger Fels
     if (r > 236) {
-      var n = Zs.fbm(x * 0.011 + 40, z * 0.011 - 12, 4);
+      var n = Zs.fbm(x * 0.0085 + 40, z * 0.0085 - 12, 4);
       var ridge = 1 - Math.abs(2 * n - 1);
-      h += sm(240, 300, r) * (22 + 34 * Zs.fbm(x * 0.014, z * 0.014, 2)) + sm(296, 372, r) * (18 + 150 * ridge * ridge) + sm(300, 340, r) * (Zs.fbm(x * 0.05, z * 0.05, 3) - 0.5) * 34;
+      h += sm(236, 330, r) * (10 + 44 * Zs.fbm(x * 0.013, z * 0.013, 2)) + sm(300, 400, r) * (6 + 135 * ridge * ridge * ridge) + sm(310, 350, r) * (Zs.fbm(x * 0.05, z * 0.05, 3) - 0.5) * 30 * ridge;
     }
     h = 0.4 + (h - 0.4) * sm(LAKE[2] * 0.62, LAKE[2] + 7, dist(LAKE, x, z) + (c < 60 ? 0 : (Zs.fbm(x * 0.04, z * 0.04, 2) - 0.5) * 10));
     h = 0.8 + (h - 0.8) * sm(POND[2] * 0.6, POND[2] + 7, dist(POND, x, z));
@@ -93,7 +93,7 @@
     return 0.5 * sm(44, 70, dist(PL.lichtung, x, z)) * (1 - sm(225, 262, r)) * sm(4, 14, wayDist(x, z));
   }
   var paint = Zs.painter({
-    a: 0x4c9c28, b: 0x8ccc3c, dry: 0xa8cc4c, dryAt: 52, floor: 0x3c7a20, seed: 9, water: WY, beach: 1.3, snow: 128,
+    a: 0x3a8a24, b: 0x64a830, dry: 0x7ea83a, dryAt: 90, floor: 0x3c7a20, seed: 9, water: WY, beach: 1.3, snow: 128,
     way: wayDist, wayW: 4.4, forest: deepForest, bare: [[0, 160, 9], [-114, 104, 6]],
   });
 
@@ -116,7 +116,7 @@
     tick: tick,
     enter: enter,
     npcs: [
-      { id: "foerster", name: "Bruno", x: 7, z: 158, ry: 0.5 },
+      { id: "foerster", name: "Falk", x: 7, z: 158, ry: 0.5 },
       { id: "kraeuter", name: "Oma Hilde", x: -109, z: 100, ry: 0.8 },
     ],
     klang: [["bach", OX, OZ + 78, 0.7], ["bach", OX - 150, OZ - 52, 1], ["bach", OX + 62, OZ + 62, 0.5], ["wind", OX, OZ - 190, 0.4]],
@@ -214,7 +214,7 @@
       o.dist = 72;
       K["w" + k] = o;
       // Hänge: immer die ferne Fassung
-      K["f" + k] = { near: on ? [K[k].far[0]] : K[k].far, dist: 1200, max: 1200, shadow: false, sink: 0.2, tall: 18 };
+      K["f" + k] = { near: on ? (k === "pine" ? [K[k].far[0]] : [K[k].far[0], [tg, still]]) : K[k].far, dist: 1200, max: 1200, shadow: false, sink: 0.2, tall: 18 };
     });
   }
   function clear(x, z, m) {
@@ -262,12 +262,12 @@
       return Math.hypot(x, y) < 252 && clear(x, y, m);
     };
     K.sow(z, r, inside, [
-      ["woak", 330, 0.95, 1.75, 3],
-      ["woak2", 230, 0.95, 1.7, 3],
+      ["woak", 470, 0.95, 1.75, 3],
+      ["woak2", 330, 0.95, 1.7, 3],
       ["wherbst", 44, 0.9, 1.5, 3],
       ["wblossom", 26, 0.9, 1.3, 3],
-      ["wpine", 150, 1.0, 1.9, 3],
-      ["bush", 260, 0.7, 1.5, 0.6],
+      ["wpine", 210, 1.0, 1.9, 3],
+      ["bush", 330, 0.7, 1.5, 0.6],
       ["fern", 620, 0.9, 1.9, 0],
       ["mushroom", 150, 0.7, 1.6, 0],
       ["rock", 60, 0.7, 2.6, 1],
@@ -280,9 +280,11 @@
     ], 252);
     var slope = function (x, y) {
       var q = Math.hypot(x, y);
-      return q > 250 && q < 352;
+      if (q < 250 || q > 368) return false;
+      // nicht an Steilwände und Grate
+      return Math.abs(height(x + 4, y) - height(x - 4, y)) + Math.abs(height(x, y + 4) - height(x, y - 4)) < 13;
     };
-    K.sow(z, r, slope, [["fpine", 520, 1.3, 2.5, 0], ["foak2", 250, 1.2, 2.1, 0], ["fherbst", 120, 1.2, 2.0, 0], ["foak", 160, 1.2, 2.1, 0]], 352);
+    K.sow(z, r, slope, [["fpine", 620, 1.3, 2.5, 0], ["foak2", 330, 1.2, 2.1, 0], ["fherbst", 110, 1.2, 2.0, 0], ["foak", 260, 1.2, 2.1, 0]], 368);
     // Blumen am Wegrand und auf der Wiese
     var qk = [0.4, 0.75, 1, 1][Q];
     ["blumeRot", "blumeLila", "blumeGelb"].forEach(function (n, i) {
@@ -307,6 +309,12 @@
       }
       z.scatter({ near: K[n].near, list: L, dist: 100, shadow: false, tall: 3 });
     });
+    var top = [];
+    for (var k = 0; k < 16; k++) {
+      var a = k * 0.393 + 0.2;
+      if (Math.cos(a - Math.atan2(LAKE[0] - CLIFF[0], LAKE[1] - CLIFF[1])) < 0.93) top.push({ x: CLIFF[0] + Math.sin(a) * 19, z: CLIFF[1] + Math.cos(a) * 19, s: r(1, 1.8), ry: a * 3 });
+    }
+    z.scatter({ near: K.bush.near, far: K.bush.far, list: top, dist: 130, max: 330, tall: 5, sink: 0.2 });
     sammeln();
     truhen();
     tiere();
@@ -462,14 +470,16 @@
   }
   // Äste des Riesenbaums, wie in tools/blender_wald.py
   var LIMBS = [[0.3, 33, 20], [1.35, 37, 17], [2.5, 32, 21], [3.5, 38, 17], [4.4, 34, 19], [5.4, 40, 15]];
-  var TREE = [0, -199];
+  var TREE = [0, -206];
+  var TS = 1.4;
   function baum(K) {
-    put("riesenStamm", TREE[0], TREE[1], 0, 1, 0.4);
+    put("riesenStamm", TREE[0], TREE[1], 0, TS, 0.5);
     var y = Z.h(TREE[0], TREE[1]);
-    boxAt(TREE[0], TREE[1], 6.4, 34);
+    boxAt(TREE[0], TREE[1], 8.6, 46);
     var L = [];
     function leaf(x, h, z, s) {
-      L.push({ x: TREE[0] + x, z: TREE[1] + z, y: y + h - 9.5 * s, s: s, ry: x + h, k: 1 });
+      s *= TS;
+      L.push({ x: TREE[0] + x * TS, z: TREE[1] + z * TS, y: y + h * TS - 9.5 * s, s: s, ry: x + h, k: 1 });
     }
     LIMBS.forEach(function (l, i) {
       var a = l[0] + 0.2;
@@ -515,7 +525,7 @@
       var y = Math.max(WY - 0.3, Z.h(CLIFF[0] + ux * d, CLIFF[1] + uz * d) + 0.7);
       last = y = Math.min(last, y);
       for (var i = 0; i <= 6; i++) {
-        var q = (i / 6 - 0.5) * (9 + 5 * (j / n));
+        var q = (i / 6 - 0.5) * (12 + 6 * (j / n));
         var h2 = Math.max(y, Z.h(CLIFF[0] + ux * d - uz * q, CLIFF[1] + uz * d + ux * q) + 0.35);
         A.setXYZ(j * 7 + i, CLIFF[0] + ux * d - uz * q + OX, d > 31 ? WY + 0.15 : h2, CLIFF[1] + uz * d + ux * q + OZ);
       }
@@ -940,12 +950,12 @@
     kraeuter: ["Hallo, mein Schatz! Magst du einen Tee?", "Im Pilzhain kann man hüpfen – bis ganz nach oben!", "Hinter dem See liegt oben am Wasserfall etwas Goldenes.", "Unter der alten Brücke habe ich mal etwas glitzern sehen …"],
   };
   function look(id) {
-    var L = Mdl.lookFor(id === "foerster" ? 811 : 907, "Common", { name: id === "foerster" ? "Bruno" : "Hilde" });
+    var L = Mdl.lookFor(id === "foerster" ? 811 : 907, "Common", { name: id === "foerster" ? "Falk" : "Hilde" });
     if (id === "foerster") {
       L.fem = false;
       L.hairStyle = "short";
-      L.hair = L.beard = 0x8a4a22;
-      L.face.brow = 0x8a4a22;
+      L.hair = L.beard = 0xc4662a;
+      L.face.brow = 0xa8521e;
       L.outfit = "vest";
       L.shirt = 0xe8dcc0;
       L.jacket = 0x3f8a3a;
@@ -1055,7 +1065,7 @@
       x: c[0] + OX,
       z: c[1] - 8 + OZ,
       lv: 8,
-      hp: 650,
+      hp: 560,
       boss: true,
       see: 0,
       leash: 9999,
@@ -1207,8 +1217,7 @@
   }
   /** Leben passt sich ein Stück weit an die eigene Stärke an: immer ein richtiger Kampf */
   function wake(m) {
-    m.max = Math.round(650 * Math.pow(Math.max(1, Br.damage() / Math.max(1, Br.boost || 1) / 10), 0.75));
-    m.hp = Math.min(m.max, m.hp >= m.max * 0.9 || m.hp > 649 ? m.max : m.hp);
+    m.max = Math.round(560 * Math.pow(Math.max(1, Br.damage() / Math.max(1, Br.boost || 1) / 10), 0.75));
     m.hp = m.max;
     B.half = false;
     B.n = 0;

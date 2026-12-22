@@ -55,7 +55,7 @@ def patch(name, cols, seed, n=9):
             bm.faces.new((top, ring[(k + 1) % 10], ring[k]))
             bm.faces.new((bot, ring[k], ring[(k + 1) % 10]))
         bmesh.ops.transform(bm, matrix=M(x, h, z, rnd.uniform(-.45, .45), rnd.random() * 6, rnd.uniform(-.45, .45)), verts=bm.verts[:])
-        add(bm, lambda p, n_, x=x, z=z, h=h, c=c, mid=mid: mix(mid, c * (.82 + .3 * max(0, n_.y)), smooth(.05, .16, Vector((p.x - x, p.y - h, p.z - z)).length)), "std", 80, .2)
+        add(bm, lambda p, n_, x=x, z=z, h=h, c=c, mid=mid: mix(mid, c * (.5 + .25 * max(0, n_.y)), smooth(.05, .16, Vector((p.x - x, p.y - h, p.z - z)).length)), "std", 80, .2)
     finish(name, .6, .4)
 
 
@@ -124,7 +124,7 @@ def baum():
     def bk(p, n):
         a = math.atan2(p.z, p.x)
         d = abs(a - math.pi / 2)
-        c = mix(lin(0x6a4828), lin(0xb48450), nz((p.x * 1.1, p.y * .16, p.z * 1.1), 1, 3))
+        c = mix(lin(0x7a5430), lin(0xc4945c), nz((p.x * 1.1, p.y * .16, p.z * 1.1), 1, 3))
         c = c * (.85 + .22 * math.sin(a * 22 + p.y * .4 + nz(p, .5) * 8))
         c = mix(c, lin(0x74b43c), smooth(.5, .75, nz(p, .28, 8)) * .8 * smooth(26, 4, p.y))
         return c * (1 - .9 * smooth(.34, .2, d) * smooth(8.6, 6.8, p.y))
