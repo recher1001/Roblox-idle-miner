@@ -662,7 +662,7 @@
       L.shirt = opts.color || pick(r, [0xff7a00, 0x2a8cff, 0xe83a6a, 0x2ec27a, 0x8a4aff]);
       L.pants = 0x2c3e8c;
       L.sleeves = "long";
-      L.shoes = 0xffffff;
+      L.shoes = 0xdfe4ec;
       L.hat = r() < 0.4 ? "cap" : "none";
       L.hatColor = lerpHex(L.shirt, 0x000000, 0.25);
       L.face.mouth = "grin";

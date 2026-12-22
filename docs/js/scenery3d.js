@@ -1218,7 +1218,7 @@
     }
     // außen auf den Hügeln: dichter Wald (ferne Bäume sind nur ein Bild, trees3d.js)
     var wood = !!(IM.Trees && IM.Trees.on);
-    if (wood) nTreesOut = [0, 2600, 4600, 6500][Q];
+    if (wood) nTreesOut = [0, 3200, 6200, 9000][Q];
     tries = 0;
     placed = 0;
     while (placed < nTreesOut && tries++ < nTreesOut * 30) {
@@ -1233,14 +1233,18 @@
       var slope = Math.abs(height(ox + 3, oz) - height(ox - 3, oz)) / 6 + Math.abs(height(ox, oz + 3) - height(ox, oz - 3)) / 6;
       if (slope > 1.05) continue;
       var f = fbm(ox * 0.011 + 5, oz * 0.011, 3);
-      if (r() > smooth(0.36, 0.52, f) * (1 - smooth(80, 150, h)) + 0.05) continue;
+      if (r() > smooth(wood ? 0.27 : 0.36, wood ? 0.43 : 0.52, f) * (1 - smooth(80, 150, h)) + 0.05) continue;
       if (!wood) tree(ox, h, oz, false, false);
       else {
         // oben mehr Tannen, unten gemischt
         var pi = r() < 0.45 + smooth(10, 70, h) * 0.45 + (fbm(ox * 0.02, oz * 0.02 + 9, 2) - 0.5) * 0.9;
         var ts = r(0.75, 1.3) * (1 - smooth(70, 150, h) * 0.4);
         if (d < 26) out[pi ? "pineFar" : "oakFar"].push({ x: ox, y: h - 0.3, z: oz, s: ts, ry: r(0, 6.3), c: 0xffffff, k: r(0.8, 1.05) });
-        else out.wood.push({ x: ox, y: h, z: oz, s: ts, c: (pi ? 0 : 2) + (r() < 0.5 ? 0 : 1), f: r() < 0.5, k: r(0.62, 1.0), w: r(-0.4, 0.7) });
+        else {
+          // Laubbäume leuchten in Hellgrün bis Goldgelb, in Gruppen wie im Spätsommer
+          var gold = smooth(0.4, 0.6, fbm(ox * 0.017 + 40, oz * 0.017, 2)) * r(0.5, 1.3) + r(-0.25, 0.35);
+          out.wood.push({ x: ox, y: h, z: oz, s: ts, c: (pi ? 0 : 2) + (r() < 0.5 ? 0 : 1), f: r() < 0.5, k: pi ? r(1.1, 1.75) : r(1.5, 2.2), w: pi ? r(-0.2, 0.6) : gold * 1.9 });
+        }
       }
       placed++;
     }
@@ -1292,7 +1296,7 @@
       m++;
     }
     // Blumen
-    var nF = [0, 300, 700, 1100][Q];
+    var nF = Q === 1 ? 160 : 0; // sonst wachsen sie im Wiesenfeld (world3d.js)
     for (var fi = 0, fn = 0; fi < nF * 6 && fn < nF; fi++) {
       var cx = r(WALK.x0 + 2, WALK.x1 - 2);
       var cz = r(WALK.z0 + 2, WALK.z1 - 2);
@@ -1373,6 +1377,43 @@
   // Himmelsfarben für die Spiegelung (sky3d.js füllt sie)
   var skyU = { mid: { value: null }, hor: { value: null } };
   S.skyU = skyU;
+  // Berge, Wald und Wolken im Wasser: ein kleiner Rundum-Würfel, der ab und zu Seite für Seite neu gemalt wird
+  var refl = { on: { value: 0 }, tex: { value: null }, rt: null, cam: null, face: 0, t: 0, done: 0 };
+  S.reflect = function (ren, scene, cam, dt, hide) {
+    var zone = !!(IM.Zones && IM.Zones.cur);
+    refl.on.value = !zone && refl.done >= 5 ? 1 : 0;
+    if (Q < 2 || zone || !S.POND) return;
+    var P = S.POND;
+    var near = Math.hypot(cam.position.x - P[0], cam.position.z - P[1]) < 90 || cam.position.z > 170;
+    refl.t -= dt;
+    if (refl.t > 0 || (!near && refl.done >= 5)) return;
+    if (!refl.rt) {
+      refl.rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+      refl.cam = new THREE.CubeCamera(2, 2600, refl.rt);
+      refl.cam.position.set(P[0], 2.2, P[1]);
+      refl.cam.updateMatrixWorld(true);
+      refl.tex.value = refl.rt.texture;
+    }
+    refl.t = refl.done < 5 ? 0.12 : refl.face === 5 ? 14 : 0.3;
+    var old = ren.getRenderTarget();
+    var au = ren.shadowMap.autoUpdate;
+    var vis = hide.map(function (o) {
+      var v = o && o.visible;
+      if (o) o.visible = false;
+      return v;
+    });
+    ren.shadowMap.autoUpdate = false;
+    ren.setRenderTarget(refl.rt, refl.face);
+    ren.render(scene, refl.cam.children[refl.face]);
+    ren.setRenderTarget(old);
+    ren.shadowMap.autoUpdate = au;
+    hide.forEach(function (o, i) {
+      if (o) o.visible = vis[i];
+    });
+    refl.face = (refl.face + 1) % 6;
+    if (refl.face === 3) refl.face = 4; // nach unten spiegelt nichts
+    refl.done++;
+  };
   function waterMaterial(deep, shallow) {
     if (!skyU.mid.value) {
       skyU.mid.value = new THREE.Color(0x93b2cf);
@@ -1403,14 +1444,16 @@
         // Himmel spiegeln
         sh.uniforms.uSkyM = skyU.mid;
         sh.uniforms.uSkyH = skyU.hor;
-        sh.fragmentShader = sh.fragmentShader.replace("#include <envmap_physical_pars_fragment>", "#include <envmap_physical_pars_fragment>\nuniform vec3 uSkyM;\nuniform vec3 uSkyH;").replace(
+        sh.uniforms.uRef = refl.tex;
+        sh.uniforms.uRefOn = refl.on;
+        sh.fragmentShader = sh.fragmentShader.replace("#include <envmap_physical_pars_fragment>", "#include <envmap_physical_pars_fragment>\nuniform vec3 uSkyM;\nuniform vec3 uSkyH;\nuniform samplerCube uRef;\nuniform float uRefOn;").replace(
           "#include <output_fragment>",
-          "{ vec3 rf = reflect(-vdir, wn); vec3 sk = mix(uSkyH, uSkyM, smoothstep(0.02, 0.45, abs(rf.y))); float fz = 0.02 + 0.98*pow(1.0 - max(dot(vdir, wn), 0.0), 5.0); outgoingLight = mix(outgoingLight, sk*0.92, clamp(fz, 0.0, 0.9)); }\n#include <output_fragment>"
+          "{ vec3 rf = reflect(-vdir, wn); vec3 sk = mix(uSkyH, uSkyM, smoothstep(0.02, 0.45, abs(rf.y))); if (uRefOn > 0.5) sk = min(textureCube(uRef, vec3(rf.x, abs(rf.y) + 0.01, rf.z)).rgb, vec3(3.0)); float fz = 0.02 + 0.98*pow(1.0 - max(dot(vdir, wn), 0.0), 5.0); outgoingLight = mix(outgoingLight, sk*0.92, clamp(fz, 0.0, 0.9)); }\n#include <output_fragment>"
         );
       }
     };
     m.customProgramCacheKey = function () {
-      return "water2";
+      return "water3";
     };
     waterMats.push(m);
     return m;
