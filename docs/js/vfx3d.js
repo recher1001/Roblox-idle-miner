@@ -494,7 +494,7 @@
     model.traverse(function (c) {
       if (!c.isMesh || !c.visible || n > 14 || c.isInstancedMesh || c.userData.noGhost) return;
       n++;
-      var m = new THREE.Mesh(c.geometry, mat);
+      var m = c.isSkinnedMesh ? IM.Models.frozen(c, mat) : new THREE.Mesh(c.geometry, mat);
       m.userData.ghost = true;
       m.matrixAutoUpdate = false;
       m.matrix.copy(c.matrixWorld);
@@ -511,6 +511,9 @@
     });
     e.end = function () {
       X.scene.remove(g);
+      g.children.forEach(function (o) {
+        if (o.skeleton) o.skeleton.dispose();
+      });
       mat.dispose();
     };
     return e;
