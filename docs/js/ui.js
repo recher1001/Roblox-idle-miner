@@ -148,7 +148,7 @@
   U.calm = function () {
     if (popupOpen || (IM.Cinema && IM.Cinema.active && IM.Cinema.active())) return false;
     var m = IM.Play && IM.Play.mode && IM.Play.mode();
-    return !(m && (m.id === "dig" || m.id === "dance"));
+    return !(m && (m.id === "dig" || m.id === "dance" || m.id === "talk"));
   };
   function hold(key, fn) {
     held = held.filter(function (h) {
@@ -542,6 +542,8 @@ var rebirthPop = function () {
         G.save();
         U.popup('<div class="popup" style="--rc:#8a5aff"><h2>🧭 Entdecker-Tour geschafft!</h2><div class="face">🏝️</div><div class="big-number">+25 💠</div><p>Du kennst jetzt alle besonderen Orte. Mit den <b>Kristallsplittern</b> kannst du dir im <b>Kleiderschrank</b> etwas Schickes kaufen!</p><p class="note">Pfeile zu jedem Ort findest du unter 🎒 Extras → 🗺️ Orte.</p><div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + "</div></div>", { sound: "rebirth" });
         U.confetti(90);
+      } else if (a === "TutorialDone" && IM.Story && IM.Story.tutDone()) {
+        // story.js zeigt, wie es weitergeht
       } else if (a === "TutorialDone") {
         var P2 = !!IM.Progress.tourQuest();
         U.popup('<div class="popup" style="--rc:var(--gold)"><h2>🎉 Anleitung geschafft!</h2><div class="face">🏆</div><p>Super gemacht! Ab jetzt hast du immer <b>3 Aufgaben</b> gleichzeitig.</p>' + (P2 ? '<p class="note">🧭 Und jetzt kommt die <b>Entdecker-Tour</b>: Himmelsinseln 🏝️, Kleiderschrank 👕, Tanzfläche 🪩 und Goldader 🌟 – mit Kristallsplittern 💠 als Belohnung!</p>' : '<p class="note">Sammle XP für <b>Level-Ups</b>, suche <b>Schatztruhen</b> 🎁 und kaufe seltene <b>Manager</b>!</p>') + '<div class="btns">' + (P2 ? btn("btn-gold btn-big", "🧭 Zeig mir den Weg!", "tourGo") : "") + btn("btn-green btn-big", "Weiter geht's!", "popupClose") + "</div></div>", { sound: "rebirth" });
@@ -731,9 +733,17 @@ var rebirthPop = function () {
     var list = d.Quests.slice().sort(function (x, y) {
       return (y.Done ? 2 : y.Tour ? 1.5 : P.questProgress(y).ratio) - (x.Done ? 2 : x.Tour ? 1.5 : P.questProgress(x).ratio);
     });
-    if (!open) list = list.slice(0, 1);
+    // die Geschichte steht oben; eingeklappt dazu nur, was abgeholt werden kann
+    var story = IM.Story && !tut ? IM.Story.card(open) : "";
+    if (!open)
+      list = (story
+        ? list.filter(function (q) {
+            return q.Done;
+          })
+        : list
+      ).slice(0, 1);
     if (box.hidden !== tut) box.hidden = tut;
-    var html = '<button class="q-head" data-action="questsOpen">📋 Aufgaben' + (ready ? ' <i class="q-n">' + ready + "</i>" : "") + "<em>" + (open ? "▴" : "▾") + "</em></button>";
+    var html = '<button class="q-head" data-action="questsOpen">📋 Aufgaben' + (ready ? ' <i class="q-n">' + ready + "</i>" : "") + "<em>" + (open ? "▴" : "▾") + "</em></button>" + story;
     list.forEach(function (q) {
       var pr = P.questProgress(q);
       var t = P.TYPES[q.Type] || { Icon: "📋" };
@@ -785,7 +795,7 @@ var rebirthPop = function () {
       }
     }
     var w = world();
-    if (w && w.setGuide) w.setGuide(U.guideChest && G.chest ? { kind: "chest" } : g);
+    if (w && w.setGuide) w.setGuide(U.guideChest && G.chest ? { kind: "chest" } : (IM.Story && IM.Story.guide()) || g);
   }
   U.renderQuests = renderQuests;
 
@@ -1870,6 +1880,10 @@ var rebirthPop = function () {
         r = bw[0] === "god" ? ba.god(!IM.Brawl.god) : bw[0] === "ko" ? ba.koAll() : ba[bw[0]] ? ba[bw[0]](bw[1]) : [false, "Unbekannt"];
         break;
       }
+      case "story":
+        r = IM.Story.admin(arg);
+        if (r[0]) U.closePanel();
+        break;
       case "zone":
         if (arg === "free") {
           IM.Zones.free = !IM.Zones.free;
