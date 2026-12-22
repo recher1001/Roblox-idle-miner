@@ -59,3 +59,4 @@ body.infight .st-bub, body.riding .st-bub { display: none; }
   .st-bub .st-face { width: 40px; height: 40px; font-size: 22px; }
   .st-sh { margin: 3px 0 6px; }
 }
+@media (max-height: 599px) { body.touch.haspp.stwin:not(.riding) #quests { opacity: 1; pointer-events: auto; } }
