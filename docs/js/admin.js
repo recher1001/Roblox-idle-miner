@@ -299,6 +299,10 @@
           if (who !== "me" || !IM.Zones) return "";
           return row(IM.Zones.list().map(function (z) { return b("gold", z.icon + " " + z.name, "zone", z.id); }).join("") + b("cyan", "🏠 Zurück zur Mine", "zone", "home") + b("purple", "🔓 Alle Gebiete frei", "zone", "free", IM.Zones.free));
         }],
+        ["📖 Geschichte", function () {
+          if (who !== "me" || !IM.Story) return "";
+          return row(b("green", "✅ Mission geschafft", "story", "next") + many("gold", "story", [["c0", "Kapitel 1"], ["c1", "Kapitel 2"], ["c2", "Kapitel 3"], ["c3", "Kapitel 4"], ["c4", "Freie Aufträge"]]) + b("blue", "🎈 An/Aus", "story", "off", !!(G.data.Story && G.data.Story.Off)));
+        }],
         ["👥 Zu Spielern", function () { return who === "me" ? row(peers().map(function (p) { return b("purple", "➡️ " + esc(p.name), "goto", p.id); }).join("")) : row(b("purple", "🧲 Zu mir holen", "bring")); }],
       ];
     } },

@@ -820,12 +820,20 @@
   Zs.going = function () {
     return !!going;
   };
+  /** warum ein Gebiet noch zu ist ("" = offen); Wald, Küste und Frost regelt story.js */
+  function lockText(d) {
+    if (Zs.free) return "";
+    var s = IM.Story ? IM.Story.lock(d.id) : null;
+    if (s !== null) return s;
+    return d.lv && (G.data.PlayerLevel || 1) < d.lv ? "ab Level " + d.lv : "";
+  }
   /** Gebiet betreten; at = Marke im Gebiet (optional) */
   Zs.enter = function (id, at) {
     var d = defs[id];
     if (!X || !d || going || IM.Play.busy() || IM.World.mineView || IM.Play.mode()) return false;
-    if (d.lv && (G.data.PlayerLevel || 1) < d.lv && !Zs.free) {
-      IM.UI.toast("🔒 " + d.icon + " " + d.name + " öffnet sich ab Level " + d.lv + ".", "warn");
+    var shut = lockText(d);
+    if (shut) {
+      IM.UI.toast("🔒 " + d.icon + " " + d.name + " öffnet sich " + shut + ".", "warn");
       return false;
     }
     if (IM.Brawl) IM.Brawl.dropCarry("leave");
@@ -963,16 +971,15 @@
   var GATE = [40, 24];
   Zs.GATE = GATE;
   Zs.mapHtml = function () {
-    var lv = (G.data && G.data.PlayerLevel) || 1;
     return (
       '<div class="popup zone-map"><h2>🗺️ Wohin?</h2><div class="zm-list">' +
       (Zs.cur ? '<button class="zm" data-action="zoneHome"><i>⛏️</i><b>Deine Mine</b><span>Zurück nach Hause</span></button>' : "") +
       Zs.list()
         .map(function (d) {
-          var lock = d.lv && lv < d.lv && !Zs.free;
+          var lock = lockText(d);
           var here = Zs.cur && Zs.cur.id === d.id;
           var note = Zs.note ? Zs.note(d.id) : "";
-          return '<button class="zm z-' + d.id + (lock ? " lock" : "") + '" data-action="zoneGo" data-arg="' + d.id + '"' + (here ? " disabled" : "") + "><i>" + (lock ? "🔒" : d.icon) + "</i><b>" + d.name + "</b><span>" + (lock ? "ab Level " + d.lv : here ? "Hier bist du" : d.text) + "</span>" + (note && !lock ? "<em>" + note + "</em>" : "") + "</button>";
+          return '<button class="zm z-' + d.id + (lock ? " lock" : "") + '" data-action="zoneGo" data-arg="' + d.id + '"' + (here ? " disabled" : "") + "><i>" + (lock ? "🔒" : d.icon) + "</i><b>" + d.name + "</b><span>" + (lock ? lock : here ? "Hier bist du" : d.text) + "</span>" + (note && !lock ? "<em>" + note + "</em>" : "") + "</button>";
         })
         .join("") +
       '</div><div class="btns">' + IM.UI.h.btn("btn-blue btn-big", "Zu", "popupClose") + "</div></div>"
