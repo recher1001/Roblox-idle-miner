@@ -1350,12 +1350,17 @@ var rebirthPop = function () {
     F.tracksFor(area).forEach(function (def) {
       var level = F.level(station, def.Id);
       var q = F.upgradeQuote(d, key, def.Id, U.buyAmount, now);
-      html += '<div class="card"><div class="card-head"><span class="card-icon">' + def.Icon + "</span><div><h3>" + esc(def.Name) + '</h3><div class="sub">' + esc(def.Description) + "</div></div></div>";
-      html += '<div class="sub">Level ' + level + " / " + def.MaxLevel + "</div>";
-      html += '<div class="bar"><i style="width:' + Math.min(100, (level / def.MaxLevel) * 100) + '%"></i></div>';
-      html += "<div>Jetzt: " + esc(F.trackEffectText(d, key, def.Id, level)) + "</div>";
-      if (q && !q.Maxed) {
-        html += '<div class="sub">Danach: ' + esc(F.trackEffectText(d, key, def.Id, level + q.Levels)) + "</div>";
+      var pic = def.Id === "Speed" ? "shTempo" : def.Id === "Value" ? (area === "Shaft" ? "shErz" : "shGeld") : "shKiste";
+      var ms = def.MilestoneEvery;
+      var to = ms ? (Math.floor(level / ms) + 1) * ms : def.MaxLevel;
+      var from = ms ? to - ms : 0;
+      html += '<div class="card upg-card"><div class="upg-pic">' + bild("obj:" + pic, def.Icon) + "<em>Lv " + level + "</em></div>";
+      html += '<div class="upg-t"><h3>' + esc(def.Name) + '</h3><div class="sub">' + esc(def.Description) + "</div></div>";
+      html += '<div class="upg-ms"><div class="bar"><i style="width:' + Math.min(100, ((level - from) / (to - from)) * 100).toFixed(1) + '%"></i></div>';
+      html += "<small>" + (ms && to <= def.MaxLevel ? "🎁 Bei Level " + to + ": <b>x" + def.MilestoneMultiplier + "!</b>" : "Level " + level + " von " + def.MaxLevel) + "</small></div>";
+      var up = q && !q.Maxed;
+      html += '<div class="upg-vs"><span>' + esc(F.trackEffectText(d, key, def.Id, level)) + "</span>" + (up ? "<i>➜</i><b>" + esc(F.trackEffectText(d, key, def.Id, level + q.Levels)) + "</b>" : "") + "</div>";
+      if (up) {
         html += btn(q.Affordable ? "btn-green" : "btn-green", "+" + q.Levels + " Level · " + esc(money(q.Cost)), "buyTrack", key, def.Id, String(U.buyAmount), !q.Affordable);
       } else {
         html += '<div class="tag" style="--rc:var(--gold)">✅ MAXIMUM</div>';
@@ -1423,7 +1428,7 @@ var rebirthPop = function () {
   PANELS.managers = function () {
     var d = G.data;
     var html = '<div class="grid-actions">' + btn("btn-orange", "⚡ Alle boosten", "boostAll") + btn("btn-purple", "⭐ Beste einsetzen", "assignBest") + "</div>";
-    html += '<p class="note">👔 Neue Manager kaufst du am <b>Manager-Laufband</b> oben – wer zuerst kauft, bekommt ihn! Ganz selten läuft dort ein 🧠 Brainrot mit. Manager automatisieren ihre Station, sind schneller und haben eine Fähigkeit. Du hast ' + d.Managers.length + " / " + C.Managers.MaxOwned + ".</p>";
+    html += '<p class="note">👔 Neue gibt es am <b>Laufband</b>: Wer zuerst kauft, bekommt ihn! Manager arbeiten von allein und haben eine Fähigkeit. Du hast ' + d.Managers.length + " / " + C.Managers.MaxOwned + ".</p>";
     var station = U.ps.mgrStation;
     if (station && F.getStation(d, station)) {
       var area = F.parseKey(station)[0];
@@ -1479,19 +1484,17 @@ var rebirthPop = function () {
     var points = Math.max(1, F.rebirthPointsFor(d.RunCash));
     var pct = B.isZero(cost) ? 100 : Math.min(100, Math.max(0, Math.pow(10, B.log10(d.Cash) - B.log10(cost)) * 100));
     if (!isFinite(pct)) pct = 0;
-    var html = '<div style="text-align:center"><div class="face" style="font-size:64px">⭐</div>';
-    html += '<div class="kv" style="justify-content:center">';
-    html += "<span>Rebirths</span><span>" + d.Rebirths + "</span>";
-    html += "<span>Einkommen jetzt</span><span>x" + esc(fmt(F.rebirthMultiplier(d.Rebirths))) + "</span>";
-    html += "<span>Nach dem Rebirth</span><span style=\"color:var(--money)\">x" + esc(fmt(F.rebirthMultiplier(d.Rebirths + 1))) + "</span>";
-    html += "<span>Preise danach</span><span>x" + esc(fmt(F.priceFactor({ Rebirths: d.Rebirths + 1 }))) + "</span>";
-    html += "<span>Belohnung</span><span>💎 " + F.rebirthGems(points) + " Gems</span>";
-    html += "<span>Kosten</span><span>" + esc(money(cost)) + "</span>";
-    html += "</div>";
-    html += '<div class="bar" style="margin:8px auto;max-width:420px"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
-    html += '<p class="note">Du hast ' + esc(money(d.Cash)) + " von " + esc(money(cost)) + ".</p>";
-    html += btn("btn-purple btn-big", can ? "⭐ REBIRTH!" : "🔒 Noch zu wenig Geld", "rebirth", null, null, null, !can);
-    html += '<p class="note">Beim Rebirth werden Geld, Ebenen und Upgrades zurückgesetzt. <b>Manager, Pets, Gems und Boosts bleiben!</b><br>Jeder Rebirth: Einkommen x' + C.Rebirth.IncomeFactor + ", Ebenen & Upgrades x" + C.Rebirth.PriceFactor + " teurer, der nächste Rebirth x" + C.Rebirth.CostGrowth + " teurer.</p></div>";
+    var html = '<div class="rb"><div class="rb-star' + (can ? " can" : "") + '">' + bild("obj:shStar", "⭐") + "<b>" + d.Rebirths + "</b><small>Rebirths</small></div>";
+    html += '<div class="rb-main"><div class="rb-vs">';
+    html += "<div><small>Dein Einkommen</small><b>x" + esc(fmt(F.rebirthMultiplier(d.Rebirths))) + "</b></div><i>➜</i>";
+    html += '<div class="hi"><small>Danach</small><b>x' + esc(fmt(F.rebirthMultiplier(d.Rebirths + 1))) + "</b></div></div>";
+    html += '<div class="rb-gem">Dazu bekommst du <b>💎 ' + F.rebirthGems(points) + "</b> geschenkt!</div>";
+    html += '<div class="bar rb-bar"><i style="width:' + pct.toFixed(1) + '%"></i><span>' + esc(money(d.Cash)) + " von " + esc(money(cost)) + "</span></div>";
+    html += btn("btn-purple btn-big rb-go", can ? "⭐ REBIRTH!" : "🔒 Noch zu wenig Geld", "rebirth", null, null, null, !can);
+    html += "</div></div>";
+    html += '<div class="rb-two"><div class="ok"><h3>✅ Bleibt bei dir</h3><p><span>👔 Manager</span> <span>🐾 Pets</span> <span>💎 Gems</span> <span>⚡ Boosts</span> <span>🎒 Items</span></p></div>';
+    html += '<div class="no"><h3>🔄 Fängt neu an</h3><p><span>💰 Geld</span> <span>⛏️ Ebenen</span> <span>⬆️ Upgrades</span></p></div></div>';
+    html += '<p class="note rb-note">Ebenen und Upgrades kosten danach x' + esc(fmt(F.priceFactor({ Rebirths: d.Rebirths + 1 }))) + ", der nächste Rebirth x" + C.Rebirth.CostGrowth + ".</p>";
     return html;
   };
 
@@ -1499,17 +1502,17 @@ var rebirthPop = function () {
   PANELS.shop = function () {
     var d = G.data;
     var now = G.now();
-    var html = '<p class="note">Du hast <b>💎 ' + d.Gems + " Gems</b>. Gems gibt es beim Rebirth, für tägliche Belohnungen und alle 10 Minuten Spielzeit.</p>";
-    html += '<div class="cards">';
-    C.Shop.GemItems.forEach(function (item) {
-      var active = item.Boost && F.isBoostActive(d, item.Boost, now);
-      html += '<div class="card"><div class="card-head"><span class="card-icon">' + item.Icon + "</span><div><h3>" + esc(item.Name) + '</h3><div class="sub">' + esc(item.Description) + "</div></div></div>";
-      if (active) html += '<div class="sub">Läuft noch ' + until(d.Boosts[item.Boost]) + " (stapelbar)</div>";
-      html += btn("btn-pink", "💎 " + item.Cost, "shopItem", item.Id, null, null, d.Gems < item.Cost);
-      html += "</div>";
-    });
-    html += "</div>";
-    html += '<p class="note">💡 Robux-Artikel und Gamepässe gibt es nur im Roblox-Spiel.</p>';
+    var raid = (d.PlayerLevel || 1) >= C.Raid.MinLevel;
+    var card = function (item) {
+      var left = item.Boost && F.isBoostActive(d, item.Boost, now) ? d.Boosts[item.Boost] : item.Luck && d.Luck && d.Luck.Until > now ? d.Luck.Until : 0;
+      var have = item.Item ? IM.Items.count(item.Item) : item.Spins ? IM.Extra.data().Spins : 0;
+      var h = '<div class="card shop-card' + (left ? " on" : "") + '"><div class="shop-pic">' + bild("obj:" + item.Pic, item.Icon) + (have ? "<em>" + have + "x</em>" : "") + "</div>";
+      h += "<h3>" + esc(item.Name) + '</h3><div class="sub">' + (left ? "Läuft noch " + until(left) : esc(item.Description)) + "</div>";
+      return h + btn("btn-pink", "💎 " + item.Cost, "shopItem", item.Id, null, null, d.Gems < item.Cost) + "</div>";
+    };
+    var html = '<div class="shop-top"><span class="shop-gems">💎 <b>' + d.Gems + "</b></span><p>" + (d.Gems < 15 ? "<b>So bekommst du Gems:</b> " : "Mehr Gems: ") + "🎁 jeden Tag abholen · ⭐ Rebirth · ⏱️ 10 Minuten spielen</p></div>";
+    html += '<h3 class="shop-h">⚡ Boosts</h3><div class="cards shop-cards">' + C.Shop.GemItems.filter(function (i) { return !i.Raid; }).map(card).join("") + "</div>";
+    if (raid) html += '<h3 class="shop-h">🥷 Für Überfälle</h3><div class="cards shop-cards">' + C.Shop.GemItems.filter(function (i) { return i.Raid; }).map(card).join("") + "</div>";
     return html;
   };
 
@@ -1520,13 +1523,14 @@ var rebirthPop = function () {
     var avail = F.dailyAvailable(d, now);
     var next = F.nextDailyStreak(d, now);
     var cycleStart = Math.floor((next - 1) / C.Daily.Rewards.length) * C.Daily.Rewards.length;
-    var html = '<p class="note">Hol dir jeden Tag deine Belohnung! Die Serie bricht nach ' + C.Daily.StreakResetHours + " Stunden ohne Abholen ab. Aktuelle Serie: <b>" + (avail ? next - 1 : d.DailyStreak) + " 🔥</b></p>";
+    var html = '<div class="day-top"><span class="day-fire">🔥 <b>' + (avail ? next - 1 : d.DailyStreak) + "</b> " + ((avail ? next - 1 : d.DailyStreak) === 1 ? "Tag" : "Tage") + "</span><p>Komm jeden Tag wieder: Die Geschenke werden immer größer!</p></div>";
+    var pics = ["shGeld", "shGeld", "chestWood", "shGeld", "chestGold", "shKoffer", "chestDiamond"];
     html += '<div class="daily-grid">';
     C.Daily.Rewards.forEach(function (r, i) {
       var day = cycleStart + i + 1;
-      var cls = day < next || (!avail && day === next - 0 && false) ? " done" : day === next && avail ? " next" : "";
-      if (!avail && day <= d.DailyStreak) cls = " done";
-      html += '<div class="daily-day' + cls + '"><b>Tag ' + day + "</b><br>💎 " + r.Gems + "<br>💰 " + Math.round(r.IncomeSeconds / 60) + " Min<br><small>mind. " + esc(money(B.new(r.MinCash))) + "</small></div>";
+      var got = avail ? day < next : day <= d.DailyStreak;
+      var cash = B.max(B.mulNum(G.income(), r.IncomeSeconds), B.new(r.MinCash));
+      html += '<div class="daily-day' + (got ? " done" : day === next && avail ? " next" : "") + (i === 6 ? " big" : "") + '"><b>Tag ' + day + '</b><div class="day-pic">' + bild("obj:" + pics[i], i === 6 ? "🏆" : "🎁") + (got ? "<em>✅</em>" : "") + "</div><span>💎 " + r.Gems + "</span><small>" + esc(money(cash)) + "</small></div>";
     });
     html += "</div>";
     if (avail) {

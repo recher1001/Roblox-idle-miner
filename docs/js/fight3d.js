@@ -515,13 +515,19 @@
     } else if (cfg.pvp) {
       g = Mdl.human(IM.Look.byName(cfg.name), { hi: true });
     } else {
-      g = Mdl.human(Mdl.lookFor(Mdl.hash("liga|" + cfg.name), cfg.rarity || "Common", {}));
+      g = Mdl.human(Mdl.lookFor(Mdl.hash("liga|" + cfg.name), cfg.rarity || "Common", { name: String(cfg.name || "").split(/[ -]/).pop() }));
     }
     g.traverse(function (c) {
       if (c.isMesh) c.castShadow = true;
     });
     return g;
   }
+
+  /** Figur eines Liga-Gegners (fürs Bild im Menü) */
+  Ft.ligaFigur = function (i) {
+    var b = Cb.LADDER[i];
+    return enemyModel({ name: b.Name, rarity: b.Rarity, boss: b.Boss || null });
+  };
 
   // Zusätze je Kämpfer: Betäubungs-Sterne, Eisblock, Schild, Boden-Ring
   function fighterExtras(f, team) {
@@ -3602,8 +3608,7 @@
     if (tab === "raid") html += IM.Raid.panelHtml();
     else if (tab === "boss") html += IM.Boss.panelHtml();
     else if (tab === "ladder") {
-      html += '<p class="note">Besiege die Manager-Liga der Reihe nach. Jeder erste Sieg gibt <b>doppelte Pokale</b>, manche sogar 💎 Gems. Am Ende wartet der Boss!</p>';
-      html += controlsHtml();
+      html += '<p class="note">Besiege alle der Reihe nach! Der erste Sieg gibt <b>doppelte Pokale</b>. Am Ende wartet der Boss.</p>';
       html += '<div class="cards duel-cards">';
       Cb.LADDER.forEach(function (b, i) {
         var done = i < c.Stage;
@@ -3612,7 +3617,7 @@
         var p = Cb.power(b.Power);
         var r = Cb.rewardFor("ladder", i, true, !done);
         html += '<div class="card duel-card' + (cur ? " cur" : "") + (locked ? " locked" : "") + (b.Boss ? " boss" : "") + '" style="--rc:' + rarColor(b.Rarity) + '">';
-        html += '<div class="card-head"><span class="card-icon">' + (b.Boss ? "👑" : locked ? "🔒" : done ? "✅" : "⚔️") + "</span><div><h3>" + (i + 1) + ". " + esc(b.Name) + '</h3><div class="sub">' + esc(F.rarityDef(b.Rarity).Name) + " · " + p.Icon + " " + esc(p.Name) + " · ❤️ " + b.Hp + "</div></div></div>";
+        html += '<div class="card-head"><span class="card-icon lg-pic">' + IM.UI.bild("liga:" + i, b.Boss ? "👑" : "⚔️") + '<em class="lg-tag">' + (b.Boss ? "👑" : locked ? "🔒" : done ? "✅" : "⚔️") + "</em></span><div><h3>" + (i + 1) + ". " + esc(b.Name) + '</h3><div class="sub">' + esc(F.rarityDef(b.Rarity).Name) + " · " + p.Icon + " " + esc(p.Name) + " · ❤️ " + b.Hp + "</div></div></div>";
         html += '<div class="sub">Sieg: 🏆 +' + r.Trophies + (r.Gems ? " · 💎 +" + r.Gems : "") + " · ⭐ +" + r.Xp + " XP</div>";
         if (!locked) html += h.btn(cur ? "btn-gold" : "btn-blue", done ? "🔁 Nochmal" : "⚔️ Kämpfen!", "duelLadder", String(i), null, null, !W || !W.ok);
         html += "</div>";

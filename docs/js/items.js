@@ -18,11 +18,11 @@
   IM.Items = It;
 
   It.LIST = [
-    { Id: "pick", Icon: "🗝️", Name: "Dietrich", Color: "#ffc21a", W: 44, Desc: "Ein zusätzlicher Versuch beim Stehlen" },
-    { Id: "smoke", Icon: "💨", Name: "Rauchbombe", Color: "#7fd0ff", W: 25, Arm: true, Desc: "Die Wache hat 30 % weniger Leben" },
-    { Id: "potion", Icon: "🧪", Name: "Krafttrank", Color: "#5de07a", W: 17, Arm: true, Desc: "+30 % Leben im nächsten Kampf gegen Bots" },
-    { Id: "seal", Icon: "🛡️", Name: "Schutzsiegel", Color: "#6aa8ff", W: 9, Desc: "Sofort 15 Minuten Schutzschild" },
-    { Id: "gold", Icon: "🌟", Name: "Goldener Handschuh", Color: "#ffd94a", W: 5, Arm: true, Desc: "Der nächste gestohlene Manager wird zu Gold" },
+    { Id: "pick", Pic: "shPick", Icon: "🗝️", Name: "Dietrich", Color: "#ffc21a", W: 44, Desc: "Ein zusätzlicher Versuch beim Stehlen" },
+    { Id: "smoke", Pic: "shSmoke", Icon: "💨", Name: "Rauchbombe", Color: "#7fd0ff", W: 25, Arm: true, Desc: "Die Wache hat 30 % weniger Leben" },
+    { Id: "potion", Pic: "shPotion", Icon: "🧪", Name: "Krafttrank", Color: "#5de07a", W: 17, Arm: true, Desc: "+30 % Leben im nächsten Kampf gegen Bots" },
+    { Id: "seal", Pic: "shSeal", Icon: "🛡️", Name: "Schutzsiegel", Color: "#6aa8ff", W: 9, Desc: "Sofort 15 Minuten Schutzschild" },
+    { Id: "gold", Pic: "shGold", Icon: "🌟", Name: "Goldener Handschuh", Color: "#ffd94a", W: 5, Arm: true, Desc: "Der nächste gestohlene Manager wird zu Gold" },
   ];
   var BY = {};
   It.LIST.forEach(function (i) {
@@ -163,6 +163,9 @@
     });
     return out;
   };
+  function pic(i) {
+    return U().bild("obj:" + i.Pic, i.Icon);
+  }
   It.dropHtml = function (list) {
     if (!list || !list.length) return "";
     return (
@@ -170,7 +173,7 @@
       list
         .map(function (id) {
           var d = It.def(id);
-          return '<span class="it-pill" style="--rc:' + d.Color + '"><i>' + d.Icon + "</i><b>+1 " + esc(d.Name) + "</b><small>" + esc(d.Desc) + "</small></span>";
+          return '<span class="it-pill" style="--rc:' + d.Color + '"><i>' + pic(d) + "</i><b>+1 " + esc(d.Name) + "</b><small>" + esc(d.Desc) + "</small></span>";
         })
         .join("") +
       "</div>"
@@ -184,7 +187,7 @@
     var html = '<h3 class="raid-h">🎒 Deine Items <span class="sub">gewinnst du in Kämpfen – tippe zum Benutzen</span></h3><div class="items">';
     It.LIST.forEach(function (i) {
       var n = d.N[i.Id] || 0;
-      html += '<button class="item' + (n ? "" : " none") + (d.Arm[i.Id] ? " arm" : "") + '" style="--rc:' + i.Color + '"' + h.attr("itemUse", i.Id) + '><span class="it-ic">' + i.Icon + '</span><span class="it-n">' + n + "</span><b>" + esc(i.Name) + "</b><small>" + (d.Arm[i.Id] ? "✅ bereit" : esc(i.Desc)) + "</small></button>";
+      html += '<button class="item' + (n ? "" : " none") + (d.Arm[i.Id] ? " arm" : "") + '" style="--rc:' + i.Color + '"' + h.attr("itemUse", i.Id) + '><span class="it-ic">' + pic(i) + '</span><span class="it-n">' + n + "</span><b>" + esc(i.Name) + "</b><small>" + (d.Arm[i.Id] ? "✅ bereit" : esc(i.Desc)) + "</small></button>";
     });
     return html + "</div>";
   };
@@ -262,14 +265,14 @@
     } else if (o.t === "p") {
       var pd = F.petDef(o.p);
       var pr = F.petRarity(pd.Rarity);
-      ic = pd.Icon;
+      ic = U().bild("pet:" + pd.Id, pd.Icon);
       name = pd.Name;
       tag = pr.Name;
       col = pr.Color;
       sub = "Pet · " + F.formatPetMultiplier(pd.Multiplier);
     } else {
       var id = It.def(o.p);
-      ic = id.Icon;
+      ic = pic(id);
       name = id.Name;
       tag = "Item";
       col = id.Color;
@@ -309,13 +312,13 @@
       return F.sortPetsByPower(d.Pets).map(function (p) {
         var def = F.petDef(p.Pet);
         var r = F.petRarity(def.Rarity);
-        return { key: "p:" + p.Id, ic: def.Icon, name: def.Name, sub: r.Name + " · " + F.formatPetMultiplier(def.Multiplier), col: r.Color };
+        return { key: "p:" + p.Id, ic: U().bild("pet:" + def.Id, def.Icon), name: def.Name, sub: r.Name + " · " + F.formatPetMultiplier(def.Multiplier), col: r.Color };
       });
     }
     return It.LIST.filter(function (i) {
       return It.count(i.Id) > 0;
     }).map(function (i) {
-      return { key: "i:" + i.Id, ic: i.Icon, name: i.Name, sub: It.count(i.Id) + "×", col: i.Color };
+      return { key: "i:" + i.Id, ic: pic(i), name: i.Name, sub: It.count(i.Id) + "×", col: i.Color };
     });
   }
   function fromKey(key) {

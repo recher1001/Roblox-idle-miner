@@ -4349,8 +4349,21 @@
       };
       view = { fit: 1, s: 0.5, e: 0.72 };
     }
+    else if (kind === "liga" && IM.Fight && IM.Fight.ligaFigur) {
+      var lf = IM.Combat.LADDER[+id];
+      if (!lf) return null;
+      make = function () {
+        return IM.Fight.ligaFigur(+id);
+      };
+      view = lf.Boss ? { fit: 1, s: 0.4 } : { y: 4.35, d: 7.4, s: 0.42 };
+    } else if (kind === "obj" && IM.Assets && IM.Assets.has(id)) {
+      make = function () {
+        return IM.Assets.model(THREE, id, 2);
+      };
+      view = { fit: id === "shStar" ? 0.72 : 0.86, s: 0.35, e: id === "shStar" ? 1.1 : 0.52 };
+    }
     if (!make) return null;
-    if (!portraitQueue.some(function (q) { return q.key === key; })) portraitQueue.push({ key: key, make: make, view: view });
+    if (!portraitQueue.some(function (q) { return q.key === key; })) portraitQueue[kind === "ei" ? "unshift" : "push"]({ key: key, make: make, view: view });
     return { key: key, url: null };
   };
   /** Bild einer Figur für Knöpfe: view = {y, d, s (Drehung)} */
@@ -4416,7 +4429,7 @@
           look = (vb.min.y + vb.max.y) / 2;
           side = (vb.min.x + vb.max.x) / 2;
           h = Math.max(vb.max.y - vb.min.y, vb.max.x - vb.min.x);
-          dist = h * 1.95 + Math.min(vb.max.z, h * 0.5);
+          dist = h * 1.95 * view.fit + Math.min(vb.max.z, h * 0.5);
         }
       }
       portrait.cam.position.set(side, look + h * 0.06, dist);

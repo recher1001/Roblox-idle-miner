@@ -659,7 +659,7 @@
   var SKINS = [0xffdcb5, 0xf6c99a, 0xe8b07a, 0xc88a5a, 0x9a6038, 0x6a4026];
   var HAIRS = [0x2b1d14, 0x5a3a20, 0x8b5a2b, 0xdcb36e, 0xb84a26, 0x151515, 0xd8d2c4];
   var EYES = [0x5a3a1e, 0x2f6fd0, 0x3f8f4a, 0x6a4a2a, 0x40a0b0];
-  var FEMALE = { Helga: 1, Frieda: 1, Greta: 1, Ilse: 1, Erna: 1, Lotte: 1, Hanna: 1, Rosi: 1, Trude: 1, Mia: 1 };
+  var FEMALE = { Helga: 1, Frieda: 1, Greta: 1, Ilse: 1, Erna: 1, Lotte: 1, Hanna: 1, Rosi: 1, Trude: 1, Mia: 1, Susi: 1, Lena: 1, Dora: 1, Dana: 1 };
   M.FEMALE = FEMALE;
 
   M.lookFor = function (seed, rarity, opts) {

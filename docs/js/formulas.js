@@ -680,17 +680,17 @@
       else if (area === "Elevator") base = F.elevatorBaseTrip(data);
       else base = C.Warehouse.BaseCycle;
       var duration = Math.max(C.MinCycleDuration, base / linearMult(def, level));
-      return duration.toFixed(2) + "s / Zyklus";
+      return duration.toFixed(2) + " Sek";
     } else if (trackId === "Value") {
       if (area === "Shaft" && index) {
         var y = B.mulNum(F.shaftDef(index).BaseYield, linearMult(def, level));
-        return B.formatMoney(y, C.CurrencySymbol) + " / Zyklus";
+        return B.formatMoney(y, C.CurrencySymbol);
       }
       return "x" + linearMult(def, level).toFixed(2) + " Preis";
     } else if (trackId === "Capacity") {
       if (area === "Shaft") {
         var cycles = (def.BaseCycles || 10) + (def.PerLevel || 0) * (level - 1);
-        return cycles + " Zyklen Lager";
+        return cycles + " Erze";
       }
       return B.format(B.mul(loadFor(def, level), depthFactor(data))) + " pro Fahrt";
     }

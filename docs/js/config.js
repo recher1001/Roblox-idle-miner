@@ -223,9 +223,14 @@
   C.Shop = {
     MaxBoostSeconds: 24 * 3600,
     GemItems: [
-      { Id: "Cash2x", Name: "2x Geld", Description: "Doppeltes Einkommen für 15 Minuten", Icon: "💰", Cost: 25, Boost: "Cash", Duration: 900 },
-      { Id: "Speed2x", Name: "2x Tempo", Description: "Alle Arbeiter doppelt so schnell (15 Min)", Icon: "⚡", Cost: 25, Boost: "Speed", Duration: 900 },
-      { Id: "CashCase", Name: "Geldkoffer", Description: "Sofort 30 Minuten Einkommen", Icon: "💼", Cost: 30, InstantIncomeSeconds: 1800 },
+      { Id: "Cash2x", Pic: "shGeld", Name: "2x Geld", Description: "Doppeltes Geld, 15 Min", Icon: "💰", Cost: 25, Boost: "Cash", Duration: 900 },
+      { Id: "Speed2x", Pic: "shTempo", Name: "2x Tempo", Description: "Alle doppelt so schnell, 15 Min", Icon: "⚡", Cost: 25, Boost: "Speed", Duration: 900 },
+      { Id: "CashCase", Pic: "shKoffer", Name: "Geldkoffer", Description: "Geld für 30 Min sofort", Icon: "💼", Cost: 30, InstantIncomeSeconds: 1800 },
+      { Id: "Luck2x", Pic: "shGlueck", Name: "2x Glück", Description: "Bessere Manager, 15 Min", Icon: "🍀", Cost: 35, Luck: 2, Duration: 900 },
+      { Id: "Spin", Pic: "shRad", Name: "Extra-Dreh", Description: "Einmal am Glücksrad", Icon: "🎡", Cost: 15, Spins: 1 },
+      { Id: "Pick3", Pic: "shPick", Name: "3 Dietriche", Description: "3 Extra-Versuche beim Klauen", Icon: "🗝️", Cost: 20, Item: "pick", Count: 3, Raid: true },
+      { Id: "Smoke2", Pic: "shSmoke", Name: "2 Rauchbomben", Description: "Wache hat weniger Leben", Icon: "💨", Cost: 20, Item: "smoke", Count: 2, Raid: true },
+      { Id: "Seal", Pic: "shSeal", Name: "Schutzsiegel", Description: "15 Min Schutz vor Dieben", Icon: "🛡️", Cost: 25, Item: "seal", Count: 1, Raid: true },
     ],
     // Gamepässe: im Browser nur über das Admin-Menü vergebbar
     Passes: [

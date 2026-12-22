@@ -1112,6 +1112,20 @@
       addBoost(item.Boost, item.Duration);
       notify(item.Icon + " " + item.Name + " aktiviert!", "success");
     }
+    if (item.Luck) {
+      // stärkeres Glück bleibt stärker, die Zeit wird angehängt
+      var lk = G.data.Luck && G.data.Luck.Until > G.now() ? G.data.Luck : { Mult: 1, Until: G.now() };
+      G.data.Luck = { Mult: Math.max(lk.Mult, item.Luck), Until: Math.min(lk.Until + item.Duration, G.now() + C.Shop.MaxBoostSeconds) };
+      notify(item.Icon + " " + item.Name + " aktiviert!", "success");
+    }
+    if (item.Spins) {
+      IM.Extra.data().Spins += item.Spins;
+      notify("🎡 Extra-Dreh! Das Glücksrad findest du unter Extras.", "success");
+    }
+    if (item.Item) {
+      IM.Items.add(item.Item, item.Count || 1);
+      notify(item.Icon + " " + item.Name + " eingepackt!", "success");
+    }
     if (item.InstantIncomeSeconds) {
       var cash = incomeFor(item.InstantIncomeSeconds, 100);
       G.addCash(cash);
