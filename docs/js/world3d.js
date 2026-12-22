@@ -208,8 +208,14 @@
   function overlaps(s, x, y, z) {
     return x + R > s.x0 + EPS && x - R < s.x1 - EPS && y + H > s.y0 + EPS && y < s.y1 - EPS && z + R > s.z0 + EPS && z - R < s.z1 - EPS;
   }
+  // In einem Abenteuer-Gebiet gelten nur dessen eigene Hindernisse
+  function solidLists() {
+    var Z = IM.Zones && IM.Zones.cur;
+    return Z ? [Z.solids, Z.solids2] : [solidsStatic, solidsLevel];
+  }
   function hitAny(x, y, z) {
-    var lists = [solidsStatic, solidsLevel];
+    var Z = IM.Zones && IM.Zones.cur;
+    var lists = Z ? [Z.at(x, z), Z.solids2] : solidLists();
     for (var li = 0; li < 2; li++) {
       var L = lists[li];
       for (var i = 0; i < L.length; i++) if (overlaps(L[i], x, y, z)) return L[i];
@@ -249,7 +255,7 @@
   // nächstes festes Teil auf dem Strahl (Teile, in denen der Start liegt, zählen nicht)
   function rayBlock(o, d, tmax) {
     var best = tmax;
-    var lists = [solidsStatic, solidsLevel];
+    var lists = solidLists();
     for (var li = 0; li < 2; li++) {
       var L = lists[li];
       for (var i = 0; i < L.length; i++) {
@@ -558,6 +564,7 @@
     // Himmel, Nebel und Gelände kommen aus scenery3d.js (buildStatic)
     cloudGroup = buildClouds();
     W.clouds = cloudGroup;
+    cloudGroup.userData.keep = true;
     scene.add(cloudGroup);
   }
   function buildGround(mg, S) {
@@ -1174,6 +1181,7 @@
       disposeTree(levelGroup);
     }
     levelGroup = new THREE.Group();
+    levelGroup.userData.main = true;
     scene.add(levelGroup);
     solidsLevel = [];
     targetsLevel = [];
@@ -1558,8 +1566,9 @@
   };
   // Boden unter einem Punkt (Pets stehen auf Stegen, Treppen, Plattformen)
   function groundAt(x, y, z) {
-    var best = y > -1.5 ? 0 : -999;
-    [solidsStatic, solidsLevel].forEach(function (L) {
+    var Z = IM.Zones && IM.Zones.cur;
+    var best = Z ? Z.floor(x, z) : y > -1.5 ? 0 : -999;
+    solidLists().forEach(function (L) {
       for (var i = 0; i < L.length; i++) {
         var s = L[i];
         if (s.noRay || x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
@@ -1568,6 +1577,7 @@
     });
     return best < y - 12 ? y : best;
   }
+  W.groundAt = groundAt;
   function updatePets(dt) {
     var n = petSprites.length;
     if (!n) return;
@@ -1774,6 +1784,11 @@
   // Spieler
   // ------------------------------------------------------------------
   function respawn(quiet) {
+    var Z = IM.Zones && IM.Zones.cur;
+    if (Z) {
+      Z.toSpawn(player);
+      return;
+    }
     player.p.set(SPAWN[0], 0.1, SPAWN[2]);
     player.v.set(0, 0, 0);
     player.climbing = false;
@@ -1795,7 +1810,7 @@
     if (axis === 0) P.x += d;
     else if (axis === 1) P.y += d;
     else P.z += d;
-    var lists = [solidsStatic, solidsLevel];
+    var lists = solidLists();
     for (var li = 0; li < 2; li++) {
       var L = lists[li];
       for (var i = 0; i < L.length; i++) {
@@ -1865,6 +1880,12 @@
     var Pl = IM.Play;
     if (Pl && Pl.takeover(dt)) return;
     if (Pl) speed *= Pl.speed();
+    if (IM.Brawl) {
+      speed *= IM.Brawl.speed();
+      if (IM.Brawl.locked()) frozen = true;
+    }
+    var Zn = IM.Zones && IM.Zones.cur;
+    if (Zn) speed *= Zn.drag(P);
     if (player.ladderCooldown > 0) player.ladderCooldown -= dt;
     if (!player.climbing && player.ladderCooldown <= 0 && ladderZone(P)) {
       player.climbing = true;
@@ -1942,16 +1963,20 @@
     var fallV = -V.y;
     var wasG = player.airT === 0;
     for (var k = 0; k < n; k++) {
+      var ox = P.x;
+      var oz = P.z;
       moveAxis(0, V.x * h);
       moveAxis(2, V.z * h);
+      if (Zn) Zn.walk(P, ox, oz);
       player.onGround = false;
       moveAxis(1, V.y * h);
+      if (Zn) Zn.land(P, V, player, wasG);
       touch = touch || player.onGround;
     }
     player.onGround = touch;
     if (Pl && touch && !wasG) Pl.land(fallV);
     var hs = Math.sqrt(wx * wx + wz * wz);
-    if (hs > 0.5) {
+    if (hs > 0.5 && !(IM.Brawl && IM.Brawl.me.atk)) {
       var want = Math.atan2(wx, wz);
       var diff = want - player.face;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1959,7 +1984,7 @@
       player.face += diff * Math.min(1, dt * 12);
     }
     player.speed = Math.sqrt(V.x * V.x + V.z * V.z) / WALK;
-    if (P.y < PIT_BOTTOM - 30) respawn(true);
+    if (P.y < PIT_BOTTOM - 30 && !(Zn && Zn.deep)) respawn(true);
   }
   function exitTop() {
     player.climbing = false;
@@ -2057,6 +2082,11 @@
     if (mp && mp.d < bestD) {
       bestD = mp.d;
       best = mp;
+    }
+    var zp = IM.Zones && IM.Zones.prompt ? IM.Zones.prompt(P) : null;
+    if (zp && (zp.d === undefined || zp.d < bestD)) {
+      bestD = zp.d || 0;
+      best = zp;
     }
     var plp = IM.Play && IM.Play.ready() ? IM.Play.prompt(P) : null;
     if (plp && plp.none) return null;
@@ -2276,6 +2306,7 @@
     else cam.d += (want - cam.d) * Math.min(1, dt * 4);
     camera.position.copy(camTarget).addScaledVector(camDir, cam.d);
     if (W.camLimit) W.camLimit(camera.position, camTarget);
+    if (IM.Zones && IM.Zones.cur) IM.Zones.cur.camera(camera.position);
     camera.lookAt(camTarget);
   }
 
@@ -2334,7 +2365,11 @@
   }
   function clickWorld(clientX, clientY) {
     var t = pickAt(clientX, clientY);
-    if (!t) return;
+    if (!t) {
+      // Klick mit der Maus (M1): zuschlagen
+      if (!U.touch && IM.Brawl) IM.Brawl.punch();
+      return;
+    }
     if (t.kind === "work") U.ACTIONS.work(t.arg);
     else if (t.kind === "unlock") U.ACTIONS.unlock();
     else if (t.kind === "panel") U.openPanel(t.arg);
@@ -2425,6 +2460,8 @@
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, t: Date.now(), button: e.button };
     // Kampf: Maus-Klick = Schlag (sofort beim Drücken, Halten = Kombo)
     if (fightOn() && e.pointerType === "mouse" && e.button === 0) W.combatHook.pointer(true);
+    // M1 beim Herumlaufen: ist ein Gegner nah, zählt schon das Drücken
+    else if (!fightOn() && e.pointerType === "mouse" && e.button === 0 && IM.Brawl && IM.Brawl.near(13) && !pickAt(e.clientX, e.clientY)) ptrs[e.pointerId].hit = IM.Brawl.punch();
     ptrCount = Object.keys(ptrs).length;
     if (ptrCount === 2) pinchDist = pinchLen();
     e.preventDefault();
@@ -2500,7 +2537,7 @@
       else if (e.type === "pointerup" && !p.moved && Date.now() - p.t < 400) W.combatHook.tap();
       return;
     }
-    if (e.type === "pointerup" && !p.moved && p.button === 0 && Date.now() - p.t < 700) {
+    if (e.type === "pointerup" && !p.moved && !p.hit && p.button === 0 && Date.now() - p.t < 700) {
       clickWorld(e.clientX, e.clientY);
     }
   }
@@ -2815,6 +2852,7 @@
     sunLight.shadow.bias = -0.0004;
     sunLight.shadow.normalBias = 0.35;
     scene.add(sunLight);
+    sunLight.target.userData.keep = true;
     scene.add(sunLight.target);
     if (Q >= 1) {
       buildEnvironment();
@@ -2825,6 +2863,7 @@
     }
 
     dynGroup = new THREE.Group();
+    dynGroup.userData.keep = true;
     scene.add(dynGroup);
     player.p = new THREE.Vector3(SPAWN[0], 0.1, SPAWN[2]);
     player.v = new THREE.Vector3();
@@ -2875,6 +2914,8 @@
       try {
         IM.Fight.onWorldReady();
         if (IM.Play) IM.Play.onWorldReady();
+        if (IM.Zones) IM.Zones.init(W.internals());
+        if (IM.Brawl) IM.Brawl.init();
       } catch (err) {
         if (root.console) root.console.error(err);
       }
@@ -3615,6 +3656,9 @@
     guide = g;
   };
   function guideTarget() {
+    var zg = IM.Zones && IM.Zones.guide ? IM.Zones.guide() : null;
+    if (zg) return zg;
+    if (IM.Zones && IM.Zones.cur) return null;
     var go = IM.Play && IM.Play.guide();
     if (go) return go;
     var mt = IM.Meteor && IM.Meteor.guide();
@@ -3636,12 +3680,14 @@
     mg.add("cyl", 0, 2.2, 0, 1.1, 2.6, 1.1, 0xffd23a, 0, 0, 0, "glow");
     guideObj = mg.build(false);
     guideObj.visible = false;
+    guideObj.userData.keep = true;
     scene.add(guideObj);
     var gm = new Mdl.Merger();
     gm.add("cone", 0, 0.15, 3.6, 1.6, 1.6, 0.25, 0xffd23a, Math.PI / 2, 0, 0, "glow");
     gm.add("box", 0, 0.15, 2.0, 0.6, 0.12, 2.2, 0xffd23a, 0, 0, 0, "glow");
     guideGround = gm.build(false);
     guideGround.visible = false;
+    guideGround.userData.keep = true;
     scene.add(guideGround);
   }
   function updateGuide() {
@@ -3820,7 +3866,12 @@
     if (!sunLight) return;
     var t = W.cine && W.cine.focus ? W.cine.focus : W.mineView ? camTarget : player.p;
     var cx = t.x, cz = t.z;
-    if (Q < 2) {
+    var Z = IM.Zones && IM.Zones.cur;
+    if (Q < 2 && Z) {
+      cx = Math.round(cx / 40) * 40;
+      cz = Math.round(cz / 40) * 40;
+      if (sunLight.target.position.x !== cx || sunLight.target.position.z !== cz) shadowAt = -99;
+    } else if (Q < 2) {
       cx = 0;
       cz = 40;
     } else {
@@ -3883,7 +3934,8 @@
   var remote = {}; // id -> { g, label, nameEl, bubble, ... }
   var selfBubble = null;
   function remoteLabelHtml(p) {
-    return '<span class="wl-pname">' + esc(p.name) + '</span><span class="wl-plv">Lv ' + p.level + "</span>";
+    var hp = p.hp !== undefined && p.hp < 100 && !(p.flags & 2) ? '<span class="mob-hp"><i style="width:' + p.hp + '%"></i></span>' : "";
+    return '<span class="wl-pname">' + (p.flags & 2 ? "💫 " : p.flags & 4 ? "🥷 " : "") + esc(p.name) + '</span><span class="wl-plv">Lv ' + p.level + "</span>" + hp;
   }
   function syncRemote(dt) {
     var N = IM.Net;
@@ -3936,7 +3988,7 @@
       r.g.visible = !hidden;
       r.label.hideFight = hidden;
       if (hidden) return;
-      var sig = p.name + "|" + p.level + "|" + (p.chatUntil > t ? p.chat : "");
+      var sig = p.name + "|" + p.level + "|" + (p.chatUntil > t ? p.chat : "") + "|" + p.hp + "|" + (p.flags & 6);
       if (sig !== r.sig) {
         r.sig = sig;
         var bub = p.chatUntil > t ? '<div class="wl-bubble">' + esc(p.chat) + "</div>" : "";
@@ -3985,7 +4037,8 @@
       removeLabel(selfBubble);
       selfBubble = null;
     }
-    var pc = IM.Play && IM.Play.ready() ? IM.Play.code() : -1;
+    var pc = IM.Brawl ? IM.Brawl.code() : -1;
+    if (pc < 0) pc = IM.Play && IM.Play.ready() ? IM.Play.code() : -1;
     var anim = pc >= 0 ? pc : player.climbing ? 2 : !player.onGround ? 3 : player.speed > 0.05 ? 1 : 0;
     N.tick(dt, { x: player.p.x, y: player.p.y, z: player.p.z, face: player.face, anim: anim });
   }
@@ -4110,7 +4163,7 @@
         M.scale.setScalar(M.userData.tune0 * W.tune.size);
       }
       player.phase += dt * (6 + 8 * Math.min(1.6, player.speed));
-      var pp = IM.Play && IM.Play.ready() ? IM.Play.pose() : null;
+      var pp = (IM.Brawl && IM.Brawl.pose()) || (IM.Play && IM.Play.ready() ? IM.Play.pose() : null);
       if (pp) animFigure(M, pp.t, pp.amt === undefined ? 1 : pp.amt, false, pp.mode);
       else if (player.climbing) animFigure(M, player.phase, player.speed > 0 ? 0.8 : 0.0, false, "climb");
       else if (!player.onGround) animFigure(M, player.phase, 1, false, "jump");
@@ -4121,7 +4174,7 @@
         idle.act = null;
         idle.wait = 7;
       }
-      if (M.userData.limbs) Mdl.blendHuman(M, dt, 18);
+      if (M.userData.limbs) Mdl.blendHuman(M, dt, IM.Brawl && IM.Brawl.me.atk ? 34 : 18);
       if (IM.Play && IM.Play.ready()) IM.Play.frame(M, dt);
     }
     // Schatten auf dem Boden darunter
@@ -4131,11 +4184,15 @@
     IM.Belt.tick(dt, player);
     if (IM.Meteor) IM.Meteor.tick(dt, clock);
     if (IM.Play) IM.Play.tick(dt, clock);
-    syncMarket(now);
+    if (IM.Zones) IM.Zones.tick(dt, clock);
+    if (IM.Brawl) IM.Brawl.tick(dt);
     syncPlayerLook();
-    animateMine(now, dt);
-    animateManagers(dt, now);
-    syncChest(dt);
+    if (!(IM.Zones && IM.Zones.cur)) {
+      syncMarket(now);
+      animateMine(now, dt);
+      animateManagers(dt, now);
+      syncChest(dt);
+    }
     updateGuide();
     updateParticles(dt);
     processPortraitQueue();
@@ -4173,6 +4230,7 @@
       cineHid = hideMe;
     }
     applyDark(dt);
+    if (IM.Zones && IM.Zones.cur) IM.Zones.late();
     updateSun();
     // Hinter einem offenen Fenster reichen wenige Bilder – so bleibt das Menü flüssig
     var behind = !!U.panel && !fighting && !W.cine && !W.shot;
@@ -4193,7 +4251,7 @@
   function findGroundBelow() {
     var P = player.p;
     var best = null;
-    var lists = [solidsStatic, solidsLevel];
+    var lists = solidLists();
     for (var li = 0; li < 2; li++) {
       var L = lists[li];
       for (var i = 0; i < L.length; i++) {
@@ -4225,6 +4283,12 @@
       animFigure: animFigure,
       disposeTree: disposeTree,
       spot: chestSpotPos,
+      renderer: renderer,
+      staticGroup: staticGroup,
+      grass: function () {
+        return grassMesh;
+      },
+      sceneryApi: sceneryApi,
       blocked: function (x, y, z) {
         return !!hitAny(x, y, z);
       },
@@ -4242,6 +4306,7 @@
     input: input,
     teleport: function (x, y, z) {
       player.p.set(x, y, z);
+      if (IM.Zones && IM.Zones.moved) IM.Zones.moved();
       player.v.set(0, 0, 0);
       player.climbing = false;
     },

@@ -217,7 +217,8 @@
     buildShoot();
     if (X.Q >= 2) {
       X.lantern = new T.PointLight(0xffc68a, 0, 30, 1.5);
-      X.scene.add(X.lantern);
+      X.lantern.userData.keep = true;
+    X.scene.add(X.lantern);
     }
     apply(0, true);
   };
@@ -254,6 +255,7 @@
     rain = new T.LineSegments(g, m);
     rain.frustumCulled = false;
     rain.visible = false;
+    rain.userData.keep = true;
     X.scene.add(rain);
     // Schneeflocken / Blütenblätter
     var n2 = [300, 800, 1500, 2300][X.Q];
@@ -281,6 +283,7 @@
     flakes = new T.Points(g2, m2);
     flakes.frustumCulled = false;
     flakes.visible = false;
+    flakes.userData.keep = true;
     X.scene.add(flakes);
     // Regentropfen platzen am Boden: kleine Ringe
     if (X.Q < 1) return;
@@ -311,6 +314,7 @@
     rings = new T.Mesh(ig, m3);
     rings.frustumCulled = false;
     rings.visible = false;
+    rings.userData.keep = true;
     X.scene.add(rings);
   }
 
@@ -426,6 +430,7 @@
     shoot.m.frustumCulled = false;
     shoot.m.visible = false;
     shoot.m.renderOrder = -8;
+    shoot.m.userData.keep = true;
     X.scene.add(shoot.m);
   }
   function tickShoot(dt, cam) {
@@ -513,7 +518,8 @@
       mat.color.setRGB(4, 4.6, 6.5);
       bolt.m = new T.Mesh(g, mat);
       bolt.m.frustumCulled = false;
-      X.scene.add(bolt.m);
+      bolt.m.userData.keep = true;
+    X.scene.add(bolt.m);
     } else {
       bolt.m.geometry.dispose();
       bolt.m.geometry = g;

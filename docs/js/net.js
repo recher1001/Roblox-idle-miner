@@ -133,11 +133,13 @@
     p.seen = t;
     p.via = via;
     if (m.t === "pos") {
-      p.x = fnum(m.x, -400, 400, p.x);
-      p.y = fnum(m.y, -400, 200, p.y);
-      p.z = fnum(m.z, -400, 400, p.z);
+      p.x = fnum(m.x, -6000, 6000, p.x);
+      p.y = fnum(m.y, -400, 400, p.y);
+      p.z = fnum(m.z, -6000, 6000, p.z);
+      p.hp = fnum(m.h, 0, 100, 100) | 0;
+      p.flags = fnum(m.g, 0, 7, 0) | 0;
       p.face = fnum(m.f, -100, 100, 0);
-      p.anim = fnum(m.a, 0, 39, 0) | 0;
+      p.anim = fnum(m.a, 0, 49, 0) | 0;
     } else if (m.t === "state" || m.t === "hello") {
       var nm = P.cleanName(str(m.name, 24));
       var wasNew = !p.name;
@@ -198,6 +200,9 @@
       }
     } else if (m.t === "mt") {
       if (p.name && N.onMeteor) N.onMeteor(m.id, { s: fnum(m.s, 0, 1e12, 0), d: fnum(m.d, 0, 1e5, 0), k: m.k ? 1 : 0 }, p);
+    } else if (m.t === "br") {
+      // Schlag beim Herumlaufen (Regeln prüft brawl3d.js beim Getroffenen)
+      if (m.to === selfId && p.name && IM.Brawl && (m.k === "hit" || m.k === "ko")) IM.Brawl.onMsg(m.id, { k: m.k, s: fnum(m.s, 0, 3, 0) | 0 }, p);
     } else if (m.t === "adm") {
       if (m.to === selfId && p.name && IM.Admin) IM.Admin.onMsg(m.id, m, p);
     } else if (m.t === "bye") {
@@ -294,13 +299,15 @@
       o.hp = fnum(m.hp, 50, 400, 100);
       o.rt = fnum(m.rt, 100, 4000, 1000) | 0;
       if (k === "rq") o.mid = str(m.mid, 12);
+    } else if (k === "gb") {
+      o.mid = str(m.mid, 12);
     } else if (k === "dec") {
       o.w = fnum(m.w, 1, 4, 1) | 0;
     } else if (k === "rk") {
       o.m = IM.Raid ? IM.Raid.cleanMgr(m.m) : null;
       if (!o.m) return null;
       o.m.Ability = str(m.m.ab, 12);
-    } else if (["rg", "win", "lost", "ra", "no"].indexOf(k) < 0) return null;
+    } else if (["rg", "win", "lost", "ra", "no", "hm", "dp"].indexOf(k) < 0) return null;
     return o;
   }
   N.sendRaid = function (to, msg) {
@@ -326,6 +333,13 @@
   N.sendAdmin = function (to, msg) {
     if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
     msg.t = "adm";
+    msg.to = to;
+    send(msg);
+  };
+  /** Schlag oder K.O. an genau einen Spieler */
+  N.sendBrawl = function (to, msg) {
+    if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
+    msg.t = "br";
     msg.to = to;
     send(msg);
   };
@@ -500,16 +514,20 @@
   };
 
   /** Jedes Bild aufrufen. me = { x, y, z, face, anim } (oder null im 2D-Modus) */
+  var lastAnim = 0;
   N.tick = function (dt, me) {
     if (!started) return;
     posAcc += dt;
     stateAcc += dt;
-    if (me && posAcc >= 1 / POS_HZ) {
+    // Schläge sofort melden, sonst sieht man sie bei den anderen nicht
+    if (me && (posAcc >= 1 / POS_HZ || (me.anim !== lastAnim && me.anim >= 40 && posAcc > 0.04))) {
       posAcc = 0;
-      var sig = me.x.toFixed(1) + "," + me.y.toFixed(1) + "," + me.z.toFixed(1) + "," + me.face.toFixed(2) + "," + me.anim;
+      lastAnim = me.anim;
+      var bn = IM.Brawl ? IM.Brawl.net() : null;
+      var sig = me.x.toFixed(1) + "," + me.y.toFixed(1) + "," + me.z.toFixed(1) + "," + me.face.toFixed(2) + "," + me.anim + (bn ? "," + bn.h + "," + bn.g : "");
       if (sig !== lastPosSig || stateAcc > STATE_EVERY - 0.5) {
         lastPosSig = sig;
-        send({ t: "pos", x: +me.x.toFixed(2), y: +me.y.toFixed(2), z: +me.z.toFixed(2), f: +me.face.toFixed(3), a: me.anim });
+        send({ t: "pos", x: +me.x.toFixed(2), y: +me.y.toFixed(2), z: +me.z.toFixed(2), f: +me.face.toFixed(3), a: me.anim, h: bn ? bn.h : 100, g: bn ? bn.g : 0 });
       }
     }
     if (stateAcc >= STATE_EVERY) {

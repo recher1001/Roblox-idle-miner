@@ -247,7 +247,8 @@
     f.className = "floater" + (cls ? " " + cls : "");
     f.textContent = text;
     f.style.left = rect.left + rect.width / 2 + (Math.random() * 30 - 15) + "px";
-    f.style.top = rect.top + rect.height * 0.2 + "px";
+    // Glücksfund unter die Geldanzeige, nicht darüber
+    f.style.top = (cls === "lucky" ? rect.bottom + 74 : rect.top + rect.height * 0.2) + "px";
     layer.appendChild(f);
     while (layer.children.length > 25) layer.removeChild(layer.firstChild);
     setTimeout(function () {
@@ -1629,6 +1630,10 @@ var rebirthPop = function () {
         return '<button class="tab' + (U.newsLevel === v ? " on" : "") + '"' + attr("newsOpt", String(v)) + ">" + text + "</button>";
       };
       html += setRow("🔔 Neuigkeiten", "Kleine Schilder am Rand: Truhen, Boss, Wetter …", nw(2, "Alle") + nw(1, "Nur wichtige") + nw(0, "Aus"));
+      if (IM.Brawl && w3m) {
+        var pc = IM.Brawl.isPeace();
+        html += setRow("👊 Kämpfen beim Herumlaufen", "Aus: Niemand kann dich hauen und du haust niemanden", '<button class="tab' + (pc ? "" : " on") + '"' + attr("peaceOpt", "0") + '>An</button><button class="tab' + (pc ? " on" : "") + '"' + attr("peaceOpt", "1") + ">Aus</button>");
+      }
       if (IM.Admin) {
         html += setRow("🎁 Admin-Geschenke", "Andere Admins dürfen dir etwas schenken oder dich verzaubern", '<button class="tab' + (IM.Admin.gifts ? " on" : "") + '"' + attr("adGifts", "1") + '>An</button><button class="tab' + (IM.Admin.gifts ? "" : " on") + '"' + attr("adGifts", "0") + ">Aus</button>");
       }
@@ -1859,6 +1864,23 @@ var rebirthPop = function () {
       case "goplace": r = IM.Play.admin.go(arg); if (r[0]) U.closePanel(); break;
       case "fun": if (arg === "vein") { r = IM.Dig.admin(); } else if (arg === "crystals") r = IM.Isles.reset(); else if (arg === "isles") r = IM.Isles.go(true); else if (arg === "dance") r = IM.Dance.start(); else if (arg === "shards") r = IM.Look.admin("shards"); else if (arg === "clothes") r = IM.Look.admin("all"); else if (arg === "noclothes") r = IM.Look.admin("reset"); else if (arg === "ward") r = IM.Look.admin("open"); else if (arg === "map") { r = IM.More.startHunt(true); if (r[0]) U.closePanel(); } else if (arg === "weekend") { IM.More.force = !IM.More.force; r = [true, IM.More.weekend() ? "🎉 Wochenend-Bonus an" : "Wochenend-Bonus aus"]; } else if (arg === "fever") r = IM.Show.fever(); else if (arg === "filmneu") { U.closePanel(); r = [IM.Cinema.intro(null, "Goldader"), "🎬 Video: das Neue"]; } else if (arg === "tour") r = IM.Progress.restartTour(); else if (arg === "tournext") { var tq0 = IM.Progress.tourQuest(); r = tq0 ? [true, "🧭 Schritt fertig – jetzt abholen!"] : [false, "Die Tour läuft gerade nicht"]; if (tq0) tq0.Done = true; } else if (arg === "learn") { delete IM.Extra.data().Seen.digtut; delete IM.Extra.data().Seen.dancetut; r = [true, "👆 Hack-Spiel und Tanzspiel zeigen wieder, wie es geht"]; } else if (arg === "filmisles") r = IM.Show.film("isles"); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
       case "extra": r = IM.Extra.admin.run(arg); break;
+      case "brawl": {
+        var bw = String(arg).split(":");
+        var ba = IM.Brawl.admin;
+        r = bw[0] === "god" ? ba.god(!IM.Brawl.god) : bw[0] === "ko" ? ba.koAll() : ba[bw[0]] ? ba[bw[0]](bw[1]) : [false, "Unbekannt"];
+        break;
+      }
+      case "zone":
+        if (arg === "free") {
+          IM.Zones.free = !IM.Zones.free;
+          r = [true, IM.Zones.free ? "🔓 Alle Gebiete offen" : "🔒 Gebiete wieder nach Level"];
+        } else {
+          U.closePanel();
+          if (arg === "home") IM.Zones.leave();
+          else IM.Zones.enter(arg);
+          r = [true, "🗺️ Los geht's!"];
+        }
+        break;
       case "skytime": r = IM.Sky.admin.time(arg); break;
       case "skyweather": r = IM.Sky.admin.weather(arg); break;
       case "belttest":
@@ -2122,6 +2144,10 @@ var rebirthPop = function () {
       var a = String(arg).split(":");
       if (IM.Touch) IM.Touch.set(a[0], parseInt(a[1], 10) || 0);
       U.layout3d();
+      U.refreshPanel(true);
+    },
+    peaceOpt: function (v) {
+      IM.Brawl.setPeace(v === "1");
       U.refreshPanel(true);
     },
     newsOpt: function (v) {

@@ -258,6 +258,13 @@
         ["✨ Kräfte und Stärke", function () { return row(b("green", "Alle Kräfte", "allpowers") + b("gold", "Meisterschaft max", "mastery") + b("green", "Kampf-Level max", "clevel") + b("green", "Liga ganz frei", "ladderall") + b("red", "Kräfte zurücksetzen", "nopowers") + b("red", "Liga zurücksetzen", "ladderreset")); }],
         ["🛡️ Nur gegen Bots", function () { return row(b("purple", "🛡️ Unbesiegbar", "ftcheat", "god", ck.god) + b("purple", "⏱️ Ohne Wartezeit", "ftcheat", "noCd", ck.noCd) + b("purple", "💥 Ein Schlag K.O.", "ftcheat", "hit", ck.hit)); }],
         ["🥊 Kampf starten", function () { return world() && who === "me" ? pick("adFoe", "Gegen wen?") + row(b("red", "⚔️ Los!", "fightstart") + b("purple", "💰 Einsatz-Duell testen", "staketest")) : ""; }],
+        ["👊 Kämpfen beim Herumlaufen", function () {
+          if (!world() || who !== "me" || !IM.Brawl) return "";
+          var Br = IM.Brawl;
+          return row(b("purple", "🛡️ Unverwundbar", "brawl", "god", Br.god) + many("purple", "brawl", [["boost:1", "Schaden x1"], ["boost:5", "x5"], ["boost:100", "x100"]]) + b("green", "❤️ Heilen", "brawl", "heal") + b("red", "💥 Alle Gegner K.O.", "brawl", "ko") + b("orange", "😠 Raufbolde rufen", "brawl", "gang")) +
+            row(Br.BLADES.map(function (x, i) { return b("blue", x.Icon + " " + x.Name, "brawl", "blade:" + i, Br.data().Blade === i); }).join("")) +
+            row(many("green", "brawl", [["hearts:0", "❤️ 0 Extra-Herzen"], ["hearts:5", "5"], ["hearts:20", "20"]]));
+        }],
         ["🎯 Rang" + (who === "me" ? ": " + Cb.tier(cd.Rating).Name + " (" + cd.Rating + ")" : ""), function () { return num("adRat", ["800", "1500", "2500", "4000"]) + row(b("purple", "Rating setzen", "rating")); }],
         ["🔥 Siegesserie (Kopfgeld)", function () { return num("adStr", ["0", "5", "20"]) + row(b("purple", "Serie setzen", "pvpstreak")); }],
       ];
@@ -287,6 +294,10 @@
       if (!world() || !IM.Play || !IM.Play.ready()) return [];
       return [
         [who === "me" ? "🗺️ Hinspringen" : "🗺️ Dorthin schicken", function () { return row(IM.Play.places().map(function (p) { return b("green", p.icon + " " + p.name, "goplace", p.id); }).join("") + b("cyan", "🏝️ Himmelsinseln", "fun", "isles") + b("cyan", "🪩 Tanzspiel", "fun", "dance")); }],
+        ["🗺️ Abenteuer-Gebiete", function () {
+          if (who !== "me" || !IM.Zones) return "";
+          return row(IM.Zones.list().map(function (z) { return b("gold", z.icon + " " + z.name, "zone", z.id); }).join("") + b("cyan", "🏠 Zurück zur Mine", "zone", "home") + b("purple", "🔓 Alle Gebiete frei", "zone", "free", IM.Zones.free));
+        }],
         ["👥 Zu Spielern", function () { return who === "me" ? row(peers().map(function (p) { return b("purple", "➡️ " + esc(p.name), "goto", p.id); }).join("")) : row(b("purple", "🧲 Zu mir holen", "bring")); }],
       ];
     } },

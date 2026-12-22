@@ -80,6 +80,23 @@
     "c*=.75+.4*n2(p*2.); float e=smoothstep(1.,.86,r); c+=uA*smoothstep(.72,.98,r)*.9;" +
     "gl_FragColor=vec4(c,(.72+.28*s)*e+.15*e);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}";
   var swirls = [];
+  /** Portal mit Wirbel ohne Stufen (Reise-Tore) */
+  Is.gate = function (parent, x, y, z, f, a, b) {
+    X = X || Pl.X;
+    T = T || X.THREE;
+    var g = new T.Group();
+    g.add(Pl.model("portal"));
+    var d = new T.Mesh(
+      new T.CircleGeometry(4.35, 48),
+      new T.ShaderMaterial({ vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: FS, uniforms: { uT: X.time, uA: { value: new T.Color(a) }, uB: { value: new T.Color(b) } }, transparent: true, depthWrite: false, side: T.DoubleSide })
+    );
+    d.position.y = 6;
+    g.add(d);
+    g.position.set(x, y, z);
+    g.rotation.y = f;
+    parent.add(g);
+    return g;
+  };
   function portal(x, y, z, f, a, b) {
     var g = new T.Group();
     var m = Pl.model("portal");

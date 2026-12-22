@@ -428,6 +428,38 @@
     return [true, null];
   };
 
+  /** Rivalental: Manager eines Mitspielers hochgehoben. Rückgabe: Fehlertext oder "" */
+  R.grabPeer = function (id, mid) {
+    var why = canStart();
+    if (why) return why;
+    var p = IM.Net.peers()[id];
+    if (!p || !p.name || !p.raid) return "Dieser Spieler ist nicht mehr da.";
+    var m = p.raid.m.filter(function (x) {
+      return x.Id === mid;
+    })[0];
+    if (!m) return "Dieser Manager ist nicht mehr da.";
+    var back = !!m.Stolen && m.Stolen === IM.Net.myName();
+    if (p.raid.s && !back) return p.name + " hat gerade einen Schutzschild.";
+    if (out && now() - out.t < 25) return "Einen Moment noch …";
+    if (!back) R.data().Shield = 0;
+    out = { id: id, n: nonce(), name: p.name, mgr: m, t: now(), state: "carry", back: back };
+    tell(id, { k: "gb", n: out.n, mid: mid });
+    return "";
+  };
+  R.grabEnd = function (home) {
+    if (!out || out.state !== "carry") return;
+    tell(out.id, { k: home ? "hm" : "dp", n: out.n });
+    if (home) {
+      out.state = "won";
+      out.t = now();
+    } else out = null;
+  };
+  /** Manager eines Rivalen ist im eigenen Lager angekommen */
+  R.bring = function (of, from) {
+    var html = gained(of, from);
+    U().popup('<div class="popup raid-pop" style="--rc:' + F.rarityDef(of.Rarity).Color + '">' + html + '<div class="btns">' + U().h.btn("btn-green btn-big", "Super!", "popupClose") + "</div></div>");
+  };
+
   // Angreifer: Kampf gegen die Wache (der andere verteidigt nicht selbst)
   function fightGuard() {
     var o = out;
@@ -573,7 +605,7 @@
     if (!G.data || !IM.UI) return;
     var name = (peer && peer.name) || "Spieler";
     var t = now();
-    if (m.k === "rq") {
+    if (m.k === "rq" || m.k === "gb") {
       if (inc && inc.id !== from && t - inc.t < 300) return tell(from, { k: "dec", n: m.n, w: 1 });
       if (inc && inc.id === from) {
         // schon einer am Laufen
@@ -590,6 +622,15 @@
         if (lastFrom[from] && t - lastFrom[from] < 45) return tell(from, { k: "dec", n: m.n, w: 1 });
       }
       lastFrom[from] = t;
+      if (m.k === "gb") {
+        // jemand trägt gerade einen Manager aus meiner Basis im Rivalental
+        inc = { id: from, n: m.n, name: name, mid: mg.Id, mgr: mg, t: t, state: "carry" };
+        if (IM.Audio) IM.Audio.sfx("gong", 0.5);
+        U().news("🚨 " + name + " trägt " + mg.Name + " weg! Hau zu, dann fällt er runter!", "warn", function () {
+          if (IM.Zones) IM.Zones.enter("tal", "camp");
+        }, true);
+        return;
+      }
       inc = { id: from, n: m.n, name: name, mid: mg.Id, mgr: mg, t: t, state: "ask", pw: m.pw, hp: m.hp, rt: m.rt, streak: peer && peer.raid ? peer.raid.b : 0 };
       var W = IM.World;
       if (IM.Fight.active() || !W || !W.ok || (root.document && root.document.hidden) || (IM.Cinema && IM.Cinema.active())) return guards();
@@ -599,9 +640,12 @@
     // ---- Antworten an mich als Angreifer ----
     if (out && out.id === from && out.n === m.n) {
       if (m.k === "dec") {
+        var wasCarry = out.state === "carry";
+        if (wasCarry) out.back = true;
         toast(["", "🥷 " + out.name + " ist gerade beschäftigt.", "🥷 Dieser Manager ist nicht mehr zu haben.", "🛡️ " + out.name + " hat einen Schutzschild.", "🌱 " + out.name + " ist noch neu und wird geschützt."][m.w] || "🥷 Das hat nicht geklappt.");
         if (!out.back) pickBack();
         out = null;
+        if (wasCarry && IM.Brawl) IM.Brawl.dropCarry("leave");
         return;
       }
       if (m.k === "rg" && out.state === "ask") {
@@ -656,7 +700,13 @@
     }
     // ---- Nachrichten an mich als Verteidiger ----
     if (inc && inc.id === from && inc.n === m.n) {
-      if (m.k === "win" && inc.state === "guard" && t - inc.t > 6 && t - inc.t < 420) {
+      if (m.k === "hm" && inc.state === "carry" && t - inc.t > 4) {
+        release(inc);
+      } else if (m.k === "dp" && inc.state === "carry") {
+        R.data().Defended++;
+        toast("🎉 " + inc.name + " hat " + inc.mgr.Name + " fallen gelassen. Er bleibt bei dir!", "success");
+        inc = null;
+      } else if (m.k === "win" && inc.state === "guard" && t - inc.t > 6 && t - inc.t < 420) {
         release(inc);
       } else if (m.k === "lost" && inc.state === "guard") {
         R.data().Defended++;
@@ -680,6 +730,7 @@
         closeDefend();
         guards();
       } else if (inc.state === "guard" && t - inc.t > 430) inc = null;
+      else if (inc.state === "carry" && t - inc.t > 240) inc = null;
       else if (inc.state === "duel" && !IM.Fight.active() && t - inc.t > 400) inc = null;
       else if (inc.state === "release" && t >= inc.next) {
         if (inc.tries >= 12) {

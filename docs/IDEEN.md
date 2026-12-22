@@ -63,3 +63,9 @@
 50. ✅ Entdecker-Tour: vier Aufgaben mit Pfeil führen nach der Anleitung zu den neuen Orten
 51. ✅ Üben beim ersten Mal: Hack-Spiel und Tanzspiel warten, bis man richtig tippt
 52. ✅ Meldungen warten, solange ein Fenster, ein Film oder ein Minispiel offen ist
+
+## Abenteuer (neu)
+- ✅ Kämpfen beim Herumlaufen: normale Schläge gegen Raufbolde und andere Spieler (abschaltbar in den Einstellungen)
+- ✅ Rivalental hinter dem Reise-Tor: Manager aus fremden Basen heraustragen, auch bei Mitspielern
+- 🔜 Flüsterwald, Nebelküste, Frostgipfel mit Missionen
+- 🔜 Echte Körper statt Klotz-Figuren, ruhigere Farben, schönes Licht

@@ -1710,13 +1710,29 @@
     }
     var oakGeoA = gOak || oakGeo(11, 0x3f7a2c, 0x9ccc58);
     var oakGeoB = gOak2 || oakGeoA;
+    var TR = IM.Trees;
+    if (TR) TR.init(a);
+    // echte Blätter (trees3d.js), sonst die einfachen Kronen
+    var leafy = function (kind, list, shadow, far) {
+      TR.parts(kind, far, plant).forEach(function (gm) {
+        parts.push(instanced(gm[0], gm[1], list, shadow));
+      });
+    };
+    if (TR && TR.on) {
+      leafy("oak", half(sc.oak, false), true);
+      leafy("oak2", half(sc.oak, true), true);
+      leafy("blossom", sc.blossom, true);
+      leafy("pine", sc.pine, true);
+    } else {
     parts.push(instanced(oakGeoA, plant, gOak2 ? half(sc.oak, false) : sc.oak, true));
     if (gOak2) parts.push(instanced(oakGeoB, plant, half(sc.oak, true), true));
     parts.push(instanced(gBlossom || oakGeo(23, 0xd0609a, 0xffc0dc), blossomMat, sc.blossom, true));
     parts.push(instanced(gPine || pineGeo(5), plant, sc.pine, true));
+    }
     parts.push(instanced(gOakFar || oakGeo(11, 0x3f7a2c, 0x9ccc58, true), plant, sc.oakFar, false));
     parts.push(instanced(gPineFar || pineGeo(5, true), plant, sc.pineFar, false));
-    parts.push(instanced(gBush || bushGeo(7), bushMat, sc.bush, false));
+    if (TR && TR.on) leafy("bush", sc.bush, Q >= 2);
+    else parts.push(instanced(gBush || bushGeo(7), bushMat, sc.bush, false));
     // Steine: ferne bzw. niedrigste Stufe mit Spar-Modell, Schatten nur für nahe
     function farRock(it) {
       return Q <= 0 || it.x < WALK.x0 - 30 || it.x > WALK.x1 + 30 || it.z < WALK.z0 - 30 || it.z > WALK.z1 + 30;
@@ -1806,6 +1822,12 @@
     out.counts = { far: sc.oakFar.length + sc.pineFar.length, oak: sc.oak.length, blossom: sc.blossom.length, pine: sc.pine.length, bush: sc.bush.length, rock: sc.rock.length, flower: sc.flower.length, crystal: sc.crystal.length, mushroom: sc.mushroom.length, log: sc.log.length, lamp: sc.lamp.length, statue: sc.statue.length };
     S.built = out;
     return out;
+  };
+
+  S.plantMaterial = plantMaterial;
+  S.rockMaterial = function () {
+    var m = Q <= 0 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+    return IM.Tex ? IM.Tex.wrap(m) : m;
   };
 
   var flameM = null;

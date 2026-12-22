@@ -55,6 +55,7 @@
     });
     var pts = new T.Points(g, m);
     pts.frustumCulled = false;
+    pts.userData.keep = true;
     X.scene.add(pts);
     return { n: n, list: [], pts: pts };
   }
@@ -145,6 +146,7 @@
     for (var i = 0; i < 70; i++) prints.m.setMatrixAt(i, z);
     prints.m.frustumCulled = false;
     prints.m.visible = false;
+    prints.m.userData.keep = true;
     X.scene.add(prints.m);
   }
   function footprint(side) {
@@ -942,6 +944,11 @@
       r.gli = null;
     }
     if (a < 4) return false;
+    if (a >= 40) {
+      r.t = r.ta === a ? (r.t || 0) + dt : 0;
+      r.ta = a;
+      return !!IM.Brawl && IM.Brawl.remote(r, p, dt, a);
+    }
     r.t = r.ta === a ? (r.t || 0) + dt : 0;
     r.ta = a;
     if (r.mnt) {
