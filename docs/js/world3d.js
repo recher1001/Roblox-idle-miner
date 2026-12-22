@@ -679,10 +679,101 @@
       }
       solid(S, LADDER_X0 - 0.4, y, PIT_BACK_Z + 12, LADDER_X0, y + 3, -17.2);
     }
-    var sign = signPlane("⬇️ LEITER ⬇️", 6, 2, "#ffc440", "#28180a");
-    sign.position.set((LADDER_X0 + LADDER_X1) / 2, 6, PIT_FRONT_Z + 1.5);
-    staticGroup.add(sign);
-    mg.box((LADDER_X0 + LADDER_X1) / 2 - 0.25, 0, PIT_FRONT_Z + 1.2, (LADDER_X0 + LADDER_X1) / 2 + 0.25, 5, PIT_FRONT_Z + 1.4, COL.DarkWood);
+    buildLadderSign(S);
+  }
+  /** Wegweiser neben der Leiter: massives Brett, von beiden Seiten lesbar, nie im Weg */
+  function ladderFace(right) {
+    var w = 1024;
+    var h = 384;
+    var c = canvas2d(w, h);
+    var t = new THREE.CanvasTexture(c.cv);
+    t.anisotropy = 8;
+    t.encoding = THREE.sRGBEncoding;
+    function rr(g, x, y, ww, hh, r) {
+      g.beginPath();
+      g.moveTo(x + r, y);
+      g.arcTo(x + ww, y, x + ww, y + hh, r);
+      g.arcTo(x + ww, y + hh, x, y + hh, r);
+      g.arcTo(x, y + hh, x, y, r);
+      g.arcTo(x, y, x + ww, y, r);
+      g.closePath();
+    }
+    function draw() {
+      var g = c.g;
+      if (!g) return;
+      var bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, "#ffd95a");
+      bg.addColorStop(1, "#ffab1f");
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = "#7a3f12";
+      g.lineWidth = 12;
+      rr(g, 24, 24, w - 48, h - 48, 38);
+      g.stroke();
+      g.fillStyle = "#3a1d0b";
+      // Pfeil zur Leiter
+      var ax = right ? w - 66 : 66;
+      var d = right ? -1 : 1;
+      g.beginPath();
+      g.moveTo(ax, h / 2);
+      g.lineTo(ax + d * 104, h / 2 - 96);
+      g.lineTo(ax + d * 104, h / 2 - 40);
+      g.lineTo(ax + d * 176, h / 2 - 40);
+      g.lineTo(ax + d * 176, h / 2 + 40);
+      g.lineTo(ax + d * 104, h / 2 + 40);
+      g.lineTo(ax + d * 104, h / 2 + 96);
+      g.closePath();
+      g.fill();
+      // kleine Leiter auf der anderen Seite
+      var lx = right ? 74 : w - 74 - 108;
+      rr(g, lx, 66, 20, h - 132, 9);
+      g.fill();
+      rr(g, lx + 88, 66, 20, h - 132, 9);
+      g.fill();
+      for (var k = 0; k < 5; k++) g.fillRect(lx + 14, 96 + k * 44, 80, 17);
+      // Schrift genau dazwischen
+      var x0 = right ? lx + 108 : ax + 176;
+      var x1 = right ? ax - 176 : lx;
+      var size = 190;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      do {
+        size -= 4;
+        g.font = "400 " + size + 'px "Lilita One", ' + FONT;
+      } while (g.measureText("LEITER").width > x1 - x0 - 56 && size > 40);
+      g.fillText("LEITER", (x0 + x1) / 2, h / 2 + size * 0.04);
+      t.needsUpdate = true;
+    }
+    draw();
+    // Spiel-Schrift kommt manchmal erst später an
+    if (doc.fonts && doc.fonts.load) doc.fonts.load('100px "Lilita One"', "LEITER").then(draw, function () {});
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.7), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.22 }));
+    m.userData.disposable = true;
+    m.receiveShadow = Q >= 1;
+    return m;
+  }
+  function buildLadderSign(S) {
+    var g = new THREE.Group();
+    g.position.set(LADDER_X1 + 5.6, 0, PIT_FRONT_Z + 2.6);
+    var m = new Mdl.Merger();
+    [-2.9, 2.9].forEach(function (x) {
+      m.add("cyl", x, 0.18, 0, 1.3, 0.4, 1.3, 0x8a8494);
+      m.add("rbox", x, 2.9, 0, 0.55, 5.9, 0.55, 0x6b3f20);
+      m.add("ball", x, 6.75, 0, 0.8, 0.8, 0.8, 0xffc22a, 0, 0, 0, "gloss");
+    });
+    m.add("rbox", 0, 4.5, 0, 8, 3.5, 0.7, 0x7a4622);
+    // Rahmenleisten
+    m.add("rbox", 0, 6.15, 0, 8.4, 0.45, 1, 0x5a3218);
+    m.add("rbox", 0, 2.85, 0, 8.4, 0.45, 1, 0x5a3218);
+    g.add(m.build(true));
+    [0, 1].forEach(function (back) {
+      var f = ladderFace(!!back);
+      f.position.set(0, 4.5, back ? -0.44 : 0.44);
+      if (back) f.rotation.y = Math.PI;
+      g.add(f);
+    });
+    staticGroup.add(g);
+    solid(S, LADDER_X1 + 1.6, 0, PIT_FRONT_Z + 2.1, LADDER_X1 + 9.6, 6.6, PIT_FRONT_Z + 3.1, { noRay: true });
   }
 
   function buildElevatorStatic(mg) {
