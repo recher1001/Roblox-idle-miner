@@ -298,6 +298,10 @@
           if (who !== "me" || !IM.Zones) return "";
           return row(IM.Zones.list().map(function (z) { return b("gold", z.icon + " " + z.name, "zone", z.id); }).join("") + b("cyan", "🏠 Zurück zur Mine", "zone", "home") + b("purple", "🔓 Alle Gebiete frei", "zone", "free", IM.Zones.free));
         }],
+        ["🧭 In den Gebieten", function () {
+          if (who !== "me" || !IM.Zones) return "";
+          return IM.Zones.list().map(function (z) { return z.admin ? row(many("cyan", "zoneadm", z.admin.map(function (q) { return [z.id + ":" + q[0], q[1]]; }))) : ""; }).join("");
+        }],
         ["👥 Zu Spielern", function () { return who === "me" ? row(peers().map(function (p) { return b("purple", "➡️ " + esc(p.name), "goto", p.id); }).join("")) : row(b("purple", "🧲 Zu mir holen", "bring")); }],
       ];
     } },
@@ -587,6 +591,12 @@
   };
   /** von ui.js gerufen, wenn der Befehl dort nicht bekannt ist */
   Ad.command = function (cmd, arg) {
+    if (cmd === "zoneadm") {
+      // "gebiet:befehl", das Gebiet bringt seine Befehle selbst mit (def.admin, def.adminRun)
+      var q = String(arg).split(":");
+      var z = IM.Zones && IM.Zones.get(q[0]);
+      return z && z.adminRun ? z.adminRun(q[1]) : null;
+    }
     return CMD[cmd] ? CMD[cmd](arg) : null;
   };
 
