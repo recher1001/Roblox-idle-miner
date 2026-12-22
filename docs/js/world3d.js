@@ -3431,6 +3431,9 @@
       grassMesh.geometry.instanceCount = Math.max(1, GRASS[Q][0]);
       grassU.uS.value = GRASS[Q][1];
       grassMesh.visible = GRASS[Q][0] > 0;
+      fernMesh.geometry.instanceCount = Math.max(1, FERN[Q][0]);
+      fernMesh.visible = FERN[Q][0] > 0;
+      fernU.uS.value = FERN[Q][1];
       flowerMesh.geometry.instanceCount = Math.max(1, FLOWERS[Q]);
       flowerMesh.visible = FLOWERS[Q] > 0;
     }
@@ -3529,6 +3532,10 @@
   // Welt (Kachel S x S, die sich wiederholt). So ist es überall dicht, kostet aber immer gleich viel.
   var grassF = null;
   var GRASS = [[0, 40], [3400, 46], [7200, 62], [11500, 80]]; // Büschel, Feldgröße je Stufe
+  // dahinter: ein zweites, großes Feld aus sehr einfachen Büscheln, damit die Wiese auch von weitem lebt
+  var FERN = [[0, 130], [9000, 130], [28000, 190], [70000, 240]];
+  var fernMesh = null;
+  var fernU = { uS: { value: 190 }, uC: { value: null }, uP: null, uMask: null, uN: { value: null }, uH: { value: null } };
   var grassU = { uS: { value: 60 }, uC: { value: null }, uP: { value: null }, uMask: { value: null } };
   function smooth01(a, b, v) {
     v = clamp((v - a) / (b - a), 0, 1);
@@ -3643,6 +3650,95 @@
     grassMesh = mesh;
     scene.add(mesh);
     buildFlowers();
+    buildFern();
+  }
+  /** Büschel für die Ferne: 3 Halme aus je einem Dreieck, mit blume = true noch eine Blüte dazu */
+  function fernGeo(blume) {
+    var P = [], B = [], C = [], I = [];
+    var br = rng(31);
+    for (var k = 0; k < 3; k++) {
+      var a = k * 2.09 + br(-0.4, 0.4);
+      var ox = Math.cos(a + 1) * 0.34;
+      var oz = Math.sin(a + 1) * 0.34;
+      var dx = Math.cos(a) * 0.085;
+      var dz = Math.sin(a) * 0.085;
+      var hg = br(0.55, 0.88);
+      var tone = br(0.88, 1.12);
+      P.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox - Math.sin(a) * 0.2, hg, oz + Math.cos(a) * 0.2);
+      B.push(0.12, tone, 0.12, tone, 1, tone);
+      I.push(k * 3, k * 3 + 1, k * 3 + 2);
+    }
+    if (blume) {
+      // flache Raute, y-Wert 3 = Blüte (Größe 0, wenn hier keine Blume steht)
+      P.push(-0.2, 0.74, 0, 0, 0.8, 0.2, 0.2, 0.74, 0, 0, 0.8, -0.2);
+      B.push(0.8, 3, 0.8, 3, 0.8, 3, 0.8, 3);
+      I.push(9, 10, 11, 9, 11, 12);
+    }
+    var N = new Float32Array(P.length);
+    for (var u = 1; u < N.length; u += 3) N[u] = 1;
+    var geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(P.length).fill(1), 3));
+    geo.setAttribute("aB", new THREE.Float32BufferAttribute(B, 2));
+    geo.setIndex(I);
+    return geo;
+  }
+  // Hügel rundherum: R = Bodenhöhe, G = wie dicht, B = Blumenfleck, A = Sorte (4 m je Bildpunkt)
+  function hillMap() {
+    var S = IM.Scenery;
+    var w = 171;
+    var h = 161;
+    var H = new Float32Array(w * h);
+    var d = new Uint16Array(w * h * 4);
+    var hf = THREE.DataUtils.toHalfFloat;
+    var i, j;
+    for (j = 0; j < h; j++) for (i = 0; i < w; i++) H[j * w + i] = S.height(i * 4 - 340, j * 4 - 300);
+    for (j = 0; j < h; j++)
+      for (i = 0; i < w; i++) {
+        var x = i * 4 - 340;
+        var z = j * 4 - 300;
+        var k = j * w + i;
+        var y = H[k];
+        var sx = H[j * w + Math.min(w - 1, i + 1)] - H[j * w + Math.max(0, i - 1)];
+        var sz = H[Math.min(h - 1, j + 1) * w + i] - H[Math.max(0, j - 1) * w + i];
+        var v = 1 - smooth01(0.45, 0.8, Math.hypot(sx, sz) / 8); // kein Gras an Felswänden
+        if (z > 262) v *= smooth01(1.6, 4, y); // und nicht am Strand
+        v *= 1 - smooth01(300, 336, Math.max(Math.abs(x), -z, z));
+        d[k * 4] = hf(y);
+        d[k * 4 + 1] = hf(v * (0.5 + 0.6 * S.noise(x * 0.045, z * 0.045)));
+        d[k * 4 + 2] = hf(smooth01(0.44, 0.64, S.noise(x * 0.05 + 77, z * 0.05 + 13)));
+        d[k * 4 + 3] = hf(S.noise(x * 0.024 + 9, z * 0.024 + 55));
+      }
+    var t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }
+  function buildFern() {
+    fernU.uH.value = hillMap();
+    var geo = fernGeo(true);
+    var MAX = FERN[3][0];
+    var T4 = new Float32Array(MAX * 4);
+    var r = rng(717);
+    for (var q = 0; q < MAX; q++) {
+      T4[q * 4] = (q * 0.7548776662 + r(0, 0.004)) % 1;
+      T4[q * 4 + 1] = (q * 0.569840291 + r(0, 0.004)) % 1;
+      T4[q * 4 + 2] = r(0, 6.283);
+      T4[q * 4 + 3] = r(0.75, 1.3);
+    }
+    geo.setAttribute("iT", new THREE.InstancedBufferAttribute(T4, 4));
+    geo.instanceCount = Math.max(1, FERN[Q][0]);
+    fernU.uS.value = FERN[Q][1];
+    fernU.uC.value = new THREE.Vector2();
+    fernU.uN.value = new THREE.Vector3();
+    fernU.uP = grassU.uP;
+    fernU.uMask = grassU.uMask;
+    fernMesh = new THREE.Mesh(geo, fieldMaterial(false, true));
+    fernMesh.frustumCulled = false;
+    fernMesh.receiveShadow = true;
+    fernMesh.visible = FERN[Q][0] > 0;
+    scene.add(fernMesh);
   }
 
   // Blumen im selben Feld: laufen mit der Kamera mit, stehen in Flecken zusammen
@@ -3708,28 +3804,35 @@
     flowerMesh.visible = FLOWERS[Q] > 0;
     scene.add(flowerMesh);
   }
-  function fieldMaterial(flower) {
+  function fieldMaterial(flower, fern) {
     var m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
     m.envMapIntensity = 0.6;
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = timeUniform;
       sh.uniforms.uSnow = IM.Sky.uSnow;
       sh.uniforms.uSunV = { value: sunOffset };
-      for (var n in grassU) sh.uniforms[n] = grassU[n];
+      var un = fern ? fernU : grassU;
+      for (var n in un) sh.uniforms[n] = un[n];
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;\nuniform float uS;\nuniform vec2 uC;\nuniform vec3 uP;\nuniform vec3 uSunV;\nuniform sampler2D uMask;\nattribute vec2 aB;\nattribute vec4 iT;\nvarying vec3 vG;")
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;\nuniform float uS;\nuniform vec2 uC;\nuniform vec3 uP;\nuniform vec3 uSunV;\nuniform sampler2D uMask;\n" + (fern ? "uniform vec3 uN;\nuniform sampler2D uH;\n" : "") + "attribute vec2 aB;\nattribute vec4 iT;\nvarying vec3 vG;")
         .replace(
           "#include <begin_vertex>",
           "vec2 gp = iT.xy * uS; gp += uS * floor((uC - gp) / uS + 0.5);\n" +
+            (fern ? "float gy = 0.0;\n" : "const float gy = 0.0;\n") +
             "vec4 mk = texture2D(uMask, (gp + vec2(200.0, 160.0)) / vec2(400.0, 420.0));\n" +
-            "if (gp.x < -198.0 || gp.x > 198.0 || gp.y < -158.0 || gp.y > 258.0) mk.r = 0.0;\n" +
+            "if (gp.x < -198.0 || gp.x > 198.0 || gp.y < -158.0 || gp.y > 258.0) " + (fern ? "{ vec4 hm = texture2D(uH, (gp + vec2(342.0, 302.0)) / vec2(684.0, 644.0)); gy = hm.r - 0.12; mk = vec4(hm.g, 0.3, hm.b, hm.a); }" : "mk.r = 0.0;") + "\n" +
             "float gd = length(gp - uC) / (uS * 0.5);\n" +
             (flower ? "float fk = fract(iT.z * 7.31); mk.r *= step(fk * 0.9 + 0.08, mk.b);\n" : "") +
             "float gs = iT.w * smoothstep(0.12, 0.62, mk.r) * (1.0 - smoothstep(0.72, 1.0, gd)) * (0.62 + 0.6 * mk.r);\n" +
+            (fern
+              ? // nur dort, wo das feine Feld aufhört; Blüten nur in den Blumenflecken
+                "gs *= smoothstep(0.60, 0.84, length(gp - uN.xy) / uN.z);\n" +
+                "float fk = fract(iT.z * 7.31); if (aB.y > 2.0) gs *= step(fk * 0.9 + 0.08, mk.b) * step(fk, 0.42);\n"
+              : "") +
             "float cs = cos(iT.z); float sn = sin(iT.z);\n" +
             "vec3 transformed = vec3(position.x*cs - position.z*sn, position.y, position.x*sn + position.z*cs);\n" +
             // in der Ferne etwas breiter, sonst flimmert es
-            "float cd = length(gp - cameraPosition.xz); transformed.xz *= 1.0 + smoothstep(14.0, 40.0, cd)*0.35;\n" +
+            "float cd = length(gp - cameraPosition.xz); transformed.xz *= 1.0 + smoothstep(14.0, 40.0, cd)*0.35" + (fern ? " + smoothstep(35.0, 110.0, cd)*1.1" : "") + ";\n" +
             "transformed *= gs; float hh = aB.x * aB.x;\n" +
             // Böen laufen als Wellen über die Wiese
             "float gu = sin(gp.x*0.10 + gp.y*0.06 - uTime*1.7) * 0.5 + 0.5;\n" +
@@ -3738,7 +3841,7 @@
             // wo die Figur steht, legt es sich zur Seite
             "vec2 pd = gp + transformed.xz - uP.xz; float pl = length(pd); float ps = (1.0 - smoothstep(0.5, 1.9, pl)) * step(abs(uP.y), 1.2);\n" +
             "transformed.xz += pd / max(pl, 0.05) * ps * 0.55 * aB.x; transformed.y *= 1.0 - 0.55*ps;\n" +
-            "transformed += vec3(gp.x, 0.0, gp.y);\n" +
+            "transformed += vec3(gp.x, gy, gp.y);\n" +
             "vec3 gA = mix(vec3(0.045,0.170,0.022), vec3(0.085,0.200,0.028), mk.g); vec3 gB = mix(vec3(0.190,0.500,0.060), vec3(0.330,0.580,0.085), mk.g);\n" +
             "vG = mix(gA*0.62, gB, aB.x) * aB.y * (0.92 + 0.16*gu);\n" +
             // Blüten: 0 = Stiel, 1 = Blatt, 2 = Mitte. Jeder Fleck hat eine Hauptfarbe mit ein paar Gästen
@@ -3747,6 +3850,9 @@
                 "vec3 fc = fs < 0.26 ? vec3(0.95,0.95,0.92) : fs < 0.48 ? vec3(0.90,0.045,0.05) : fs < 0.68 ? vec3(0.42,0.13,0.85) : fs < 0.84 ? vec3(1.0,0.62,0.03) : vec3(1.0,0.22,0.48);\n" +
                 "vec3 fm = fs < 0.26 ? vec3(1.0,0.60,0.02) : fs < 0.48 ? vec3(0.06,0.02,0.02) : vec3(1.0,0.75,0.10);\n" +
                 "vG = aB.y < 0.5 ? gA : aB.y < 1.5 ? fc * (0.82 + 0.25*fract(position.x*31.0)) : fm;\n"
+              : fern
+              ? "if (aB.y > 2.0) { float fs = fract(floor(mk.a * 9.0) * 0.37 + step(0.72, fract(iT.z * 3.17)) * 0.41);\n" +
+                "vG = fs < 0.26 ? vec3(0.95,0.95,0.92) : fs < 0.48 ? vec3(0.90,0.045,0.05) : fs < 0.68 ? vec3(0.42,0.13,0.85) : fs < 0.84 ? vec3(1.0,0.62,0.03) : vec3(1.0,0.22,0.48); }\n"
               : "") +
             "float bk = pow(max(0.0, dot(normalize(transformed - cameraPosition), normalize(uSunV))), 3.0); vG *= 1.0 + bk*0.9*aB.x;\n" +
             "vG = mix(vG, vec3(0.56,0.63,0.74), uSnow * 0.8 * aB.x);"
@@ -3757,7 +3863,7 @@
         .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 geometryNormal = normal;");
     };
     m.customProgramCacheKey = function () {
-      return flower ? "blumenFeld1" : "grassField2";
+      return fern ? "grasFern2" : flower ? "blumenFeld2" : "grassField3";
     };
     return m;
   }
@@ -4617,7 +4723,10 @@
       grassU.uC.value.set(camera.position.x + (grassF.x / gl) * grassU.uS.value * 0.34, camera.position.z + (grassF.z / gl) * grassU.uS.value * 0.34);
       var gp = player.p || grassF;
       grassU.uP.value.set(gp.x, gp.y, gp.z);
-      grassMesh.visible = flowerMesh.visible = !(IM.Zones && IM.Zones.cur);
+      fernU.uC.value.set(camera.position.x + (grassF.x / gl) * fernU.uS.value * 0.4, camera.position.z + (grassF.z / gl) * fernU.uS.value * 0.4);
+      fernU.uN.value.set(grassU.uC.value.x, grassU.uC.value.y, grassU.uS.value * 0.5);
+      // im Duell steht man auf Sand: Wiese aus, alle Kraft für den Kampf
+      grassMesh.visible = flowerMesh.visible = fernMesh.visible = !(IM.Zones && IM.Zones.cur) && !(IM.Fight && IM.Fight.active && IM.Fight.active());
     }
     if (nowMs - occAt > 120) {
       occAt = nowMs;
@@ -4651,7 +4760,7 @@
     if (behind && nowMs - behindAt < 160) return;
     behindAt = nowMs;
     if (!contextLost && !W.noDraw) {
-      IM.Scenery.reflect(renderer, scene, camera, dt, [grassMesh, flowerMesh, player.model, IM.Scenery.built && IM.Scenery.built.lake]);
+      IM.Scenery.reflect(renderer, scene, camera, dt, [grassMesh, flowerMesh, fernMesh, player.model, IM.Scenery.built && IM.Scenery.built.lake]);
       if (usePost) renderPost();
       else renderer.render(scene, camera);
       if (W.shot) {
@@ -4700,6 +4809,7 @@
       spot: chestSpotPos,
       renderer: renderer,
       staticGroup: staticGroup,
+      fernGeo: fernGeo,
       grass: function () {
         return grassMesh;
       },

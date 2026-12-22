@@ -143,19 +143,22 @@
   // ------------------------------------------------------------------
   // Gras: folgt dem Spieler, Höhe kommt aus einer Karte
   // ------------------------------------------------------------------
-  function buildGrass(Z) {
-    var n = [0, 3200, 9000, 14000][Q];
+  /** fern = zweites, großes Feld aus einfachen Büscheln: die Wiese lebt auch von weitem */
+  function buildGrass(Z, fern) {
+    var n = (fern ? [0, 8000, 24000, 56000] : [0, 3200, 9000, 14000])[Q];
     if (!n || !X.renderer.capabilities.isWebGL2) return null;
     var src = X.grass();
     if (!src) return null;
     var g = new T.InstancedBufferGeometry();
-    g.index = src.geometry.index;
+    var from = fern ? X.fernGeo(false) : src.geometry;
+    g.index = from.index;
     ["position", "color", "normal"].forEach(function (k) {
-      g.setAttribute(k, src.geometry.attributes[k]);
+      g.setAttribute(k, from.attributes[k]);
     });
-    var span = Q === 1 ? 56 : 80;
+    var near = Q === 1 ? 56 : 80;
+    var span = fern ? [0, 130, 180, 220][Q] : near;
     var a = new Float32Array(n * 4);
-    var r = rng(515);
+    var r = rng(fern ? 516 : 515);
     for (var i = 0; i < n; i++) {
       a[i * 4] = r(0, span);
       a[i * 4 + 1] = r(0, span);
@@ -180,8 +183,8 @@
           "vec2 gp = uP.xy + mod(aG.xy - uP.xy + uP.z*0.5, uP.z) - uP.z*0.5;\n" +
             "vec2 gf = (gp - uO.xy)*uO.z; ivec2 gi = ivec2(floor(gf)); gf = fract(gf);\n" +
             "vec4 gm = mix(mix(zm(gi), zm(gi+ivec2(1,0)), gf.x), mix(zm(gi+ivec2(0,1)), zm(gi+ivec2(1,1)), gf.x), gf.y);\n" +
-            "float gd = length(gp - uP.xy)/(uP.z*0.5); float den = floor(gm.g); float gs = aG.w * smoothstep(1.0, 0.72, gd) * smoothstep(0.25, 0.6, fract(aG.z*7.31)*0.35 + den/100.0*0.9 - 0.12);\n" +
-            "float cs = cos(aG.z); float sn = sin(aG.z); vec3 pp = position * vec3(gs, gs*1.15, gs); vec3 transformed = vec3(pp.x*cs - pp.z*sn, pp.y, pp.x*sn + pp.z*cs);\n" +
+            "float gd = length(gp - uP.xy)/(uP.z*0.5); float den = floor(gm.g); float gs = aG.w * smoothstep(1.0, 0.72, gd) * smoothstep(0.25, 0.6, fract(aG.z*7.31)*0.35 + den/100.0*0.9 - 0.12)" + (fern ? " * smoothstep(0.60, 0.86, length(gp - uP.xy) / " + (near / 2).toFixed(1) + ")" : "") + ";\n" +
+            "float cs = cos(aG.z); float sn = sin(aG.z); vec3 pp = position * vec3(gs, gs*1.15, gs);" + (fern ? " pp.xz *= 1.0 + smoothstep(35.0, 110.0, length(gp - cameraPosition.xz))*1.1;" : "") + " vec3 transformed = vec3(pp.x*cs - pp.z*sn, pp.y, pp.x*sn + pp.z*cs);\n" +
             "float hh = position.y*position.y*gs; transformed.x += (sin(uTime*1.9 + gp.x*0.11 + gp.y*0.07)*0.16 + sin(uTime*0.6+gp.x*0.02)*0.12)*hh; transformed.z += cos(uTime*1.5 + gp.y*0.09)*0.12*hh;\n" +
             "transformed += vec3(gp.x, gm.r - 0.05, gp.y); vColor.rgb = vec3(fract(gm.b), fract(gm.a), floor(gm.b)/100.0) * mix(0.5, 1.45, clamp(position.y*1.2, 0.0, 1.0)) * (0.85 + 0.3*fract(aG.z*3.7)); vColor.rgb = mix(vColor.rgb, vec3(0.56,0.63,0.74), uSnow*0.7);"
         );
@@ -189,7 +192,7 @@
       sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 geometryNormal = normal;");
     };
     m.customProgramCacheKey = function () {
-      return "zoneGrass2";
+      return fern ? "zoneFern" + near : "zoneGrass2";
     };
     var mesh = new T.Mesh(g, m);
     mesh.frustumCulled = false;
@@ -238,6 +241,8 @@
     }
     this.grass = buildGrass(this);
     if (this.grass) this.group.add(this.grass);
+    this.fern = buildGrass(this, true);
+    if (this.fern) this.group.add(this.fern);
     this.plants = [];
     this.mg = new IM.Models.Merger();
     d.build(this);
@@ -935,6 +940,8 @@
     if (Z.grass) {
       Z.grass.userData.uni.uP.value.x = P.x;
       Z.grass.userData.uni.uP.value.y = P.z;
+      Z.fern.userData.uni.uP.value.x = P.x;
+      Z.fern.userData.uni.uP.value.y = P.z;
     }
     if (Z.def.tick) Z.def.tick(Z, dt, clock);
   };

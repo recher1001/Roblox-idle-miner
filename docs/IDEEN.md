@@ -90,3 +90,4 @@
 - ✅ Arena als Kolosseum mit Tortürmen, Bögen, Fahnen und goldener 3D-Schrift
 - ✅ Großes IDLE-MINER-Schild mit 3D-Buchstaben, Dach und Kristallen
 - ✅ Leben auf den Wiesen: Wunschbrunnen, Bänke, Heu, Steinmauern, Zäune, Blumenloren, Beete, Picknick, Steine am Wegrand
+- ✅ Dichte Wiese bis in die Ferne: Halme und Blumen auch auf den Hügeln und in allen Gebieten (im Duell aus, damit der Kampf flüssig bleibt)
