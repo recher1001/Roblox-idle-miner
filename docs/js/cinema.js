@@ -843,8 +843,14 @@
   // Zeigefinger (iPad) und Mauszeiger (Computer)
   var HAND = '<svg viewBox="0 0 64 76"><path d="M23 6c4 0 7 3 7 7v18l3-1c4-1 7 1 8 4 4-1 7 1 8 4 5-1 9 2 9 7v11c0 11-8 19-19 19h-5c-6 0-10-2-14-7L6 53c-2-3-2-7 1-9s7-1 9 1V13c0-4 3-7 7-7z" fill="#ffe0bd" stroke="#150a2c" stroke-width="4.5" stroke-linejoin="round"/><path d="M33 33v10M42 36v8M50 40v6" stroke="#c98f62" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>';
   var ARROW = '<svg viewBox="0 0 64 76"><path d="M10 5l40 36H33l10 22-10 5-10-23-13 12z" fill="#fff" stroke="#150a2c" stroke-width="5" stroke-linejoin="round"/></svg>';
-  function eggMesh(col, spot) {
+  function eggMesh(col, spot, id) {
     var g = new THREE.Group();
+    var real = id && IM.Assets && IM.Assets.model(THREE, "ei" + id, X.Q === undefined ? 2 : X.Q);
+    if (real) {
+      g.add(real);
+      g.userData.shell = real;
+      return g;
+    }
     var geo = new THREE.SphereGeometry(1, 40, 28);
     var p = geo.attributes.position;
     var cs = [];
@@ -1181,7 +1187,7 @@
             ease: "in",
             enter: function (c) {
               c.stage(eggColor, 0x3a1aff);
-              var e = eggMesh(eggColor, spot);
+              var e = eggMesh(eggColor, spot, list.egg);
               c.add(e);
               c.egg = e;
               sfx("riser");
@@ -1217,7 +1223,11 @@
               c.at(0.1, function () {
                 Cn.slow(0.35, 0.4);
               });
-              Vx.explosion(0, STAGE_Y + 3.4, 0, 5.5, col, { air: true, hot: 0xffffff });
+              Vx.fireball(0, STAGE_Y + 3.4, -0.6, 4.6, { color: col, dark: 0x1a0a2a, life: 0.55, rise: 1.4 });
+              Vx.flare(0, STAGE_Y + 3.4, 1, 24, { color: 0xffffff, life: 0.3 });
+              Vx.sparks(0, STAGE_Y + 3.4, 0, 60, [col, 0xffffff, 0xffd24a], { speed: 17, up: 12, life: 0.9, size: 0.42 });
+              Vx.shake(0.55);
+              sfx("boom");
               Vx.debris(0, STAGE_Y + 3, 0, 14, { color: eggColor, speed: 11, up: 18, size: 0.5, floor: STAGE_Y + 0.2 });
               Vx.shock(0, 0, 12, col, 0.7, STAGE_Y + 0.1);
               Vx.flare(0, STAGE_Y + 4.4, -2, 30, { color: col, life: 4, hold: true, spin: 0.6 });

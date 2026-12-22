@@ -134,7 +134,7 @@
     levels1: {}, levels10: {}, unlockall: {}, maxupgrades: {}, cooldowns: {}, rebirth1: {}, rebirth10: {},
     boostcash: {}, boostspeed: {}, allpets: {}, petslots: {}, items: {}, rdpicks: {}, daily: {}, quests: {},
     managergive: { v: ["adMgrArea", "adMgrRarity", "adMgrMut"] }, managers: { v: ["adMgrRarity"] },
-    petgive: { v: ["adPet"] }, luck: { v: ["adLuck", "adLuckDur"] },
+    eggfree: { a: function (x) { return !!IM.Formulas.eggDef(x); } }, petgive: { v: ["adPet"] }, luck: { v: ["adLuck", "adLuckDur"] },
     brspawn: { v: ["adBr", "adBrMut", "adBrArea"] }, brbase: { v: ["adBr", "adBrMut", "adBrArea"] },
     mkspawn: { a: function (x) { return has("adMgrRarity", x); } },
     plevel: { a: function (x) { return x === "1" || x === "10"; } },
@@ -237,6 +237,7 @@
     { id: "pets", icon: "🐾", name: "Pets", f: function () {
       return [
         ["🐾 Pet geben", function () { return pick("adPet", "Welches Pet?") + row(b("green", "Pet geben", "petgive") + b("gold", "Von jedem eins", "allpets")); }],
+        ["🥚 Ei gratis öffnen", function () { return row(many("purple", "eggfree", C.Eggs.map(function (e) { return [e.Id, e.Name]; }))); }],
         ["📦 Platz", function () { return row(b("orange", "Alle Slots frei", "petslots") + b("red", "Alle Pets löschen", "pettake")); }],
       ];
     } },

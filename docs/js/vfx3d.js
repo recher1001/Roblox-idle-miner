@@ -27,8 +27,8 @@
     THREE = X.THREE;
     G = {
       plane: share(new THREE.PlaneGeometry(1, 1)),
-      ball: share(new THREE.IcosahedronGeometry(1, 5)),
-      ballLow: share(new THREE.IcosahedronGeometry(1, 3)),
+      ball: share(new THREE.IcosahedronGeometry(1, 11)),
+      ballLow: share(new THREE.IcosahedronGeometry(1, 7)),
       tube: share(new THREE.CylinderGeometry(1, 1, 1, 32, 1, true)),
       flare: share(new THREE.CylinderGeometry(0.55, 1, 1, 32, 6, true)),
       octa: share(new THREE.OctahedronGeometry(1, 0)),
@@ -210,7 +210,7 @@
       pCol = new THREE.Color();
       pHsl = {};
     }
-    pCol.setHex(color).getHSL(pHsl, "srgb");
+    pCol.set(color).getHSL(pHsl, "srgb");
     var kind = o.kind || (pHsl.s > 0.75 && pHsl.l > 0.38 ? (pHsl.h > 0.095 && pHsl.h < 0.17 ? "gold" : pHsl.h > 0.2 ? "gem" : "stein") : "stein");
     var m = solid(kind === "gold" ? 0xf7ab20 : color, kind === "gold" ? { rough: 0.3, metal: 0.95, em: 0x7a4600, ei: 0.6 } : kind === "gem" ? { rough: 0.08, metal: 0.1, em: color, ei: 0.16 } : { rough: 0.92, em: o.em || 0, ei: o.ei || 1, flat: !G[kind].attributes.color });
     m.vertexColors = !!G[kind].attributes.color;
@@ -294,9 +294,10 @@
     "varying vec3 vN; varying vec3 vP; varying vec3 vV; uniform float uT; uniform float uK; uniform vec3 uHot; uniform vec3 uCol; uniform vec3 uDark;\n" +
     "void main(){ float n=vn3(vP*2.6+vec3(0.0,-uT*2.0,uT))*0.6+vn3(vP*6.0+vec3(uT,-uT*3.0,0.0))*0.4;" +
     "float cut=uK*1.15-0.12; float a=smoothstep(cut,cut+0.09,n); float heat=clamp(n*1.35-uK*1.25+0.35,0.0,1.0);" +
-    "float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),1.6);" +
-    "vec3 c=mix(uDark,uCol*1.7,smoothstep(0.08,0.5,heat)); c=mix(c,uHot*2.6,smoothstep(0.5,0.95,heat)); c+=uCol*smoothstep(cut+0.12,cut+0.02,n)*1.6*a; c+=uCol*f*0.35*(1.0-uK);" +
-    "gl_FragColor=vec4(c,a*(1.0-smoothstep(0.82,1.0,uK)));" +
+    "float d=abs(dot(normalize(vN),normalize(vV)));" +
+    "vec3 c=mix(uDark,uCol*1.35,smoothstep(0.06,0.5,heat)); c=mix(c,mix(uCol,uHot,0.65)*1.75,smoothstep(0.52,0.86,heat)); c=mix(c,uHot*2.3,smoothstep(0.82,1.0,heat)*smoothstep(0.45,0.95,d));" +
+    "c*=0.72+0.5*smoothstep(0.3,0.75,vn3(vP*4.3+vec3(uT*0.6,-uT*1.4,2.0))); c+=uCol*smoothstep(cut+0.12,cut+0.02,n)*1.3*a;" +
+    "a*=smoothstep(0.04,0.5,d+(n-0.5)*0.55); gl_FragColor=vec4(c,a*(1.0-smoothstep(0.82,1.0,uK)));" +
     OUT;
   Vx.fireball = function (x, y, z, r, o) {
     if (!init()) return null;

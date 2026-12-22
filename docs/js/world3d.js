@@ -703,8 +703,12 @@
     mg.box(-PLOT_HALF - 0.1, 0, -60, -PLOT_HALF + 0.7, 0.28, 60, edge);
     mg.box(PLOT_HALF - 0.7, 0, -60, PLOT_HALF + 0.1, 0.28, 60, edge);
     // Spawn-Platte
-    mg.box(SPAWN[0] - 4, 0, SPAWN[2] - 4, SPAWN[0] + 4, 0.1, SPAWN[2] + 4, 0x5a48c8);
-    mg.box(SPAWN[0] - 2.6, 0.1, SPAWN[2] - 2.6, SPAWN[0] + 2.6, 0.14, SPAWN[2] + 2.6, 0x9a80ff);
+    var sp = assetModel("startPlatte");
+    if (sp) {
+      sp.position.set(SPAWN[0], 0.02, SPAWN[2]);
+      staticGroup.add(sp);
+    } else mg.box(SPAWN[0] - 4, 0, SPAWN[2] - 4, SPAWN[0] + 4, 0.1, SPAWN[2] + 4, 0x5a48c8);
+    if (!sp) mg.box(SPAWN[0] - 2.6, 0.1, SPAWN[2] - 2.6, SPAWN[0] + 2.6, 0.14, SPAWN[2] + 2.6, 0x9a80ff);
     // Weltgrenze (unsichtbar)
     solid(S, -201, -10, -161, -199, 80, 261, { noRay: true });
     solid(S, 199, -10, -161, 201, 80, 261, { noRay: true });
@@ -1078,6 +1082,7 @@
       // Kiste und Fass neben dem Stand
       solid(S, ox + 8.75, 0, oz + 1.55, ox + 10.45, 1.7, oz + 3.25);
       solid(S, ox + 8.9, 0, oz - 1, ox + 10.5, 1.8, oz + 0.6);
+      if (st.eggs) buildCounterEggs(ox, oz);
     } else {
       mg.box(ox - 8.1, 3.4, oz - 4.4, ox + 8.1, 3.8, oz - 2.8, 0x9a9aa4);
       // gestreiftes Dach
@@ -1121,6 +1126,48 @@
     st.keeperFig = keeper;
     addLabel("wl-sign wl-small", esc(st.keeper), ox, 13.5, oz, 110);
     target(targetsStatic, ox - 8.5, 0, oz - 4.5, ox + 8.5, 12, oz + 4.5, "panel", st.panel);
+  }
+  /** die sechs Eier auf der Theke: davorstellen und aufmachen */
+  var counterEggs = [];
+  function buildCounterEggs(ox, oz) {
+    counterEggs = [];
+    C.Eggs.forEach(function (egg, i) {
+      var m = assetModel("ei" + egg.Id);
+      if (!m || i > 5) return;
+      var x = ox - 6 + i * 2.4;
+      m.position.set(x, 5.05, oz - 3.6);
+      m.rotation.y = Math.PI;
+      m.scale.setScalar(0.94);
+      dynGroup.add(m);
+      counterEggs.push({ m: m, egg: egg, x: x, z: oz - 3.6, k: 0, s: egg.Id === "Galaxy" ? 0.8 : 0.94 });
+      target(targetsStatic, x - 0.95, 3.9, oz - 4.5, x + 0.95, 6.3, oz - 2.7, "egg", i);
+    });
+  }
+  function openCounterEgg(i) {
+    var e = counterEggs[i];
+    if (!e) return;
+    if (eggPoor(e.egg)) U.openPanel("pets");
+    else U.ACTIONS.egg(e.egg.Id, "1");
+  }
+  function eggPoor(egg) {
+    var cost = F.eggCost(G.data, egg);
+    return egg.Currency === "Gems" ? G.data.Gems < B.toNumber(cost) : B.lt(G.data.Cash, cost);
+  }
+  function updateCounterEggs(dt) {
+    if (!counterEggs.length) return;
+    var near = Math.abs(player.p.x - counterEggs[0].x - 6) + Math.abs(player.p.z - counterEggs[0].z) < 130;
+    var sel = prompt.cur && prompt.cur.eggNo !== undefined ? prompt.cur.eggNo : -1;
+    counterEggs.forEach(function (e, i) {
+      e.m.visible = near;
+      if (!near) return;
+      e.k += ((i === sel ? 1 : 0) - e.k) * Math.min(1, dt * 9);
+      var t = clock + i * 1.7;
+      // ab und zu ruckelt eins, als ob gleich etwas schlüpft
+      var w = Math.max(0, 1 - ((t * 0.9) % 6)) * Math.sin(clock * 34) * 0.13;
+      e.m.position.y = 5.05 + e.k * (0.55 + Math.sin(clock * 3) * 0.1);
+      e.m.rotation.set(0, Math.PI + e.k * clock * 1.4, w);
+      e.m.scale.setScalar(e.s + e.k * 0.22);
+    });
   }
   var eggGeoCache = null;
   function eggGeo() {
@@ -2212,6 +2259,18 @@
       var dd = Math.sqrt(dx * dx + dz * dz);
       if (dd < bestD + 1.5 && P.y < 4) {
         bestD = dd - 1.5;
+        var no = st.eggs && counterEggs.length ? Math.round((P.x - st.pos[0] + 6) / 2.4) : -1;
+        if (no >= 0 && no < counterEggs.length && P.z < st.pos[2] - 3) {
+          var ce = counterEggs[no];
+          var cost = F.eggCost(d, ce.egg);
+          best = {
+            id: "egg" + no, eggNo: no, object: ce.egg.Icon + " " + ce.egg.Name, hold: 0.25, poor: eggPoor(ce.egg),
+            action: "Öffnen " + (ce.egg.Currency === "Gems" ? "💎 " + U.h.fmt(cost) : U.h.money(cost)),
+            x: ce.x, y: 7.4, z: ce.z,
+            run: function () { openCounterEgg(no); },
+          };
+          return;
+        }
         best = { id: "st" + st.panel, action: st.prompt, object: st.keeper, hold: 0, x: st.pos[0], y: 6.5, z: st.pos[2] - 4.4, run: function () { U.openPanel(st.panel); } };
       }
     });
@@ -2520,6 +2579,10 @@
     if (t.kind === "work") U.ACTIONS.work(t.arg);
     else if (t.kind === "unlock") U.ACTIONS.unlock();
     else if (t.kind === "panel") U.openPanel(t.arg);
+    else if (t.kind === "egg") {
+      if (Math.abs(player.p.x - counterEggs[t.arg].x) + Math.abs(player.p.z - counterEggs[t.arg].z) < 26) openCounterEgg(t.arg);
+      else U.openPanel("pets");
+    }
     else if (t.kind === "chest") U.ACTIONS.chest();
     U.afterAction();
   }
@@ -4253,14 +4316,43 @@
   function processPortraitQueue() {
     if (!portraitQueue.length || contextLost) return;
     var job = portraitQueue.shift();
-    var url = W.portrait(job.m);
+    var url = job.make ? W.portrait(null, job.make, job.view) : W.portrait(job.m);
     if (!url) return;
+    if (job.make) {
+      thingCache[job.key] = url;
+      var bs = doc.querySelectorAll('[data-pk="' + job.key + '"]');
+      for (var b = 0; b < bs.length; b++) bs[b].outerHTML = '<img class="bild3" alt="" src="' + url + '">';
+      return;
+    }
     var els = doc.querySelectorAll('[data-pk="' + job.key + '"]');
     for (var i = 0; i < els.length; i++) {
       els[i].innerHTML = '<img class="card-portrait" alt="" src="' + url + '">';
       els[i].removeAttribute("data-pk");
     }
   }
+  /** Bild eines Eis oder Pets: { key, url }; fehlt es noch, wird es in Ruhe gemalt */
+  var thingCache = {};
+  W.thing = function (key) {
+    if (thingCache[key]) return { key: key, url: thingCache[key] };
+    var kind = key.split(":")[0];
+    var id = key.split(":")[1];
+    var make = null;
+    var view = null;
+    if (kind === "ei" && IM.Assets && IM.Assets.has("ei" + id)) {
+      make = function () {
+        return IM.Assets.model(THREE, "ei" + id, 2);
+      };
+      view = { y: 0.2, d: id === "Galaxy" ? 6.6 : id === "Gold" || id === "Rainbow" ? 6.4 : 5.7, s: 0.4, e: 0.62 };
+    } else if (kind === "pet" && IM.Pets3D && IM.Pets3D.has(id)) {
+      make = function () {
+        return IM.Pets3D.make(id);
+      };
+      view = { fit: 1, s: 0.5, e: 0.72 };
+    }
+    if (!make) return null;
+    if (!portraitQueue.some(function (q) { return q.key === key; })) portraitQueue.push({ key: key, make: make, view: view });
+    return { key: key, url: null };
+  };
   /** Bild einer Figur für Knöpfe: view = {y, d, s (Drehung)} */
   W.snap = function (make, view) {
     return W.portrait(null, make, view);
@@ -4271,7 +4363,7 @@
     if (!make && portraitCache[key]) return portraitCache[key];
     try {
       if (!portrait) {
-        portrait = { rt: new THREE.WebGLRenderTarget(256, 256), scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, 0.5, 100) };
+        portrait = { rt: new THREE.WebGLRenderTarget(256, 256, { samples: 4 }), scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, 0.5, 100) };
         portrait.rt.texture.encoding = THREE.sRGBEncoding;
         portrait.scene.add(new THREE.HemisphereLight(0xffffff, 0x8070a0, 1.0));
         var dl = new THREE.DirectionalLight(0xffffff, 1.4);
@@ -4315,6 +4407,17 @@
         look = view.y;
         dist = view.d;
         h = 0;
+        if (view.fit) {
+          var vb = new THREE.Box3();
+          fig.updateMatrixWorld(true);
+          fig.traverseVisible(function (o) {
+            if (o.isMesh && !(o.material && o.material.transparent && o.material.blending === THREE.AdditiveBlending)) vb.expandByObject(o);
+          });
+          look = (vb.min.y + vb.max.y) / 2;
+          side = (vb.min.x + vb.max.x) / 2;
+          h = Math.max(vb.max.y - vb.min.y, vb.max.x - vb.min.x);
+          dist = h * 1.95 + Math.min(vb.max.z, h * 0.5);
+        }
       }
       portrait.cam.position.set(side, look + h * 0.06, dist);
       portrait.cam.lookAt(side, look, 0);
@@ -4322,7 +4425,9 @@
       var prevTM = renderer.toneMapping;
       var prevEnc = renderer.outputEncoding;
       var prevClear = renderer.getClearAlpha();
+      var prevExp = renderer.toneMappingExposure;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      if (view && view.e) renderer.toneMappingExposure = view.e;
       renderer.setRenderTarget(portrait.rt);
       renderer.setClearColor(0x000000, 0);
       renderer.clear();
@@ -4332,6 +4437,7 @@
       renderer.readRenderTargetPixels(portrait.rt, 0, 0, 256, 256, px);
       renderer.setRenderTarget(prevTarget);
       renderer.toneMapping = prevTM;
+      renderer.toneMappingExposure = prevExp;
       renderer.outputEncoding = prevEnc;
       renderer.setClearColor(0x000000, prevClear);
       portrait.scene.remove(fig);
@@ -4403,7 +4509,12 @@
       cx = Math.round(cx / step) * step;
       cz = Math.round(cz / step) * step;
     }
-    sunLight.position.set(cx + sunOffset.x, sunOffset.y, cz + sunOffset.z);
+    if (onStage()) {
+      // Bühne im Film: Licht von vorn oben, egal wie spät es draußen ist
+      var fx = camera.position.x - 0.35 * camera.position.z, fz = camera.position.z + 0.35 * camera.position.x;
+      var fl = Math.max(0.01, Math.hypot(fx, fz));
+      sunLight.position.set(cx + (fx / fl) * 110, 120, cz + (fz / fl) * 110);
+    } else sunLight.position.set(cx + sunOffset.x, sunOffset.y, cz + sunOffset.z);
     sunLight.target.position.set(cx, 0, cz);
     sunLight.target.updateMatrixWorld();
     // mittlere Stufe: Schatten nur alle paar Sekunden neu zeichnen
@@ -4415,6 +4526,9 @@
       shadowAt = clock;
       renderer.shadowMap.needsUpdate = true;
     }
+  }
+  function onStage() {
+    return !!(IM.Cinema && IM.Cinema.active() && camera.position.y > 640 && camera.position.y < 780 && Math.abs(camera.position.x) < 60 && Math.abs(camera.position.z) < 60);
   }
   // Himmel & Licht abdunkeln (Ultimate-Szenen, Brainrots ...)
   var darkWas = 0;
@@ -4436,6 +4550,14 @@
     }
     
     darkExp = o.exp * (1 - 0.45 * d);
+    if (sunLight && onStage()) {
+      sunLight.color.setHex(0xfff2e2);
+      sunLight.intensity = 2.3;
+      hemiLight.color.setHex(0xdfe6ff);
+      hemiLight.groundColor.setHex(0x6a5a8a);
+      hemiLight.intensity = 0.75;
+      darkExp = 0.92;
+    }
     renderer.toneMappingExposure = darkExp;
   }
   var darkExp = 0.95;
@@ -4727,6 +4849,7 @@
     }
     updateGuide();
     updateParticles(dt);
+    updateCounterEggs(dt);
     processPortraitQueue();
     try {
       syncRemote(dt);

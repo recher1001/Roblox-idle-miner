@@ -836,7 +836,6 @@ def stall(name, a, b, egg):
         for i, c in enumerate((0xfff4e0, 0xffd23c, 0x7ad7ff, 0xc77dff, 0xff7ab8, 0x8dffa0)):
             x = -6 + i * 2.4
             lathe(x, 3.85, -3.6, [(0, .1), (.5, 0), (.85, .3), (.9, .5), (.7, .42), (0, .3)], lambda p, n: lin(0xd8a452) * (.7 + .5 * nz(p, 7)), 12)
-            ico(.82, 2, M(x, 5.05, -3.6, 0, 0, 0, .86, 1.2, .86), (lambda p, n, c=lin(c), q=i: mix(c, c * .45 if q % 2 else np.array([1, 1, 1.]), smooth(.6, .64, nz(p, 1.9, q * 3 + 1)))))
     else:
         for i in range(6):
             x = -6 + i * 2.4

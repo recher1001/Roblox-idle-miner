@@ -1153,14 +1153,16 @@
     return pet;
   };
 
-  G.openEgg = function (eggId, count) {
+  G.openEgg = function (eggId, count, free) {
     var egg = F.eggDef(eggId);
     if (!egg) return [false, "Unbekanntes Ei"];
     if (C.Pets.MultiOpen.indexOf(count) === -1) return [false, "Ungültige Anzahl"];
     var d = G.data;
     if (d.Pets.length + count > C.Pets.MaxOwned) return [false, "Inventar voll (" + C.Pets.MaxOwned + ")! Lass Pets frei."];
     var cost = B.mulNum(F.eggCost(d, egg), count);
-    if (egg.Currency === "Gems") {
+    if (free) {
+      // Geschenk (Admin)
+    } else if (egg.Currency === "Gems") {
       if (!G.spendGems(B.toNumber(cost))) return [false, "Nicht genug Gems"];
     } else if (!G.spendCash(cost)) {
       return [false, "Nicht genug Geld"];
@@ -1540,6 +1542,10 @@
   A.givePet = function (petId) {
     var p = G.addPet(petId, true);
     return p ? [true, "🐾 Pet gegeben"] : [false, "Inventar voll"];
+  };
+  A.freeEgg = function (eggId) {
+    var r = G.openEgg(eggId, 1, true);
+    return r[0] ? [true, "🥚 Ei wird geöffnet"] : r;
   };
   A.allPets = function () {
     var n = 0;

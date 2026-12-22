@@ -91,3 +91,8 @@
 - ✅ Großes IDLE-MINER-Schild mit 3D-Buchstaben, Dach und Kristallen
 - ✅ Leben auf den Wiesen: Wunschbrunnen, Bänke, Heu, Steinmauern, Zäune, Blumenloren, Beete, Picknick, Steine am Wegrand
 - ✅ Dichte Wiese bis in die Ferne: Halme und Blumen auch auf den Hügeln und in allen Gebieten (im Duell aus, damit der Kampf flüssig bleibt)
+- ✅ Sechs eigene Eier (Erde, Kristall, Magma, Gold, Galaxie, Regenbogen) am Marktstand: davorstellen, Ei schwebt hoch, tippen, schlüpfen
+- ✅ Pets-Menü mit echten 3D-Bildern statt Emojis
+- ✅ Goldnuggets, geschliffene Edelsteine und leuchtende Funken statt eckiger Klötzchen
+- ✅ Film-Bühne mit eigenem Studiolicht und weicheren Explosionen
+- ✅ Startplatte aus Stein mit Kompass-Stern

@@ -441,7 +441,7 @@
   U.scene = scene;
   var backWait = 0;
   function hatchList(h) {
-    return h.Pets.slice()
+    var list = h.Pets.slice()
       .sort(function (x, y) {
         return x.Chance - y.Chance;
       })
@@ -450,6 +450,8 @@
         var rar = def ? F.petRarity(def.Rarity) : null;
         return { Id: r.Pet, Icon: def ? def.Icon : "🐾", Name: def ? def.Name : "Pet", Color: rar ? rar.Color : "#fff", RarityName: rar ? rar.Name : "" };
       });
+    list.egg = h.EggId;
+    return list;
   }
 
   U.onGame = function (kind, a, b) {
@@ -644,6 +646,15 @@ var rebirthPop = function () {
     );
   }
 
+  /** 3D-Bild eines Eis oder Pets ("ei:Dirt", "pet:Fox"); bis es fertig ist, steht das Emoji da */
+  function bild(key, icon) {
+    var w = IM.World;
+    var t = w && w.ok && w.thing ? w.thing(key) : null;
+    if (t && t.url) return '<img class="bild3" alt="" src="' + t.url + '">';
+    return t ? '<i class="bild3 bw" data-pk="' + key + '">' + icon + "</i>" : icon;
+  }
+  U.bild = bild;
+
   function hatchPopup(h) {
     var egg = F.eggDef(h.EggId);
     var eggIcon = egg ? egg.Icon : "🥚";
@@ -651,7 +662,7 @@ var rebirthPop = function () {
     // Phase 1: Eier wackeln
     html += '<div class="hatch-stage" data-action="hatchSkip">';
     h.Pets.forEach(function (r, i) {
-      html += '<span class="egg-big" style="animation-delay:' + i * 0.08 + 's">' + eggIcon + "</span>";
+      html += '<span class="egg-big" style="animation-delay:' + i * 0.08 + 's">' + bild("ei:" + (egg ? egg.Id : ""), eggIcon) + "</span>";
     });
     html += '<div class="hatch-tip">' + (U.touch ? "Tippen" : "Klicken") + " zum Überspringen</div></div>";
     // Phase 2: Ergebnis
@@ -661,7 +672,7 @@ var rebirthPop = function () {
       if (!def) return;
       var rar = F.petRarity(def.Rarity);
       html +=
-        '<div class="pet hatch-pet" style="--rc:' + rar.Color + ";animation-delay:" + i * 0.15 + 's"><span class="rays"></span><div class="pi">' + def.Icon + "</div>" + esc(def.Name) +
+        '<div class="pet hatch-pet" style="--rc:' + rar.Color + ";animation-delay:" + i * 0.15 + 's"><span class="rays"></span><div class="pi">' + bild("pet:" + def.Id, def.Icon) + "</div>" + esc(def.Name) +
         '<br><span style="color:' + rar.Color + '">' + esc(rar.Name) + "</span><br>" + F.formatPetMultiplier(def.Multiplier) + " · " + F.formatChance(r.Chance) + (r.Equipped ? "<br>✅ ausgerüstet" : "") + "</div>";
     });
     html += '</div><div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + (egg ? btn("btn-gold btn-big", eggIcon + " Nochmal", "eggAgain", egg.Id, String(h.Pets.length || 1)) : "") + "</div></div></div>";
@@ -1533,21 +1544,23 @@ var rebirthPop = function () {
     var slots = F.petSlots(d);
     var eq = F.equippedCount(d);
     var slotCost = F.nextCashSlotCost(d);
-    var html = '<div class="kv"><span>Pet-Bonus</span><span style="color:var(--money)">' + F.formatPetMultiplier(F.petMultiplier(d)) + " Einkommen</span><span>Ausgerüstet</span><span>" + eq + " / " + slots + " Slots</span><span>Inventar</span><span>" + d.Pets.length + " / " + C.Pets.MaxOwned + "</span></div>";
-    html += '<div class="grid-actions">' + btn("btn-green", "⭐ Beste ausrüsten", "petBest");
-    if (slotCost) html += btn("btn-orange", "➕ Slot " + (slots + 1) + " · " + esc(money(slotCost)), "petSlot", null, null, null, B.lt(d.Cash, slotCost));
-    html += btn("btn-red", "🗑️ Gewöhnliche freilassen", "petWeak", "Common") + btn("btn-red", "🗑️ bis Ungewöhnlich", "petWeak", "Uncommon") + "</div>";
-    html += '<p class="note">Die Boni der ausgerüsteten Pets werden addiert (zwei x2-Pets = x3). Pets bleiben beim Rebirth.</p>';
+    var acts = '<div class="grid-actions">' + btn("btn-green", "⭐ Beste ausrüsten", "petBest");
+    if (slotCost) acts += btn("btn-orange", "➕ Slot " + (slots + 1) + " · " + esc(money(slotCost)), "petSlot", null, null, null, B.lt(d.Cash, slotCost));
+    acts += btn("btn-red", "🗑️ Gewöhnliche freilassen", "petWeak", "Common") + btn("btn-red", "🗑️ bis Ungewöhnlich", "petWeak", "Uncommon") + "</div>";
+    acts += '<p class="note">Die Boni der ausgerüsteten Pets werden addiert (zwei x2-Pets = x3). Pets bleiben beim Rebirth.</p>';
+    var html = '<div class="pet-sum"><span>💰 <b>' + F.formatPetMultiplier(F.petMultiplier(d)) + "</b> Einkommen</span><span>🐾 <b>" + eq + " / " + slots + "</b> dabei</span><span>🎒 <b>" + d.Pets.length + " / " + C.Pets.MaxOwned + "</b></span></div>";
     html += "<h3>🥚 Eier</h3><div class=\"cards\">";
     C.Eggs.forEach(function (egg) {
       var cost = F.eggCost(d, egg);
       var isGems = egg.Currency === "Gems";
       var label = isGems ? "💎 " + fmt(cost) : money(cost);
-      html += '<div class="card" style="--rc:' + egg.Color + '"><div class="card-head"><span class="card-icon">' + egg.Icon + "</span><div><h3>" + esc(egg.Name) + '</h3><div class="sub">' + esc(label) + " pro Ei</div></div></div>";
-      html += '<div class="chances">';
+      html += '<div class="card egg-card" style="--rc:' + egg.Color + '"><div class="egg-pic">' + bild("ei:" + egg.Id, egg.Icon) + '</div><div class="egg-info"><h3>' + esc(egg.Name) + '</h3><div class="sub">' + esc(label) + "</div></div>";
+      html += '<div class="egg-pets">';
       egg.Chances.forEach(function (c) {
         var def = F.petDef(c.Pet);
-        if (def) html += '<span title="' + esc(def.Name) + '">' + def.Icon + " " + F.formatPetMultiplier(def.Multiplier) + " · " + F.formatChance(c.Chance) + "</span>";
+        if (!def) return;
+        var rar = F.petRarity(def.Rarity);
+        html += '<span style="--rc:' + rar.Color + '" title="' + esc(def.Name) + '">' + bild("pet:" + def.Id, def.Icon) + "<b>" + F.formatPetMultiplier(def.Multiplier) + "</b><small>" + F.formatChance(c.Chance) + "</small></span>";
       });
       html += '</div><div class="row-btns">';
       C.Pets.MultiOpen.forEach(function (n) {
@@ -1558,7 +1571,7 @@ var rebirthPop = function () {
       html += "</div></div>";
     });
     html += "</div><h3>🐾 Deine Pets</h3>";
-    if (d.Pets.length === 0) html += '<p class="note">Noch keine Pets – öffne ein Ei!</p>';
+    html += d.Pets.length === 0 ? '<p class="note">Noch keine Pets – öffne ein Ei!</p>' : acts;
     html += '<div class="pet-grid">';
     F.sortPetsByPower(d.Pets).forEach(function (p) {
       var def = F.petDef(p.Pet);
@@ -1566,7 +1579,7 @@ var rebirthPop = function () {
       var rar = F.petRarity(def.Rarity);
       html += '<div class="pet' + (p.Equipped ? " eq" : "") + '" style="--rc:' + rar.Color + '"' + tap("petToggle", p.Id) + ' title="' + (p.Equipped ? "Ablegen" : "Ausrüsten") + '">';
       html += '<button class="x"' + attr("petRelease", p.Id) + ' title="Freilassen">✕</button>';
-      html += '<div class="pi">' + def.Icon + "</div>" + esc(def.Name) + '<br><span style="color:' + rar.Color + '">' + esc(rar.Name) + "</span><br>" + F.formatPetMultiplier(def.Multiplier) + (p.Equipped ? " ✅" : "") + "</div>";
+      html += '<div class="pi">' + bild("pet:" + def.Id, def.Icon) + "</div>" + esc(def.Name) + '<br><span style="color:' + rar.Color + '">' + esc(rar.Name) + "</span><br>" + F.formatPetMultiplier(def.Multiplier) + (p.Equipped ? " ✅" : "") + "</div>";
     });
     html += "</div>";
     return html;
@@ -1751,7 +1764,7 @@ var rebirthPop = function () {
       var pets = egg.Chances.slice().sort(function (x, y) {
         return x.Chance - y.Chance;
       });
-      ok = Cn.hatch(egg.Color, null, hatchList({ Pets: [{ Pet: pets[0].Pet, Chance: pets[0].Chance }] }), null);
+      ok = Cn.hatch(egg.Color, null, hatchList({ EggId: egg.Id, Pets: [{ Pet: pets[0].Pet, Chance: pets[0].Chance }] }), null);
     } else if (id === "manager") ok = Cn.reveal({ Id: "m0", Name: "Test-Manager", Rarity: "Legendary", Area: "Shaft", Ability: "", Uid: Math.floor(Math.random() * 1e6), Look: Math.floor(Math.random() * 1e6) }, null);
     else if (id === "brainrot") {
       var bl = C.Brainrots.List;
@@ -1805,6 +1818,7 @@ var rebirthPop = function () {
       case "boostcash": r = A.boost("Cash", 900); break;
       case "boostspeed": r = A.boost("Speed", 900); break;
       case "petgive": r = A.givePet(val("adPet")); break;
+      case "eggfree": r = A.freeEgg(arg); if (r[0]) U.closePanel(); break;
       case "allpets": r = A.allPets(); break;
       case "petslots": r = A.petSlots(); break;
       case "pettake":
