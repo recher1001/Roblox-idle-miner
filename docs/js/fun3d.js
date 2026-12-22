@@ -71,6 +71,8 @@
   var pond = null;
   var SPOT = [PO[0], 0.95, PO[1] - 2.6]; // hier steht man auf dem Steg
   var BOB = [PO[0] + 0.6, WY, PO[1] + 7];
+  var LY = 0; // Höhe des Wassers gegenüber dem See (Angeln in anderen Gebieten)
+  var HOME = [SPOT, BOB, WY];
   function buildPond() {
     var mg = new IM.Models.Merger();
     var i;
@@ -227,10 +229,10 @@
         var q = fs && fs.st === "show" ? Math.min(1, fs.t * 2.2) : 0;
         q = q * q * (3 - 2 * q);
         wantC.set(SPOT[0] - 5.4 + q * 2.2, SPOT[1] + 6.4 - q * 1.6, SPOT[2] - 9.4 + q * 16.6);
-        lookC.set(SPOT[0] + 1.5 - q * 1.5, 1.8 + q * 2.3, SPOT[2] + 6 - q * 5.6);
+        lookC.set(SPOT[0] + 1.5 - q * 1.5, LY + 1.8 + q * 2.3, SPOT[2] + 6 - q * 5.6);
         if (!fs.cp) {
           fs.cp = camera.position.clone();
-          fs.cl = new T.Vector3(SPOT[0], 3, SPOT[2]);
+          fs.cl = new T.Vector3(SPOT[0], LY + 3, SPOT[2]);
         }
         fs.cp.lerp(wantC, Math.min(1, dt * 5));
         fs.cl.lerp(lookC, Math.min(1, dt * 6));
@@ -257,7 +259,24 @@
     Pl.setMode(null);
     X.player.onGround = true;
     X.cam.yaw = Math.PI;
+    if (LY) {
+      SPOT = HOME[0];
+      BOB = HOME[1];
+      WY = HOME[2];
+      LY = 0;
+      X.scene.add(pond.g);
+    }
   }
+  /** woanders angeln: Standplatz [x,y,z] mit Blick nach +z, Wasserhöhe, Gruppe des Gebiets */
+  Fu.fishAt = function (stand, wy, group) {
+    if (fs || !pond || Pl.mode() || Pl.busy()) return;
+    LY = wy - HOME[2];
+    WY = wy;
+    SPOT = stand;
+    BOB = [stand[0] + 0.6, wy, stand[2] + 9.6];
+    group.add(pond.g);
+    startFish();
+  };
   function setSt(s) {
     fs.st = s;
     fs.t = 0;
@@ -281,7 +300,7 @@
       var k = Math.min(1, o.t / 0.75);
       bx = SPOT[0] + 1 + (BOB[0] - SPOT[0] - 1) * k;
       bz = SPOT[2] + 5 + (BOB[2] - SPOT[2] - 5) * k;
-      by = 6 + (WY - 6) * k * k + Math.sin(k * Math.PI) * 3;
+      by = LY + 6 + (WY - LY - 6) * k * k + Math.sin(k * Math.PI) * 3;
       if (k >= 1) {
         setSt("wait");
         o.need = 1.6 + Math.random() * 3.6;
@@ -376,11 +395,11 @@
     } else if (o.st === "show") {
       bx = SPOT[0] + 0.6;
       bz = SPOT[2] + 4;
-      by = 3 - Math.min(1, o.t) * 0.4;
+      by = LY + 3 - Math.min(1, o.t) * 0.4;
       var fi = pond.fish;
       if (fi) {
         var u = Math.min(1, o.t / 0.7);
-        fi.position.set(BOB[0] + (SPOT[0] - BOB[0]) * u, 1 + (3.7 - 1) * u + Math.sin(u * Math.PI) * 6, BOB[2] - 6 + (SPOT[2] + 2.1 - BOB[2] + 6) * u);
+        fi.position.set(BOB[0] + (SPOT[0] - BOB[0]) * u, LY + 1 + (3.7 - 1) * u + Math.sin(u * Math.PI) * 6, BOB[2] - 6 + (SPOT[2] + 2.1 - BOB[2] + 6) * u);
         fi.rotation.set(0, Math.PI / 2 + clock * 0.7 * (u >= 1 ? 1 : 0), Math.sin(clock * (u < 1 ? 20 : 5)) * 0.18);
         if (u >= 1 && Math.random() < dt * 12) Pl.sparkle(1, fi.position.x + Math.random() * 3 - 1.5, fi.position.y + Math.random() * 2, fi.position.z, o.rc, 2, 0.9);
       }
