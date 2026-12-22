@@ -2393,6 +2393,7 @@
   // Szenen (cinema.js) dürfen die Kamera übernehmen
   W.cine = null;
   function updateCamera(dt) {
+    if (IM.Trees && IM.Trees.uSee) IM.Trees.uSee.value = 0;
     if (W.cine && W.cine.cam) {
       camera.up.set(0, 1, 0);
       setNear(0.3);
@@ -2429,6 +2430,7 @@
     if (W.camLimit) W.camLimit(camera.position, camTarget);
     if (IM.Zones && IM.Zones.cur) IM.Zones.cur.camera(camera.position);
     camera.lookAt(camTarget);
+    if (IM.Trees && IM.Trees.uSee) IM.Trees.uSee.value = camera.position.distanceTo(camTarget);
   }
 
   W.toggleMineView = function (on) {
