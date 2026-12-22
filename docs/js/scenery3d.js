@@ -1392,7 +1392,6 @@
       refl.cam = new THREE.CubeCamera(2, 2600, refl.rt);
       refl.cam.position.set(P[0], 2.2, P[1]);
       refl.cam.updateMatrixWorld(true);
-      refl.tex.value = refl.rt.texture;
     }
     refl.t = refl.done < 5 ? 0.12 : refl.face === 5 ? 14 : 0.3;
     var old = ren.getRenderTarget();
@@ -1403,9 +1402,12 @@
       return v;
     });
     ren.shadowMap.autoUpdate = false;
+    // andere Teiche dürfen den Würfel nicht lesen, während er gemalt wird
+    refl.tex.value = null;
     ren.setRenderTarget(refl.rt, refl.face);
     ren.render(scene, refl.cam.children[refl.face]);
     ren.setRenderTarget(old);
+    refl.tex.value = refl.rt.texture;
     ren.shadowMap.autoUpdate = au;
     hide.forEach(function (o, i) {
       if (o) o.visible = vis[i];
