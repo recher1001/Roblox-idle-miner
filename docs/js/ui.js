@@ -148,7 +148,7 @@
   U.calm = function () {
     if (popupOpen || (IM.Cinema && IM.Cinema.active && IM.Cinema.active())) return false;
     var m = IM.Play && IM.Play.mode && IM.Play.mode();
-    return !(m && (m.id === "dig" || m.id === "dance"));
+    return !(m && (m.id === "dig" || m.id === "dance" || m.id === "talk"));
   };
   function hold(key, fn) {
     held = held.filter(function (h) {
@@ -247,8 +247,9 @@
     f.className = "floater" + (cls ? " " + cls : "");
     f.textContent = text;
     f.style.left = rect.left + rect.width / 2 + (Math.random() * 30 - 15) + "px";
-    // Glücksfund unter die Geldanzeige, nicht darüber
-    f.style.top = (cls === "lucky" ? rect.bottom + 74 : rect.top + rect.height * 0.2) + "px";
+    // Glücksfund steigt unter der ganzen Anzeige auf (Geld, XP, Ereignis-Leiste): 70 px Aufstieg einrechnen
+    var hud = $("hud");
+    f.style.top = (cls === "lucky" ? (hud || el).getBoundingClientRect().bottom + 78 : rect.top + rect.height * 0.2) + "px";
     layer.appendChild(f);
     while (layer.children.length > 25) layer.removeChild(layer.firstChild);
     setTimeout(function () {
@@ -542,6 +543,8 @@ var rebirthPop = function () {
         G.save();
         U.popup('<div class="popup" style="--rc:#8a5aff"><h2>🧭 Entdecker-Tour geschafft!</h2><div class="face">🏝️</div><div class="big-number">+25 💠</div><p>Du kennst jetzt alle besonderen Orte. Mit den <b>Kristallsplittern</b> kannst du dir im <b>Kleiderschrank</b> etwas Schickes kaufen!</p><p class="note">Pfeile zu jedem Ort findest du unter 🎒 Extras → 🗺️ Orte.</p><div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + "</div></div>", { sound: "rebirth" });
         U.confetti(90);
+      } else if (a === "TutorialDone" && IM.Story && IM.Story.tutDone()) {
+        // story.js zeigt, wie es weitergeht
       } else if (a === "TutorialDone") {
         var P2 = !!IM.Progress.tourQuest();
         U.popup('<div class="popup" style="--rc:var(--gold)"><h2>🎉 Anleitung geschafft!</h2><div class="face">🏆</div><p>Super gemacht! Ab jetzt hast du immer <b>3 Aufgaben</b> gleichzeitig.</p>' + (P2 ? '<p class="note">🧭 Und jetzt kommt die <b>Entdecker-Tour</b>: Himmelsinseln 🏝️, Kleiderschrank 👕, Tanzfläche 🪩 und Goldader 🌟 – mit Kristallsplittern 💠 als Belohnung!</p>' : '<p class="note">Sammle XP für <b>Level-Ups</b>, suche <b>Schatztruhen</b> 🎁 und kaufe seltene <b>Manager</b>!</p>') + '<div class="btns">' + (P2 ? btn("btn-gold btn-big", "🧭 Zeig mir den Weg!", "tourGo") : "") + btn("btn-green btn-big", "Weiter geht's!", "popupClose") + "</div></div>", { sound: "rebirth" });
@@ -731,9 +734,17 @@ var rebirthPop = function () {
     var list = d.Quests.slice().sort(function (x, y) {
       return (y.Done ? 2 : y.Tour ? 1.5 : P.questProgress(y).ratio) - (x.Done ? 2 : x.Tour ? 1.5 : P.questProgress(x).ratio);
     });
-    if (!open) list = list.slice(0, 1);
+    // die Geschichte steht oben; eingeklappt dazu nur, was abgeholt werden kann
+    var story = IM.Story && !tut ? IM.Story.card(open) : "";
+    if (!open)
+      list = (story
+        ? list.filter(function (q) {
+            return q.Done;
+          })
+        : list
+      ).slice(0, 1);
     if (box.hidden !== tut) box.hidden = tut;
-    var html = '<button class="q-head" data-action="questsOpen">📋 Aufgaben' + (ready ? ' <i class="q-n">' + ready + "</i>" : "") + "<em>" + (open ? "▴" : "▾") + "</em></button>";
+    var html = '<button class="q-head" data-action="questsOpen">📋 Aufgaben' + (ready ? ' <i class="q-n">' + ready + "</i>" : "") + "<em>" + (open ? "▴" : "▾") + "</em></button>" + story;
     list.forEach(function (q) {
       var pr = P.questProgress(q);
       var t = P.TYPES[q.Type] || { Icon: "📋" };
@@ -785,7 +796,7 @@ var rebirthPop = function () {
       }
     }
     var w = world();
-    if (w && w.setGuide) w.setGuide(U.guideChest && G.chest ? { kind: "chest" } : g);
+    if (w && w.setGuide) w.setGuide(U.guideChest && G.chest ? { kind: "chest" } : (IM.Story && IM.Story.guide()) || g);
   }
   U.renderQuests = renderQuests;
 
@@ -1622,6 +1633,7 @@ var rebirthPop = function () {
         var ao = IM.Audio.opts;
         html += setRow("🎵 Musik", "", setTab("music", 1, ao.music, "An") + setTab("music", 0, !ao.music, "Aus"));
         if (ao.music) html += setRow("🎶 Musik beim Laufen", "Leise Musik für Tag und Nacht", setTab("wmusic", 1, ao.wmusic, "An") + setTab("wmusic", 0, !ao.wmusic, "Aus"));
+        html += setRow("🍃 Umgebung", "Wind, Tiere, Wasser und Schritte", setTab("amb", 2, ao.amb === 2, "An") + setTab("amb", 1, ao.amb === 1, "Leise") + setTab("amb", 0, !ao.amb, "Aus"));
         html += setRow("🎬 Szenen", "Kleine Filme bei besonderen Momenten", setTab("cuts", 2, ao.cuts === 2, "Alle") + setTab("cuts", 1, ao.cuts === 1, "Nur wichtige") + setTab("cuts", 0, ao.cuts === 0, "Aus"));
         html += setRow("🗣️ Stimmen", "So reden Opa Bruno und die anderen in den Filmen", setTab("voice", 1, ao.voice === 1, "Murmeln") + (IM.Audio.hasVoice() ? setTab("voice", 2, ao.voice === 2, "Vorlesen") : "") + setTab("voice", 0, !ao.voice, "Aus"));
         html += setRow("🎯 Kampf-Kamera", "Dreht sich von selbst zum Gegner", setTab("lock", 1, ao.lock !== false, "An") + setTab("lock", 0, ao.lock === false, "Aus"));
@@ -1870,6 +1882,10 @@ var rebirthPop = function () {
         r = bw[0] === "god" ? ba.god(!IM.Brawl.god) : bw[0] === "ko" ? ba.koAll() : ba[bw[0]] ? ba[bw[0]](bw[1]) : [false, "Unbekannt"];
         break;
       }
+      case "story":
+        r = IM.Story.admin(arg);
+        if (r[0]) U.closePanel();
+        break;
       case "zone":
         if (arg === "free") {
           IM.Zones.free = !IM.Zones.free;
@@ -1882,6 +1898,7 @@ var rebirthPop = function () {
         }
         break;
       case "skytime": r = IM.Sky.admin.time(arg); break;
+      case "klang": r = IM.Audio.test(arg); break;
       case "skyweather": r = IM.Sky.admin.weather(arg); break;
       case "belttest":
         IM.Belt.test = parseInt(arg, 10) || 0;
@@ -2160,7 +2177,7 @@ var rebirthPop = function () {
     },
     setOpt: function (key, v) {
       var n = parseInt(v, 10);
-      IM.Audio.setOpt(key, key === "cuts" || key === "voice" ? n : n === 1);
+      IM.Audio.setOpt(key, key === "cuts" || key === "voice" || key === "amb" ? n : n === 1);
       U.refreshPanel(true);
     },
     setName: function () {
