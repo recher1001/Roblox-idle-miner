@@ -102,9 +102,12 @@
   }
   /** Mitspieler können mir gerade nichts tun */
   function shielded() {
-    if (blocked() || Br.isPeace() || me.ko > 0 || me.inv > 0) return true;
+    if (me.ko > 0 || me.inv > 0 || (doc && doc.hidden)) return true;
+    // Wer einen geklauten Manager trägt, kann sich nicht hinter einem Menü verstecken
+    if (carry && !IM.World.cine) return false;
+    if (blocked() || Br.isPeace()) return true;
     if ((G.data.PlayerLevel || 1) < SAFE_LV) return true;
-    if (IM.UI.panel || IM.UI.popupIsOpen() || (doc && doc.hidden)) return true;
+    if (IM.UI.panel || IM.UI.popupIsOpen()) return true;
     var p = X.player.p;
     return !zoneId() && Math.hypot(p.x - 14, p.z - 24) < 11 && !carry; // Startplatz
   }
@@ -621,11 +624,12 @@
       var d = Math.hypot(m.x - p.x, m.z - p.z) - m.r * 0.7;
       if (d < maxD && Math.abs(m.y - p.y) < 7) out.push({ d: d, x: m.x, y: m.y, z: m.z, mob: m, calm: !m.mad && !m.o.hostile });
     });
-    if (Br.isPeace() || (G.data.PlayerLevel || 1) < SAFE_LV) return out;
+    // Friedliche Spieler dürfen nur Diebe hauen, die gerade etwas tragen
+    var calm = Br.isPeace() || (G.data.PlayerLevel || 1) < SAFE_LV;
     var ps = IM.Net && IM.Net.peers ? IM.Net.peers() : {};
     Object.keys(ps).forEach(function (id) {
       var q = ps[id];
-      if (!q.name) return;
+      if (!q.name || (calm && !(q.flags & 4))) return;
       var d = Math.hypot(q.x - p.x, q.z - p.z);
       if (d < maxD && Math.abs(q.y - p.y) < 6) out.push({ d: d, x: q.x, y: q.y, z: q.z, peer: q, id: id });
     });
