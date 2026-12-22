@@ -286,6 +286,7 @@
         ["☄️ Meteorit (nur für dich)", function () { return world() ? row(IM.Meteor.KINDS.map(function (k, i) { return b("orange", k.Icon + " " + k.Name, "meteor", String(i)); }).join("")) : ""; }],
         ["🕐 Tageszeit (nur bei dir)", function () { return world() ? row(many("blue", "skytime", [["0.02", "🌅 Morgen"], ["0.25", "☀️ Mittag"], ["0.595", "🌇 Abend"], ["0.8", "🌙 Nacht"], ["echt", "🔁 Wie bei allen"]])) : ""; }],
         ["🌦️ Wetter (nur bei dir)", function () { return world() ? row(S.KINDS.map(function (k) { return b("cyan", k.Icon + " " + k.Name, "skyweather", k.Id); }).join("") + b("cyan", "🔁 Wie bei allen", "skyweather", "echt")) : ""; }],
+        ["🔊 Klang anhören (nur bei dir)", function () { return world() ? row(many("blue", "klang", [["wald", "🌲 Wald"], ["kueste", "🌊 Küste"], ["frost", "❄️ Frost"], ["tal", "🏜️ Tal"], ["mine", "⛏️ Mine"], ["brawl", "🥊 Kampf-Musik"], ["boss", "🐲 Boss-Musik"], ["echt", "🔁 Wieder echt"]])) : ""; }],
         ["✨ Überraschungen", function () { return world() ? row(many("cyan", "fun", [["fever", "🔥 Fieber"], ["chicken", "🐔 Goldhuhn"], ["ghost", "👻 Geisterstunde"], ["nugget", "✨ Nuggets neu"], ["vein", "🌟 Goldader"], ["crystals", "💠 Kristalle neu"], ["fireworks", "🎆 Feuerwerk"], ["map", "🗺️ Schatzsuche"], ["weekend", "🎉 Wochenende an/aus"]])) : ""; }],
         ["🎣 Nächster Fisch", function () { return world() ? row(many("blue", "fun", [["hai", "🦈 Hai"], ["mond", "🐳 Mondwal"]])) : ""; }],
       ];
@@ -298,10 +299,15 @@
           if (who !== "me" || !IM.Zones) return "";
           return row(IM.Zones.list().map(function (z) { return b("gold", z.icon + " " + z.name, "zone", z.id); }).join("") + b("cyan", "🏠 Zurück zur Mine", "zone", "home") + b("purple", "🔓 Alle Gebiete frei", "zone", "free", IM.Zones.free));
         }],
+        ["📖 Geschichte", function () {
+          if (who !== "me" || !IM.Story) return "";
+          return row(b("green", "✅ Mission geschafft", "story", "next") + many("gold", "story", [["c0", "Kapitel 1"], ["c1", "Kapitel 2"], ["c2", "Kapitel 3"], ["c3", "Kapitel 4"], ["c4", "Freie Aufträge"]]) + b("blue", "🎈 An/Aus", "story", "off", !!(G.data.Story && G.data.Story.Off)));
+        }],
+        ["🏔️ Frostgipfel", function () { return who === "me" && IM.Frost ? row(IM.Frost.admin.list.map(function (x) { return b("cyan", x[1], "frost", x[0]); }).join("")) : ""; }],
         ["👥 Zu Spielern", function () { return who === "me" ? row(peers().map(function (p) { return b("purple", "➡️ " + esc(p.name), "goto", p.id); }).join("")) : row(b("purple", "🧲 Zu mir holen", "bring")); }],
       ].concat((IM.Zones ? IM.Zones.list() : []).filter(function (z) { return z.admin; }).map(function (z) {
         // eigene Befehle eines Gebiets: def.admin() -> [[arg, Text, Farbe, an?]], ausgeführt von def.adminDo(arg)
-        return [z.icon + " " + z.name, function () { return who === "me" ? row(z.admin().map(function (q) { return b(q[2] || "green", q[1], "zonedo", z.id + ":" + q[0], q[3]); }).join("")) : ""; }];
+        return [z.icon + " " + z.name, function () { return who === "me" ? row((typeof z.admin === "function" ? z.admin() : z.admin).map(function (q) { return b(q[2] || "green", q[1], "zonedo", z.id + ":" + q[0], q[3]); }).join("")) : ""; }];
       }));
     } },
     { id: "figur", icon: "🧍", name: "Figur & Spaß", f: function () {
@@ -571,7 +577,8 @@
     zonedo: function (arg) {
       var i = String(arg).indexOf(":");
       var d = IM.Zones && IM.Zones.get(String(arg).slice(0, i));
-      return d && d.adminDo && world() ? d.adminDo(String(arg).slice(i + 1)) : [false, "Geht nur in der 3D-Welt"];
+      var run = d && (d.adminDo || d.adminRun);
+      return run && world() ? run(String(arg).slice(i + 1)) : [false, "Geht nur in der 3D-Welt"];
     },
     tune: function (arg) { return setTune(arg); },
     fly: function () {

@@ -357,7 +357,6 @@
       IM.UI.news("🌟 Eine Goldader glitzert auf Ebene " + idx + "! Geh hin und hack sie auf", "gold");
       sfx("sparkle", 0.5);
     }
-    if (IM.Progress.wants("Vein") && !Pl.guide()) Pl.guideTo("vein");
     return true;
   }
   Dg.vein = function () {
@@ -420,6 +419,15 @@
       drop();
       next = 120 + Math.random() * 100;
       return;
+    }
+    // Pfeil auch dann zeigen, wenn die Ader schon da war, bevor die Aufgabe dran kam
+    vein.ask = (vein.ask || 0) - dt;
+    if (!vein.told && vein.ask <= 0) {
+      vein.ask = 0.5;
+      if (!near && !Pl.busy() && !Pl.guide() && IM.Progress.wants("Vein")) {
+        vein.told = true;
+        Pl.guideTo("vein");
+      }
     }
     vein.bump = Math.max(0, (vein.bump || 0) - dt * 5);
     vein.g.position.x = vein.x + Math.sin(clock * 70) * 0.09 * vein.bump;
