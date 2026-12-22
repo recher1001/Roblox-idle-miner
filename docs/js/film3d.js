@@ -43,6 +43,22 @@
     }
     // Erzbrocken mit Kristallen
     function oreRock(c, x, y, z, col, s) {
+      if (IM.Assets && IM.Assets.has("erzStein")) {
+        var eg = new THREE.Group();
+        var fels = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+        var kri = Vx.solid(col, { em: col, ei: 0.14, rough: 0.12, metal: 0.05 });
+        kri.vertexColors = true;
+        [["std", fels], ["metal", kri]].forEach(function (q) {
+          var em = new THREE.Mesh(IM.Assets.geo(THREE, "erzStein", q[0]), q[1]);
+          em.castShadow = em.receiveShadow = true;
+          em.userData.fxMat = true;
+          eg.add(em);
+        });
+        eg.position.set(x, y, z);
+        eg.scale.setScalar((s || 1) * 0.86);
+        c.add(eg);
+        return eg;
+      }
       var m = new Mdl.Merger();
       m.add("ball", 0, 1.1, 0, 3.6, 2.9, 3.0, 0x6d6276);
       m.add("ball", 1.2, 0.6, 0.7, 2.0, 1.7, 1.9, 0x5a5064);
@@ -58,8 +74,7 @@
       return g;
     }
     function gemMesh(c, col, s) {
-      var m = new THREE.Mesh(Vx.geo().octa, Vx.solid(col, { em: col, ei: 0.45, rough: 0.15, flat: true }));
-      m.userData.fxMat = true;
+      var m = Vx.lump(col, { kind: col === 0xffd23a || col === ORE[0] ? "gold" : "gem" });
       m.scale.setScalar(s);
       c.add(m);
       return m;

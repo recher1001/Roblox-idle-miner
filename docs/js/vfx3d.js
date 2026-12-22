@@ -39,6 +39,10 @@
       cone: share(new THREE.ConeGeometry(1, 1, 5)),
     };
     G.plane2 = G.plane;
+    // Modelle aus Blender (assets_welt.js); ohne sie bleiben die einfachen Körper
+    [["stein", "fxStein", "rock"], ["gold", "fxGold", "rock"], ["gem", "fxGem", "octa"], ["coin", "fxMuenze", "cyl"]].forEach(function (a) {
+      G[a[0]] = (IM.Assets && IM.Assets.has(a[1]) && IM.Assets.geo(THREE, a[1])) || G[a[2]];
+    });
     Vx.ready = true;
     return true;
   }
@@ -199,6 +203,29 @@
     return m;
   }
   Vx.solid = solid;
+  /** Brocken passend zur Farbe: gelb = Goldnugget, leuchtend bunt = Edelstein, sonst Stein */
+  function lump(color, o) {
+    o = o || {};
+    if (!pCol) {
+      pCol = new THREE.Color();
+      pHsl = {};
+    }
+    pCol.setHex(color).getHSL(pHsl, "srgb");
+    var kind = o.kind || (pHsl.s > 0.75 && pHsl.l > 0.38 ? (pHsl.h > 0.095 && pHsl.h < 0.17 ? "gold" : pHsl.h > 0.2 ? "gem" : "stein") : "stein");
+    var m = solid(kind === "gold" ? 0xf7ab20 : color, kind === "gold" ? { rough: 0.3, metal: 0.95, em: 0x7a4600, ei: 0.6 } : kind === "gem" ? { rough: 0.08, metal: 0.1, em: color, ei: 0.16 } : { rough: 0.92, em: o.em || 0, ei: o.ei || 1, flat: !G[kind].attributes.color });
+    m.vertexColors = !!G[kind].attributes.color;
+    return { geo: G[kind], mat: m, kind: kind };
+  }
+  var pCol = null;
+  var pHsl = null;
+  Vx.lump = function (color, o) {
+    if (!init()) return null;
+    var l = lump(color, o);
+    var m = new THREE.Mesh(l.geo, l.mat);
+    m.userData.fxMat = true;
+    m.castShadow = true;
+    return m;
+  };
 
   function sparks(x, y, z, n, color, o) {
     o = o || {};
@@ -602,12 +629,17 @@
     if (!init()) return;
     o = o || {};
     var mat = solid(o.color === undefined ? 0x8a7a64 : o.color, { rough: o.rough === undefined ? 0.9 : o.rough, em: o.em || 0, ei: o.ei || 0, flat: true, op: o.op });
+    var stone = !o.ice && !!G.stein.attributes.color;
+    if (stone) {
+      mat.vertexColors = true;
+      mat.flatShading = false;
+    }
     var g = new THREE.Group();
     var parts = [];
     for (var i = 0; i < n; i++) {
       var a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
       var rr = r * (o.fill ? Math.sqrt(Math.random()) : 0.75 + Math.random() * 0.3);
-      var m = new THREE.Mesh(o.ice ? G.cone : G.rock, mat);
+      var m = new THREE.Mesh(o.ice ? G.cone : G.stein, mat);
       m.castShadow = true;
       var sc = (o.size || 1) * (0.6 + Math.random() * 0.8);
       m.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr);
@@ -633,11 +665,11 @@
     if (!init()) return;
     o = o || {};
     if (q() < 2) n = Math.ceil(n * 0.5);
-    var mat = solid(o.color === undefined ? 0x7a6a55 : o.color, { rough: 0.95, em: o.em || 0, ei: o.ei || 1, flat: true });
+    var L = lump(o.color === undefined ? 0x8f7d66 : o.color, o);
     var g = new THREE.Group();
     var ps = [];
     for (var i = 0; i < n; i++) {
-      var m = new THREE.Mesh(G.rock, mat);
+      var m = new THREE.Mesh(L.geo, L.mat);
       m.castShadow = true;
       var a = Math.random() * 6.28;
       var sp = (o.speed || 14) * (0.4 + Math.random() * 0.8);

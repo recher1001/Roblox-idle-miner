@@ -5,6 +5,7 @@ Achsen wie im Spiel: x rechts, y oben, z nach vorn.
 Arena-Teile haben ihren Ursprung in der Arena-Mitte (Radius = x).
 """
 import math, os, random, sys, tempfile
+import numpy as np
 import bpy, bmesh
 from mathutils import Vector
 import blender_assets as B
@@ -627,6 +628,94 @@ def zaun():
     finish("zaun", 1.5, .65)
 
 
+# ---------------------------------------------------------------- kleine Teile, die durch die Luft fliegen
+def grau(v=.95, d=.55, seed=0):
+    """helle Graustufen: das Spiel färbt sie um"""
+    return lambda p, n: np.array([1, 1, 1]) * (v - d * (.45 * nz(p, 1.7, seed) + .35 * smooth(.5, -.8, n.y)))
+
+
+def fx_stein():
+    B.chunk(0, 0, 0, .8, .66, .74, 21, 34, grau(1, .6, 3), 10)
+    B.parts[-1]["deg"] = 8
+    finish("fxStein", 1.0, .4, False, .5)
+
+
+def fx_gold():
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=.8)
+    rnd = random.Random(5)
+    D = [Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized() for _ in range(9)]
+    for v in bm.verts:
+        n = v.co.normalized()
+        k = .74 + max(max(0, n.dot(d) - .55) * .85 for d in D)
+        v.co = n * k * (1 + .1 * nz(n * 3, 1, 4))
+        v.co.y *= .8
+        v.co.x *= 1.15
+    add(bm, lambda p, n: np.array([1, 1, 1]) * (.5 + .5 * smooth(.6, .95, p.length)), "std", 32)
+    finish("fxGold", .8, .7, False, .35)
+
+
+def fx_gem():
+    """geschliffener Stein: Tafel, Krone, Rundiste, Spitze (8 Seiten)"""
+    bm = bmesh.new()
+    def ring(r, y, o, k=8):
+        return [bm.verts.new((math.cos((i + o) / k * TAU) * r, y, math.sin((i + o) / k * TAU) * r)) for i in range(k)]
+    T, K, R, R2, S = ring(.52, .62, 0), ring(.84, .4, .5), ring(1, .16, 0), ring(1, .06, 0), ring(.6, -.5, .5)
+    e = bm.verts.new((0, -1.05, 0))
+    bm.faces.new(T[::-1])
+    for i in range(8):
+        j = (i + 1) % 8
+        for f in ((T[i], T[j], K[i]), (K[i], T[j], K[j]), (K[i], K[j], R[j]), (R[i], K[i], R[j]), (R[i], R[j], R2[j], R2[i]),
+                  (R2[i], R2[j], S[i]), (S[i], R2[j], S[j]), (S[i], S[j], e)):
+            bm.faces.new(f)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    r2 = random.Random(3)
+    ton = {}
+    def c(p, n):
+        k = (round(n.x, 1), round(n.y, 1), round(n.z, 1))
+        ton.setdefault(k, r2.uniform(.5, 1))
+        return np.array([1, 1, 1]) * ton[k]
+    add(bm, c, "std", 4, 0)
+    finish("fxGem", .5, .1, False, .9)
+
+
+def fx_muenze():
+    """Münze (Achse y wie der alte Zylinder, Radius .5) mit Rand und Stern auf beiden Seiten"""
+    lathe(0, 0, 0, [(0, -.045), (.37, -.045), (.4, -.085), (.47, -.085), (.5, -.055), (.5, .055), (.47, .085), (.4, .085), (.37, .045), (0, .045)],
+          lambda p, n: np.array([1, 1, 1]) * (.62 if math.hypot(p.x, p.z) < .39 else 1), 16, "std", 30)
+    st = [(math.sin(i * TAU / 10) * (.27 if i % 2 == 0 else .115), math.cos(i * TAU / 10) * (.27 if i % 2 == 0 else .115)) for i in range(10)]
+    plate(st, -.075, .075, 0xffffff, m=M(0, 0, 0, math.pi / 2))
+    finish("fxMuenze", .2, .5, False, .5)
+
+
+def erz_stein():
+    """Erzfels mit Kristallen (Kristalle hell -> das Spiel färbt sie)"""
+    a, b, hi, moss = lin(0x7c7488), lin(0x3f3a4a), lin(0xb4acc0), lin(0x4f8a2c)
+    def fels(p, n):
+        c = mix(b, a, nz(p, .9, 2) * .7 + max(0, n.y) * .5)
+        c = mix(c, hi, smooth(.6, .8, nz((p.x, p.y * 3, p.z), 1.1, 6)) * .45)
+        return mix(c, moss, smooth(.75, .95, n.y + (nz(p, 1.6, 3) - .5) * .7) * .55)
+    for x, y, z, sx, sy, sz, sd, t in ((0, .9, 0, 2.0, 1.55, 1.7, 3, 150), (1.75, .5, .7, 1.15, .95, 1.1, 8, 80), (-1.8, .45, .6, 1.05, .85, 1.0, 12, 80), (.5, .35, 1.75, .8, .6, .7, 15, 60)):
+        B.chunk(x, y, z, sx, sy, sz, sd, t, fels, 13)
+    rnd = random.Random(4)
+    for x, y, z, r, h, rx, rz in ((-.2, 1.9, .1, .42, 2.0, .1, .08), (.65, 1.85, .2, .32, 1.5, .2, -.42), (-.95, 1.7, .3, .32, 1.45, .25, .5), (.1, 1.4, 1.1, .3, 1.35, .95, -.1),
+                                  (1.35, 1.15, .9, .26, 1.1, .6, -.9), (-1.5, 1.05, .9, .26, 1.1, .6, .95), (.45, 2.0, -.6, .26, 1.1, -.5, -.2), (-.75, 1.3, 1.1, .2, .85, 1.0, .45), (1.0, 1.0, 1.3, .19, .8, 1.1, -.5)):
+        bm = bmesh.new()
+        n, rr = 6, []
+        for q, yy in ((.75, -.3), (1, h * .22), (.92, h * .7)):
+            rr.append([bm.verts.new((math.cos(i / n * TAU) * r * q, yy, math.sin(i / n * TAU) * r * q)) for i in range(n)])
+        t = bm.verts.new((r * .2, h, r * .1))
+        for A, C in zip(rr, rr[1:]):
+            for i in range(n):
+                bm.faces.new((A[i], C[i], C[(i + 1) % n], A[(i + 1) % n]))
+        for i in range(n):
+            bm.faces.new((rr[-1][i], t, rr[-1][(i + 1) % n]))
+        bmesh.ops.transform(bm, matrix=M(x, y, z, rx, rnd.uniform(0, 1), rz), verts=bm.verts[:])
+        o = Vector((x, y, z))
+        add(bm, lambda p, nn, o=o, h=h: np.array([1, 1, 1]) * (.38 + .5 * smooth(0, h, (p - o).length) + .16 * abs(nn.x)), "metal", 5, .5)
+    finish("erzStein", 1.6, .6)
+
+
 if __name__ == "__main__":
     want = [a for a in sys.argv[1:] if not a.startswith("-")]
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -635,7 +724,7 @@ if __name__ == "__main__":
         import json
         t = open(path).read()
         B.MODELS.update(json.loads(t[t.index("merge(") + 6:t.rindex(");")]))
-    for f in (arena_tuch, arena_tor, plakat, kiesel, bank, heu, mauer, karre, beet, brunnen, holz, picknick, zaun):
+    for f in (arena_tuch, arena_tor, plakat, kiesel, bank, heu, mauer, karre, beet, brunnen, holz, picknick, zaun, fx_stein, fx_gold, fx_gem, fx_muenze, erz_stein):
         if not want or f.__name__ in want:
             f()
     if not want or "arena_seg" in want:

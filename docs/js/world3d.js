@@ -3915,7 +3915,15 @@
   var PART = {};
   var partDummy = null;
   function makePool(name, max, mat) {
-    var geo = name === "coin" ? new THREE.CylinderGeometry(0.5, 0.5, 0.14, 10) : new THREE.BoxGeometry(1, 1, 1);
+    var geo = null;
+    if (name === "spark") geo = new THREE.PlaneGeometry(1, 1);
+    else if (name === "coin") geo = (IM.Assets && IM.Assets.has("fxMuenze") && IM.Assets.geo(THREE, "fxMuenze")) || new THREE.CylinderGeometry(0.5, 0.5, 0.14, 10);
+    else {
+      geo = IM.Assets && IM.Assets.has("fxStein") && IM.Assets.geo(THREE, "fxStein").clone();
+      if (geo) geo.scale(0.62, 0.62, 0.62);
+      else geo = new THREE.BoxGeometry(1, 1, 1);
+    }
+    if (geo.attributes.color && mat.isMeshStandardMaterial) mat.vertexColors = true;
     var mesh = new THREE.InstancedMesh(geo, mat, max);
     mesh.frustumCulled = false;
     mesh.count = 0;
@@ -3929,7 +3937,20 @@
   function setupParticles() {
     partDummy = new THREE.Object3D();
     makePool("chip", 500, new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.1 }));
-    var spark = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    // Funken: weiche Lichtpunkte mit vier Strahlen, immer zur Kamera gedreht
+    var spark = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader:
+        "varying vec2 vP; varying vec3 vC; void main(){ vP=position.xy*2.0; vC=instanceColor;" +
+        "float s=length(instanceMatrix[0].xyz)*2.9; float a=(instanceMatrix[1].z+instanceMatrix[2].x)/max(s,1e-4)*1.2; float c=cos(a), n=sin(a);" +
+        "vec4 mv=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.0); mv.xy+=vec2(position.x*c-position.y*n,position.x*n+position.y*c)*s; gl_Position=projectionMatrix*mv; }",
+      fragmentShader:
+        "varying vec2 vP; varying vec3 vC; void main(){ float r=length(vP); if(r>1.0) discard; float f=1.0-r; vec2 q=abs(vP);" +
+        "float star=max(0.0,1.0-q.x*9.0-q.y*0.9)+max(0.0,1.0-q.y*9.0-q.x*0.9); float core=smoothstep(0.42,0.08,r);" +
+        "vec3 c=vC*(f*f*0.42+star*f*0.9)+mix(vC,vec3(1.0,0.98,0.92)*1.6,0.62)*core; gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}",
+    });
     makePool("spark", 500, spark);
     makePool("coin", 200, new THREE.MeshStandardMaterial({ color: 0xffd040, roughness: 0.25, metalness: 1 }));
   }
