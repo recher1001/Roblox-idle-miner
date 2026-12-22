@@ -24,7 +24,7 @@
   var idle = 0;
   var edge = null;
   Sh.heat = function (n) {
-    if (fever > 0 || !G.data || !G.data.TutorialDone) return;
+    if (fever > 0 || !G.data || IM.Progress.inTutorial()) return;
     heat = Math.min(1, heat + n);
     idle = 0;
     if (heat >= 1) start();

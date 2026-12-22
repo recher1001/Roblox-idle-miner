@@ -1852,11 +1852,16 @@
     return !!(input.keys.Space || input.jumpHeld);
   }
 
+  // Figur verändern (Admin): Tempo, Sprung, Schwerkraft, Größe
+  W.tune = { speed: 1, jump: 1, grav: 1, size: 1, fly: false, frozen: 0 };
+  W.player = player;
   function stepPlayer(dt) {
     var P = player.p;
     var V = player.v;
-    var mvIn = W.mineView || W.cine ? { f: 0, s: 0 } : readMove();
-    var speed = WALK * (walkingSlow() ? SLOW_MULT : RUN_MULT);
+    var TU = W.tune;
+    var frozen = TU.frozen > Date.now();
+    var mvIn = W.mineView || W.cine || frozen ? { f: 0, s: 0 } : readMove();
+    var speed = WALK * (walkingSlow() ? SLOW_MULT : RUN_MULT) * TU.speed;
     var Pl = IM.Play;
     if (Pl && Pl.takeover(dt)) return;
     if (Pl) speed *= Pl.speed();
@@ -1917,8 +1922,8 @@
     V.z += (wz - V.z) * a;
     // kurz nach der Kante darf man noch springen
     player.airT = player.onGround ? 0 : (player.airT || 0) + dt;
-    if (wantsJump() && (player.onGround || (player.airT < 0.1 && V.y <= 0)) && !W.mineView) {
-      V.y = JUMP;
+    if (wantsJump() && (player.onGround || (player.airT < 0.1 && V.y <= 0)) && !W.mineView && !frozen) {
+      V.y = JUMP * TU.jump;
       player.onGround = false;
       player.airT = 1;
       input.jumpLatch = true;
@@ -1926,7 +1931,8 @@
     if (Pl && !W.mineView) Pl.air(dt, wantsJump() && !input.jumpLatch, wantsJump());
     if (wantsJump() && !player.onGround) input.jumpLatch = true;
     if (!wantsJump()) input.jumpLatch = false;
-    V.y -= GRAV * dt;
+    if (TU.fly) V.y += ((wantsJump() ? 30 : walkingSlow() ? -26 : 0) - V.y) * Math.min(1, dt * 8);
+    else V.y -= GRAV * TU.grav * dt;
     if (V.y < -120) V.y = -120;
     var dist = Math.sqrt(V.x * V.x + V.y * V.y + V.z * V.z) * dt;
     var n = clamp(Math.ceil(dist / 0.45), 1, 24);
@@ -3933,6 +3939,11 @@
         var bub = p.chatUntil > t ? '<div class="wl-bubble">' + esc(p.chat) + "</div>" : "";
         r.label.el.innerHTML = bub + remoteLabelHtml(p);
       }
+      var rs = p.size || 1;
+      if (r.size !== rs) {
+        r.size = rs;
+        r.g.scale.setScalar(rs);
+      }
       // weich hinterherlaufen
       var k = 1 - Math.exp(-dt * 10);
       var dx = p.x - r.g.position.x;
@@ -4052,6 +4063,7 @@
   function fightOn() {
     return !!(W.combatHook && W.combatHook.active());
   }
+  var behindAt = 0;
   W.frame = function () {
     if (!W.ok || !G.data) return;
     var nowMs = root.performance && root.performance.now ? root.performance.now() : Date.now();
@@ -4089,6 +4101,11 @@
       // Spielerfigur
       M.position.copy(player.p);
       M.rotation.y = player.face;
+      if (M.userData.tuned !== W.tune.size) {
+        if (M.userData.tune0 === undefined) M.userData.tune0 = M.scale.x;
+        M.userData.tuned = W.tune.size;
+        M.scale.setScalar(M.userData.tune0 * W.tune.size);
+      }
       player.phase += dt * (6 + 8 * Math.min(1.6, player.speed));
       var pp = IM.Play && IM.Play.ready() ? IM.Play.pose() : null;
       if (pp) animFigure(M, pp.t, pp.amt === undefined ? 1 : pp.amt, false, pp.mode);
@@ -4154,6 +4171,10 @@
     }
     applyDark(dt);
     updateSun();
+    // Hinter einem offenen Fenster reichen wenige Bilder – so bleibt das Menü flüssig
+    var behind = !!U.panel && !fighting && !W.cine && !W.shot;
+    if (behind && nowMs - behindAt < 160) return;
+    behindAt = nowMs;
     if (!contextLost && !W.noDraw) {
       if (usePost) renderPost();
       else renderer.render(scene, camera);

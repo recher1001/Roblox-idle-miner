@@ -213,7 +213,7 @@
       Be.players = n;
       Be.goal = Be.halfFor(n);
       if (IM.Game.setBeltScale) IM.Game.setBeltScale((Be.goal + IN) / (HALF0 + IN));
-      if (more && IM.UI) IM.UI.toast("👥 " + n + " Spieler online – der Manager-Teppich wird länger!", "info");
+      if (more && IM.UI) IM.UI.news("👥 " + n + " Spieler online – der Manager-Teppich wird länger!", "info");
     }
     if (Math.abs(Be.goal - Be.half) > 0.01) {
       var step = 14 * dt;

@@ -263,7 +263,7 @@
       up = true;
     }
     if (up && IM.UI && IM.UI.toast) {
-      IM.UI.toast("🎫 Minenpass Stufe " + d.PassLv + "! Belohnung unter 🎒 Extras", "gold");
+      IM.UI.news("🎫 Minenpass Stufe " + d.PassLv + "! Belohnung unter 🎒 Extras", "gold");
       if (IM.Audio) IM.Audio.sfx("sparkle", 0.6);
     }
   };
@@ -332,7 +332,7 @@
     if (!bOn) nextBanner();
   };
   function nextBanner() {
-    if (bq.length && !IM.UI.calm()) {
+    if (bq.length && (!IM.UI.calm() || IM.UI.panel || !doc.getElementById("banner").hidden)) {
       // nach dem Fenster, Film oder Minispiel
       bOn = true;
       setTimeout(nextBanner, 500);

@@ -737,7 +737,7 @@
       if (said.id !== id) {
         said.id = id;
         var ki = kind(id);
-        if (ki.Say) IM.UI.toast(ki.Icon + " " + ki.Say, id === "bow" || id === "aurora" ? "gold" : "info");
+        if (ki.Say) IM.UI.news(ki.Icon + " " + ki.Say, id === "bow" || id === "aurora" ? "gold" : "info");
       }
       if (said.n !== nightNow) {
         said.n = nightNow;

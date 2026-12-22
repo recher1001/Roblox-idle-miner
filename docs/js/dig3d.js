@@ -354,7 +354,7 @@
     place.y = y;
     place.z = -36;
     if (!Pl.busy() && !(IM.Cinema && IM.Cinema.active()) && !IM.Progress.inTutorial()) {
-      IM.UI.toast("🌟 Eine Goldader glitzert auf Ebene " + idx + "! Geh hin und hack sie auf", "gold");
+      IM.UI.news("🌟 Eine Goldader glitzert auf Ebene " + idx + "! Geh hin und hack sie auf", "gold");
       sfx("sparkle", 0.5);
     }
     if (IM.Progress.wants("Vein") && !Pl.guide()) Pl.guideTo("vein");

@@ -287,7 +287,7 @@
         E.banner("🏝️ Die Himmelsinseln!", "Hack Kristalle auf und sammle 💠 für neue Kleidung");
       };
       if (!(A0() && IM.Show && IM.Show.isles(bn))) bn();
-    } else if (!told) IM.UI.toast("🏝️ Himmelsinseln – " + ready() + " Kristalle sind bereit", "gold");
+    } else if (!told) IM.UI.news("🏝️ Himmelsinseln – " + ready() + " Kristalle sind bereit", "gold");
     told = true;
   }
   function ready() {

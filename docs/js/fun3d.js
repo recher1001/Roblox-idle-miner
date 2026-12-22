@@ -792,7 +792,7 @@
   Fu._route = chSpline;
   function tickChicken(dt, clock) {
     var m = chInfo();
-    var on = m.t < CH_OPEN && !(ch && ch.done === m.slot) && G.data.TutorialDone !== false;
+    var on = m.t < CH_OPEN && !(ch && ch.done === m.slot) && !IM.Progress.inTutorial();
     if (!on) {
       if (ch && ch.g) {
         X.dynGroup.remove(ch.g.g);
@@ -921,9 +921,9 @@
         X.dynGroup.add(g);
         ghosts.push({ g: g, m: mats, x: s[0], z: s[1], k: i, a: 0, out: 0 });
       }
-      if (G.data.TutorialDone && !Pl.seen("ghost")) {
+      if (!IM.Progress.inTutorial() && !Pl.seen("ghost")) {
         Pl.note("ghost");
-        IM.UI.toast("👻 Nachts spuken 5 Geister über die Wiesen – lauf hinein und fang sie!", "gold");
+        IM.UI.news("👻 Nachts spuken 5 Geister über die Wiesen – lauf hinein und fang sie!", "gold");
       }
     }
     var P = X.player.p;

@@ -56,7 +56,7 @@
     choose(i, true);
     if (near && epoch() - lastTold > 10) {
       lastTold = epoch();
-      IM.UI.toast("🎵 " + String(p.name).replace(/[<>&"]/g, "") + " spielt: " + A.PARTY[i].T.Name, "info");
+      IM.UI.news("🎵 " + String(p.name).replace(/[<>&"]/g, "") + " spielt: " + A.PARTY[i].T.Name, "info");
     }
   };
   // Takt: aus dem laufenden Lied, sonst aus der Uhr

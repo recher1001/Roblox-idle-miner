@@ -339,7 +339,7 @@
     tick: function (dt, clock) {
       tickStatue(dt, clock);
       tickHunt(dt);
-      if (!told && Mo.weekend() && G.data.TutorialDone && clock > 25 && !Pl.busy()) {
+      if (!told && Mo.weekend() && !IM.Progress.inTutorial() && clock > 25 && !Pl.busy()) {
         told = true;
         E.banner("🎉 Wochenende!", "Heute gibt es überall 50 % mehr Geld");
       }

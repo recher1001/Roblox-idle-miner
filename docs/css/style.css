@@ -4086,8 +4086,6 @@ body.mode3d .pill {
 /* ---- Fenster (Panels) ---- */
 .overlay {
   background: rgba(6, 8, 22, 0.58);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
 }
 .panel {
   border: 1.5px solid var(--ui-line2);
@@ -4170,8 +4168,6 @@ body.mode3d .pill {
 /* ---- Popups ---- */
 .popup-layer.has {
   background: rgba(6, 8, 22, 0.6);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
 }
 .popup {
   border: 2px solid var(--rc, rgba(255, 210, 80, 0.75));

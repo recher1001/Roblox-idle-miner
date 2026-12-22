@@ -53,6 +53,10 @@
     }
   }
   G.emit = emit;
+  // Neuigkeiten aus der Welt (gebremst, siehe U.news)
+  function news(text, kind) {
+    emit("news", text, kind);
+  }
   function notify(text, kind) {
     emit("notify", text, kind || "info");
   }
@@ -851,10 +855,10 @@
       if (big3d) {
         if (brainrot) effect("Brainrot", { Brainrot: brainrot.Id });
       } else if (brainrot) {
-        notify("🧠 " + (mutation ? mutation.Icon + " " + mutation.Name + " " : "") + brainrot.Icon + " " + brainrot.Name + " (" + rarity.Name + ") läuft auf dem Laufband!", "gold");
+        news("🧠 " + (mutation ? mutation.Icon + " " + mutation.Name + " " : "") + brainrot.Icon + " " + brainrot.Name + " (" + rarity.Name + ") läuft auf dem Laufband!", "gold");
         effect("Brainrot", { Brainrot: brainrot.Id });
       } else if (mutation && mutation.Mult >= 3) {
-        notify(mutation.Icon + " Ein " + mutation.Name + "-Manager läuft auf dem Laufband!", "gold");
+        news(mutation.Icon + " Ein " + mutation.Name + "-Manager läuft auf dem Laufband!", "gold");
       }
     }
     return entry;
@@ -976,7 +980,7 @@
     if (!(elapsed >= C.Offline.MinSeconds)) return false;
     var r = G.computeOffline(elapsed);
     if (B.isZero(r.Amount)) {
-      if (elapsed > 300 && !quietTip) notify("Tipp: Stelle Manager ein, dann verdienst du auch offline!", "info");
+      if (elapsed > 300 && !quietTip) news("Tipp: Stelle Manager ein, dann verdienst du auch offline!", "info");
       return false;
     }
     if (G.offline) {
