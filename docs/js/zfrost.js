@@ -1200,8 +1200,8 @@
     pos = [];
     idx = [];
     var col = [];
-    var sg = X.Q > 0 ? 200 : 100;
-    var rows = X.Q > 0 ? 16 : 9;
+    var sg = [100, 220, 340, 340][X.Q];
+    var rows = [9, 18, 28, 28][X.Q];
     var peak = function (x, y) {
       var s = 0;
       var am = 0.56;
@@ -1225,9 +1225,7 @@
         zz = Math.cos(a) * d;
         var e = Math.sin((i / rows) * Math.PI);
         var k = peak(x, zz);
-        pos.push(x, -30 + k * 330 * Math.pow(e, 0.7), zz);
-        var u = clamp((Zs.fbm(x * 0.02, zz * 0.02, 3) - 0.42) * 3.2 + (k - 0.5) * 0.9, 0, 1);
-        col.push(0.3 + 0.34 * u, 0.42 + 0.32 * u, 0.66 + 0.22 * u);
+        pos.push(x, 4 + (k * 225 + (Zs.fbm(x * 0.07, zz * 0.07, 2) - 0.5) * 34) * Math.pow(e, 0.6), zz);
         if (i < rows && j < sg) {
           o = i * (sg + 1) + j;
           idx.push(o, o + sg + 1, o + 1, o + 1, o + sg + 1, o + sg + 2);
@@ -1235,9 +1233,14 @@
       }
     g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
+    // steil = blauer Fels, flach = Schnee, ein wenig Dunst über allem
+    for (i = 0; i < g.attributes.normal.count; i++) {
+      var u = smooth(0.4, 0.68, g.attributes.normal.getY(i) + (Zs.fbm(pos[i * 3] * 0.05, pos[i * 3 + 2] * 0.05 + pos[i * 3 + 1] * 0.05, 3) - 0.5) * 0.9);
+      col.push(0.2 + 0.36 * u, 0.33 + 0.33 * u, 0.56 + 0.26 * u);
+    }
+    g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
     var mt = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true }));
     mt.position.set(z.ox, 0, z.oz);
     z.group.add(mt);
