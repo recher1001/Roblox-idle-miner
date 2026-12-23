@@ -238,6 +238,7 @@
       return [
         ["🐾 Pet geben", function () { return pick("adPet", "Welches Pet?") + row(b("green", "Pet geben", "petgive") + b("gold", "Von jedem eins", "allpets")); }],
         ["🥚 Ei gratis öffnen", function () { return row(many("purple", "eggfree", C.Eggs.map(function (e) { return [e.Id, e.Name]; }))); }],
+        ["✨ Verschmelzen", function () { return row(b("gold", "9 Pets zum Verschmelzen", "extra", "fusepets") + b("purple", "🌈 Regenbogen-Pet", "extra", "fuserainbow")); }],
         ["📦 Platz", function () { return row(b("orange", "Alle Slots frei", "petslots") + b("red", "Alle Pets löschen", "pettake")); }],
       ];
     } },
@@ -344,7 +345,7 @@
       return [
         ["⚡ Admin-Kräfte", function () { return html(C.Admin.Powers, "adPower", function (p) { return F.hasPower(d, p.Id); }); }],
         ["🎟️ Gamepässe", function () { return html(C.Shop.Passes, "adPass", function (p) { return !!d.Passes[p.Id]; }); }],
-        ["🎒 Extras", function () { return row(many("pink", "extra", [["spin", "🎡 +5 Drehs"], ["jackpot", "👑 Jackpot drehen"], ["pass", "🎫 +5 Pass-Stufen"], ["fish", "🐟 Fische voll"], ["buch", "📖 Sammelbuch voll"], ["buchleer", "📖 Sammelbuch leer"], ["entezeig", "🦆 Ente zeigen"], ["entealle", "🦆 Alle Goldenten"], ["farben", "🎨 Farben-Party"], ["farbenneu", "🎨 Neue Runde"], ["farbensieg", "🏆 Runde gewinnen"], ["farbenreset", "🎨 Party zurücksetzen"], ["tauschbot", "🤝 Test-Tausch"], ["tauschtina", "🔄 Tina öffnen"], ["tauschneu", "🔄 Tina: Tag neu"], ["enteneu", "🦆 Enten neu verstecken"], ["all", "🔓 Alles frei"], ["reset", "♻️ Zurücksetzen"]])); }],
+        ["🎒 Extras", function () { return row(many("pink", "extra", [["spin", "🎡 +5 Drehs"], ["jackpot", "👑 Jackpot drehen"], ["pass", "🎫 +5 Pass-Stufen"], ["fish", "🐟 Fische voll"], ["buch", "📖 Sammelbuch voll"], ["buchleer", "📖 Sammelbuch leer"], ["entezeig", "🦆 Ente zeigen"], ["entealle", "🦆 Alle Goldenten"], ["fusego", "✨ Zaubermaschine"], ["farben", "🎨 Farben-Party"], ["farbenneu", "🎨 Neue Runde"], ["farbensieg", "🏆 Runde gewinnen"], ["farbenreset", "🎨 Party zurücksetzen"], ["tauschbot", "🤝 Test-Tausch"], ["tauschtina", "🔄 Tina öffnen"], ["tauschneu", "🔄 Tina: Tag neu"], ["enteneu", "🦆 Enten neu verstecken"], ["all", "🔓 Alles frei"], ["reset", "♻️ Zurücksetzen"]])); }],
       ];
     } },
     { id: "filme", icon: "🎬", name: "Filme", f: function () {

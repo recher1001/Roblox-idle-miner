@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch", "Farben"];
+  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch", "Farben", "Fuse"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -53,6 +53,7 @@
     Vein: { Icon: "🌟", Counter: "Vein", Seconds: 180 },
     Deko: { Icon: "🏠", Counter: "Deko", Seconds: 90 },
     Ente: { Icon: "🦆", Counter: "Ente", Seconds: 120 },
+    Fuse: { Icon: "✨", Counter: "Fuse", Seconds: 120 },
     Farben: { Icon: "🎨", Counter: "Farben", Seconds: 120 },
     Tausch: { Icon: "🔄", Counter: "Tausch", Seconds: 120 },
     Earn: { Icon: "💵", Seconds: 60 },
@@ -170,6 +171,8 @@
         return "Zieh dir etwas Neues an";
       case "Deko":
         return "Schmücke deine Basis";
+      case "Fuse":
+        return n === 1 ? "Verschmelze drei gleiche Pets" : "Verschmelze " + n + "-mal drei gleiche Pets";
       case "Farben":
         return n === 1 ? "Spiel einmal bei der Farben-Party mit" : "Spiel " + n + "-mal bei der Farben-Party mit";
       case "Tausch":
@@ -272,6 +275,7 @@
       list.push({ Type: "Crystal", Target: 2, W: 1 });
       list.push({ Type: "Dance", Target: 1, W: 1 });
       list.push({ Type: "Vein", Target: 1, W: 1 });
+      if (IM.Fusion && IM.Fusion.ready()) list.push({ Type: "Fuse", Target: 1, W: 3 });
       if (IM.Party) list.push({ Type: "Farben", Target: 2, W: 2 });
       if (IM.Tausch && IM.Tausch.can()) list.push({ Type: "Tausch", Target: 1, W: 1 });
     }
@@ -417,6 +421,8 @@
         return IM.Isles && IM.Isles.up() ? { kind: "hint", hint: "Der Kleiderschrank steht hier oben neben dem Portal!" } : { kind: "place", place: "ward", hint: "Lauf zum Kleiderschrank!" };
       case "Deko":
         return { kind: "place", place: "basis", hint: "Lauf zum Tor deiner Basis und richte sie ein!" };
+      case "Fuse":
+        return { kind: "place", place: "fusion", hint: "Lauf zur Zaubermaschine neben dem Eierstand!" };
       case "Farben":
         return { kind: "place", place: "farben", hint: "Lauf durch das Regenbogen-Tor am Marktplatz!" };
       case "Tausch":

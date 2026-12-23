@@ -294,3 +294,33 @@ body.fpon .sidebar, body.fpon .actions, body.fpon #quests, body.fpon .guide, bod
 body.fpon .tbtn-slow { opacity: 0 !important; pointer-events: none !important; }
 body.fpon .ach-pop { top: calc(env(safe-area-inset-top) + 200px); }
 @media (max-height: 480px) { body.fpon .ach-pop { top: calc(env(safe-area-inset-top) + 132px); } }
+
+/* ---- Pets verschmelzen (fusion.js) ---- */
+.popup.fu-win { width: min(620px, 92vw); max-width: none; box-sizing: border-box; }
+.popup.fu-done { width: min(440px, 92vw); }
+.fu-win > p { margin: 4px 0 10px; }
+.fu-rb { background: linear-gradient(90deg, #e0203a, #e07a00, #1a9a3a, #1a6ae0, #8a2ae0); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; -webkit-text-stroke: 0; }
+.fu-list { display: grid; gap: 8px; max-height: min(46vh, 380px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px; }
+.fu-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 3px solid var(--ink); border-radius: 18px; background: rgba(20, 8, 40, .4); text-align: left; }
+.fu-row.ok { background: linear-gradient(180deg, #7a4be0, #4a2a9c); }
+.fu-row > i { font-style: normal; font-size: 22px; color: #ffe23a; }
+.fu-row .btn { margin-left: auto; min-height: 44px; flex: none; white-space: nowrap; }
+.fu-n { color: #fff; font-family: var(--disp); font-size: 19px; white-space: nowrap; text-shadow: var(--ol1); }
+.fu-nm { color: #fff; font-family: var(--disp); font-size: 17px; min-width: 0; line-height: 1.1; text-shadow: var(--ol1); }
+.fu-pet { position: relative; flex: none; width: 66px; height: 66px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(180deg, #8a7aff, #4a3ab0); display: flex; align-items: center; justify-content: center; font-size: 36px; }
+.fu-pet .bild3 { width: 60px; height: 60px; object-fit: contain; }
+.fu-pet b { position: absolute; right: -5px; bottom: -6px; padding: 1px 6px; border-radius: 9px; border: 2px solid var(--ink); background: #fff; color: #2a1408; font-size: 12px; text-shadow: none; }
+.fu-pet.dim { opacity: .55; }
+.fu-pet.t1, .pet.t1, .fu-done.t1 .fu-big { background: linear-gradient(160deg, #fff3a8, #ffb51e 55%, #d97a00); }
+.fu-pet.t2, .pet.t2, .fu-done.t2 .fu-big { background: linear-gradient(135deg, #ff6a8a, #ffb84a 24%, #ffe95a 40%, #6ae88a 58%, #5ac0ff 76%, #c48aff); }
+.pet.t1, .pet.t2 { color: #2a1408; text-shadow: none; }
+.pet.t1 span, .pet.t2 span { color: #4a2408 !important; }
+.pet.t1.eq, .pet.t2.eq { box-shadow: inset 0 0 0 4px #35e85a, 0 4px 0 var(--ink); }
+.fu-big { position: relative; width: 190px; height: 190px; margin: 6px auto 10px; border: 5px solid var(--ink); border-radius: 34px; display: flex; align-items: center; justify-content: center; font-size: 100px; overflow: hidden; animation: fpPop .5s ease-out; }
+.fu-big .bild3 { position: relative; width: 176px; height: 176px; object-fit: contain; }
+.fu-many { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 8px 0 14px; }
+@media (max-height: 480px) {
+  .fu-win h2 { font-size: 22px; margin: 0; } .fu-win > p { font-size: 13px; margin: 2px 0 6px; }
+  .fu-pet { width: 50px; height: 50px; } .fu-pet .bild3 { width: 46px; height: 46px; } .fu-row { padding: 4px 8px; } .fu-nm { font-size: 14px; } .fu-n { font-size: 15px; }
+  .fu-list { max-height: 42vh; } .fu-big { width: 120px; height: 120px; margin: 2px auto 4px; } .fu-big .bild3 { width: 110px; height: 110px; }
+}

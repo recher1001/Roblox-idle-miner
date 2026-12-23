@@ -24,6 +24,8 @@
   }
   function eyes(m, H, o) {
     o = o || {};
+    var cf = m.colorFn;
+    m.colorFn = null; // Augen bleiben auch bei Gold und Regenbogen echt
     var s = H.s;
     var dx = (o.dx || 0.33) * s;
     var y = H.y + (o.y === undefined ? 0.04 : o.y) * s;
@@ -35,6 +37,7 @@
       b(m, d * dx - 0.05 * s, y + r * 0.32, z + r * 0.26 + (o.white ? 0.05 * s : 0), r * 0.36, r * 0.4, r * 0.24, WHITE, "glow");
       if (!o.noCheek) b(m, d * (dx + 0.17 * s), y - 0.25 * s, z - 0.11 * s, 0.22 * s, 0.14 * s, 0.1 * s, o.cheek || PINK, null, 0, d * 0.7);
     });
+    m.colorFn = cf;
   }
   function ears(m, H, kind, c, c2) {
     var s = H.s;
@@ -603,10 +606,44 @@
   // ------------------------------------------------------------------
   // Bauen und bewegen
   // ------------------------------------------------------------------
+  /** Umfärber für verschmolzene Pets (die Augen lässt eyes() echt) */
+  function tierFn(id) {
+    var k = /_([GR])$/.exec(id);
+    if (!k) return null;
+    return function (hex, y, mat) {
+      if (hex === BLACK) return [hex, mat];
+      var l = (((hex >> 16) & 255) * 0.3 + ((hex >> 8) & 255) * 0.59 + (hex & 255) * 0.11) / 255;
+      if (k[1] === "G") {
+        l = Math.min(1, l * 1.05);
+        return [(Math.round(196 + 59 * l) << 16) | (Math.round(100 + 92 * l) << 8) | Math.round(4 + 26 * l * l), mat === "glow" ? "glow" : "gloss"];
+      }
+      var g = Math.round(60 + 195 * l); // grau = Helligkeit, die Farbe kommt je Ecke
+      return [(g << 16) | (g << 8) | g, "gloss"];
+    };
+  }
+  function rainbow(g) {
+    var c = new T.Color();
+    g.traverse(function (o) {
+      if (!o.geometry || o.userData.mat !== "gloss") return;
+      var p = o.geometry.attributes.position;
+      var q = o.geometry.attributes.color;
+      for (var i = 0; i < p.count; i++) {
+        var l = q.getX(i);
+        if (Math.abs(l - q.getY(i)) > 0.002 || Math.abs(l - q.getZ(i)) > 0.002) continue;
+        var h = p.getY(i) * 0.36 + p.getX(i) * 0.1 + p.getZ(i) * 0.12 + 0.9;
+        c.setHSL(h - Math.floor(h), 0.95, 0.56).convertSRGBToLinear();
+        l = 0.35 + 0.75 * l;
+        q.setXYZ(i, c.r * l, c.g * l, c.b * l);
+      }
+    });
+  }
+  var tint = null;
+  var isRainbow = false;
   function part(fn) {
-    var m = new Mdl.Merger();
+    var m = new Mdl.Merger(tint);
     fn(m);
     var g = m.build();
+    if (isRainbow) rainbow(g);
     g.traverse(function (o) {
       if (o.geometry) o.geometry.userData.shared = true;
     });
@@ -614,7 +651,9 @@
   }
   function template(id) {
     if (cache[id]) return cache[id];
-    var d = D[id] || D.Hamster;
+    var d = D[id.replace(/_[GR]$/, "")] || D.Hamster;
+    tint = tierFn(id);
+    isRainbow = /_R$/.test(id);
     var t = { d: d, body: part(d.make) };
     if (d.leg) t.leg = part(d.leg);
     if (d.wing) t.wing = part(d.wing);
@@ -632,7 +671,7 @@
     return (cache[id] = t);
   }
   P3.has = function (id) {
-    return !!D[id];
+    return !!D[String(id).replace(/_[GR]$/, "")];
   };
   P3.make = function (id) {
     if (!T) {
@@ -747,7 +786,7 @@
     if (o.ring) o.ring.rotation.set(1.25 + Math.sin(T0 * 0.8) * 0.2, 0, T0 * 1.3);
   };
   P3.height = function (id) {
-    var d = D[id];
+    var d = D[String(id).replace(/_[GR]$/, "")];
     return d && (d.fly || d.hover) ? 3.6 : 2.9;
   };
 })(typeof window !== "undefined" ? window : globalThis);

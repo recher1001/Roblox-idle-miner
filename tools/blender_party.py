@@ -201,7 +201,80 @@ def tor():
     finish("fpTor", 1.5, .55)
 
 
-ALL = (buehne, platte, wuerfel, tor)
+def maschine():
+    """Zaubermaschine: drei gleiche Pets hinein, ein goldenes heraus. Blick nach +z"""
+    lathe(0, 0, 0, [(4.7, 0), (4.7, .3), (4.35, .46), (0, .46)], 0xf4efe4, 40)
+    lathe(0, .44, 0, [(3.9, 0), (3.9, .5), (3.6, .66), (0, .66)], LILA, 36, "gloss")
+    torus(0, .95, 0, 3.86, .14, GOLD, "metal", a=44, b=6)
+    for i in range(20):
+        a = (i + .5) * TAU / 20
+        ico(.17, 1, M(math.cos(a) * 4.5, .44, math.sin(a) * 4.5), 0xfff2a0 if i % 2 else 0xff9ad8, "glow")
+    # Bauch: dickes Ei
+    a, b, c = lin(0x7a2fe0), lin(0xb35cff), lin(0xff8ae0)
+    prof = [(0, 0), (2.0, 0), (2.75, .7), (3.05, 1.7), (2.95, 2.8), (2.5, 3.9), (1.75, 4.8), (.9, 5.3), (0, 5.45)]
+    lathe(0, 1.0, 0, prof, lambda p, n: mix(mix(a, b, smooth(1, 3.6, p.y)), c, smooth(3.4, 6.4, p.y)), 36, "gloss")
+    for y, r in ((1.95, 2.92), (4.45, 2.82)):
+        torus(0, y, 0, r, .15, GOLD, "metal", a=40, b=6)
+    for i in range(12):
+        w = i * TAU / 12
+        if abs(math.atan2(math.sin(w - PI / 2), math.cos(w - PI / 2))) > .6:
+            ico(.16, 1, M(math.cos(w) * 3.08, 3.2, math.sin(w) * 3.08), GOLD, "metal")
+    # Tuer mit Rutsche
+    cyl(0, 2.75, 2.45, 1.55, 1.55, .9, 0x1c1030, 30, "std", rot=(PI / 2, 0, 0))
+    torus(0, 2.75, 2.92, 1.6, .28, GOLD, "metal", rot=(PI / 2, 0, 0), a=34, b=8)
+    for i in range(10):
+        w = i * TAU / 10
+        ico(.15, 1, M(math.cos(w) * 1.6, 2.75 + math.sin(w) * 1.6, 3.2), 0xffffff if i % 2 else 0xffe27a, "glow")
+    for i in range(6):
+        t0, t1 = i / 6, (i + 1) / 6
+        ya, yb = 1.5 - 1.45 * t0 ** .8, 1.5 - 1.45 * t1 ** .8
+        cube(-1.15, min(ya, yb) - .1, 2.9 + t0 * 2.5, 1.15, max(ya, yb) + .06, 2.9 + t1 * 2.5 + .04, F6[i], .03, "gloss")
+    for s in (-1, 1):
+        stab((s * 1.25, 1.75, 2.9), (s * 1.25, .35, 5.4), .16, GOLD, "metal", 8)
+    # Pfote ueber der Tuer
+    k0 = len(B.parts)
+    ico(.5, 2, M(0, 0, 0, 0, 0, 0, 1.15, .95, .4), 0xffffff, "gloss")
+    for x, y in ((-.62, .42), (-.24, .78), (.24, .78), (.62, .42)):
+        ico(.24, 2, M(x, y, 0, 0, 0, 0, .9, 1.15, .6), 0xffffff, "gloss")
+    bewege(k0, M(0, 4.95, 2.32, -.62, 0, 0, 1.05))
+    # drei Trichter
+    for x, y, z, col in ((-2.7, 5.9, .1, F6[4]), (0, 7.5, -.4, F6[1]), (2.7, 5.9, .1, F6[3])):
+        if x:
+            stab((x * .62, 4.6, z), (x, y + .1, z), .46, 0xd8dce8, "metal", 14)
+        else:
+            stab((0, 6.0, z), (0, y + .1, z), .46, 0xd8dce8, "metal", 14)
+        k = lin(col)
+        lathe(x, y, z, [(.42, 0), (.6, .25), (1.45, 1.35), (1.55, 1.42), (1.35, 1.42), (.5, .5), (0, .45)], lambda p, n, k=k: mix(k * .75, mix(k, lin(0xffffff), .15), smooth(.0, 1.3, p.y - y) if p.y >= y else 0), 26, "gloss")
+        torus(x, y + 1.4, z, 1.46, .12, GOLD, "metal", a=28, b=6)
+    # Auspuff hinten und Hebel
+    stab((-1.7, 4.4, -1.9), (-2.2, 6.6, -2.6), .3, 0x8a90a8, "metal", 12)
+    torus(-2.22, 6.7, -2.62, .34, .1, GOLD, "metal", rot=(.3, 0, .2), a=16, b=6)
+    stab((3.0, 3.0, -.9), (4.0, 3.9, -.9), .13, 0xd8dce8, "metal", 8)
+    ico(.36, 2, M(4.1, 4.0, -.9), F6[0], "gloss")
+    # drei Startplaetze davor
+    for x, z, col in ((-4.6, 7.0, F6[4]), (0, 8.2, F6[1]), (4.6, 7.0, F6[3])):
+        lathe(x, 0, z, [(1.5, 0), (1.5, .16), (1.3, .24), (0, .24)], 0xf4efe4, 24)
+        cyl(x, .26, z, 1.15, 1.15, .08, col, 24, "gloss")
+        plate(stern(.62, .5), 0, .05, 0xffffff, "gloss", M(x, .3, z, -PI / 2, 0, 0))
+    finish("fpMaschine", 1.4, .5)
+
+
+def rad():
+    n = 10
+    pts = []
+    for i in range(n):
+        for d, r in ((-.32, 1.0), (-.2, 1.32), (.2, 1.32), (.32, 1.0)):
+            w = (i + d) * TAU / n
+            pts.append((math.cos(w) * r, math.sin(w) * r))
+    plate(pts, -.2, .2, GOLD, "metal", M(), .05)
+    cyl(0, 0, .22, .5, .5, .12, F6[0], 18, "gloss", rot=(PI / 2, 0, 0))
+    for i in range(5):
+        w = i * TAU / 5
+        cyl(math.cos(w) * .74, math.sin(w) * .74, .21, .13, .13, .06, 0x8a5a10, 10, "metal", rot=(PI / 2, 0, 0))
+    finish("fpRad", .6, .3, ground=False)
+
+
+ALL = (buehne, platte, wuerfel, tor, maschine, rad)
 if __name__ == "__main__":
     want = [a for a in sys.argv[1:] if not a.startswith("-")]
     bpy.ops.wm.read_factory_settings(use_empty=True)

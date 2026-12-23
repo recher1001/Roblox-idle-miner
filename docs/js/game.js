@@ -1223,6 +1223,37 @@
     return [true, null];
   };
 
+  /** Drei gleiche Pets verschmelzen: normal -> golden -> Regenbogen */
+  G.canFuse = function (petId) {
+    var def = F.petDef(petId);
+    if (!def || (def.Tier || 0) >= 2) return 0;
+    return G.data.Pets.filter(function (p) {
+      return p.Pet === petId;
+    }).length;
+  };
+  G.fusePets = function (petId) {
+    if (G.canFuse(petId) < 3) return [false, "Dafür brauchst du drei gleiche Pets"];
+    var d = G.data;
+    var def = F.petDef(petId);
+    // zuerst die nehmen, die gerade nicht mitlaufen
+    var use = d.Pets.filter(function (p) {
+      return p.Pet === petId;
+    })
+      .sort(function (a, b) {
+        return (a.Equipped ? 1 : 0) - (b.Equipped ? 1 : 0);
+      })
+      .slice(0, 3);
+    var on = use.some(function (p) {
+      return p.Equipped;
+    });
+    d.Pets = d.Pets.filter(function (p) {
+      return use.indexOf(p) < 0;
+    });
+    var neu = G.addPet((def.Base || def.Id) + F.PET_TIERS[(def.Tier || 0) + 1].Suffix, on);
+    G.save();
+    return [true, null, neu];
+  };
+
   G.releasePet = function (uid) {
     var pets = G.data.Pets;
     for (var i = 0; i < pets.length; i++) {
@@ -1242,7 +1273,7 @@
     var released = 0;
     d.Pets.forEach(function (p) {
       var def = F.petDef(p.Pet);
-      var weak = !!def && F.petRarityIndex(def.Rarity) <= maxIndex;
+      var weak = !!def && !def.Tier && F.petRarityIndex(def.Rarity) <= maxIndex;
       if (weak && !p.Equipped) released++;
       else kept.push(p);
     });

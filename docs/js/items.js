@@ -238,7 +238,7 @@
       C.Pets.Rarities.forEach(function (r, i) {
         if (r.Id === def.Rarity) ix = i + 1;
       });
-      return ix;
+      return ix + (def.Tier || 0);
     }
     return 2;
   }

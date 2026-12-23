@@ -133,6 +133,7 @@
     waiting.push(name);
   }
   K.seePet = function (id) {
+    id = F.petBase(id);
     var d = data();
     var def = F.petDef(id);
     if (!def || d.P[id]) return;

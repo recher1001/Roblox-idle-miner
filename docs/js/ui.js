@@ -149,7 +149,7 @@
     if (popupOpen || (IM.Cinema && IM.Cinema.active && IM.Cinema.active())) return false;
     if (IM.Party && IM.Party.playing()) return false;
     var m = IM.Play && IM.Play.mode && IM.Play.mode();
-    return !(m && (m.id === "dig" || m.id === "dance" || m.id === "talk"));
+    return !(m && (m.id === "dig" || m.id === "dance" || m.id === "fuse" || m.id === "talk"));
   };
   function hold(key, fn) {
     held = held.filter(function (h) {
@@ -1552,6 +1552,10 @@ var rebirthPop = function () {
     var eq = F.equippedCount(d);
     var slotCost = F.nextCashSlotCost(d);
     var acts = '<div class="grid-actions">' + btn("btn-green", "⭐ Beste ausrüsten", "petBest");
+    if (IM.Fusion) {
+      var fr = IM.Fusion.ready();
+      acts += btn(fr ? "btn-gold" : "btn-purple", "✨ Verschmelzen" + (fr ? " (" + fr + ")" : ""), "fuseOpen");
+    }
     if (slotCost) acts += btn("btn-orange", "➕ Slot " + (slots + 1) + " · " + esc(money(slotCost)), "petSlot", null, null, null, B.lt(d.Cash, slotCost));
     acts += btn("btn-red", "🗑️ Gewöhnliche freilassen", "petWeak", "Common") + btn("btn-red", "🗑️ bis Ungewöhnlich", "petWeak", "Uncommon") + "</div>";
     acts += '<p class="note">Die Boni der ausgerüsteten Pets werden addiert (zwei x2-Pets = x3). Pets bleiben beim Rebirth.</p>';
@@ -1584,7 +1588,7 @@ var rebirthPop = function () {
       var def = F.petDef(p.Pet);
       if (!def) return;
       var rar = F.petRarity(def.Rarity);
-      html += '<div class="pet' + (p.Equipped ? " eq" : "") + '" style="--rc:' + rar.Color + '"' + tap("petToggle", p.Id) + ' title="' + (p.Equipped ? "Ablegen" : "Ausrüsten") + '">';
+      html += '<div class="pet' + (p.Equipped ? " eq" : "") + (def.Tier ? " t" + def.Tier : "") + '" style="--rc:' + rar.Color + '"' + tap("petToggle", p.Id) + ' title="' + (p.Equipped ? "Ablegen" : "Ausrüsten") + '">';
       html += '<button class="x"' + attr("petRelease", p.Id) + ' title="Freilassen">✕</button>';
       html += '<div class="pi">' + bild("pet:" + def.Id, def.Icon) + "</div>" + esc(def.Name) + '<br><span style="color:' + rar.Color + '">' + esc(rar.Name) + "</span><br>" + F.formatPetMultiplier(def.Multiplier) + (p.Equipped ? " ✅" : "") + "</div>";
     });
@@ -1645,7 +1649,7 @@ var rebirthPop = function () {
     if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
     if (t === "set") {
       if (w3m && IM.Cinema) {
-        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in gut 3 Minuten, wie alles geht. <b class="fc-new">NEU:</b> Farben-Party, tauschen, Basis einrichten, Goldenten und vier riesige Gebiete!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Abenteuer") + "</div></div>";
+        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in dreieinhalb Minuten, wie alles geht. <b class="fc-new">NEU:</b> Pets verschmelzen, Farben-Party, tauschen, Basis einrichten, Goldenten und vier riesige Gebiete!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Abenteuer") + "</div></div>";
       }
       html += '<div class="set-list">';
       html += setRow("🔊 Ton", "Alle Geräusche und die Musik", '<button class="tab' + (d.Settings.Sound ? " on" : "") + '"' + attr("soundOpt", "1") + '>An</button><button class="tab' + (d.Settings.Sound ? "" : " on") + '"' + attr("soundOpt", "0") + ">Aus</button>");

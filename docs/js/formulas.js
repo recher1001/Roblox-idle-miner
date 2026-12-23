@@ -342,8 +342,28 @@
     petRarityIndex[d.Id] = i + 1;
   });
 
+  /** Verschmolzene Pets heißen "Hamster_G" (golden) und "Hamster_R" (Regenbogen) */
+  F.PET_TIERS = [
+    { Suffix: "", Name: "", Bonus: 1 },
+    { Suffix: "_G", Name: "Golden", Bonus: 2, Color: "#ffc83a" },
+    { Suffix: "_R", Name: "Regenbogen", Bonus: 5, Color: "#ff7ac8" },
+  ];
+  F.petBase = function (petId) {
+    return String(petId).replace(/_[GR]$/, "");
+  };
+  var fused = {};
   F.petDef = function (petId) {
-    return Object.prototype.hasOwnProperty.call(petById, petId) ? petById[petId] : null;
+    if (typeof petId !== "string") return null;
+    if (Object.prototype.hasOwnProperty.call(petById, petId)) return petById[petId];
+    if (Object.prototype.hasOwnProperty.call(fused, petId)) return fused[petId];
+    var m = /^(.+)_([GR])$/.exec(petId);
+    if (!m || !Object.prototype.hasOwnProperty.call(petById, m[1])) return null;
+    var b = petById[m[1]];
+    var t = m[2] === "G" ? 1 : 2;
+    var nm = b.Name;
+    if (t === 1) nm = /^Gold/.test(nm) ? "Echt" + nm.charAt(0).toLowerCase() + nm.slice(1) : "Gold-" + nm;
+    else nm = /^Regenbogen/.test(nm) ? "Super-" + nm : "Regenbogen-" + nm;
+    return (fused[petId] = { Id: petId, Name: nm, Icon: b.Icon, Rarity: b.Rarity, Multiplier: Math.round((1 + (b.Multiplier - 1) * F.PET_TIERS[t].Bonus) * 100) / 100, Tier: t, Base: b.Id });
   };
   F.petRarity = function (rarityId) {
     return petRarityById[rarityId] || C.Pets.Rarities[0];
@@ -394,7 +414,7 @@
     for (var i = 0; i < data.Pets.length; i++) {
       var pet = data.Pets[i];
       if (pet.Equipped && counted < slots) {
-        var def = petById[pet.Pet];
+        var def = F.petDef(pet.Pet);
         if (def) {
           bonus += def.Multiplier - 1;
           counted += 1;
@@ -418,7 +438,7 @@
   F.sortPetsByPower = function (pets) {
     var sorted = pets.slice();
     sorted.sort(function (a, b) {
-      var da = petById[a.Pet], db = petById[b.Pet];
+      var da = F.petDef(a.Pet), db = F.petDef(b.Pet);
       var ma = da ? da.Multiplier : 0;
       var mb = db ? db.Multiplier : 0;
       if (ma !== mb) return mb - ma;

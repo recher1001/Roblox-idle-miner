@@ -845,7 +845,7 @@
   // ------------------------------------------------------------------
   var LINES = ["Na, traust du dich?", "Hau mich doch!", "Ich bin stärker als du!", "Meine Mine ist größer!", "Suchst du Streit?"];
   function spawnRowdies() {
-    var spots = [[-58, 96], [66, 104], [-110, 30], [104, 32], [20, 168]];
+    var spots = [[-58, 96], [44, 121], [-110, 30], [104, 32], [20, 168]];
     IM.Raid.RIVALS.forEach(function (rv, i) {
       Br.mob({
         id: "rowdy" + i,

@@ -1747,7 +1747,7 @@
           if (o.isMesh) o.castShadow = o.userData.mat !== "glow";
         });
       dynGroup.add(g);
-      petSprites.push({ g: g, vx: 0, vz: 0, gy: player.p.y, ct: i * 0.05, sp: 0, face: player.face, joy: 0 });
+      petSprites.push({ g: g, vx: 0, vz: 0, gy: player.p.y, ct: i * 0.05, sp: 0, face: player.face, joy: 0, tier: F.petDef(p.Pet).Tier || 0 });
     });
   }
   /** Pets freuen sich (Sekunden) */
@@ -1816,6 +1816,8 @@
       g.position.y += (ty - g.position.y) * Math.min(1, dt * 11);
       s.joy = Math.max(0, s.joy - dt);
       IM.Pets3D.anim(g, clock, s.sp / 15, dt, s.joy > 0);
+      // goldene und Regenbogen-Pets glitzern
+      if (s.tier && IM.Play && IM.Play.sparkle && Math.random() < dt * (s.tier > 1 ? 5 : 2)) IM.Play.sparkle(1, g.position.x + (Math.random() - 0.5) * 2, g.position.y + 1 + Math.random() * 2, g.position.z + (Math.random() - 0.5) * 2, s.tier > 1 ? [0.5 + Math.random() / 2, 0.5 + Math.random() / 2, 1] : [1, 0.85, 0.4], 0.8, 1.6);
     }
   }
 

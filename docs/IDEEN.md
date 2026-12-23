@@ -143,3 +143,10 @@
 - ✅ Alle Spieler sehen dieselbe Runde, sieben Computer-Mitspieler füllen leere Plätze
 - ✅ Jede Farbe hat ein eigenes Zeichen (Stern, Herz, Tropfen …), damit man sie immer unterscheiden kann
 - ✅ Belohnung nach jeder Runde, Erfolg „Farbenkönig“, Aufgabe, Halt in der Entdecker-Tour und neue Szene im Anleitungsfilm
+
+## Pets verschmelzen (neu)
+- ✅ Zaubermaschine neben dem Eierstand: drei gleiche Pets springen hinein, ein goldenes rutscht heraus (doppelter Bonus)
+- ✅ Drei goldene werden ein Regenbogen-Pet (fünffacher Bonus), beide glitzern beim Laufen
+- ✅ Geht auch im Pets-Menü, mit Knopf „Alle verschmelzen“
+- ✅ Tausch-Tina und „Freilassen“ rühren verschmolzene Pets nie an
+- ✅ Erfolg „Verschmelzer“, Aufgabe, Admin-Befehle und neue Filmszene

@@ -505,7 +505,7 @@
       });
     }
     return d.Pets.filter(function (p) {
-      return F.petDef(p.Pet).Rarity === r;
+      return F.petDef(p.Pet).Rarity === r && !F.petDef(p.Pet).Tier; // verschmolzene bleiben sicher
     }).sort(function (a, b) {
       return (a.Equipped ? 1 : 0) - (b.Equipped ? 1 : 0) || F.petDef(a.Pet).Multiplier - F.petDef(b.Pet).Multiplier;
     }).map(function (p) {

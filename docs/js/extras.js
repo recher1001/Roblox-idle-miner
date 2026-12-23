@@ -100,6 +100,7 @@
     { Id: "crystal", Icon: "💠", Name: "Kristallsammler", Text: "Baue % Kristalle auf den Himmelsinseln ab", T: [3, 40, 200] },
     { Id: "vein", Icon: "🌟", Name: "Goldnase", Text: "Hacke % Goldadern in der Mine auf", T: [1, 15, 80] },
     { Id: "wear", Icon: "🎩", Name: "Modestar", Text: "Besitze % besondere Kleidungsstücke", T: [1, 8, 18], val: function () { return IM.Look ? IM.Look.owned() : 0; } },
+    { Id: "fuse", Icon: "✨", Name: "Verschmelzer", Text: "Verschmelze %-mal drei gleiche Pets", T: [1, 10, 60] },
     { Id: "farben", Icon: "🎨", Name: "Farbenkönig", Text: "Gewinne die Farben-Party %-mal", T: [1, 10, 50], val: function () { return IM.Party ? IM.Party.wins() : 0; } },
     { Id: "tausch", Icon: "🤝", Name: "Tauschmeister", Text: "Tausche %-mal mit Tina oder Freunden", T: [1, 15, 80], val: function () { return IM.Tausch ? IM.Tausch.sum() : 0; } },
     { Id: "ente", Icon: "🦆", Name: "Entenforscher", Text: "Finde % versteckte Goldenten", T: [3, 16, 40], val: function () { return IM.Enten ? IM.Enten.count() : 0; } },
@@ -160,7 +161,7 @@
   // ------------------------------------------------------------------
   // Spielstand
   // ------------------------------------------------------------------
-  var STATS = ["flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel", "vein", "crystal", "party", "wear"];
+  var STATS = ["fuse", "flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel", "vein", "crystal", "party", "wear"];
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
   }
@@ -683,6 +684,7 @@
         if (G.data.PlayerLevel < 4) return [false, "Reittiere brauchen Level 4"];
       } else if (what === "buch" || what === "buchleer") IM.Book.admin(what === "buch" ? "voll" : "leer");
       else if (/^tausch/.test(what)) return IM.Tausch.admin(what);
+      else if (/^fuse/.test(what)) return IM.Fusion.admin(what);
       else if (/^farben/.test(what)) return IM.Party.admin(what);
       else if (/^ente/.test(what)) return IM.Enten.admin(what);
       else if (what === "reset") G.data.Extra = clean({});

@@ -2306,6 +2306,101 @@
     }
 
     // ==================================================================
+    // ZAUBERMASCHINE - drei gleiche Pets werden ein goldenes
+    // ==================================================================
+    if (IM.Fusion) {
+      shots.push({
+        ch: "Zaubern",
+        when: function () {
+          return !!IM.Fusion._().m;
+        },
+        dur: BAR * 3,
+        tr: "wipe",
+        level: 2,
+        cam: function (k, t, o, p, l) {
+          var A = IM.Fusion._().AT;
+          var e = EASE.io(Math.max(0, Math.min(1, (k - 0.4) / 0.35)));
+          p.set(A[0] - lerp(7, 3.4, e) + k * 1.5, lerp(7.2, 4.6, e), A[1] - lerp(20.5, 17.6, e));
+          l.set(A[0], lerp(4.2, 3.0, e), A[1] - lerp(2, 7, e));
+          o.fov = 50;
+        },
+        cap: { t: "✨ Pets verschmelzen", s: "Drei <b>gleiche</b> Pets werden ein <b>goldenes</b>. Drei goldene? <b>Regenbogen!</b>" },
+        say: "Bitte alle einsteigen!",
+        enter: function (c) {
+          daytime(0.4);
+          IM.Fusion.film = true;
+          var A = IM.Fusion._().AT;
+          c.A = A;
+          c.m = IM.Fusion._().m;
+          c.p3 = IM.Fusion.PAD.map(function (q, i) {
+            var a = c.pet("Unicorn_G", A[0] + q[0], 0.3, A[1] + q[1], Math.PI, 1.15);
+            a.joy = true;
+            c.at(BAR * (0.35 + i * 0.22), function () {
+              a.go = 0;
+              sfx("boing", 0.6);
+            });
+            return a;
+          });
+          c.sh = 0;
+          var h = c.hero(A[0] + 7.6, 0.05, A[1] - 6.4, -2.4);
+          h.mode = "idle";
+          Mdl.mood(h.g, "happy", "open");
+          c.at(BAR * 1.15, function () {
+            sfx("riser", 0.7);
+            c.big = true;
+          });
+          c.at(BAR * 1.75, function () {
+            c.big = false;
+            h.mode = "victory";
+            var g = c.pet("Unicorn_R", A[0], 1, A[1] - 3, Math.PI, 0.6);
+            g.joy = true;
+            c.neu = g;
+            c.nt = 0;
+            sfx("ult", 0.7);
+            sfx("sparkle", 1);
+            Cn.slam("REGENBOGEN!", "gold big", 1400);
+            Vx.sparks(A[0], 4, A[1] - 5, 100, [0xff5a8a, 0xffd23a, 0x5ae87a, 0x5ab8ff], { speed: 14, up: 11, life: 1.2 });
+            Vx.shock(A[0], A[1] - 8, 11, 0xff7ac8, 0.8);
+            Vx.shake(0.3);
+          });
+        },
+        upd: function (c, t, k, dt) {
+          var A = c.A;
+          c.p3.forEach(function (a, i) {
+            if (a.go === undefined) return;
+            a.go = Math.min(1, a.go + dt / 0.55);
+            var q = IM.Fusion.PAD[i];
+            var f = IM.Fusion.FUN[i];
+            a.g.visible = a.go < 1;
+            a.g.position.set(A[0] + lerp(q[0], f[0], a.go), lerp(0.3, f[1], a.go) + Math.sin(a.go * HP * 2) * 5, A[1] + lerp(q[1], f[2], a.go));
+            a.g.rotation.x = -a.go * HP * 4;
+            a.g.scale.setScalar(1.15 - a.go * 0.5);
+            if (a.go >= 1 && !a.done) {
+              a.done = true;
+              c.sh = 1;
+              sfx("coins", 0.5);
+              Vx.sparks(A[0] + f[0], f[1], A[1] + f[2], 16, [0xff9ad8, 0xffffff, 0xffd23a], { speed: 6, up: 7, life: 0.7 });
+            }
+          });
+          c.sh = c.big ? Math.min(1.6, c.sh + dt * 1.6) : Math.max(0, c.sh - dt * 2.4);
+          IM.Fusion.wob(c.sh, t);
+          c.m.r[0].rotation.z += dt * (2 + c.sh * 14);
+          c.m.r[1].rotation.z -= dt * (2 + c.sh * 14);
+          if (c.neu) {
+            c.nt = Math.min(1, c.nt + dt / 0.7);
+            c.neu.g.position.set(A[0], 0.35 + (1 - c.nt) * 1.4 + Math.sin(c.nt * HP * 2) * 4.4, A[1] - 3 - c.nt * 5.2);
+            c.neu.g.scale.setScalar(0.6 + c.nt * 0.95);
+            c.neu.g.rotation.y = Math.PI + (1 - c.nt) * 9;
+          }
+        },
+        exit: function () {
+          IM.Fusion.film = false;
+          IM.Fusion.wob(0, 0);
+        },
+      });
+    }
+
+    // ==================================================================
     // FARBEN-PARTY - eine Farbe zählt, der Rest fällt weg
     // ==================================================================
     if (IM.Party) {
