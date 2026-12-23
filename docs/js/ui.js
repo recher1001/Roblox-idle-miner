@@ -147,6 +147,7 @@
   var heldT = 0;
   U.calm = function () {
     if (popupOpen || (IM.Cinema && IM.Cinema.active && IM.Cinema.active())) return false;
+    if (IM.Party && IM.Party.playing()) return false;
     var m = IM.Play && IM.Play.mode && IM.Play.mode();
     return !(m && (m.id === "dig" || m.id === "dance" || m.id === "talk"));
   };
@@ -1644,7 +1645,7 @@ var rebirthPop = function () {
     if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
     if (t === "set") {
       if (w3m && IM.Cinema) {
-        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in gut 3 Minuten, wie alles geht. <b class="fc-new">NEU:</b> Basis einrichten, tauschen, Goldenten suchen und vier riesige Gebiete!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Abenteuer") + "</div></div>";
+        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in gut 3 Minuten, wie alles geht. <b class="fc-new">NEU:</b> Farben-Party, tauschen, Basis einrichten, Goldenten und vier riesige Gebiete!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Abenteuer") + "</div></div>";
       }
       html += '<div class="set-list">';
       html += setRow("🔊 Ton", "Alle Geräusche und die Musik", '<button class="tab' + (d.Settings.Sound ? " on" : "") + '"' + attr("soundOpt", "1") + '>An</button><button class="tab' + (d.Settings.Sound ? "" : " on") + '"' + attr("soundOpt", "0") + ">Aus</button>");

@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch"];
+  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch", "Farben"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -53,6 +53,7 @@
     Vein: { Icon: "🌟", Counter: "Vein", Seconds: 180 },
     Deko: { Icon: "🏠", Counter: "Deko", Seconds: 90 },
     Ente: { Icon: "🦆", Counter: "Ente", Seconds: 120 },
+    Farben: { Icon: "🎨", Counter: "Farben", Seconds: 120 },
     Tausch: { Icon: "🔄", Counter: "Tausch", Seconds: 120 },
     Earn: { Icon: "💵", Seconds: 60 },
     Level: { Icon: "📈", Seconds: 100 },
@@ -80,6 +81,7 @@
     { Type: "Vein", Target: 1, Sh: 8, had: function (e) { return e.S.vein > 0; } },
     { Type: "Deko", Target: 1, Sh: 10, had: function () { return false; } },
     { Type: "Ente", Target: 1, Sh: 10, had: function () { return !!IM.Enten && IM.Enten.count() > 0; } },
+    { Type: "Farben", Target: 1, Sh: 10, had: function () { return !!IM.Party && IM.Party.plays() > 0; } },
   ];
   P.TOUR = TOUR;
   function world3d() {
@@ -168,6 +170,8 @@
         return "Zieh dir etwas Neues an";
       case "Deko":
         return "Schmücke deine Basis";
+      case "Farben":
+        return n === 1 ? "Spiel einmal bei der Farben-Party mit" : "Spiel " + n + "-mal bei der Farben-Party mit";
       case "Tausch":
         return n === 1 ? "Tausche einmal bei Tausch-Tina" : "Tausche " + n + "-mal";
       case "Ente":
@@ -268,6 +272,7 @@
       list.push({ Type: "Crystal", Target: 2, W: 1 });
       list.push({ Type: "Dance", Target: 1, W: 1 });
       list.push({ Type: "Vein", Target: 1, W: 1 });
+      if (IM.Party) list.push({ Type: "Farben", Target: 2, W: 2 });
       if (IM.Tausch && IM.Tausch.can()) list.push({ Type: "Tausch", Target: 1, W: 1 });
     }
     if (d.Shafts.length >= 2) list.push({ Type: "Egg", Target: Math.min(3, 1 + Math.floor(lv / 8)), W: 1 });
@@ -412,6 +417,8 @@
         return IM.Isles && IM.Isles.up() ? { kind: "hint", hint: "Der Kleiderschrank steht hier oben neben dem Portal!" } : { kind: "place", place: "ward", hint: "Lauf zum Kleiderschrank!" };
       case "Deko":
         return { kind: "place", place: "basis", hint: "Lauf zum Tor deiner Basis und richte sie ein!" };
+      case "Farben":
+        return { kind: "place", place: "farben", hint: "Lauf durch das Regenbogen-Tor am Marktplatz!" };
       case "Tausch":
         return { kind: "place", place: "tina", hint: "Lauf zum bunten Wagen von Tausch-Tina!" };
       case "Ente":

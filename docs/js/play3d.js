@@ -178,6 +178,10 @@
       S.gl = false;
       return;
     }
+    if (IM.Party && IM.Party.noAir()) {
+      S.gl = false;
+      return;
+    }
     if (press && !S.dj) {
       S.dj = true;
       S.flip = 0;

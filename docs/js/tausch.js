@@ -120,7 +120,7 @@
     return L[id] && L[id].name ? L[id] : null;
   }
   function busy() {
-    return !!(s || ask || inc || U.popupIsOpen() || It.choosing() || Pl.mode() || (IM.Fight && IM.Fight.active()) || (IM.Cinema && IM.Cinema.active()) || IM.Progress.inTutorial() || (IM.Brawl && IM.Brawl.carrying && IM.Brawl.carrying()));
+    return !!(s || ask || inc || U.popupIsOpen() || It.choosing() || Pl.mode() || (IM.Fight && IM.Fight.active()) || (IM.Party && IM.Party.playing()) || (IM.Cinema && IM.Cinema.active()) || IM.Progress.inTutorial() || (IM.Brawl && IM.Brawl.carrying && IM.Brawl.carrying()));
   }
   Tr.active = function () {
     return !!s;
@@ -716,7 +716,7 @@
       var d = Math.hypot(P.x - (AT[0] + 4.6), P.z - AT[1]);
       if (d < 5.2) return { id: "tina", action: "Tauschen", object: "🔄 Tausch-Tina", hold: 0, x: AT[0] + 3, y: 7.4, z: AT[1], d: d, run: Tr.tina };
     }
-    if (IM.Brawl && IM.Brawl.carrying && IM.Brawl.carrying()) return null;
+    if ((IM.Brawl && IM.Brawl.carrying && IM.Brawl.carrying()) || (IM.Party && IM.Party.here)) return null;
     var L = IM.Net && IM.Net.peers ? IM.Net.peers() : {};
     var best = null;
     for (var id in L) {

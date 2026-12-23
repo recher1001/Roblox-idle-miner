@@ -136,3 +136,10 @@
 - ✅ Tausch-Tina am Marktplatz: drei gleiche Manager oder Pets gegen etwas Besseres, dazu jeden Tag ein Angebot
 - ✅ Erfolg „Tauschmeister“ und Aufgaben dazu, Anfragen lassen sich ausschalten
 - ✅ Neue Szene im Anleitungsfilm: drei Manager springen in Tinas Wagen, ein goldener kommt heraus
+
+## Farben-Party (neu)
+- ✅ Schwebende Bühne mit Ballons und Scheinwerfern über dem Angelsee, Eingang durchs Regenbogen-Tor am Marktplatz
+- ✅ Eine Farbe wird angesagt, dann fallen alle anderen Felder weg: zehn Durchgänge, immer schneller
+- ✅ Alle Spieler sehen dieselbe Runde, sieben Computer-Mitspieler füllen leere Plätze
+- ✅ Jede Farbe hat ein eigenes Zeichen (Stern, Herz, Tropfen …), damit man sie immer unterscheiden kann
+- ✅ Belohnung nach jeder Runde, Erfolg „Farbenkönig“, Aufgabe, Halt in der Entdecker-Tour und neue Szene im Anleitungsfilm

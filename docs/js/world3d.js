@@ -4240,6 +4240,7 @@
     guide = g;
   };
   function guideTarget() {
+    if (IM.Party && IM.Party.here) return null;
     var zg = IM.Zones && IM.Zones.guide ? IM.Zones.guide() : null;
     if (zg) return zg;
     if (IM.Zones && IM.Zones.cur) return null;

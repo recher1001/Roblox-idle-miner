@@ -2092,6 +2092,7 @@
     if (IM.Haus && IM.Street) {
       root.setTimeout(function () {
         IM.World.late("assets_haus");
+        if (IM.Party) IM.World.late("assets_party");
       }, 9000);
       var CODES = ["---------", "a--------", "a--4-----", "a--44----", "a--44b---", "a--44bl--", "a-544bl--", "a7544blmm"];
       shots.push({
@@ -2300,6 +2301,66 @@
             w.g.rotation.z = 0;
             w.g.scale.y = 1;
           }
+        },
+      });
+    }
+
+    // ==================================================================
+    // FARBEN-PARTY - eine Farbe zählt, der Rest fällt weg
+    // ==================================================================
+    if (IM.Party) {
+      shots.push({
+        ch: "Farben-Party",
+        when: function () {
+          return !!IM.Party.stage;
+        },
+        dur: BAR * 3,
+        tr: "wipe",
+        level: 2,
+        cam: function (k, t, o, p, l) {
+          var D = IM.Party.D;
+          var a = lerp(-2.3, -0.75, EASE.io(k));
+          var r = lerp(40, 29, EASE.io(k));
+          p.set(D[0] + Math.cos(a) * r, D[1] + lerp(17, 9.5, EASE.io(k)), D[2] + Math.sin(a) * r);
+          l.set(D[0], D[1] + lerp(3, 1.6, k), D[2]);
+          o.fov = 54;
+        },
+        cap: { t: "🎨 Farben-Party", s: "Renn auf die <b>richtige Farbe</b> – der Rest fällt weg! Alle spielen zusammen." },
+        say: "Schnell, schnell! Und bloß nicht runterschauen!",
+        enter: function (c) {
+          daytime(0.35);
+          var f = IM.Party.show(30.55, 0, 0);
+          c.f = f;
+          var best = null;
+          // der Held rennt quer über die Bühne auf ein gutes Feld
+          f.plan.tiles[3].forEach(function (col, i) {
+            if (col !== f.plan.want[3]) return;
+            var x = ((i % f.N) + 0.5) * f.S - f.H;
+            var z = (Math.floor(i / f.N) + 0.5) * f.S - f.H;
+            var d = Math.abs(x) + Math.abs(z + 5);
+            if (!best || d < best.d) best = { d: d, x: x, z: z };
+          });
+          c.to = best;
+          var h = c.hero(f.D[0] + best.x - 13, f.D[1], f.D[2] + best.z - 6, Math.atan2(13, 6));
+          h.mode = "run";
+          Mdl.mood(h.g, "happy", "open");
+          c.h = h;
+          Cn.slam(f.col.n.toUpperCase() + "!", "big", 1300);
+          sfx("gong", 0.7);
+          c.at(2.5, function () {
+            sfx("whoosh", 1);
+            Vx.shake(0.35);
+            h.mode = "victory";
+          });
+        },
+        upd: function (c, t, k, dt) {
+          IM.Party.show(30.55 + t, t + 3, dt);
+          var q = Math.min(1, t / 1.5);
+          c.h.g.position.set(c.f.D[0] + c.to.x - 13 * (1 - q), c.f.D[1] + (t > 2.5 ? Math.sin(Math.min(1, (t - 2.5) / 0.5) * Math.PI) * 0.28 : 0), c.f.D[2] + c.to.z - 6 * (1 - q));
+          if (q >= 1 && t < 2.5) c.h.mode = "idle";
+        },
+        exit: function () {
+          IM.Party.show(null);
         },
       });
     }

@@ -99,7 +99,7 @@
   // Darf gerade gekämpft werden?
   // ------------------------------------------------------------------
   function blocked() {
-    return !X || !G.data || Pl.busy() || !!Pl.mode() || IM.World.mineView || !!IM.World.cine || X.player.climbing;
+    return !X || !G.data || Pl.busy() || !!Pl.mode() || IM.World.mineView || !!IM.World.cine || X.player.climbing || (!!IM.Party && IM.Party.here);
   }
   /** Mitspieler können mir gerade nichts tun */
   function shielded() {

@@ -63,6 +63,7 @@
     if (IM.Cinema && IM.Cinema.active()) return true;
     if (IM.Fight && IM.Fight.active && IM.Fight.active()) return true;
     if (IM.World && IM.World.mineView) return true;
+    if (IM.Party && IM.Party.here) return true;
     if (doc.getElementById("accGate")) return true;
     if (IM.Play && IM.Play.mode && IM.Play.mode()) return true;
     return !(IM.World && IM.World.ok);

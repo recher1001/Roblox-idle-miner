@@ -261,3 +261,36 @@ body.partying #toasts .toast:not(.warn), body.partying #banner, body.partying .a
   .tr-tina .btn-big, .tr-pop .btn-big { min-height: 40px; padding: 5px 20px; font-size: 17px; }
   .tr-row { margin: 4px 0; }
 }
+
+/* ---- Farben-Party (party.js) ---- */
+body.fpon .sidebar, body.fpon .actions, body.fpon #quests, body.fpon .guide, body.fpon .chips, body.fpon .tbtn-mount, body.fpon .tbtn-punch, body.fpon .tbtn-pow, body.fpon .st-bub, body.fpon .br-hp { opacity: 0 !important; pointer-events: none !important; }
+#fpHud { position: fixed; inset: 0; z-index: 31; pointer-events: none; font-family: var(--disp); color: #fff; }
+.fp-card { --c: #8a6aff; position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 84px); width: min(400px, 46vw); margin-left: calc(min(400px, 46vw) / -2); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 16px 9px; border: 5px solid var(--ink); border-radius: 24px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 72%, #fff), var(--c) 45%, color-mix(in srgb, var(--c) 78%, #000)); box-shadow: 0 6px 0 var(--ink), 0 0 34px var(--c); }
+.fp-card.pop { animation: fpPop .4s ease-out; }
+@keyframes fpPop { 0% { transform: scale(.7); } 55% { transform: scale(1.12); } 100% { transform: none; } }
+.fp-card canvas { width: 66px; height: 66px; flex: none; }
+.fp-tx { flex: 1; min-width: 0; }
+.fp-tx b { display: block; font-weight: 400; font-size: 38px; line-height: 1.05; text-shadow: var(--ol); white-space: nowrap; }
+.fp-tx small { font-size: 16px; text-shadow: var(--ol1); }
+.fp-bar { display: block; height: 15px; margin: 4px 0 3px; border: 3px solid var(--ink); border-radius: 10px; background: rgba(0, 0, 0, .45); overflow: hidden; }
+.fp-bar u { display: block; height: 100%; background: linear-gradient(180deg, #fff, #ffe9a0); }
+.fp-res { display: none; position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 104px); transform: translateX(-50%); padding: 9px 22px 11px; border: 4px solid var(--ink); border-radius: 20px; background: linear-gradient(180deg, #6a3ad8, #3a1a8c); box-shadow: 0 5px 0 var(--ink); text-align: center; white-space: nowrap; }
+#fpHud.res .fp-res { display: block; animation: fpPop .35s ease-out; }
+.fp-res b { display: block; font-weight: 400; font-size: 25px; text-shadow: var(--ol1); }
+.fp-res span { font: 700 17px var(--font); }
+.fp-btns { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 28px); display: flex; justify-content: center; gap: 12px; }
+.fp-btns .btn { pointer-events: auto; min-height: 56px; padding: 8px 22px; font-size: 20px; }
+@media (max-height: 480px) {
+  .fp-card { top: calc(env(safe-area-inset-top) + 54px); width: min(300px, 42vw); margin-left: calc(min(300px, 42vw) / -2); padding: 4px 12px 5px; border-width: 4px; border-radius: 18px; }
+  .fp-card canvas { width: 44px; height: 44px; }
+  .fp-tx b { font-size: 25px; }
+  .fp-tx small { font-size: 12.5px; }
+  .fp-bar { height: 11px; margin: 2px 0 1px; border-width: 2px; }
+  .fp-res { bottom: calc(env(safe-area-inset-bottom) + 66px); padding: 4px 14px 6px; }
+  .fp-res b { font-size: 18px; } .fp-res span { font-size: 13.5px; }
+  .fp-btns { bottom: calc(env(safe-area-inset-bottom) + 12px); }
+  .fp-btns .btn { min-height: 44px; padding: 4px 16px; font-size: 16px; }
+}
+body.fpon .tbtn-slow { opacity: 0 !important; pointer-events: none !important; }
+body.fpon .ach-pop { top: calc(env(safe-area-inset-top) + 200px); }
+@media (max-height: 480px) { body.fpon .ach-pop { top: calc(env(safe-area-inset-top) + 132px); } }

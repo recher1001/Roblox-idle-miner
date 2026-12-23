@@ -220,6 +220,9 @@
         p.hzT = t;
         N.onHeart(p);
       }
+    } else if (m.t === "fp") {
+      // Farben-Party: Startzeit eines Mitspielers (Inhalt prüft party.js)
+      if (p.name && IM.Party) IM.Party.onMsg(m.id, m);
     } else if (m.t === "tr") {
       // Tauschen (Inhalt prüft tausch.js)
       if (m.to === selfId && p.name && IM.Tausch) IM.Tausch.onMsg(m.id, m, p);
@@ -360,6 +363,12 @@
     if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
     msg.t = "adm";
     msg.to = to;
+    send(msg);
+  };
+  /** Farben-Party: meine Startzeit */
+  N.sendParty = function (msg) {
+    if (!started) return;
+    msg.t = "fp";
     send(msg);
   };
   /** Tauschen mit genau einem Spieler */
