@@ -130,7 +130,7 @@
               : "base = mix(base, vec3(0.31,0.285,0.28), vW.y);\n") +
             layer("vW.w", "vec3(0.74,0.80,0.90)", L && L.sand, "0.35", "0.7") +
             (tx ? "" : "base *= 0.56 + 0.3*texture2D(uNz, vWP.xz*0.021).g + 0.3*texture2D(uNz, vec2(vWP.x*0.17, vWP.z*0.11)).b + 0.26*texture2D(uNz, vec2(vWP.x*0.62, vWP.z*0.36)).b;\n") +
-            "base *= 1.0 - 0.25*uWet; base = mix(base, vec3(0.52,0.58,0.68), uSnow*0.8*(1.0-vW.w)*smoothstep(0.5,0.8,vWN.y));\n" +
+            "base *= 1.0 - 0.25*uWet; base = mix(base, vec3(0.40,0.47,0.59), uSnow*0.8*(1.0-vW.w)*smoothstep(0.5,0.8,vWN.y));\n" +
             "diffuseColor.rgb = base;\n"
         );
       if (tx && Q > 0) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * vec3(bmp.x, 0.0, bmp.y));");

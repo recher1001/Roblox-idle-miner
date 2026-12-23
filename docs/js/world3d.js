@@ -3270,7 +3270,7 @@
       sh.vertexShader = sh.vertexShader.replace("varying vec3 vWP;", "varying vec3 vWP;\nvarying float vUp;").replace("vWP = (", "vUp = normal.y;\nvWP = (");
       sh.fragmentShader = sh.fragmentShader
         .replace("varying vec3 vWP;", "varying vec3 vWP;\nvarying float vUp;\nuniform float uSnow;\nuniform float uWet;")
-        .replace("diffuseColor.rgb *= 0.8 +", "diffuseColor.rgb *= 1.0 - 0.22*uWet*step(-1.0, vWP.y);\nif (uSnow > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.54,0.60,0.70), smoothstep(0.45, 0.8, vUp + (nB-0.5)*0.3) * smoothstep(1.0-uSnow, 1.25-uSnow, nA*0.6+nB*0.5) * step(-1.2, vWP.y));\ndiffuseColor.rgb *= 0.8 +");
+        .replace("diffuseColor.rgb *= 0.8 +", "diffuseColor.rgb *= 1.0 - 0.22*uWet*step(-1.0, vWP.y);\nif (uSnow > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40,0.47,0.59), smoothstep(0.45, 0.8, vUp + (nB-0.5)*0.3) * smoothstep(1.0-uSnow, 1.25-uSnow, nA*0.6+nB*0.5) * step(-1.2, vWP.y));\ndiffuseColor.rgb *= 0.8 +");
     };
     m.customProgramCacheKey = function () {
       return "worldNoise2";
@@ -3925,7 +3925,7 @@
                 "vG = fs < 0.26 ? vec3(0.95,0.95,0.92) : fs < 0.48 ? vec3(0.90,0.045,0.05) : fs < 0.68 ? vec3(0.42,0.13,0.85) : fs < 0.84 ? vec3(1.0,0.62,0.03) : vec3(1.0,0.22,0.48); }\n"
               : "") +
             "float bk = pow(max(0.0, dot(normalize(transformed - cameraPosition), normalize(uSunV))), 3.0); vG *= 1.0 + bk*0.9*aB.x;\n" +
-            "vG = mix(vG, vec3(0.56,0.63,0.74), uSnow * 0.8 * aB.x);"
+            "vG = mix(vG, vec3(0.40,0.48,0.60), uSnow * 0.8 * aB.x);"
         );
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vG;")

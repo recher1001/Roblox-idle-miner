@@ -539,7 +539,7 @@
             // Nässe: dunkler, in Mulden Pfützen; Schnee legt sich nach und nach drüber
             "float pud = uWet * smoothstep(0.60, 0.70, nzR(0.55, 0.19) + 0.25*(sp.g+sp.r)) * step(vWP.y, 3.0);\n" +
             "base *= 1.0 - 0.3*uWet - 0.25*pud;\n" +
-            "if (uSnow > 0.0) { float sc = smoothstep(1.02-uSnow*1.1, 1.22-uSnow*1.1, nA*0.45 + nB*0.35 + nC*0.2 + 0.12 - 0.22*st) * smoothstep(0.35, 0.65, normalize(vWN).y); base = mix(base, vec3(0.50,0.56,0.66) * (0.86 + 0.2*nD + 0.1*nC), sc*0.94); pud *= 1.0 - sc;" + (tx ? " txb *= 1.0 - 0.7*sc;" : "") + " }\n" +
+            "if (uSnow > 0.0) { float sc = smoothstep(1.02-uSnow*1.1, 1.22-uSnow*1.1, nA*0.45 + nB*0.35 + nC*0.2 + 0.12 - 0.22*st) * smoothstep(0.35, 0.65, normalize(vWN).y); base = mix(base, vec3(0.36,0.43,0.55) * (0.86 + 0.2*nD + 0.1*nC), sc*0.94); pud *= 1.0 - sc;" + (tx ? " txb *= 1.0 - 0.7*sc;" : "") + " }\n" +
             (tx ? "txb *= 1.0 - 0.9*pud;\n" : "") +
             "diffuseColor.rgb = base;\n"
         );
@@ -992,7 +992,7 @@
       sh.uniforms.uSnow = IM.Sky.uSnow;
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;")
-        .replace("#include <color_vertex>", "#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, vec3(0.56,0.62,0.72), uSnow * 0.92 * smoothstep(0.25, 0.75, normal.y) * smoothstep(0.2, 1.4, position.y));")
+        .replace("#include <color_vertex>", "#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, vec3(0.42,0.49,0.61), uSnow * 0.92 * smoothstep(0.25, 0.75, normal.y) * smoothstep(0.2, 1.4, position.y));")
         .replace(
         "#include <begin_vertex>",
         "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);\n#else\nvec3 ip = vec3(0.0);\n#endif\n" +
