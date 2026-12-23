@@ -2,7 +2,7 @@
   items.js - Items (Krafttrank) und Duelle mit Einsatz
   ===================================================
   Items gewinnt man in Kämpfen.
-  Einsatz-Duell: Beide legen einen Manager, ein Pet oder ein Item hinein und
+  Einsatz-Duell: Beide legen einen Helfer, ein Pet oder ein Item hinein und
   bestätigen. Beim Start nimmt jedes Spiel den eigenen Einsatz heraus und legt
   ihn in den „Topf“ (Escrow). Wer gewinnt, bekommt beides. Wer das Spiel
   mittendrin schließt, verliert seinen Einsatz.
@@ -45,15 +45,11 @@
   // Speichern
   // ------------------------------------------------------------------
   function cleanManager(m) {
-    if (!m || typeof m !== "object" || typeof m.Id !== "string" || !/^M\d{1,9}$/.test(m.Id) || ["Shaft", "Elevator", "Warehouse"].indexOf(m.Area) < 0) return null;
-    var br = F.brainrotDef(m.Brainrot);
+    if (!m || typeof m !== "object" || typeof m.Id !== "string" || !/^M\d{1,9}$/.test(m.Id)) return null;
     return {
       Id: m.Id,
-      Name: br ? br.Name : String(m.Name || "Manager").slice(0, 24),
-      Area: m.Area,
-      Rarity: br ? br.Rarity : F.rarityDef(m.Rarity).Id,
-      Ability: String(m.Ability || "").slice(0, 16),
-      Brainrot: br ? br.Id : null,
+      Name: String(m.Name || "Helfer").slice(0, 24),
+      Rarity: m.Brainrot ? "Mythic" : F.rarityDef(m.Rarity).Id, // aus der alten Fassung
       Mutation: F.mutationDef(m.Mutation) ? m.Mutation : null,
       Look: Math.max(1, Math.floor(+m.Look || 1)),
     };
@@ -197,7 +193,7 @@
     if (!o) return null;
     if (o.t === "m") {
       var m = o.m;
-      return { t: "m", m: { i: m.Id, n: m.Name, r: m.Rarity, b: m.Brainrot || "", u: m.Mutation || "", a: m.Area, k: m.Look || 0, ab: m.Ability || "" } };
+      return { t: "m", m: { i: m.Id, n: m.Name, r: m.Rarity, u: m.Mutation || "", k: m.Look || 0 } };
     }
     return { t: o.t, p: o.p, i: o.i || "" };
   }
@@ -208,7 +204,6 @@
     if (o.t === "m") {
       var m = IM.Raid.cleanMgr(o.m);
       if (!m) return null;
-      m.Ability = typeof o.m.ab === "string" ? o.m.ab.slice(0, 16) : "";
       return { t: "m", m: m };
     }
     if (o.t === "p" && typeof o.p === "string" && F.petDef(o.p)) return { t: "p", p: o.p, i: typeof o.i === "string" ? o.i.slice(0, 12) : "" };
@@ -228,7 +223,7 @@
   };
   function value(o) {
     // grober Wert nur für den Hinweis „viel mehr wert“
-    if (o.t === "m") return F.rarityIndex(o.m.Rarity) * (o.m.Brainrot ? 2 : 1);
+    if (o.t === "m") return F.rarityIndex(o.m.Rarity);
     if (o.t === "p") {
       var def = F.petDef(o.p);
       var ix = 0;
@@ -255,11 +250,11 @@
       } catch (e) {
         img = null;
       }
-      ic = fc ? fc : img ? '<img alt="" src="' + img + '">' : F.managerIcon(o.m);
+      ic = fc ? fc : img ? '<img alt="" src="' + img + '">' : "👷";
       name = o.m.Name;
       tag = rd.Name;
       col = rd.Color;
-      sub = mut ? mut.Icon + " " + mut.Name + " x" + mut.Mult : o.m.Brainrot ? "🧠 Brainrot" : "Manager";
+      sub = mut ? mut.Icon + " " + mut.Name + " x" + mut.Mult : "Helfer";
     } else if (o.t === "p") {
       var pd = F.petDef(o.p);
       var pr = F.petRarity(pd.Rarity);
@@ -295,7 +290,7 @@
     if (!(w && w.ok && w.portraitLazy)) return "";
     var p = w.portraitLazy(m);
     if (p.url) return '<span class="card-icon has-portrait"><img class="card-portrait" alt="" src="' + p.url + '"></span>';
-    return p.key ? '<span class="card-icon has-portrait" data-pk="' + p.key + '">' + F.managerIcon(m) + "</span>" : "";
+    return p.key ? '<span class="card-icon has-portrait" data-pk="' + p.key + '">' + "👷" + "</span>" : "";
   }
   function choices(tab) {
     var d = G.data;
@@ -307,7 +302,7 @@
         .slice(0, 80)
         .map(function (m) {
           var mut = F.mutationDef(m.Mutation);
-          return { key: "m:" + m.Id, face: face(m), ic: F.managerIcon(m), name: m.Name, sub: (mut ? mut.Icon + " " : "") + F.rarityDef(m.Rarity).Name, col: F.rarityDef(m.Rarity).Color };
+          return { key: "m:" + m.Id, face: face(m), ic: "👷", name: m.Name, sub: (mut ? mut.Icon + " " : "") + F.rarityDef(m.Rarity).Name, col: F.rarityDef(m.Rarity).Color };
         });
     }
     if (tab === "p") {
@@ -346,7 +341,7 @@
     html += '<p class="note">' + (ch.theirs ? "<b>" + esc(ch.who) + "</b> hat schon gewählt. Was legst du hinein?" : "Was legst du hinein? <b>" + esc(ch.who) + "</b> wählt danach auch etwas.") + "</p>";
     if (ch.theirs) html += '<div class="deal one">' + It.offerHtml(ch.theirs, esc(ch.who) + " setzt") + "</div>";
     html += '<div class="tabs">';
-    [["m", "👔 Manager"], ["p", "🐾 Pets"], ["i", "🎒 Items"]].forEach(function (t) {
+    [["m", "👷 Helfer"], ["p", "🐾 Pets"], ["i", "🎒 Items"]].forEach(function (t) {
       html += '<button class="tab' + (ch.tab === t[0] ? " on" : "") + '"' + h.attr("stakeTab", t[0]) + ">" + t[1] + "</button>";
     });
     html += '</div><div class="stake-list">';
@@ -354,7 +349,7 @@
     list.forEach(function (c) {
       html += '<button class="stake-it" style="--rc:' + c.col + '"' + h.attr("stakePick", c.key) + ">" + (c.face || "<span>" + c.ic + "</span>") + "<b>" + esc(c.name) + "</b><small>" + esc(c.sub) + "</small></button>";
     });
-    if (!list.length) html += '<p class="note">' + (ch.tab === "m" ? "Du hast noch keine Manager." : ch.tab === "p" ? "Du hast noch keine Pets. Öffne ein Ei!" : "Du hast noch keine Items. Gewinne Kämpfe gegen Bots!") + "</p>";
+    if (!list.length) html += '<p class="note">' + (ch.tab === "m" ? "Du hast noch keine Helfer." : ch.tab === "p" ? "Du hast noch keine Pets. Öffne ein Ei!" : "Du hast noch keine Items. Gewinne Kämpfe gegen Bots!") + "</p>";
     html += '</div><p class="deal-warn">⚠️ Verlierst du das Duell, ist dein Einsatz weg. Setze nur, was du auch verlieren willst.</p>';
     html += '<div class="btns">' + h.btn("btn-red btn-big", "Abbrechen", "stakeCancel") + "</div></div>";
     U().popup(html, { front: true, sound: "none" });
@@ -389,18 +384,13 @@
     if (d.Pot || !It.owns(o)) return false;
     d.Pot = o.t === "m" ? { t: "m", m: cleanManager(F.findManager(G.data, o.m.Id)), who: who } : { t: o.t, p: o.p, who: who };
     It.takeOut(o);
-    if (o.t === "m" && G.autoFill) G.autoFill();
     G.save();
     return true;
   };
   function give(o) {
     if (o.t === "m") {
       var m = o.m;
-      var r = G.hire(m.Area, { Rarity: m.Rarity, Brainrot: m.Brainrot, Mutation: m.Mutation, Look: m.Look, Name: m.Name, Ability: m.Ability, Free: true, Silent: true });
-      if (r[0]) {
-        G.placeInBase(r[2]);
-        return true;
-      }
+      if (G.hire({ Rarity: m.Rarity, Mutation: m.Mutation, Look: m.Look, Name: m.Name, Silent: true })) return true;
     } else if (o.t === "p") {
       if (G.addPet(o.p, true)) return true;
     } else {
@@ -466,9 +456,7 @@
     },
     /** Einsatz-Duell gegen einen Bot (zum Ausprobieren) */
     test: function () {
-      var bl = C.Brainrots.List;
-      var br = bl[Math.floor(Math.random() * Math.min(5, bl.length))];
-      var theirs = { t: "m", m: { Id: "M0", Name: br.Name, Area: "Shaft", Rarity: br.Rarity, Brainrot: br.Id, Mutation: null, Ability: "", Look: 1 } };
+      var theirs = { t: "m", m: { Id: "M0", Name: "Otto", Rarity: "Legendary", Mutation: null, Look: 4711 } };
       It.choose("Test-Bot", theirs, function (mine) {
         if (!mine) return;
         var cfg = IM.Fight._quickBot();

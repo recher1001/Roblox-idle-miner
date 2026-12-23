@@ -196,7 +196,7 @@
     X.scene.add(w);
     IM.World.addSolid(C[0] + WD.x - 2.2, C[1], C[2] + WD.z - 2.2, C[0] + WD.x + 2.2, C[1] + 9, C[2] + WD.z + 2.2, { noRay: true });
     X.addLabel("wl-npc wl-place", '<div class="wl-t">👕 Kleiderschrank</div>', C[0] + WD.x, C[1] + 10.4, C[2] + WD.z, 70);
-    X.addLabel("wl-npc wl-place", '<div class="wl-t">🏠 Zurück zur Mine</div>', C[0] + P0.x, C[1] + 12.6, C[2] + P0.z, 70);
+    X.addLabel("wl-npc wl-place", '<div class="wl-t">🏠 Zurück zur Grube</div>', C[0] + P0.x, C[1] + 12.6, C[2] + P0.z, 70);
     // Kristalle
     NODES.forEach(function (n, i) {
       var s = ISLES[n.i];
@@ -409,7 +409,7 @@
         Pl.puff({ x: s.x + Math.cos(s.f) * Math.cos(a) * 4, y: s.y + 6 + Math.sin(a) * 4, z: s.z - Math.sin(s.f) * Math.cos(a) * 4, vx: Math.sin(s.f) * 3, vz: Math.cos(s.f) * 3, s: 0.8, s2: 0.1, life: 1.1, c: s === top ? [1, 0.75, 0.5] : [0.5, 0.9, 1], kind: 1, add: true });
       }
       // durchgehen reicht
-      if (!cool && !Pl.mode() && !Pl.busy() && !IM.World.mineView && !IM.Progress.inTutorial()) {
+      if (!cool && !Pl.mode() && !Pl.busy() && !IM.Progress.inTutorial()) {
         var rx = (P.x - s.x) * Math.cos(s.f) - (P.z - s.z) * Math.sin(s.f);
         var rz = (P.x - s.x) * Math.sin(s.f) + (P.z - s.z) * Math.cos(s.f);
         if (Math.abs(rx) < 3.4 && Math.abs(rz) < 1.1 && P.y > s.y + 0.6 && P.y < s.y + 8) warp(s === ground);

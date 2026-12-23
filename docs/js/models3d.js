@@ -1,11 +1,10 @@
 /*
-  models3d.js - Figuren, Brainrots, Truhen (Three.js)
+  models3d.js - Figuren, Hacken, Truhen (Three.js)
   ====================================================
   Alles wird aus einfachen Formen gebaut und pro Figur zu wenigen
   Meshes zusammengefasst (schnell auf Handy/iPad).
   - human(look): Menschen mit Gesicht, Frisur, Hut, Outfit
-  - lookFor(seed, rarity, opts): jeder Manager sieht anders aus
-  - brainrot(id): eigenes Modell für jeden Brainrot
+  - lookFor(seed, rarity, opts): jeder Helfer sieht anders aus
   - Mutationen (Gold, Diamant, Lava, Galaxie, Regenbogen) färben das Modell
 */
 (function (root) {
@@ -1128,11 +1127,37 @@
       mg.rbox(-0.44, y - 2.05, -0.44, 0.44, y - 1.5, 0.44, L.skin);
     }
   }
-  function buildPickaxe(mg) {
-    mg.add("cyl", 0, 0, 0.9, 0.2, 2.8, 0.2, 0x8a5a32, Math.PI / 2, 0, 0);
-    mg.add("box", 0, 0, 2.25, 0.34, 1.9, 0.26, 0x9aa4b0, 0, 0, 0, "metal");
-    mg.add("cone", 0, 1.05, 2.25, 0.3, 0.4, 0.3, 0x9aa4b0, 0, 0, 0, "metal");
-    mg.add("cone", 0, -1.05, 2.25, 0.3, 0.4, 0.3, 0x9aa4b0, Math.PI, 0, 0, "metal");
+  /** o: { head, wood, gem, tier } */
+  function buildPickaxe(mg, o) {
+    o = o || {};
+    var hd = o.head === undefined ? 0xaab4c0 : o.head;
+    var wd = o.wood || 0x8a5a32;
+    var mt = o.mat || "metal";
+    // Stiel mit Griffband und Knauf
+    mg.add("cyl", 0, 0, 0.9, 0.2, 2.9, 0.2, wd, Math.PI / 2, 0, 0);
+    [-0.35, -0.12, 0.11].forEach(function (z) {
+      mg.add("cyl", 0, 0, z, 0.26, 0.12, 0.26, 0x4a2c18, Math.PI / 2, 0, 0);
+    });
+    mg.add("ball", 0, 0, -0.56, 0.15, 0.15, 0.15, 0xd9a441, 0, 0, 0, "metal");
+    // Fassung
+    mg.add("rbox", 0, 0, 2.2, 0.42, 0.56, 0.46, 0xd9a441, 0, 0, 0, "metal");
+    mg.add("cyl", 0, 0, 1.9, 0.3, 0.16, 0.3, 0xd9a441, Math.PI / 2, 0, 0, "metal");
+    // gebogener Kopf aus fünf Stücken je Seite, vorn eine Spitze
+    var big = 1 + Math.min(19, o.tier || 0) * 0.012;
+    [1, -1].forEach(function (s) {
+      for (var k = 0; k < 5; k++) {
+        var a = 0.16 + k * 0.17;
+        var y = Math.sin(a) * 1.75 * big;
+        var z = 2.24 - (1 - Math.cos(a)) * 1.75;
+        var w = 0.42 - k * 0.055;
+        mg.add("rbox", 0, s * y, z, w * 0.72, 0.36 * big, w, hd, s * -a, 0, 0, mt);
+      }
+      var e = 1.03;
+      mg.add("cone", 0, s * Math.sin(e) * 1.75 * big, 2.24 - (1 - Math.cos(e)) * 1.75, 0.12, 0.42, 0.14, hd, s > 0 ? -e : e - Math.PI, 0, 0, mt);
+    });
+    if (o.gem) [1, -1].forEach(function (s) {
+      mg.add("ball", s * 0.2, 0, 2.22, 0.13, 0.19, 0.19, o.gem, 0, 0, 0, "glow");
+    });
   }
   function buildUpperLeg(mg, L) {
     if (hasH()) mg.asset(hn("h_thigh"), 0, 0, 0, L.pants);
@@ -1505,425 +1530,14 @@
     return tpl.clone();
   };
 
+  /** Spitzhacke einer Ausbaustufe: { head, wood, gem, tier, mat } */
+  M.pickaxeOf = function (o) {
+    var mg = new Merger();
+    buildPickaxe(mg, o);
+    return mg.build();
+  };
+
   // Bewegungen der Menschen: siehe anim3d.js
-
-  // ------------------------------------------------------------------
-  // Brainrots (eigene Modelle)
-  // ------------------------------------------------------------------
-  function brA() {
-    var A = IM.Assets;
-    return !!(A && A.has && A.has("br_eye"));
-  }
-  function eyes(mg, x, y, z, r, gap, ry) {
-    [-1, 1].forEach(function (sd) {
-      var ex = x + sd * gap;
-      if (brA()) {
-        mg.asset(hn("br_eye"), ex, y, z, 0xffffff, ry || 0, r, true);
-        return;
-      }
-      mg.add("ball2", ex, y, z, r, r, r * 0.7, 0xffffff, 0, ry || 0, 0, "gloss", true);
-      mg.add("ball", ex, y - r * 0.05, z + r * 0.3, r * 0.55, r * 0.55, r * 0.3, 0x101018, 0, 0, 0, "gloss", true);
-      mg.add("ball", ex - r * 0.15, y + r * 0.15, z + r * 0.42, r * 0.18, r * 0.18, r * 0.1, 0xffffff, 0, 0, 0, "glow", true);
-    });
-  }
-  function sneaker(mg, x, y, z, col) {
-    if (brA()) {
-      mg.asset(hn("br_shoe"), x, y, z, col, 0, 0.92);
-      mg.asset(hn("br_sole"), x, y, z, 0xffffff, 0, 0.92);
-      return;
-    }
-    mg.box(x - 0.45, y, z - 0.55, x + 0.45, y + 0.5, z + 0.75, col, "gloss");
-    mg.box(x - 0.48, y - 0.12, z - 0.58, x + 0.48, y + 0.05, z + 0.8, 0xffffff);
-    mg.add("box", x, y + 0.36, z + 0.2, 0.92, 0.08, 0.5, 0xffffff, 0.4, 0, 0);
-  }
-  function teeth(mg, x0, x1, y, z, n) {
-    for (var i = 0; i < n; i++) {
-      var tx = x0 + ((x1 - x0) * (i + 0.5)) / n;
-      mg.add("cone", tx, y, z, 0.18, 0.28, 0.12, 0xffffff, Math.PI, 0, 0, "gloss", true);
-    }
-  }
-
-  function shark(mg, ox, oz, s, legs) {
-    // Körper
-    var bx = function (x, y, z) {
-      return [ox + x * s, y * s, oz + z * s];
-    };
-    var bl = s < 0.7 ? "ball" : "ball2";
-    var p = bx(0, 3.2, 0);
-    mg.add(bl, p[0], p[1], p[2], 2.2 * s, 2.0 * s, 4.6 * s, 0x5a8ab8);
-    p = bx(0, 2.85, 0.3);
-    mg.add(bl, p[0], p[1], p[2], 1.9 * s, 1.3 * s, 4.0 * s, 0xf2f4f8);
-    p = bx(0, 4.4, -0.3);
-    mg.add("cone", p[0], p[1], p[2], 0.25 * s, 1.4 * s, 1.0 * s, 0x5a8ab8, -0.3, 0, 0);
-    p = bx(0, 3.6, -2.6);
-    mg.add("cone", p[0], p[1], p[2], 0.2 * s, 1.3 * s, 0.9 * s, 0x4a7aa8, -0.9, 0, 0);
-    p = bx(0, 2.7, -2.5);
-    mg.add("cone", p[0], p[1], p[2], 0.2 * s, 1.0 * s, 0.8 * s, 0x4a7aa8, -2.3, 0, 0);
-    p = bx(-1.05, 2.9, 0.4);
-    mg.add("cone", p[0], p[1], p[2], 0.15 * s, 1.0 * s, 0.6 * s, 0x4a7aa8, 0, 0, 1.9);
-    p = bx(1.05, 2.9, 0.4);
-    mg.add("cone", p[0], p[1], p[2], 0.15 * s, 1.0 * s, 0.6 * s, 0x4a7aa8, 0, 0, -1.9);
-    // Gesicht
-    eyes(mg, ox, 3.75 * s, oz + 1.75 * s, 0.42 * s, 0.6 * s);
-    p = bx(0, 2.85, 2.0);
-    mg.add("box", p[0], p[1], p[2], 1.2 * s, 0.35 * s, 0.3 * s, 0x6a1a26, 0, 0, 0, "std", true);
-    teeth(mg, ox - 0.55 * s, ox + 0.55 * s, 2.98 * s, oz + 2.12 * s, 5);
-    if (legs) {
-      [-0.7, 0, 0.7].forEach(function (lx, i) {
-        var q = bx(lx, 1.1, i === 1 ? -0.6 : 0.4);
-        mg.add("cyl", q[0], q[1], q[2], 0.42 * s, 1.6 * s, 0.42 * s, 0x6a9ac8);
-        sneaker(mg, q[0], 0.02, q[2] + 0.1 * s, 0x2a7aff);
-      });
-    }
-  }
-
-  var BR = {};
-  BR.Tralalero = function (mg) {
-    shark(mg, 0, 0, 1, true);
-    return { h: 5.2 };
-  };
-  BR.Tralaleritos = function (mg) {
-    shark(mg, -2.2, 0.6, 0.55, false);
-    shark(mg, 0, -0.6, 0.6, true);
-    shark(mg, 2.2, 0.6, 0.55, false);
-    return { h: 3.2 };
-  };
-  BR.Bombardiro = function (mg) {
-    var gr = 0x4f9a3a;
-    mg.add("ball2", 0, 4.2, 0, 1.8, 1.4, 4.4, gr);
-    mg.add("box", 0, 4.0, 2.6, 1.3, 0.7, 2.2, gr);
-    mg.add("box", 0, 3.55, 2.6, 1.2, 0.3, 2.0, 0xd8e8a0);
-    teeth(mg, -0.5, 0.5, 3.75, 3.7, 5);
-    for (var i = 0; i < 5; i++) mg.add("cone", 0, 4.95, -1.4 + i * 0.7, 0.3, 0.4, 0.3, 0x3a7a2a);
-    eyes(mg, 0, 4.75, 1.5, 0.38, 0.45);
-    mg.box(-4.2, 4.0, -0.6, 4.2, 4.25, 0.8, 0x8a9aa8, "metal");
-    mg.box(-1.6, 4.6, -2.6, 1.6, 4.75, -1.8, 0x8a9aa8, "metal");
-    mg.box(-0.08, 4.6, -2.6, 0.08, 5.6, -1.9, 0x8a9aa8, "metal");
-    mg.add("ball2", -2.6, 3.6, 0.1, 0.6, 0.6, 1.4, 0x2a2a30, 0, 0, 0, "metal");
-    mg.add("ball2", 2.6, 3.6, 0.1, 0.6, 0.6, 1.4, 0x2a2a30, 0, 0, 0, "metal");
-    mg.add("cyl", 0, 4.0, 3.75, 0.5, 0.3, 0.5, 0x2a2a30, Math.PI / 2, 0, 0, "metal");
-    return { h: 5.6, prop: [0, 4.0, 3.95], fly: true };
-  };
-  BR.TungSahur = function (mg) {
-    var w = 0xb07a4a;
-    mg.add("cyl", 0, 3.4, 0, 2.2, 5.0, 2.2, w);
-    mg.add("tube", 0, 3.4, 0, 2.24, 4.6, 2.24, 0x8a5a32);
-    mg.add("cyl", 0, 5.92, 0, 2.0, 0.06, 2.0, 0xe0b080);
-    eyes(mg, 0, 4.4, 1.05, 0.55, 0.5);
-    mg.box(-0.5, 3.2, 1.08, 0.5, 3.35, 1.12, 0x3a1a10, "std", true);
-    mg.box(-1.7, 3.0, -0.2, -1.1, 3.35, 0.2, w);
-    mg.box(1.1, 3.0, -0.2, 1.7, 3.35, 0.2, w);
-    mg.add("cyl", -0.5, 0.5, 0, 0.35, 1.0, 0.35, w);
-    mg.add("cyl", 0.5, 0.5, 0, 0.35, 1.0, 0.35, w);
-    mg.box(-0.8, 0, -0.3, -0.2, 0.25, 0.5, 0x3a2a1a);
-    mg.box(0.2, 0, -0.3, 0.8, 0.25, 0.5, 0x3a2a1a);
-    return { h: 6, bat: true };
-  };
-  BR.Cappuccino = function (mg) {
-    mg.add("cyl", 0, 3.0, 0, 2.6, 3.0, 2.6, 0xf6f2ea, 0, 0, 0, "gloss");
-    mg.add("cyl", 0, 4.45, 0, 2.4, 0.12, 2.4, 0x8a5430);
-    mg.add("ball", 0, 4.55, 0, 1.0, 0.2, 1.0, 0xf6e6c8);
-    mg.add("tor", 1.5, 3.1, 0, 1.4, 1.4, 1.6, 0xf6f2ea, 0, Math.PI / 2, 0, "gloss");
-    mg.box(-1.35, 3.3, -1.35, 1.35, 3.85, 1.35, 0x15151c);
-    eyes(mg, 0, 3.55, 1.3, 0.38, 0.5);
-    mg.add("cyl", -0.5, 0.75, 0, 0.3, 1.5, 0.3, 0x15151c);
-    mg.add("cyl", 0.5, 0.75, 0, 0.3, 1.5, 0.3, 0x15151c);
-    mg.add("cyl", 0, 2.6, 0, 2.62, 0.25, 2.62, 0x15151c);
-    return { h: 5, swords: true };
-  };
-  BR.Patapim = function (mg) {
-    mg.add("cyl", 0, 2.4, 0, 1.6, 3.4, 1.6, 0x8a5a32);
-    for (var i = 0; i < 9; i++) {
-      var a = (i / 9) * Math.PI * 2;
-      mg.add("ball2", Math.sin(a) * 1.3, 5.0 + Math.cos(a * 2) * 0.3, Math.cos(a) * 1.3, 1.8, 1.6, 1.8, i % 2 ? 0x3aa84a : 0x2a8a3a);
-    }
-    mg.add("ball2", 0, 6.0, 0, 2.2, 1.8, 2.2, 0x4ab85a);
-    eyes(mg, 0, 3.3, 0.8, 0.42, 0.42);
-    mg.add("cone", 0, 2.7, 1.35, 0.4, 1.4, 0.4, 0xc89a6a, Math.PI / 2, 0, 0);
-    mg.add("ball2", -0.7, 0.35, 0.4, 1.2, 0.7, 1.9, 0xe8c89a);
-    mg.add("ball2", 0.7, 0.35, 0.4, 1.2, 0.7, 1.9, 0xe8c89a);
-    return { h: 7, hop: true };
-  };
-  BR.Bananini = function (mg) {
-    var y = 0xffd83a;
-    mg.add("ball2", 0, 2.6, 0, 1.9, 4.4, 1.9, y);
-    mg.add("cone", 0, 5.1, -0.2, 0.5, 0.8, 0.5, 0x6a4a1a, 0.2, 0, 0);
-    for (var i = 0; i < 3; i++) {
-      var a = (i / 3) * Math.PI * 2 + 0.5;
-      mg.add("box", Math.sin(a) * 0.9, 1.0, Math.cos(a) * 0.9, 0.9, 1.6, 0.2, y, 0.5 * Math.cos(a), a, 0);
-    }
-    mg.add("ball2", 0, 3.6, 0.55, 1.5, 1.5, 1.2, 0x7a4a2a);
-    mg.add("ball2", 0, 3.4, 0.95, 1.1, 0.95, 0.6, 0xe8c09a);
-    mg.add("ball", -0.85, 3.8, 0.4, 0.6, 0.6, 0.3, 0xe8c09a);
-    mg.add("ball", 0.85, 3.8, 0.4, 0.6, 0.6, 0.3, 0xe8c09a);
-    eyes(mg, 0, 3.75, 1.15, 0.28, 0.3);
-    mg.box(-0.3, 3.05, 1.22, 0.3, 3.15, 1.26, 0x3a1a10, "std", true);
-    mg.add("cyl", -0.5, 0.4, 0, 0.35, 0.8, 0.35, 0x7a4a2a);
-    mg.add("cyl", 0.5, 0.4, 0, 0.35, 0.8, 0.35, 0x7a4a2a);
-    return { h: 5.2 };
-  };
-  BR.Ballerina = function (mg) {
-    mg.add("cyl", 0, 5.4, 0, 1.8, 1.7, 1.8, 0xf6f2ea, 0, 0, 0, "gloss");
-    mg.add("cyl", 0, 6.28, 0, 1.65, 0.1, 1.65, 0x8a5430);
-    mg.add("ball", 0, 6.36, 0, 0.8, 0.16, 0.8, 0xf6e6c8);
-    eyes(mg, 0, 5.5, 0.9, 0.3, 0.38);
-    mg.box(-0.3, 4.95, 0.9, 0.3, 5.05, 0.95, 0xd84a6a, "std", true);
-    mg.add("cyl", 0, 3.9, 0, 0.9, 1.4, 0.7, 0xff9ac8);
-    mg.add("cyl", 0, 3.25, 0, 3.4, 0.35, 3.4, 0xffb8d8);
-    mg.add("cyl", 0, 3.05, 0, 3.0, 0.25, 3.0, 0xff9ac8);
-    mg.add("cyl", -0.35, 1.5, 0, 0.32, 3.0, 0.32, 0xf6d4b8);
-    mg.add("cyl", 0.35, 1.5, 0, 0.32, 3.0, 0.32, 0xf6d4b8);
-    mg.add("cone", -0.35, 0.15, 0.1, 0.4, 0.3, 0.6, 0xff9ac8, Math.PI, 0, 0);
-    mg.add("cone", 0.35, 0.15, 0.1, 0.4, 0.3, 0.6, 0xff9ac8, Math.PI, 0, 0);
-    mg.add("cyl", -1.1, 4.8, 0, 0.25, 1.9, 0.25, 0xf6d4b8, 0, 0, 0.5);
-    mg.add("cyl", 1.1, 4.8, 0, 0.25, 1.9, 0.25, 0xf6d4b8, 0, 0, -0.5);
-    return { h: 6.6, spin: true };
-  };
-  function elephant(mg, body, ear, accent) {
-    mg.add("ball2", 0, 3.0, -0.3, 3.0, 2.6, 3.8, body);
-    mg.add("ball2", 0, 4.0, 1.7, 2.3, 2.2, 2.0, body);
-    mg.add("ball2", -1.6, 4.1, 1.3, 1.6, 2.0, 0.3, ear, 0, 0.4, 0);
-    mg.add("ball2", 1.6, 4.1, 1.3, 1.6, 2.0, 0.3, ear, 0, -0.4, 0);
-    mg.add("cyl", 0, 3.0, 2.85, 0.55, 1.6, 0.55, body, 0.3, 0, 0);
-    mg.add("cyl", 0, 1.9, 3.1, 0.45, 1.0, 0.45, body, -0.2, 0, 0);
-    mg.add("cone", -0.55, 3.3, 2.6, 0.22, 0.8, 0.22, 0xfff6e0, 1.9, 0, 0, "gloss");
-    mg.add("cone", 0.55, 3.3, 2.6, 0.22, 0.8, 0.22, 0xfff6e0, 1.9, 0, 0, "gloss");
-    eyes(mg, 0, 4.5, 2.55, 0.34, 0.55);
-    [[-0.9, 1.0], [0.9, 1.0], [-0.9, -1.4], [0.9, -1.4]].forEach(function (l) {
-      mg.add("cyl", l[0], 0.85, l[1], 0.9, 1.7, 0.9, body);
-      mg.add("cyl", l[0], 0.1, l[1] + 0.1, 0.95, 0.2, 0.95, accent);
-    });
-  }
-  BR.Cocofanto = function (mg) {
-    elephant(mg, 0x7a5232, 0x9a6a42, 0xf6ecd8);
-    mg.add("ball2", 0, 5.15, 1.6, 1.9, 0.5, 1.7, 0xfff8ea);
-    for (var i = 0; i < 18; i++) {
-      var a = i * 2.4;
-      mg.add("box", Math.sin(a) * 1.3, 3.0 + Math.cos(i) * 0.9, -0.3 + Math.cos(a) * 1.7, 0.08, 0.5, 0.08, 0x5a3a22, 0.3, a, 0.3);
-    }
-    return { h: 5.6, trunk: true };
-  };
-  BR.StrawberryElephant = function (mg) {
-    elephant(mg, 0xe8243a, 0xff4a5a, 0x3aa83a);
-    for (var i = 0; i < 40; i++) {
-      var a = i * 2.39996;
-      var y = 2.0 + (i % 8) * 0.35;
-      mg.add("box", Math.sin(a) * 1.5, y, -0.3 + Math.cos(a) * 1.9, 0.12, 0.2, 0.12, 0xffe46a, 0, a, 0, "std", true);
-    }
-    for (var k = 0; k < 6; k++) {
-      var b = (k / 6) * Math.PI * 2;
-      mg.add("box", Math.sin(b) * 0.6, 5.3, 1.7 + Math.cos(b) * 0.6, 0.5, 0.12, 1.2, 0x2a9a3a, 0.5 * Math.cos(b), b, 0);
-    }
-    mg.add("cyl", 0, 5.6, 1.7, 0.2, 0.6, 0.2, 0x2a7a2a);
-    return { h: 6.2, trunk: true };
-  };
-  BR.VaccaSaturno = function (mg) {
-    mg.add("ball2", 0, 3.2, 0, 3.0, 2.4, 4.0, 0xf8f8f8);
-    [[-0.8, 3.9, 0.6], [0.9, 2.8, -0.8], [0.3, 3.6, -1.3], [-1.1, 2.7, -0.2]].forEach(function (p) {
-      mg.add("ball", p[0] * 1.0, p[1], p[2], 1.1, 0.9, 1.0, 0x1a1a1a);
-    });
-    mg.add("ball2", 0, 3.9, 2.1, 1.9, 1.7, 1.6, 0xf8f8f8);
-    mg.add("ball2", 0, 3.4, 2.85, 1.3, 0.8, 0.6, 0xffa8b8);
-    mg.add("cone", -0.7, 4.85, 2.0, 0.2, 0.7, 0.2, 0xf0e0b0, 0, 0, 0.5);
-    mg.add("cone", 0.7, 4.85, 2.0, 0.2, 0.7, 0.2, 0xf0e0b0, 0, 0, -0.5);
-    eyes(mg, 0, 4.2, 2.75, 0.3, 0.5);
-    [[-0.9, 1.0], [0.9, 1.0], [-0.9, -1.2], [0.9, -1.2]].forEach(function (l) {
-      mg.add("cyl", l[0], 0.9, l[1], 0.6, 1.8, 0.6, 0xf8f8f8);
-      mg.add("cyl", l[0], 0.12, l[1], 0.65, 0.25, 0.65, 0x3a2a1a);
-    });
-    return { h: 5.2, ring: 0xe8c890, fly: true };
-  };
-  BR.Graipuss = function (mg) {
-    for (var i = 0; i < 14; i++) {
-      var a = i * 2.39996;
-      var r = 0.4 + (i % 4) * 0.35;
-      mg.add("ball", Math.sin(a) * r, 4.6 - (i % 5) * 0.5, Math.cos(a) * r * 0.8, 1.3, 1.3, 1.3, i % 3 ? 0x7a2ab8 : 0x9a4ad8, 0, 0, 0, "gloss");
-    }
-    mg.add("ball2", 0, 4.6, 0.9, 1.6, 1.6, 1.4, 0x8a3ac8, 0, 0, 0, "gloss");
-    eyes(mg, 0, 4.8, 1.55, 0.36, 0.4);
-    mg.add("cyl", 0, 6.0, 0, 0.18, 0.9, 0.18, 0x5a3a1a, 0.3, 0, 0);
-    mg.add("box", 0.5, 6.1, 0, 0.9, 0.08, 0.6, 0x3aa84a, 0, 0, -0.3);
-    return { h: 6.5, tentacles: true };
-  };
-  BR.Nuclearo = function (mg) {
-    var g = 0x4ac83a;
-    mg.add("ball2", 0, 3.4, -0.3, 2.6, 3.0, 3.4, g);
-    mg.add("ball2", 0, 5.5, 1.3, 2.0, 1.7, 2.6, g);
-    mg.add("box", 0, 4.9, 2.4, 1.5, 0.5, 1.4, 0xb8f0a0);
-    teeth(mg, -0.6, 0.6, 5.05, 3.05, 5);
-    eyes(mg, 0, 6.1, 2.1, 0.34, 0.6);
-    mg.add("cone", 0, 2.6, -2.9, 1.2, 3.2, 1.2, g, -1.9, 0, 0);
-    for (var i = 0; i < 6; i++) mg.add("cone", 0, 5.2 - i * 0.55, -0.2 - i * 0.55, 0.35, 0.8, 0.35, 0x9aff3a, -0.4, 0, 0, "glow", true);
-    mg.add("cyl", -0.9, 1.0, 0, 0.9, 2.0, 0.9, g);
-    mg.add("cyl", 0.9, 1.0, 0, 0.9, 2.0, 0.9, g);
-    mg.add("cyl", -1.0, 3.9, 1.6, 0.3, 0.9, 0.3, g, 1.2, 0, 0);
-    mg.add("cyl", 1.0, 3.9, 1.6, 0.3, 0.9, 0.3, g, 1.2, 0, 0);
-    return { h: 7, stomp: true };
-  };
-  BR.Combinasion = function (mg) {
-    mg.box(-1.6, 0.8, -1.0, 1.6, 5.2, 1.0, 0xd8243a, "gloss");
-    mg.box(-1.7, 5.2, -1.1, 1.7, 5.7, 1.1, 0xffd34a, "metal");
-    mg.box(-1.3, 2.9, 0.95, 1.3, 4.5, 1.05, 0x1a1a22, "gloss", true);
-    [-0.85, 0, 0.85].forEach(function (x) {
-      mg.box(x - 0.36, 3.05, 1.02, x + 0.36, 4.35, 1.08, 0xffffff, "glow", true);
-      mg.box(x - 0.2, 3.4, 1.08, x + 0.2, 4.0, 1.1, 0xff2a3a, "glow", true);
-    });
-    eyes(mg, 0, 5.0, 1.1, 0.25, 0.5);
-    mg.box(-1.3, 1.4, 0.95, 1.3, 2.3, 1.05, 0xffd34a, "metal");
-    mg.add("cyl", 1.9, 3.8, 0, 0.18, 2.0, 0.18, 0xc0c8d0, 0, 0, 0, "metal");
-    mg.add("ball2", 1.9, 4.9, 0, 0.6, 0.6, 0.6, 0xff2a3a, 0, 0, 0, "gloss");
-    mg.box(-1.2, 0, -0.6, -0.4, 0.8, 0.6, 0x1a1a22);
-    mg.box(0.4, 0, -0.6, 1.2, 0.8, 0.6, 0x1a1a22);
-    return { h: 6, lever: true };
-  };
-  BR.DragonCannelloni = function (mg) {
-    var p = 0xf6d890;
-    for (var i = 0; i < 5; i++) {
-      mg.add("cyl", 0, 3.4 + Math.sin(i) * 0.3, 1.6 - i * 1.0, 1.5, 1.1, 1.5, p, Math.PI / 2, 0, 0);
-      mg.add("ball", 0, 4.15 + Math.sin(i) * 0.3, 1.6 - i * 1.0, 1.2, 0.35, 0.9, 0xd8341a);
-    }
-    mg.add("ball2", 0, 4.4, 2.9, 1.8, 1.6, 2.0, p);
-    mg.add("box", 0, 4.0, 3.9, 1.2, 0.7, 1.2, p);
-    mg.add("cone", -0.5, 5.4, 2.6, 0.3, 0.9, 0.3, 0xd8341a, -0.4, 0, 0.2);
-    mg.add("cone", 0.5, 5.4, 2.6, 0.3, 0.9, 0.3, 0xd8341a, -0.4, 0, -0.2);
-    eyes(mg, 0, 4.85, 3.6, 0.3, 0.5);
-    teeth(mg, -0.45, 0.45, 3.75, 4.5, 4);
-    mg.add("cone", 0, 3.2, -3.6, 0.8, 2.0, 0.8, p, -1.6, 0, 0);
-    [-1, 1].forEach(function (l) {
-      mg.add("cyl", l * 0.7, 1.2, 0.9, 0.5, 2.0, 0.5, p);
-      mg.add("cyl", l * 0.7, 1.2, -2.0, 0.5, 2.0, 0.5, p);
-    });
-    return { h: 6, wings: 0xd8341a, fly: true };
-  };
-
-  /** Brainrot-Modell. opts.mutation färbt das Modell. */
-  var brInfo = {};
-  M.brainrot = function (id, opts) {
-    opts = opts || {};
-    var builder = BR[id];
-    var bkey = "b|" + id + "|" + (opts.mutation || "") + "|";
-    var info = brInfo[id];
-    var exN = 0;
-    function shared(key, fn) {
-      var tpl = null;
-      var gl = cached(bkey + key, function () {
-        var mg = new Merger(mutationFn(opts.mutation, 7));
-        figLow = M.quality <= 1;
-        fn(mg);
-        tpl = mg.build();
-        var l = shareTree(tpl);
-        l.tpl = tpl;
-        return l;
-      });
-      return gl.tpl.clone();
-    }
-    var body = shared("", function (mg) {
-      info = brInfo[id] = (builder ? builder(mg) : (BR.Tralalero(mg), { h: 5 })) || { h: 5 };
-    });
-    var g = new THREE.Group();
-    g.add(body);
-    var parts = { body: body };
-    // bewegliche Extras
-    function extra(fn) {
-      var o = shared("x" + exN++, fn);
-      g.add(o);
-      return o;
-    }
-    if (info.prop) {
-      parts.prop = extra(function (em) {
-        em.box(-1.6, -0.12, -0.05, 1.6, 0.12, 0.05, 0x3a3a3a, "metal");
-        em.box(-0.12, -1.6, -0.05, 0.12, 1.6, 0.05, 0x3a3a3a, "metal");
-      });
-      parts.prop.position.set(info.prop[0], info.prop[1], info.prop[2]);
-    }
-    if (info.bat) {
-      parts.bat = extra(function (em) {
-        em.add("cyl", 0, 1.2, 0, 0.35, 2.8, 0.35, 0xe0b878, 0, 0, 0, "gloss");
-        em.add("cyl", 0, -0.4, 0, 0.18, 0.7, 0.18, 0x5a3a22);
-      });
-      parts.bat.position.set(1.7, 3.2, 0.4);
-    }
-    if (info.swords) {
-      parts.swords = extra(function (em) {
-        em.box(-0.06, 0, -0.06, 0.06, 2.6, 0.06, 0xdfe6ee, "metal");
-        em.box(-0.3, -0.05, -0.12, 0.3, 0.08, 0.12, 0x2a2a2a);
-        em.box(-0.08, -0.7, -0.08, 0.08, -0.05, 0.08, 0x1a1a1a);
-      });
-      parts.swords.position.set(1.6, 3.0, 0.5);
-      parts.swords2 = parts.swords.clone();
-      parts.swords2.position.set(-1.6, 3.0, 0.5);
-      g.add(parts.swords2);
-    }
-    if (info.ring) {
-      var rm = new Merger(mutationFn(opts.mutation, 7));
-      rm.add("tor", 0, 0, 0, 7.5, 7.5, 7.5, info.ring, Math.PI / 2, 0, 0, "gloss");
-      rm.add("tor", 0, 0, 0, 6.6, 6.6, 5, lerpHex(info.ring, 0x8a5a3a, 0.5), Math.PI / 2, 0, 0, "gloss");
-      parts.ring = rm.build();
-      parts.ring.position.y = 3.3;
-      parts.ring.rotation.z = 0.35;
-      g.add(parts.ring);
-    }
-    if (info.wings) {
-      [-1, 1].forEach(function (sd) {
-        var wg = extra(function (em) {
-          em.add("box", sd * 1.6, 0, 0, 3.2, 0.12, 1.8, info.wings, 0, 0, 0);
-          em.add("box", sd * 3.0, 0.3, -0.4, 1.2, 0.1, 1.2, info.wings, 0, 0.5 * sd, 0);
-        });
-        wg.position.set(sd * 0.6, 4.5, 0.4);
-        parts[sd < 0 ? "wingL" : "wingR"] = wg;
-      });
-    }
-    if (info.tentacles) {
-      parts.tent = [];
-      for (var t = 0; t < 6; t++) {
-        var a = (t / 6) * Math.PI * 2;
-        var tg = extra(function (em) {
-          em.add("cyl", 0, -1.0, 0, 0.32, 2.0, 0.32, 0x6a2aa8);
-          em.add("ball", 0, -2.05, 0, 0.36, 0.36, 0.36, 0x8a4ad8);
-        });
-        tg.position.set(Math.sin(a) * 1.0, 3.0, Math.cos(a) * 0.9);
-        parts.tent.push(tg);
-      }
-    }
-    if (info.lever) parts.lever = true;
-    g.userData.br = { info: info, parts: parts };
-    g.userData.kind = "brainrot";
-    g.userData.height = info.h;
-    return g;
-  };
-
-  /** Brainrot-Animation (t = Zeit in s) */
-  M.animBrainrot = function (g, t, moving) {
-    var br = g.userData.br;
-    if (!br) return;
-    var info = br.info, P = br.parts;
-    var bob = info.fly ? 1.2 + Math.sin(t * 2.2) * 0.5 : moving ? Math.abs(Math.sin(t * 6)) * 0.35 : Math.abs(Math.sin(t * 2.5)) * 0.12;
-    if (info.hop) bob = Math.abs(Math.sin(t * 4)) * 1.0;
-    if (info.stomp) bob = Math.abs(Math.sin(t * 3)) * 0.25;
-    g.children.forEach(function (c) {
-      if (c.userData._baseY === undefined) c.userData._baseY = c.position.y;
-      c.position.y = c.userData._baseY + bob;
-    });
-    if (info.spin) P.body.rotation.y = t * 2.5;
-    if (P.prop) P.prop.rotation.z = t * 25;
-    if (P.bat) P.bat.rotation.x = -0.6 + Math.sin(t * 4) * 0.9;
-    if (P.swords) {
-      P.swords.rotation.z = Math.sin(t * 5) * 0.8;
-      P.swords2.rotation.z = -Math.sin(t * 5) * 0.8;
-    }
-    if (P.ring) P.ring.rotation.y = t * 0.8;
-    if (P.wingL) {
-      P.wingL.rotation.z = Math.sin(t * 6) * 0.5;
-      P.wingR.rotation.z = -Math.sin(t * 6) * 0.5;
-    }
-    if (P.tent) {
-      P.tent.forEach(function (tg, i) {
-        tg.rotation.x = Math.sin(t * 3 + i) * 0.4;
-        tg.rotation.z = Math.cos(t * 2.6 + i) * 0.3;
-      });
-    }
-    if (info.trunk) P.body.rotation.z = Math.sin(t * 1.5) * 0.03;
-  };
 
   // ------------------------------------------------------------------
   // Schatztruhe

@@ -1,7 +1,7 @@
 /*
   more3d.js - Statue, Schatzkarte, Wochenend-Bonus, Fotomodus
   =============================================================
-  Statue: dein bester Manager steht groß auf dem Platz.
+  Statue: dein bester Helfer steht groß auf dem Platz.
   Schatzkarte: dreimal am Tag, "heiß und kalt" suchen und graben.
 */
 (function (root) {
@@ -27,7 +27,7 @@
     var bv = -1;
     G.data.Managers.forEach(function (m) {
       var mu = F.mutationDef(m.Mutation);
-      var v = F.rarityIndex(m.Rarity) * 10 + (m.Brainrot ? 4 : 0) + (mu ? mu.Mult : 0);
+      var v = F.rarityIndex(m.Rarity) * 10 + (mu ? mu.Mult : 0);
       if (v > bv) {
         bv = v;
         b = m;
@@ -78,7 +78,6 @@
     if (Math.hypot(P.x - SP[0], P.z - SP[1]) > 90) return;
     g.rotation.y = Math.PI + Math.sin(clock * 0.35) * 0.55;
     if (g.userData.limbs) IM.Models.animHuman(g, clock, "victory", 1);
-    else if (IM.Models.animBrainrot) IM.Models.animBrainrot(g, clock, false);
     if (Math.random() < dt * 3) Pl.puff({ x: SP[0] + Math.random() * 6 - 3, y: 4 + Math.random() * 8, z: SP[1] + Math.random() * 6 - 3, vy: 1, s: 1.1, s2: 0.2, life: 1, c: [1, 0.85, 0.4], add: true, kind: 1 });
   }
 
@@ -241,7 +240,7 @@
   var photo = null;
   var POSES = [["victory", "🏆"], ["danceE", "🌊"], ["hero", "🦸"], ["sit", "🧘"], ["glide", "🪂"], ["danceA", "🕺"], ["gFlex", "💪"], ["gWave", "👋"], ["danceC", "💃"]];
   Mo.photo = function () {
-    if (!X || Pl.mode() || Pl.busy() || IM.World.mineView) {
+    if (!X || Pl.mode() || Pl.busy()) {
       IM.UI.toast("📷 Fotos gehen nur, wenn du in der Welt herumläufst.", "warn");
       return;
     }
@@ -378,7 +377,7 @@
         o.fillStyle = "#4b2a10";
         o.textBaseline = "middle";
         o.font = "400 " + Math.round(m * 1.35) + "px 'Lilita One', 'Fredoka', sans-serif";
-        o.fillText((IM.Net && IM.Net.myName && IM.Net.myName()) || "Idle Miner", m * 1.2, h + m + foot / 2);
+        o.fillText((IM.Net && IM.Net.myName && IM.Net.myName()) || "Mission Erdkern", m * 1.2, h + m + foot / 2);
         o.textAlign = "right";
         o.font = "400 " + Math.round(m) + "px 'Fredoka', sans-serif";
         o.fillText(new Date().toLocaleDateString("de-DE"), W0 - m * 1.2, h + m + foot / 2);
@@ -451,7 +450,7 @@
     var f = pic && fileOf(pic.url);
     if (!f) return;
     // Abbrechen im Teilen-Fenster ist kein Fehler
-    root.navigator.share({ files: [f], title: "Idle Miner" }).then(null, function () {});
+    root.navigator.share({ files: [f], title: "Mission Erdkern" }).then(null, function () {});
   };
   Mo.photoShot = function () {
     IM.World.shot = function (canvas) {
@@ -479,7 +478,7 @@
     id: "statue",
     icon: "🏆",
     name: "Statue",
-    text: "Dein bester Manager steht hier auf dem Sockel",
+    text: "Dein bester Helfer steht hier auf dem Sockel",
     x: SP[0],
     z: SP[1],
     ly: -50, // eigenes Schild

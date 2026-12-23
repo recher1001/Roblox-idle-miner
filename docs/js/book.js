@@ -1,12 +1,13 @@
 /*
   book.js - Das Sammelbuch
   ========================
-  Fünf Seiten: Brainrots, Pets, Manager, Fische und Goldenten. Jeder neue Eintrag bringt
-  für immer +1 % Geld. Bei Brainrots und Managern zählt jede Farbe (Gold,
-  Diamant, Lava, Galaxie, Regenbogen) einzeln. Einmal entdeckt bleibt
-  entdeckt, auch wenn man die Figur verkauft oder einen Rebirth macht.
+  Fünf Seiten: Funde aus der Erde, Pets, Helfer, Fische und Goldenten. Jeder neue
+  Eintrag bringt für immer +1 % Geld, jede komplette Schicht noch einmal +5 %.
+  Bei den Helfern zählt jede Farbe (Gold, Diamant, Lava, Galaxie, Regenbogen)
+  einzeln. Einmal entdeckt bleibt entdeckt, auch nach einem Neustart.
 
-  Gespeichert in G.data.Extra.Book = { B: {id: bits}, M: {seltenheit: bits}, P: {id: 1}, Got: {"seite:stufe": 1} }
+  Gespeichert in G.data.Extra.Book = { M: {seltenheit: bits}, P: {id: 1}, Got: {"seite:stufe": 1} }
+  (die Funde selbst stehen in G.data.Dig.Found)
 */
 (function (root) {
   "use strict";
@@ -15,6 +16,7 @@
   var F = IM.Formulas;
   var G = IM.Game;
   var E = IM.Extra;
+  var D = IM.Graben;
   if (!E) return;
   var K = {};
   IM.Book = K;
@@ -29,9 +31,9 @@
     return r.Weight > 0;
   });
   var PAGES = [
-    { Id: "br", Name: "🧠 Brainrots" },
+    { Id: "fund", Name: "⛏️ Funde" },
     { Id: "pet", Name: "🐾 Pets" },
-    { Id: "mgr", Name: "👔 Manager" },
+    { Id: "mgr", Name: "👷 Helfer" },
     { Id: "fish", Name: "🐟 Fische" },
     { Id: "ente", Name: "🦆 Goldenten" },
   ];
@@ -59,14 +61,11 @@
   K.clean = function (r) {
     r = isObj(r) ? r : {};
     var full = (1 << MUTS.length) - 1;
-    var d = { B: {}, M: {}, P: {}, Got: {}, On: r.On === 1 ? 1 : 0 };
+    var d = { M: {}, P: {}, Got: {}, On: r.On === 1 ? 1 : 0 };
     function b(from, to, id) {
       var v = isObj(from) ? from[id] : 0;
       if (typeof v === "number" && v > 0 && v === v) to[id] = Math.floor(v) & full;
     }
-    C.Brainrots.List.forEach(function (x) {
-      b(r.B, d.B, x.Id);
-    });
     HUMAN.forEach(function (x) {
       b(r.M, d.M, x.Id);
     });
@@ -82,7 +81,7 @@
   };
   function data() {
     var d = E.data();
-    if (!d.Book || !d.Book.B) d.Book = K.clean(d.Book);
+    if (!d.Book || !d.Book.M) d.Book = K.clean(d.Book);
     return d.Book;
   }
 
@@ -93,11 +92,11 @@
     if (page === "fish") return [E.fishKinds(), E.FISH.length];
     if (page === "ente") return IM.Enten ? [IM.Enten.count(), IM.Enten.N] : [0, 40];
     if (page === "pet") return [Object.keys(d.P).length, C.Pets.List.length];
-    var o = page === "br" ? d.B : d.M;
-    Object.keys(o).forEach(function (k) {
-      n += bits(o[k]);
+    if (page === "fund") return [Object.keys(G.data.Dig.Found).length, D.LAYERS.length * 4];
+    Object.keys(d.M).forEach(function (k) {
+      n += bits(d.M[k]);
     });
-    return [n, (page === "br" ? C.Brainrots.List.length : HUMAN.length) * MUTS.length];
+    return [n, HUMAN.length * MUTS.length];
   };
   var total = -1;
   K.total = function () {
@@ -112,9 +111,9 @@
   K.dirty = function () {
     total = -1;
   };
-  /** Geld-Bonus: jeder Eintrag +1 % */
+  /** Geld-Bonus: jeder Eintrag +1 %, jede komplette Schicht +5 % */
   F.bookBonus = function (d) {
-    return d === G.data ? 1 + K.total() * 0.01 : 1;
+    return 1 + (d === G.data ? K.total() * 0.01 : 0) + 0.05 * D.sets(d);
   };
 
   // ------------------------------------------------------------------
@@ -142,11 +141,9 @@
   };
   K.seeManager = function (m) {
     var d = data();
-    var def = F.brainrotDef(m.Brainrot);
-    var o = def ? d.B : d.M;
-    var id = def ? def.Id : m.Rarity;
+    var o = d.M;
+    var id = m.Rarity;
     if (
-      !def &&
       !HUMAN.some(function (r) {
         return r.Id === id;
       })
@@ -155,7 +152,7 @@
     var i = mutBit(m.Mutation);
     if ((o[id] || 0) & (1 << i)) return;
     o[id] = (o[id] || 0) | (1 << i);
-    note((def ? "br:" : "mgr:") + id, (def ? def.Icon + " " + def.Name : "👔 " + F.rarityDef(id).Name) + (i ? " " + MUTS[i].Icon : ""));
+    note("mgr:" + id, "👷 " + F.rarityDef(id).Name + (i ? " " + MUTS[i].Icon : ""));
   };
   function scan() {
     G.data.Managers.forEach(K.seeManager);
@@ -178,6 +175,7 @@
   var t = 1;
   var sayT = 0;
   var fishN = -1;
+  var fundN = -1;
   K.tick = function (dt) {
     if (!G.data) return;
     t -= dt;
@@ -188,6 +186,11 @@
     var fn = E.fishKinds();
     if (fn !== fishN) {
       fishN = fn;
+      total = -1;
+    }
+    fn = K.count("fund")[0];
+    if (fn !== fundN) {
+      fundN = fn;
       total = -1;
     }
     // Alles Neue in einer einzigen, kurzen Meldung
@@ -236,7 +239,7 @@
   // ------------------------------------------------------------------
   // Anzeige (Reiter "Sammelbuch" unter Extras)
   // ------------------------------------------------------------------
-  var page = "br";
+  var page = "fund";
   K.page = function (p) {
     if (p) page = p;
     return page;
@@ -277,15 +280,22 @@
       var ok = goalReady(page, i);
       html += ok ? '<button class="btn btn-green btn-small" data-action="bkGet" data-arg="' + page + i + '">🎁 ' + g.T + "</button>" : '<span class="' + (got ? "got" : "") + '">' + (got ? "✅ " : "") + "<b>" + Math.ceil(c[1] * g.P) + "</b> " + g.T + "</span>";
     });
-    html += '</div></div></div><p class="note">Jeder neue Eintrag bringt <b>+1 % Geld</b>. Entdeckt bleibt entdeckt!' + (page === "br" || page === "mgr" ? " Jeder Punkt ist eine Farbe: normal " + MUTS.slice(1).map(function (m) { return m.Icon; }).join(" ") : "") + "</p>";
+    html += '</div></div></div><p class="note">Jeder neue Eintrag bringt <b>+1 % Geld</b>. Entdeckt bleibt entdeckt!' + (page === "fund" ? " Ist eine Schicht komplett, gibt es <b>+5 %</b> dazu." : page === "mgr" ? " Jeder Punkt ist eine Farbe: normal " + MUTS.slice(1).map(function (m) { return m.Icon; }).join(" ") : "") + "</p>";
     if (page === "fish") return html + fishHtml;
     if (page === "ente") return html + (IM.Enten ? IM.Enten.html() : "");
     html += '<div class="fs-grid">';
-    if (page === "br")
-      C.Brainrots.List.forEach(function (b) {
-        var v = d.B[b.Id] || 0;
-        var r = F.rarityDef(b.Rarity);
-        html += card("br:" + b.Id, v, b.Name, { pic: IM.UI.bild("br:" + b.Id, v ? b.Icon : "❔"), text: "+" + Math.round(b.Income * 100) + " % am Arbeitsplatz" }, r.Color, r.Name, dots(v));
+    if (page === "fund")
+      D.LAYERS.forEach(function (l, i) {
+        var f = G.data.Dig.Found;
+        var done = D.setDone(G.data, i);
+        html += '</div><h3 class="bk-lay' + (done ? " on" : "") + '">' + l.Icon + " " + l.Name + " <small>" + D.stationRow(i) * D.METER + "–" + D.stationRow(i + 1) * D.METER + " m</small>" + (done ? " <em>✅ +5 %</em>" : "") + '</h3><div class="fs-grid">';
+        l.ores.forEach(function (o, k) {
+          var n = f["o" + (i * 3 + k)] || 0;
+          var c2 = "#" + ("00000" + o.Color.toString(16)).slice(-6);
+          html += card("fund:" + i + k, n, o.Name, { pic: n ? IM.UI.bild("erz:" + (i * 3 + k), o.Icon) : "❔", text: n ? n + "-mal gefunden" : ["häufig", "selten", "sehr selten"][k] }, c2, ["Erz", "Edles Erz", "Edelstein"][k]);
+        });
+        var fn2 = f["f" + i] || 0;
+        html += card("fund:f" + i, fn2, l.fossil[0], { pic: fn2 ? l.fossil[1] : "❔", text: fn2 ? fn2 + "-mal gefunden" : "ganz selten" }, "#e8d8b0", "Fossil");
       });
     else if (page === "pet")
       C.Pets.List.forEach(function (p) {
@@ -295,7 +305,7 @@
     else
       HUMAN.forEach(function (r) {
         var v = d.M[r.Id] || 0;
-        html += card("mgr:" + r.Id, v, r.Name, { pic: IM.UI.bild("mg:" + r.Id, "👔"), text: bits(v) + " von " + MUTS.length + " Farben" }, r.Color, "Manager", dots(v));
+        html += card("mgr:" + r.Id, v, r.Name, { pic: IM.UI.bild("mg:" + r.Id, "👷"), text: bits(v) + " von " + MUTS.length + " Farben" }, r.Color, "Helfer", dots(v));
       });
     return html + "</div>";
   };
@@ -322,16 +332,17 @@
     var d = data();
     var full = (1 << MUTS.length) - 1;
     if (what === "voll") {
-      C.Brainrots.List.forEach(function (b) {
-        d.B[b.Id] = full;
-      });
+      G.admin.allFinds(true);
       HUMAN.forEach(function (r) {
         d.M[r.Id] = full;
       });
       C.Pets.List.forEach(function (p) {
         d.P[p.Id] = 1;
       });
-    } else E.data().Book = K.clean({ On: 1 });
+    } else {
+      E.data().Book = K.clean({ On: 1 });
+      G.admin.allFinds(false);
+    }
     total = -1;
     waiting = [];
     G.save();

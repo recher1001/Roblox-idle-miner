@@ -2,13 +2,12 @@
   world3d.js - begehbare 3D-Welt wie im Roblox-Spiel
   ===================================================
   Gleicher Aufbau wie MineBuilder.luau / WorldSetup.luau:
-    * Grube mit 10 Ebenen pro Abschnitt, Aufzug links, breite Leiter vorne rechts
-    * Aufzugslager (Depot), Händler-Haus mit Schienen und Lore
-    * rotes Manager-Laufband vor der Mine (Kaufen mit E)
+    * Grube zum Selbergraben (graben3d.js), Aufzug und Händler-Haus daneben
+    * Boulevard mit Blumenbeeten und Bänken (allee.js)
     * Shop-Stand und Eier-Stand, Brunnen, Bäume, Berge
   Steuerung:
     * Tastatur: WASD / Pfeile laufen, Leertaste springen, Shift langsam gehen, E benutzen
-    * Maus: ziehen = Kamera drehen, Rad = Zoom, Klick auf Ebene/Aufzug/Händler = arbeiten
+    * Maus: ziehen = Kamera drehen, Rad = Zoom, Klick auf einen Block = graben
     * Touch: Joystick links, ziehen = Kamera, Sprung-Knopf, Prompt antippen
   Die Spiellogik (game.js) bleibt unverändert, hier wird nur angezeigt und gesteuert.
 */
@@ -16,7 +15,7 @@
   "use strict";
   var IM = root.IM;
   var doc = root.document;
-  var W = { ok: false, mineView: false };
+  var W = { ok: false };
   IM.World = W;
 
   var THREE, G, F, C, B, U;
@@ -24,24 +23,14 @@
   var Q = 2; // Grafikstufe 0 = niedrig ... 3 = ultra
 
   // ------------------------------------------------------------------
-  // Maße wie in MineBuilder.luau
+  // Maße: Grundstück, Grabungsfeld (graben.js), Dorf
   // ------------------------------------------------------------------
-  var LH = 14;
-  var MAXL = 10;
-  var PIT_MIN_X = -10;
-  var PIT_MAX_X = 38;
-  var PIT_BACK_Z = -40;
-  var PIT_FRONT_Z = -14;
-  var LEVEL_MIN_X = -4;
-  var PIT_BOTTOM = -LH * MAXL - 6;
+  var PIT_MIN_X = -22;
+  var PIT_MAX_X = 42;
+  var PIT_BACK_Z = -52;
+  var PIT_FRONT_Z = -12;
+  var DEEP = -700; // darunter ist man aus der Welt gefallen
   var PLOT_HALF = 65;
-  var LADDER_X0 = 30;
-  var LADDER_X1 = 38;
-  var LADDER_Z = -15.2; // Kletterposition (Spielermitte)
-  var ELEV_X = -7;
-  var ELEV_Z = -34;
-  var ELEV_TOP = 18;
-  var DEPOT = [-19, 0, -31];
   var WH = [-44, 0, -31];
   var SPAWN = [14, 0, 24];
   var CONV_Z = 80;
@@ -79,7 +68,6 @@
   var GRAV = 110;
   var JUMP = 38;
   var STEP = 1.15;
-  var CLIMB = 12;
   var EPS = 1e-4;
   var PROMPT_DIST = 10.5;
 
@@ -187,12 +175,12 @@
   // Kollision: achsenparallele Kisten
   // ------------------------------------------------------------------
   var solidsStatic = [];
-  var solidsLevel = [];
+  var solidsDyn = [];
   var targetsStatic = [];
-  var targetsLevel = [];
+  var targetsDyn = [];
 
   function solid(list, x0, y0, z0, x1, y1, z1, opts) {
-    var s = { x0: x0, y0: y0, z0: z0, x1: x1, y1: y1, z1: z1, mv: !!(opts && opts.mv), noRay: !!(opts && opts.noRay) };
+    var s = { x0: x0, y0: y0, z0: z0, x1: x1, y1: y1, z1: z1, noRay: !!(opts && opts.noRay) };
     list.push(s);
     return s;
   }
@@ -263,13 +251,18 @@
   // In einem Abenteuer-Gebiet gelten nur dessen eigene Hindernisse
   function solidLists() {
     var Z = IM.Zones && IM.Zones.cur;
-    return Z ? [Z.solids, Z.solids2] : [solidsStatic, solidsLevel];
+    return Z ? [Z.solids, Z.solids2] : [solidsStatic, solidsDyn];
+  }
+  // Blöcke des Grabungsfelds in der Nähe (graben3d.js)
+  var NONE = [];
+  function digNear(x, y, z) {
+    return y < 0.5 && IM.Graben3D && !(IM.Zones && IM.Zones.cur) ? IM.Graben3D.near(x, y, z) : NONE;
   }
   function hitAny(x, y, z) {
     var Z = IM.Zones && IM.Zones.cur;
     var lists = Z ? [Z.at(x, z), Z.solids2] : solidLists();
-    for (var li = 0; li < 2; li++) {
-      var L = lists[li];
+    for (var li = 0; li < 3; li++) {
+      var L = li < 2 ? lists[li] : Z ? NONE : digNear(x, y, z);
       for (var i = 0; i < L.length; i++) if (overlaps(L[i], x, y, z)) return L[i];
     }
     return null;
@@ -313,7 +306,6 @@
       for (var i = 0; i < L.length; i++) {
         var s = L[i];
         if (s.noRay) continue;
-        if (W.mineView && s.mv) continue;
         if (inside(s, o.x, o.y, o.z)) continue;
         var t = rayBox(o, d, s, best);
         if (t < best) best = t;
@@ -388,11 +380,6 @@
     emojiMats[icon] = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
     return emojiMats[icon];
   }
-  function emojiSprite(icon, scale) {
-    var s = new THREE.Sprite(emojiMaterial(icon));
-    s.scale.set(scale, scale, 1);
-    return s;
-  }
 
   // Blender-Modell als Gruppe (null, wenn nicht vorhanden -> alter Aufbau)
   function assetModel(name) {
@@ -413,17 +400,13 @@
   }
 
   // ------------------------------------------------------------------
-  // Figuren (Kumpel, Manager, Spieler)
+  // Figuren (Kumpel, Helfer, Spieler)
   // ------------------------------------------------------------------
   function figure(o) {
     var look = o.look || Mdl.lookFor(o.seed || 1, o.rarity || "Common", o);
     return Mdl.human(look, { mutation: o.mutation || null });
   }
   function animFigure(f, phase, amt, dig, mode) {
-    if (f.userData.kind === "brainrot") {
-      Mdl.animBrainrot(f, phase / 7, amt > 0.05);
-      return;
-    }
     Mdl.animHuman(f, phase, mode || (dig ? "dig" : amt > 0.05 ? "walk" : "idle"), amt);
   }
 
@@ -437,14 +420,7 @@
   var labelsLayer = null;
   var promptEl = null;
   var staticGroup = null;
-  var levelGroup = null;
   var dynGroup = null;
-  var cabin = null;
-  var cabinLoad = null;
-  var rope = null;
-  var cart = null;
-  var cartLoad = null;
-  var depotFill = null;
   var gem = null;
   var gemBase = 16;
   var water = null;
@@ -458,17 +434,12 @@
     v: null,
     face: Math.PI,
     onGround: false,
-    climbing: false,
-    climbedUp: false,
     moveLock: false,
-    ladderCooldown: 0,
     model: null,
     phase: 0,
     speed: 0,
-    climbHintShown: false,
   };
   var cam = { yaw: 0, pitch: 0.52, dist: 28, d: 28, shake: 0, dragAt: 0 };
-  var mv = { y: 10, target: -7 };
 
   var input = {
     keys: {},
@@ -477,17 +448,10 @@
     jumpHeld: false,
   };
 
-  var levelSig = "";
-  var levelInfo = { sec: 1, first: 1, last: 0, lastSlot: 0, lockedSlot: 0, lockedIndex: 0 };
-  var levelRefs = {}; // index -> { crateFill, miner, label refs }
-  var miners = [];
-  var mgrFigs = {};
-  var marketFigs = {};
+  var helpFigs = {};
   var petSprites = [];
   var petSig = "";
   var labels = [];
-  var stationLabels = {};
-  var unlockLabel = null;
 
   // ------------------------------------------------------------------
   // Beschriftungen (wie BillboardGuis)
@@ -512,10 +476,6 @@
       }
       c.push(L);
     }
-    if (W.mineView) {
-      for (i = 0; i < c.length; i++) c[i].crowd = false;
-      return;
-    }
     // das nächste Schild gewinnt; ein sichtbares hat etwas Vorrang, damit nichts flackert
     c.sort(function (a, b) {
       return a.dist * (a.crowd ? 1 : 0.85) - b.dist * (b.crowd ? 1 : 0.85);
@@ -538,7 +498,7 @@
     el.innerHTML = html;
     el.style.display = "none";
     labelsLayer.appendChild(el);
-    var L = { el: el, pos: new THREE.Vector3(x, y, z), maxDist: maxDist, shown: false, occluded: false, html: html, z: -1, mvOnly: false, who: cls === "wl-player", always: false, calm: CALM.test(cls), crowd: false, vis: false, sx: 0, sy: 0 };
+    var L = { el: el, pos: new THREE.Vector3(x, y, z), maxDist: maxDist, shown: false, occluded: false, html: html, z: -1, who: cls === "wl-player", always: false, calm: CALM.test(cls), crowd: false, vis: false, sx: 0, sy: 0 };
     labels.push(L);
     return L;
   }
@@ -548,17 +508,8 @@
     if (i >= 0) labels.splice(i, 1);
     if (L.el.parentNode) L.el.parentNode.removeChild(L.el);
   }
-  function setHtml(el, html) {
-    if (el && el.__html !== html) {
-      el.__html = html;
-      el.innerHTML = html;
-    }
-  }
   function setText(el, text) {
     if (el && el.textContent !== text) el.textContent = text;
-  }
-  function setHidden(el, hidden) {
-    if (el && el.hidden !== hidden) el.hidden = hidden;
   }
 
   var projV = null;
@@ -588,8 +539,8 @@
       var L = labels[i];
       var show = true;
       var dist = cp.distanceTo(L.pos);
-      if ((L.mvOnly && !W.mineView) || L.hideFight || (race && !L.who)) show = false;
-      else if (!L.always && !W.mineView && dist > L.maxDist) show = false;
+      if (L.hideFight || (race && !L.who)) show = false;
+      else if (!L.always && dist > L.maxDist) show = false;
       else if (L.occluded) show = false;
       var x = 0;
       var y = 0;
@@ -598,14 +549,14 @@
         if (projV.z > 1 || projV.z < -1 || projV.x < -1.25 || projV.x > 1.25 || projV.y < -1.3 || projV.y > 1.4) show = false;
         x = ((projV.x + 1) / 2) * w;
         y = ((1 - projV.y) / 2) * h;
-        if (L.calm && !W.mineView && show) {
+        if (L.calm && show) {
           // am Rand nach innen schieben, statt halb aus dem Bild zu ragen
           var hw = (L.w || 90) / 2 + 6;
           if (x < -hw * 0.3 || x > w + hw * 0.3) show = false;
           x = Math.max(hw, Math.min(w - hw, x));
         }
         if (y < topBand) show = false;
-        else if (!W.mineView)
+        else
           for (var zi0 = 0; zi0 < labelZones.length; zi0++) {
             var Z = labelZones[zi0];
             var zw = L.calm ? Math.max(0, (L.w || 90) / 2 - 40) : 0;
@@ -647,7 +598,7 @@
       }
       d.copy(L.pos).sub(cp);
       var len = d.length();
-      if (len < 0.01 || (!W.mineView && len > L.maxDist)) {
+      if (len < 0.01 || len > L.maxDist) {
         L.occluded = false;
         continue;
       }
@@ -656,14 +607,12 @@
     }
   }
 
-  W.screenPos = function (key) {
-    var L = stationLabels[key];
-    if (!L || !camera) return null;
-    projV.copy(L.pos).project(camera);
+  /** Weltpunkt -> Bildpunkt (für Münzen, die zum Geld fliegen) */
+  W.screenOf = function (x, y, z) {
+    if (!camera) return null;
+    projV.set(x, y, z).project(camera);
     if (projV.z > 1 || projV.z < -1) return null;
-    var w = labelsLayer.clientWidth;
-    var h = labelsLayer.clientHeight;
-    return { x: ((projV.x + 1) / 2) * w, y: ((1 - projV.y) / 2) * h };
+    return { x: ((projV.x + 1) / 2) * labelsLayer.clientWidth, y: ((1 - projV.y) / 2) * labelsLayer.clientHeight };
   };
 
   // ------------------------------------------------------------------
@@ -687,17 +636,14 @@
     ground(-PLOT_HALF, PIT_BACK_Z, PIT_MIN_X, PIT_FRONT_Z, COL.Grass);
     ground(PIT_MAX_X, PIT_BACK_Z, PLOT_HALF, PIT_FRONT_Z, COL.Grass);
     // Umgebung
-    solid(S, -200, -2, 60, 200, 0, 100); // Gehweg mit Laufband
+    solid(S, -200, -2, 60, 200, 0, 100); // Boulevard
     solid(S, -200, -2, 100, 200, 0, 260);
     solid(S, -200, -2, -60, -PLOT_HALF, 0, 60);
     solid(S, PLOT_HALF, -2, -60, 200, 0, 60);
     solid(S, -200, -2, -160, 200, 0, -60);
-    // Grubenrand (Erdschicht zwischen Gelände und Felswand)
-    var rim = 0x6a4e34;
-    mg.box(PIT_MIN_X - 4, -2.4, PIT_BACK_Z - 4, PIT_MAX_X + 4, -0.04, PIT_BACK_Z, rim);
-    mg.box(PIT_MIN_X - 4, -2.4, PIT_FRONT_Z, PIT_MAX_X + 4, -0.04, PIT_FRONT_Z + 4, rim);
-    mg.box(PIT_MIN_X - 4, -2.4, PIT_BACK_Z, PIT_MIN_X, -0.04, PIT_FRONT_Z, rim);
-    mg.box(PIT_MAX_X, -2.4, PIT_BACK_Z, PIT_MAX_X + 4, -0.04, PIT_FRONT_Z, rim);
+    // Ränder des Grabungsfelds unter der Wiese: da kommt man nicht durch
+    solid(S, -200, DEEP, -200, IM.Graben.F.X0, -2, 260, { noRay: true });
+    solid(S, IM.Graben.F.x1, DEEP, -200, 200, -2, 260, { noRay: true });
     // Plot-Rand: niedrige Steinkante
     var edge = 0xb8b0a2;
     mg.box(-PLOT_HALF, 0, 59.3, PLOT_HALF, 0.28, 60.1, edge);
@@ -716,258 +662,6 @@
     solid(S, 199, -10, -161, 201, 80, 261, { noRay: true });
     solid(S, -201, -10, -161, 201, 80, -159, { noRay: true });
     solid(S, -201, -10, 259, 201, 80, 261, { noRay: true });
-  }
-
-  // Mine aus Blender-Modellen (mine3d.js); null -> einfacher Aufbau
-  var mine = null;
-  var cabinModel = null;
-  var PIT_BOX = { x0: PIT_MIN_X, x1: PIT_MAX_X, back: PIT_BACK_Z, front: PIT_FRONT_Z, bottom: PIT_BOTTOM, lx0: LADDER_X0, lx1: LADDER_X1 };
-  /** einfacher Zaun und Leiter, falls die Modelle fehlen */
-  function buildPitSimple(mg) {
-    // Sichtbares Geländer
-    var rail = COL.DarkWood;
-    var x;
-    for (x = PIT_MIN_X; x <= LADDER_X0 - 1; x += 5) mg.box(x - 0.25, 0, PIT_FRONT_Z + 0.1, x + 0.25, 3.4, PIT_FRONT_Z + 0.6, rail);
-    mg.box(PIT_MIN_X, 3.0, PIT_FRONT_Z + 0.1, LADDER_X0, 3.5, PIT_FRONT_Z + 0.6, COL.Wood);
-    for (x = PIT_MIN_X; x <= PIT_MAX_X; x += 6) mg.box(x - 0.25, 0, PIT_BACK_Z - 0.6, x + 0.25, 3.4, PIT_BACK_Z - 0.1, rail);
-    mg.box(PIT_MIN_X, 3.0, PIT_BACK_Z - 0.6, PIT_MAX_X, 3.5, PIT_BACK_Z - 0.1, COL.Wood);
-    var z;
-    for (z = PIT_BACK_Z; z <= PIT_FRONT_Z; z += 6.5) {
-      mg.box(PIT_MIN_X - 0.6, 0, z - 0.25, PIT_MIN_X - 0.1, 3.4, z + 0.25, rail);
-      mg.box(PIT_MAX_X + 0.1, 0, z - 0.25, PIT_MAX_X + 0.6, 3.4, z + 0.25, rail);
-    }
-    mg.box(PIT_MIN_X - 0.6, 3.0, PIT_BACK_Z, PIT_MIN_X - 0.1, 3.5, PIT_FRONT_Z, COL.Wood);
-    mg.box(PIT_MAX_X + 0.1, 3.0, PIT_BACK_Z, PIT_MAX_X + 0.6, 3.5, PIT_FRONT_Z, COL.Wood);
-
-    // Leiter (Gold) + Stege zu jeder Ebene
-    var top = 2;
-    var bottom = top - (LH * MAXL + 4);
-    mg.box(LADDER_X0, bottom, PIT_FRONT_Z - 1.6, LADDER_X0 + 0.5, top, PIT_FRONT_Z - 1.0, COL.Gold);
-    mg.box(LADDER_X1 - 0.5, bottom, PIT_FRONT_Z - 1.6, LADDER_X1, top, PIT_FRONT_Z - 1.0, COL.Gold);
-    var rungs = new THREE.InstancedMesh(unitBox, lambert(0xe8b030), Math.floor((top - bottom) / 2));
-    var m4 = new THREE.Matrix4();
-    for (var n = 0; n < rungs.count; n++) {
-      m4.compose(new THREE.Vector3((LADDER_X0 + LADDER_X1) / 2, top - 1 - n * 2, PIT_FRONT_Z - 1.3), new THREE.Quaternion(), new THREE.Vector3(LADDER_X1 - LADDER_X0 - 1, 0.3, 0.3));
-      rungs.setMatrixAt(n, m4);
-    }
-    rungs.instanceMatrix.needsUpdate = true;
-    staticGroup.add(rungs);
-  }
-  function buildPit(mg, S) {
-    mine = IM.Mine3D && IM.Mine3D.init({ THREE: THREE, Q: Q, asset: assetModel }) ? IM.Mine3D : null;
-    // Grubenwände
-    part(mg, S, PIT_MIN_X - 4, PIT_BOTTOM, PIT_BACK_Z - 4, PIT_MAX_X + 4, -2, PIT_BACK_Z, COL.Rock);
-    part(mg, S, PIT_MIN_X - 4, PIT_BOTTOM, PIT_BACK_Z, PIT_MIN_X, -2, PIT_FRONT_Z, COL.Rock);
-    part(mg, S, PIT_MAX_X, PIT_BOTTOM, PIT_BACK_Z, PIT_MAX_X + 4, -2, PIT_FRONT_Z, COL.Rock);
-    part(mg, S, PIT_MIN_X - 4, PIT_BOTTOM - 4, PIT_BACK_Z - 4, PIT_MAX_X + 4, PIT_BOTTOM, PIT_FRONT_Z + 4, COL.DarkRock);
-    // Erdreich links und rechts (nur im Querschnitt der Minenansicht zu sehen)
-    [[-120, PIT_MIN_X - 4], [PIT_MAX_X + 4, 150]].forEach(function (e, k) {
-      mg.box(e[0], PIT_BOTTOM - 4, PIT_FRONT_Z - 6, e[1], -2, PIT_FRONT_Z, 0x4c3a30);
-      var er = rng(77 + k);
-      for (var n = 0; n < 60; n++) {
-        var es = er(1, 3.6);
-        mg.add(er(e[0] + 40, e[1] - 3), er(PIT_BOTTOM, -4), PIT_FRONT_Z, es * 1.5, es, 0.5, n % 3 ? 0x7d5a3e : 0x8d8794, 0, 0, er(-0.7, 0.7));
-      }
-    });
-    // Vorderwand: in der Minenansicht ausgeblendet
-    var fm = new Merger();
-    fm.box(PIT_MIN_X - 4, PIT_BOTTOM, PIT_FRONT_Z, PIT_MAX_X + 4, -2, PIT_FRONT_Z + 4, COL.Rock);
-    W.frontWall = new THREE.Group();
-    W.frontWall.add(fm.mesh(false));
-    staticGroup.add(W.frontWall);
-    solid(S, PIT_MIN_X - 4, PIT_BOTTOM, PIT_FRONT_Z, PIT_MAX_X + 4, -2, PIT_FRONT_Z + 4, { mv: true });
-    // Unsichtbare Absperrung um die Öffnung, vorne rechts Lücke für die Leiter
-    solid(S, PIT_MIN_X - 1, 0, PIT_FRONT_Z, LADDER_X0, 40, PIT_FRONT_Z + 1, { noRay: true });
-    solid(S, PIT_MIN_X - 1, 0, PIT_BACK_Z - 1, PIT_MAX_X + 1, 40, PIT_BACK_Z, { noRay: true });
-    solid(S, PIT_MIN_X - 1, 0, PIT_BACK_Z, PIT_MIN_X, 40, PIT_FRONT_Z, { noRay: true });
-    solid(S, PIT_MAX_X, 0, PIT_BACK_Z, PIT_MAX_X + 1, 40, PIT_FRONT_Z + 1, { noRay: true });
-    // Aufzugsschacht abtrennen (dort käme man nicht mehr heraus)
-    solid(S, LEVEL_MIN_X - 0.4, PIT_BOTTOM, PIT_BACK_Z, LEVEL_MIN_X, 0, PIT_FRONT_Z, { noRay: true });
-    if (mine) {
-      var built = mine.buildStatic({ group: staticGroup, front: W.frontWall, pit: PIT_BOX, LH: LH, MAXL: MAXL, elev: { x: ELEV_X, z: ELEV_Z, top: ELEV_TOP } });
-      W.wheel = built.wheel;
-      cabinModel = built.cabin;
-      mg.box(PIT_MAX_X + 0.05, 0, PIT_FRONT_Z + 0.05, PIT_MAX_X + 0.75, 3.9, PIT_FRONT_Z + 0.75, COL.DarkWood);
-    } else buildPitSimple(mg);
-    for (var slot = 1; slot <= MAXL; slot++) {
-      var y = -LH * slot;
-      solid(S, LADDER_X0, y - 1, PIT_BACK_Z + 12, LADDER_X1, y, -17.2);
-      // Geländer am Steg (Seite zur Grube)
-      if (!mine) {
-        mg.box(LADDER_X0, y - 1, PIT_BACK_Z + 12, LADDER_X1, y, -17.2, COL.DarkWood);
-        mg.box(LADDER_X0 - 0.4, y, PIT_BACK_Z + 12, LADDER_X0, y + 3, -17.2, COL.Wood);
-      }
-      solid(S, LADDER_X0 - 0.4, y, PIT_BACK_Z + 12, LADDER_X0, y + 3, -17.2);
-    }
-    buildLadderSign(S);
-  }
-  /** Wegweiser neben der Leiter: massives Brett, von beiden Seiten lesbar, nie im Weg */
-  function ladderFace(right) {
-    var w = 1024;
-    var h = 384;
-    var c = canvas2d(w, h);
-    var t = new THREE.CanvasTexture(c.cv);
-    t.anisotropy = 8;
-    t.encoding = THREE.sRGBEncoding;
-    function rr(g, x, y, ww, hh, r) {
-      g.beginPath();
-      g.moveTo(x + r, y);
-      g.arcTo(x + ww, y, x + ww, y + hh, r);
-      g.arcTo(x + ww, y + hh, x, y + hh, r);
-      g.arcTo(x, y + hh, x, y, r);
-      g.arcTo(x, y, x + ww, y, r);
-      g.closePath();
-    }
-    function draw() {
-      var g = c.g;
-      if (!g) return;
-      var bg = g.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, "#ffd95a");
-      bg.addColorStop(1, "#ffab1f");
-      g.fillStyle = bg;
-      g.fillRect(0, 0, w, h);
-      g.strokeStyle = "#7a3f12";
-      g.lineWidth = 12;
-      rr(g, 24, 24, w - 48, h - 48, 38);
-      g.stroke();
-      g.fillStyle = "#3a1d0b";
-      // Pfeil zur Leiter
-      var ax = right ? w - 66 : 66;
-      var d = right ? -1 : 1;
-      g.beginPath();
-      g.moveTo(ax, h / 2);
-      g.lineTo(ax + d * 104, h / 2 - 96);
-      g.lineTo(ax + d * 104, h / 2 - 40);
-      g.lineTo(ax + d * 176, h / 2 - 40);
-      g.lineTo(ax + d * 176, h / 2 + 40);
-      g.lineTo(ax + d * 104, h / 2 + 40);
-      g.lineTo(ax + d * 104, h / 2 + 96);
-      g.closePath();
-      g.fill();
-      // kleine Leiter auf der anderen Seite
-      var lx = right ? 74 : w - 74 - 108;
-      rr(g, lx, 66, 20, h - 132, 9);
-      g.fill();
-      rr(g, lx + 88, 66, 20, h - 132, 9);
-      g.fill();
-      for (var k = 0; k < 5; k++) g.fillRect(lx + 14, 96 + k * 44, 80, 17);
-      // Schrift genau dazwischen
-      var x0 = right ? lx + 108 : ax + 176;
-      var x1 = right ? ax - 176 : lx;
-      var size = 190;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      do {
-        size -= 4;
-        g.font = "400 " + size + 'px "Lilita One", ' + FONT;
-      } while (g.measureText("LEITER").width > x1 - x0 - 56 && size > 40);
-      g.fillText("LEITER", (x0 + x1) / 2, h / 2 + size * 0.04);
-      t.needsUpdate = true;
-    }
-    draw();
-    // Spiel-Schrift kommt manchmal erst später an
-    if (doc.fonts && doc.fonts.load) doc.fonts.load('100px "Lilita One"', "LEITER").then(draw, function () {});
-    var m = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.7), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.22 }));
-    m.userData.disposable = true;
-    m.receiveShadow = Q >= 1;
-    return m;
-  }
-  function buildLadderSign(S) {
-    var g = new THREE.Group();
-    g.position.set(LADDER_X1 + 5.6, 0, PIT_FRONT_Z + 2.6);
-    var m = new Mdl.Merger();
-    [-2.9, 2.9].forEach(function (x) {
-      m.add("cyl", x, 0.18, 0, 1.3, 0.4, 1.3, 0x8a8494);
-      m.add("rbox", x, 2.9, 0, 0.55, 5.9, 0.55, 0x6b3f20);
-      m.add("ball", x, 6.75, 0, 0.8, 0.8, 0.8, 0xffc22a, 0, 0, 0, "gloss");
-    });
-    m.add("rbox", 0, 4.5, 0, 8, 3.5, 0.7, 0x7a4622);
-    // Rahmenleisten
-    m.add("rbox", 0, 6.15, 0, 8.4, 0.45, 1, 0x5a3218);
-    m.add("rbox", 0, 2.85, 0, 8.4, 0.45, 1, 0x5a3218);
-    g.add(m.build(true));
-    [0, 1].forEach(function (back) {
-      var f = ladderFace(!!back);
-      f.position.set(0, 4.5, back ? -0.44 : 0.44);
-      if (back) f.rotation.y = Math.PI;
-      g.add(f);
-    });
-    staticGroup.add(g);
-    solid(S, LADDER_X1 + 1.6, 0, PIT_FRONT_Z + 2.1, LADDER_X1 + 9.6, 6.6, PIT_FRONT_Z + 3.1, { noRay: true });
-  }
-
-  function buildElevatorStatic(mg) {
-    var height = ELEV_TOP - PIT_BOTTOM;
-    if (!mine) [
-      [-3, -3],
-      [3, -3],
-      [-3, 3],
-      [3, 3],
-    ].forEach(function (o) {
-      mg.add(ELEV_X + o[0], PIT_BOTTOM + height / 2, ELEV_Z + o[1], 0.7, height, 0.7, COL.DarkMetal);
-    });
-    if (!mine) {
-      mg.add(ELEV_X, ELEV_TOP, ELEV_Z, 7.4, 1, 7.4, COL.DarkMetal);
-      var wheel = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.8, 20), lambert(COL.Gold));
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(ELEV_X, ELEV_TOP + 2.8, ELEV_Z);
-      staticGroup.add(wheel);
-      W.wheel = wheel;
-    }
-    // Plattform zum Depot
-    mg.box(ELEV_X - 3, -0.6, ELEV_Z + 3.2, ELEV_X + 3, 0, ELEV_Z + 6, mine ? COL.Wood : COL.DarkMetal);
-    // Kabine
-    cabin = new THREE.Group();
-    var cm = new Merger();
-    cm.add(0, 0.2, 0, 5, 0.4, 5, COL.DarkMetal);
-    cm.add(0, 5.8, 0, 5, 0.4, 5, COL.Gold);
-    [
-      [-2.3, -2.3],
-      [2.3, -2.3],
-      [-2.3, 2.3],
-      [2.3, 2.3],
-    ].forEach(function (o) {
-      cm.add(o[0], 3, o[1], 0.4, 5.6, 0.4, COL.Gold);
-    });
-    cm.add(0, 1.4, -2.3, 5, 2, 0.3, COL.Metal);
-    cabin.add(cabinModel || cm.mesh(false));
-    cabinLoad = mine ? mine.heap(4.2, 1.8, 4.2, 0x5a5560) : boxMesh(4, 1.4, 4, COL.DarkRock);
-    cabinLoad.position.y = mine ? 1.3 : 1.1;
-    cabin.add(cabinLoad);
-    cabin.position.set(ELEV_X, 0, ELEV_Z);
-    dynGroup.add(cabin);
-    rope = boxMesh(0.25, 1, 0.25, 0x1e1e1e);
-    dynGroup.add(rope);
-    // Depot (Aufzugslager)
-    if (mine) mine.crate(staticGroup, DEPOT[0], 0, DEPOT[2], 6, 4, 6);
-    else crateParts(mg, DEPOT[0], 0, DEPOT[2], 6, 4, 6);
-    solid(solidsStatic, DEPOT[0] - 3, 0, DEPOT[2] - 3, DEPOT[0] + 3, 4, DEPOT[2] + 3);
-    depotFill = mine ? mine.heap(5.6, 1, 5.6, 0x5a5560) : boxMesh(5.2, 1, 5.2, COL.DarkRock);
-    depotFill.visible = false;
-    dynGroup.add(depotFill);
-    // Klickfläche
-    target(targetsStatic, ELEV_X - 3.5, PIT_BOTTOM, ELEV_Z - 3.5, ELEV_X + 3.5, ELEV_TOP + 4, ELEV_Z + 3.5, "work", "Elevator");
-    target(targetsStatic, DEPOT[0] - 3, 0, DEPOT[2] - 3, DEPOT[0] + 3, 4, DEPOT[2] + 3, "work", "Elevator");
-  }
-
-  function crateParts(mg, cx, y, cz, sx, sy, sz) {
-    var t = 0.4;
-    mg.add(cx, y + t / 2, cz, sx, t, sz, COL.Wood);
-    mg.add(cx, y + sy / 2, cz + sz / 2 - t / 2, sx, sy, t, COL.Wood);
-    mg.add(cx, y + sy / 2, cz - sz / 2 + t / 2, sx, sy, t, COL.Wood);
-    mg.add(cx + sx / 2 - t / 2, y + sy / 2, cz, t, sy, sz, COL.Wood);
-    mg.add(cx - sx / 2 + t / 2, y + sy / 2, cz, t, sy, sz, COL.Wood);
-  }
-  function setFill(mesh, baseY, maxH, ratio, cx, cz) {
-    ratio = clamp(ratio, 0, 1);
-    if (ratio <= 0) {
-      if (mesh.visible) mesh.visible = false;
-      return;
-    }
-    var h = Math.max(0.05, maxH * ratio);
-    mesh.visible = true;
-    mesh.scale.y = h;
-    mesh.position.set(cx, baseY + h / 2, cz);
   }
 
   function buildWarehouse(mg, S) {
@@ -1016,46 +710,8 @@
       sign.position.set(cx, h - 2, cz + d / 2 + 0.06);
     }
     staticGroup.add(sign);
-    // Schienen Depot -> Tor
-    [-1, 1].forEach(function (dz) {
-      mg.box(-33, 0, DEPOT[2] + dz - 0.15, DEPOT[0] - 4, 0.2, DEPOT[2] + dz + 0.15, COL.DarkMetal);
-    });
-    for (var x = -33; x <= DEPOT[0] - 4; x += 1.5) mg.box(x - 0.3, 0, DEPOT[2] - 1.4, x + 0.3, 0.12, DEPOT[2] + 1.4, COL.DarkWood);
-    // Lore
-    cart = new THREE.Group();
-    var cm = new Merger();
-    cm.add(0, 1.4, 0, 3.2, 1.6, 2.4, COL.Metal);
-    [
-      [-1, 1.2],
-      [1, 1.2],
-      [-1, -1.2],
-      [1, -1.2],
-    ].forEach(function (o) {
-      cm.add(o[0], 0.45, o[1], 0.9, 0.9, 0.3, COL.DarkMetal);
-    });
-    cart.add(mine ? mine.cart() : cm.mesh(false));
-    cartLoad = mine ? mine.heap(3.5, 1.7, 2.4, COL.Gold) : boxMesh(2.8, 0.8, 2, COL.Gold);
-    cartLoad.position.y = mine ? 2.6 : 2.3;
-    cart.add(cartLoad);
-    cart.position.set(DEPOT[0] - 4, 0, DEPOT[2]);
-    dynGroup.add(cart);
-    target(targetsStatic, cx - w / 2 - 1, 0, cz - d / 2 - 1, cx + w / 2 + 1, h + 5, cz + d / 2 + 1, "work", "Warehouse");
   }
 
-  function buildConveyor(mg, S) {
-    // Teppich mit Tunneln (belt3d.js): wird mit mehr Spielern länger
-    IM.Belt.build({
-      THREE: THREE,
-      group: staticGroup,
-      Q: Q,
-      z: CONV_Z,
-      sign: signPlane,
-      asset: assetModel,
-      solid: function (x0, y0, z0, x1, y1, z1) {
-        return solid(S, x0, y0, z0, x1, y1, z1);
-      },
-    });
-  }
 
   var STALLS = [
     { pos: SHOP_STALL, a: 0x1e82ff, b: 0xf5f8ff, sign: "SHOP", keeper: "🛒 Händler Hans", prompt: "Shop öffnen", panel: "shop", eggs: false, overalls: 0x1e82ff },
@@ -1243,14 +899,14 @@
     } else {
       part(mg, S, px - 20, 0, 159.5, px - 18.5, 28, 161, COL.DarkWood);
       part(mg, S, px + 18.5, 0, 159.5, px + 20, 28, 161, COL.DarkWood);
-      var sign = signPlane("⛏️ IDLE MINER", 42, 12, "#3c1e9c", "#ffc828");
+      var sign = signPlane("⛏️ MISSION ERDKERN", 42, 12, "#3c1e9c", "#ffc828");
       sign.position.set(px, 22, 159.4);
       sign.rotation.y = Math.PI;
       staticGroup.add(sign);
       var back = boxMesh(43, 12.6, 0.8, 0x2a1470);
       back.position.set(px, 22, 160.2);
       staticGroup.add(back);
-      var sign2 = signPlane("⛏️ IDLE MINER", 42, 12, "#3c1e9c", "#ffc828");
+      var sign2 = signPlane("⛏️ MISSION ERDKERN", 42, 12, "#3c1e9c", "#ffc828");
       sign2.position.set(px, 22, 160.7);
       staticGroup.add(sign2);
     }
@@ -1304,9 +960,7 @@
         plaza: PLAZA,
         stalls: [SHOP_STALL, EGG_STALL],
         convZ: CONV_Z,
-        ladder: [(LADDER_X0 + LADDER_X1) / 2, 0, LADDER_Z],
         wh: WH,
-        depot: DEPOT,
       },
     };
     IM.Scenery.setup(sceneryApi);
@@ -1325,10 +979,8 @@
     var S = solidsStatic;
     setupScenery();
     buildGround(mg, S);
-    buildPit(mg, S);
-    buildElevatorStatic(mg);
     buildWarehouse(mg, S);
-    buildConveyor(mg, S);
+    if (IM.Allee) IM.Allee.build({ THREE: THREE, group: staticGroup, Q: Q, z: CONV_Z, asset: assetModel, solid: sceneryApi.solid, world: mg });
     STALLS.forEach(function (st) {
       buildStall(mg, S, st);
     });
@@ -1338,234 +990,18 @@
     if (a) staticGroup.add(a);
     var b = neon.mesh(true);
     if (b) staticGroup.add(b);
-    // Beschriftungen Aufzug / Depot / Händler
-    stationLabels.Elevator = addLabel("wl-st", stationHtml("Elevator"), ELEV_X, ELEV_TOP - 1, ELEV_Z + 3.6, 170);
-    stationLabels.Depot = addLabel("wl-sign wl-small", "📦 Aufzugslager", DEPOT[0], 7, DEPOT[2], 90);
-    stationLabels.Warehouse = addLabel("wl-st", stationHtml("Warehouse"), WH[0], 17, WH[2] + 6, 170);
-    stationLabels.Elevator.refs = stationRefs(stationLabels.Elevator.el);
-    stationLabels.Warehouse.refs = stationRefs(stationLabels.Warehouse.el);
   }
 
   // ------------------------------------------------------------------
-  // Ebenen (pro Abschnitt)
+  // Helfer: die besten sechs hacken neben dem Grabungsfeld an ihrem Erzhaufen
   // ------------------------------------------------------------------
-  function stationHtml(key) {
-    var h = U.h;
-    var title = key === "Elevator" ? "🛗 Aufzug" : key === "Warehouse" ? "🏪 Händler" : "";
-    return (
-      '<div class="wl-hint" hidden></div>' +
-      '<div class="wl-t">' + title + "</div>" +
-      '<div class="wl-s"></div>' +
-      '<div class="wl-b">' + h.btn("btn-small btn-gold", "⬆️ Lv <span class=\"wl-lv\"></span>", "upg", key) + '<span class="wl-badge"></span></div>'
-    );
-  }
-  function stationRefs(el) {
-    return {
-      hint: el.querySelector(".wl-hint"),
-      title: el.querySelector(".wl-t"),
-      sub: el.querySelector(".wl-s"),
-      lv: el.querySelector(".wl-lv"),
-      badge: el.querySelector(".wl-badge"),
-    };
-  }
-
-  function clearLevels() {
-    if (levelGroup) {
-      scene.remove(levelGroup);
-      disposeTree(levelGroup);
-    }
-    levelGroup = new THREE.Group();
-    levelGroup.userData.main = true;
-    scene.add(levelGroup);
-    solidsLevel = [];
-    targetsLevel = [];
-    Object.keys(levelRefs).forEach(function (k) {
-      removeLabel(levelRefs[k].label);
-    });
-    levelRefs = {};
-    miners = [];
-    removeLabel(unlockLabel);
-    unlockLabel = null;
-  }
-
-  function buildLevels() {
-    clearLevels();
-    var d = G.data;
-    var sec = U.currentSection();
-    var first = (sec - 1) * MAXL + 1;
-    var count = d.Shafts.length;
-    var total = C.ShaftCount;
-    var mg = new Merger();
-    var neon = new Merger();
-    var S = solidsLevel;
-    levelInfo = { sec: sec, first: first, last: 0, lastSlot: 0, lockedSlot: 0, lockedIndex: 0 };
-    for (var slot = 1; slot <= MAXL; slot++) {
-      var i = first + slot - 1;
-      var y = -LH * slot;
-      if (i <= count) {
-        buildLevel(mg, neon, S, i, slot, y);
-        levelInfo.last = i;
-        levelInfo.lastSlot = slot;
-      } else if (i === count + 1 && i <= total) {
-        buildLocked(mg, S, i, slot, y);
-        levelInfo.lockedSlot = slot;
-        levelInfo.lockedIndex = i;
-      } else {
-        part(mg, S, LEVEL_MIN_X, y - 2, PIT_BACK_Z, PIT_MAX_X, y + LH - 2, PIT_FRONT_Z, COL.DarkRock);
-      }
-    }
-    if (mine) buildMineLook();
-    var a = mg.mesh(false);
-    if (a) levelGroup.add(a);
-    var b = neon.mesh(true);
-    if (b) levelGroup.add(b);
-    // Nächste Ebene liegt im nächsten Abschnitt: Freischalten unten in der Grube
-    if (!levelInfo.lockedSlot && count < total && sec === U.deepestSection()) {
-      var nd = F.shaftDef(count + 1);
-      unlockLabel = addLabel("wl-st wl-unlock", '<div class="wl-t">🔒 Ebene ' + (count + 1) + ": " + esc(nd.Name) + "</div>" + '<div class="wl-b"><button class="btn btn-small btn-green wl-ub" data-action="unlock"></button></div>', 18, PIT_BOTTOM + 9, PIT_FRONT_Z - 6, 80);
-      unlockLabel.refs = { btn: unlockLabel.el.querySelector(".wl-ub") };
-    }
-    // Spieler steckt jetzt in Fels? -> zurück an die Oberfläche
-    if (hitAny(player.p.x, player.p.y, player.p.z)) respawn(true);
-  }
-
-  /** Stelle, an der der Kumpel hackt */
-  function digX(i) {
-    return 8 + ((i * 37) % 20);
-  }
-  /** Fels, Holz, Erz und Laternen aller offenen Ebenen als Instanzen */
-  function buildMineLook() {
-    if (mineFront) {
-      W.frontWall.remove(mineFront);
-      disposeTree(mineFront);
-    }
-    mineFront = new THREE.Group();
-    W.frontWall.add(mineFront);
-    var list = [];
-    for (var s = 1; s <= levelInfo.lastSlot; s++) {
-      var i = levelInfo.first + s - 1;
-      var d = F.shaftDef(i);
-      list.push({ i: i, y: -LH * s, rock: parseColor(d.RockColor), ore: parseColor(d.OreColor), rng: rng(i * 7919) });
-    }
-    var open = Math.max(levelInfo.lastSlot, levelInfo.lockedSlot);
-    var lockDef = levelInfo.lockedSlot ? F.shaftDef(levelInfo.lockedIndex) : null;
-    var lowest = F.shaftDef(levelInfo.lockedIndex || levelInfo.last || 1);
-    mine.buildLevels({
-      group: levelGroup,
-      front: mineFront,
-      pit: PIT_BOX,
-      digX: digX,
-      list: list,
-      locked: lockDef ? { y: -LH * levelInfo.lockedSlot, rock: parseColor(lockDef.RockColor) } : null,
-      floorY: open < MAXL ? -LH * (open + 1) + LH - 2 : null,
-      floorRock: parseColor(lowest.RockColor),
-    });
-    var oc = parseColor(F.shaftDef(levelInfo.last || 1).OreColor);
-    mine.setHeap(cabinLoad, oc);
-    mine.setHeap(depotFill, oc);
-  }
-  var mineFront = null;
-
-  function buildLevel(mg, neon, S, i, slot, y) {
-    var def = F.shaftDef(i);
-    var rock = parseColor(def.RockColor);
-    var ore = parseColor(def.OreColor);
-    if (mine) {
-      solid(S, LEVEL_MIN_X, y - 2, PIT_BACK_Z, PIT_MAX_X, y, PIT_BACK_Z + 12);
-      solid(S, LEVEL_MIN_X, y, PIT_BACK_Z + 6, PIT_MAX_X, y + 0.2, PIT_BACK_Z + 12);
-      solid(S, LEVEL_MIN_X, y, PIT_BACK_Z, PIT_MAX_X, y + LH - 2, PIT_BACK_Z + 1.5);
-      [LEVEL_MIN_X + 1, 18, PIT_MAX_X - 1].forEach(function (x) {
-        solid(S, x - 0.5, y, PIT_BACK_Z + 10.5, x + 0.5, y + LH - 2, PIT_BACK_Z + 11.5);
-      });
-      solid(S, 30.9, y, PIT_BACK_Z + 1.5, 35.1, y + 3.2, PIT_BACK_Z + 4.6); // Lore
-    } else buildLevelSimple(mg, neon, S, i, y, rock, ore);
-    // Schachtlager (Kiste neben dem Aufzug)
-    if (mine) mine.crate(levelGroup, -1, y, PIT_BACK_Z + 6, 4, 3, 4);
-    else crateParts(mg, -1, y, PIT_BACK_Z + 6, 4, 3, 4);
-    solid(S, -3, y, PIT_BACK_Z + 4, 1, y + 3, PIT_BACK_Z + 8);
-    var fill = mine ? mine.heap(3.7, 1, 3.7, ore) : boxMesh(3.2, 1, 3.2, ore);
-    fill.visible = false;
-    levelGroup.add(fill);
-    // Kumpel
-    var miner = figure({ seed: 1000 + i * 37, miner: true, pickaxe: true });
-    miner.position.set(3, y + 0.2, PIT_BACK_Z + 3.4);
-    levelGroup.add(miner);
-    var key = F.shaftKey(i);
-    miners.push({ fig: miner, key: key, y: y + 0.2, index: i, ore: ore });
-    // Klickfläche
-    target(targetsLevel, LEVEL_MIN_X, y, PIT_BACK_Z, PIT_MAX_X, y + LH - 2, PIT_BACK_Z + 12, "work", key);
-    // Beschriftung
-    var L = addLabel("wl-st", stationHtml(key), 24, y + LH - 5.5, PIT_BACK_Z + 12.5, 80);
-    L.el.style.setProperty("--ac", def.OreColor);
-    L.refs = stationRefs(L.el);
-    L.refs.title.textContent = "Ebene " + i + " · " + def.Name;
-    levelRefs[i] = { label: L, fill: fill, y: y, key: key };
-  }
-
-  /** einfacher Aufbau ohne Modelle */
-  function buildLevelSimple(mg, neon, S, i, y, rock, ore) {
-    part(mg, S, LEVEL_MIN_X, y - 2, PIT_BACK_Z, PIT_MAX_X, y, PIT_BACK_Z + 12, rock);
-    part(mg, S, LEVEL_MIN_X, y, PIT_BACK_Z + 6, PIT_MAX_X, y + 0.2, PIT_BACK_Z + 12, COL.Wood);
-    // Erzadern in der Rückwand
-    var r = rng(i * 7919);
-    var target2 = i >= 5 ? neon : mg;
-    for (var k = 0; k < 9; k++) {
-      var vx = r(6, PIT_MAX_X - 3);
-      var vy = y + r(1.5, LH - 4);
-      var s = r(1.4, 3);
-      target2.add(vx, vy, PIT_BACK_Z + 0.4, s, s * r(0.6, 1.1), 1.6, ore, 0, 0, r(-0.6, 0.6));
-    }
-    // Stützbalken
-    [LEVEL_MIN_X + 1, 18, PIT_MAX_X - 1].forEach(function (x) {
-      part(mg, S, x - 0.5, y, PIT_BACK_Z + 10.5, x + 0.5, y + LH - 2, PIT_BACK_Z + 11.5, COL.DarkWood);
-    });
-    mg.box(LEVEL_MIN_X, y + LH - 3, PIT_BACK_Z + 10.5, PIT_MAX_X, y + LH - 2, PIT_BACK_Z + 11.5, COL.DarkWood);
-    neon.add(18, y + LH - 4, PIT_BACK_Z + 10, 0.9, 1.2, 0.9, COL.Lamp);
-  }
-
-  function buildLocked(mg, S, i, slot, y) {
-    var def = F.shaftDef(i);
-    if (mine) solid(S, LEVEL_MIN_X, y - 2, PIT_BACK_Z, PIT_MAX_X, y, PIT_BACK_Z + 12);
-    else part(mg, S, LEVEL_MIN_X, y - 2, PIT_BACK_Z, PIT_MAX_X, y, PIT_BACK_Z + 12, parseColor(def.RockColor));
-    for (var n = 0; n < 4 && !mine; n++) {
-      mg.add((LEVEL_MIN_X + PIT_MAX_X) / 2, y + 2 + n * 2.6, PIT_BACK_Z + 11, PIT_MAX_X - LEVEL_MIN_X, 1.2, 0.4, COL.DarkWood, 0, 0, n % 2 === 0 ? 0.035 : -0.035);
-    }
-    solid(S, LEVEL_MIN_X, y, PIT_BACK_Z + 10.6, PIT_MAX_X, y + LH - 2, PIT_BACK_Z + 11.4);
-    var sign = signPlane("🔒 Ebene " + i + ": " + def.Name, 16, 6, "#8c603a", "#ffecc8");
-    sign.position.set(18, y + 6, PIT_BACK_Z + 11.85);
-    levelGroup.add(sign);
-    target(targetsLevel, LEVEL_MIN_X, y, PIT_BACK_Z, PIT_MAX_X, y + LH - 2, PIT_BACK_Z + 12.2, "unlock", null);
-    unlockLabel = addLabel("wl-st wl-unlock", '<div class="wl-b"><button class="btn btn-small btn-green wl-ub" data-action="unlock"></button></div>', 18, y + LH - 2.5, PIT_BACK_Z + 12.5, 80);
-    unlockLabel.refs = { btn: unlockLabel.el.querySelector(".wl-ub") };
-  }
-
-  function levelSignature() {
-    var d = G.data;
-    return U.currentSection() + "|" + d.Shafts.length;
-  }
-
-  // ------------------------------------------------------------------
-  // Manager an den Stationen
-  // ------------------------------------------------------------------
-  function managerSpot(key) {
-    if (key === "Elevator") return { x: ELEV_X - 7, y: 0, z: ELEV_Z + 8, r: (-20 * Math.PI) / 180 };
-    if (key === "Warehouse") return { x: -32, y: 0, z: -25, r: (20 * Math.PI) / 180 };
-    var idx = parseInt(String(key).split(":")[1], 10);
-    var ref = levelRefs[idx];
-    if (!ref) return null;
-    return { x: 3, y: ref.y + 0.2, z: PIT_BACK_Z + 9, r: (20 * Math.PI) / 180 };
-  }
+  var HELP = [[50, -20], [58, -26], [50, -33], [58, -39], [50, -46], [58, -52]];
+  W.HELP = HELP;
   function managerFigure(m) {
     var r = F.rarityDef(m.Rarity);
-    var br = F.brainrotDef(m.Brainrot);
     var col = parseColor(r.Color);
-    var g;
     var mutId = F.mutationDef(m.Mutation) ? m.Mutation : null;
-    if (br) {
-      g = Mdl.brainrot(br.Id, { mutation: mutId });
-    } else {
-      g = Mdl.human(Mdl.lookFor(lookSeed(m), m.Rarity, { name: m.Name }), { mutation: mutId });
-    }
+    var g = Mdl.human(Mdl.lookFor(lookSeed(m), m.Rarity, { name: m.Name }), { mutation: mutId });
     // Seltenheits-Ring am Boden
     if (F.rarityIndex(m.Rarity) >= F.rarityIndex("Epic")) {
       var ring = new THREE.Mesh(ringGeo(), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false }));
@@ -1586,11 +1022,6 @@
       disc.position.y = 0.06;
       g.add(disc);
     }
-    var spark = emojiSprite("⚡", 1.6);
-    spark.position.set(0, 7.2, 0);
-    spark.visible = false;
-    g.add(spark);
-    g.userData.spark = spark;
     return g;
   }
   function lookSeed(m) {
@@ -1613,112 +1044,57 @@
     return discGeoCache;
   }
 
-  function syncManagers() {
-    var d = G.data;
-    var now = G.now();
-    var keys = ["Elevator", "Warehouse"];
-    for (var i = levelInfo.first; i <= levelInfo.last; i++) keys.push(F.shaftKey(i));
-    var want = {};
-    keys.forEach(function (key) {
-      var m = F.managerFor(d, key);
-      var spot = managerSpot(key);
-      if (!m || !spot) return;
-      want[key] = true;
-      var sig = m.Id + "|" + m.Rarity + "|" + (m.Brainrot || "") + "|" + (m.Mutation || "") + "|" + (m.Look || 0) + "|" + spot.y;
-      var cur = mgrFigs[key];
-      if (!cur || cur.sig !== sig) {
-        if (cur) {
-          cur.g.parent.remove(cur.g);
-          disposeTree(cur.g);
-        }
-        var g = managerFigure(m);
-        g.position.set(spot.x, spot.y, spot.z);
-        g.rotation.y = spot.r;
-        dynGroup.add(g);
-        cur = mgrFigs[key] = { g: g, sig: sig };
-      }
-      var active = m.ActiveUntil > now;
-      if (cur.g.userData.spark.visible !== active) cur.g.userData.spark.visible = active;
-    });
-    Object.keys(mgrFigs).forEach(function (key) {
-      if (!want[key]) {
-        var cur = mgrFigs[key];
-        cur.g.parent.remove(cur.g);
+  function syncHelpers() {
+    var team = IM.Graben.team(G.data);
+    HELP.forEach(function (at, i) {
+      var m = team[i];
+      var cur = helpFigs[i];
+      var sig = m ? m.Id + "|" + m.Rarity + "|" + (m.Mutation || "") + "|" + (m.Look || 0) : "";
+      if ((cur ? cur.sig : "") === sig) return;
+      if (cur) {
+        dynGroup.remove(cur.g);
         disposeTree(cur.g);
-        delete mgrFigs[key];
+        removeLabel(cur.label);
+        delete helpFigs[i];
       }
+      if (!m) return;
+      var g = managerFigure(m);
+      g.position.set(at[0] - 2.2, 0, at[1]);
+      g.rotation.y = Math.PI / 2;
+      var lm = g.userData.limbs;
+      if (lm && lm.wrR && Mdl.pickaxe) lm.wrR.add(Mdl.pickaxe());
+      var heap = assetModel("orePile");
+      if (heap) {
+        heap.position.set(0, 0, 3.4);
+        heap.scale.setScalar(0.8);
+        g.add(heap);
+      }
+      dynGroup.add(g);
+      var L = addLabel("wl-tag", '<div class="wl-t" style="color:' + F.rarityDef(m.Rarity).Color + '">' + esc(m.Name) + "</div>", at[0] - 2.2, 7.6, at[1], 34);
+      helpFigs[i] = { g: g, sig: sig, label: L, m: m, ph: i * 1.7 };
     });
   }
-
-  // ------------------------------------------------------------------
-  // Laufband (Manager laufen von links nach rechts)
-  // ------------------------------------------------------------------
-  function marketTagHtml(e) {
-    var r = F.rarityDef(e.Rarity);
-    var br = F.brainrotDef(e.Brainrot);
-    var mut = F.mutationDef(e.Mutation);
-    var html = "";
-    if (mut) html += '<span class="mk-mut" style="--mc:' + mut.Color + '">' + mut.Icon + " " + esc(mut.Name.toUpperCase()) + " x" + mut.Mult + "</span>";
-    html += '<div class="wl-t" style="color:' + r.Color + '">' + (br ? br.Icon + " " + esc(br.Name) : esc(r.Name)) + "</div>";
-    html += '<div class="wl-s">' + (br ? esc(r.Name) + " · +" + Math.round(br.Income * F.mutationMult(e.Mutation) * 100) + "%" : U.h.areaName(e.Area)) + "</div>";
-    html += '<div class="wl-price"></div>';
-    return html;
-  }
-  function syncMarket(now) {
-    var seen = {};
-    for (var i = 0; i < G.market.length; i++) {
-      var e = G.market[i];
-      seen[e.Uid] = true;
-      var mf = marketFigs[e.Uid];
-      if (!mf) {
-        var r = F.rarityDef(e.Rarity);
-        var g = managerFigure({ Rarity: e.Rarity, Brainrot: e.Brainrot, Mutation: e.Mutation, Look: e.Look, Name: e.Name, Uid: e.Uid });
-        g.rotation.y = Math.PI / 2;
-        dynGroup.add(g);
-        var L = addLabel("wl-tag", marketTagHtml(e), 0, 0, 0, 75);
-        L.el.style.setProperty("--rc", r.Color);
-        L.priceEl = L.el.querySelector(".wl-price");
-        mf = marketFigs[e.Uid] = { g: g, label: L, entry: e, phase: Math.random() * 6, brainrot: !!F.brainrotDef(e.Brainrot) };
-        if (IM.SpawnFx) {
-          (function (fig) {
-            IM.SpawnFx.arrive(mf, e, now - e.SpawnedAt, function () {
-              return { x: fig.position.x, y: 0.3, z: CONV_Z };
-            });
-          })(((g.position.x = IM.Belt.x(clamp(G.marketProgress(e, now), 0, 1), IM.SpawnFx.tier(e) > 0)), g));
-        }
-      }
-      var p = clamp(G.marketProgress(e, now), 0, 1);
-      var x = IM.Belt.x(p, !!mf.fx);
-      mf.hold = !!mf.fx && x > IM.Belt.x(p) + 0.05; // seltene posieren erst vor dem Tunnel
-      mf.label.el.style.opacity = IM.Belt.out(x) < 1 ? IM.Belt.out(x).toFixed(2) : "";
-      mf.g.position.set(x, 0.3, CONV_Z);
-      mf.g.visible = !W.hideMarket;
-      if (mf.fx) {
-        IM.SpawnFx.pose(mf, clamp(clock - (mf.fxAt === undefined ? clock : mf.fxAt), 0, 0.1));
-        mf.fxAt = clock;
-      }
-      mf.label.pos.set(x, F.brainrotDef(e.Brainrot) ? 8.6 : 8.2, CONV_Z);
+  var helpSparkT = 0;
+  function animateHelpers(dt) {
+    var hid = player.p.y < -8;
+    helpSparkT += dt;
+    var spark = helpSparkT > 0.25;
+    if (spark) helpSparkT = 0;
+    for (var i in helpFigs) {
+      var h = helpFigs[i];
+      var far = hid || Math.abs(player.p.x - h.g.position.x) + Math.abs(player.p.z - h.g.position.z) > 150;
+      h.g.visible = !far;
+      if (far) continue;
+      Mdl.animHuman(h.g, clock + h.ph, "dig", 1);
+      if (h.g.userData.face) Mdl.faceTick(h.g, dt);
+      if (h.g.userData.ring) h.g.userData.ring.rotation.z = clock * 0.8;
+      var hit = Math.sin((clock + h.ph) * 1.6);
+      if (hit > 0.97 && !h.hit) {
+        h.hit = true;
+        emitParticles("chip", h.g.position.x + 2.8, 1.4, h.g.position.z, 4, { color: 0xffc83a, speed: 4, up: 6, life: 0.6, size: 0.3 });
+      } else if (hit < 0) h.hit = false;
+      if (spark && h.g.userData.mutation) emitParticles("spark", h.g.position.x, 2 + Math.random() * 4, h.g.position.z, 1, { color: h.g.userData.mutColor || 0xffffff, speed: 1.5, up: 2, life: 1.0, size: 0.35, gravity: -1, spread: 3.5 });
     }
-    Object.keys(marketFigs).forEach(function (uid) {
-      if (!seen[uid]) {
-        var mf = marketFigs[uid];
-        dynGroup.remove(mf.g);
-        disposeTree(mf.g);
-        removeLabel(mf.label);
-        delete marketFigs[uid];
-      }
-    });
-  }
-  function marketTexts() {
-    var d = G.data;
-    Object.keys(marketFigs).forEach(function (uid) {
-      var mf = marketFigs[uid];
-      var price = G.marketPrice(mf.entry);
-      var can = B.gte(d.Cash, price);
-      setText(mf.priceEl || mf.label.priceEl, U.h.money(price));
-      var el = mf.label.priceEl;
-      if (el && el.classList.contains("poor") === can) el.classList.toggle("poor", !can);
-    });
   }
 
   // ------------------------------------------------------------------
@@ -1761,7 +1137,7 @@
   // Boden unter einem Punkt (Pets stehen auf Stegen, Treppen, Plattformen)
   function groundAt(x, y, z) {
     var Z = IM.Zones && IM.Zones.cur;
-    var best = Z ? Z.floor(x, z) : y > -1.5 ? 0 : -999;
+    var best = Z ? Z.floor(x, z) : y > -1.5 && !IM.Graben.inField(x, z) ? 0 : -999;
     solidLists().forEach(function (L) {
       for (var i = 0; i < L.length; i++) {
         var s = L[i];
@@ -1769,13 +1145,17 @@
         if (s.y1 <= y + 1.6 && s.y1 > best) best = s.y1;
       }
     });
+    if (!Z && IM.Graben3D) {
+      var gf = IM.Graben3D.floor(x, y + 1.6, z);
+      if (gf !== null && (gf > best || (best === 0 && y > -1.5 && y < 3))) best = gf;
+    }
     return best < y - 12 ? y : best;
   }
   W.groundAt = groundAt;
   function updatePets(dt) {
     var n = petSprites.length;
     if (!n) return;
-    var hide = !!(W.mineView || W.cine || (IM.Play && IM.Play.mode && IM.Play.mode()));
+    var hide = !!(W.cine || (IM.Play && IM.Play.mode && IM.Play.mode()));
     var stand = player.speed < 0.05;
     for (var k = 0; k < n; k++) {
       var s = petSprites[k];
@@ -1826,154 +1206,24 @@
   // ------------------------------------------------------------------
   // Animationen der Mine
   // ------------------------------------------------------------------
-  function cycleProgress(key, now) {
-    var c = G.cycles[key];
-    if (!c || !c.Running) return -1;
-    var len = c.End - c.Start;
-    if (len <= 0) return 1;
-    return clamp((now - c.Start) / len, 0, 1);
-  }
-  function animateMine(now, dt) {
-    // Kumpel: zur Ader laufen, hacken, zurück zur Kiste
-    for (var i = 0; i < miners.length; i++) {
-      var m = miners[i];
-      var p = cycleProgress(m.key, now);
-      var x0 = 3;
-      var x1 = digX(m.index);
-      var x = x0;
-      var dig = false;
-      var walking = false;
-      var dir = Math.PI; // zur Rückwand schauen
-      if (p >= 0) {
-        if (p < 0.35) {
-          x = x0 + (x1 - x0) * (p / 0.35);
-          walking = true;
-          dir = Math.PI / 2;
-        } else if (p < 0.65) {
-          x = x1;
-          dig = true;
-        } else {
-          x = x1 - (x1 - x0) * ((p - 0.65) / 0.35);
-          walking = true;
-          dir = -Math.PI / 2;
-        }
-      }
-      m.fig.position.x = x;
-      m.fig.rotation.y = dir;
-      animFigure(m.fig, walking || dig ? clock * (dig ? 9 : 10) : clock + m.index, walking || dig ? 1 : 0, dig);
-      // Gesteinsbrocken beim Hacken
-      if (dig) {
-        var sw = Math.sin(clock * 9 * 1.6);
-        if (sw < -0.8 && !m.hit) {
-          m.hit = true;
-          emitParticles("chip", x + 0.5, m.y + 1.2, PIT_BACK_Z + 1.6, 4, { color: m.ore, speed: 6, up: 5, life: 0.7, size: 0.32 });
-        } else if (sw > 0) m.hit = false;
-      }
-    }
-    // Aufzugskabine
-    var ep = cycleProgress("Elevator", now);
-    var deepest = Math.max(1, levelInfo.lastSlot);
-    var depth = ep < 0 ? 0 : ep < 0.5 ? ep * 2 : (1 - ep) * 2;
-    var cy = -LH * deepest * depth;
-    cabin.position.y = cy + 0.2;
-    cabinLoad.visible = ep >= 0.5;
-    var ropeLen = ELEV_TOP - (cy + 6);
-    rope.scale.y = Math.max(0.1, ropeLen);
-    rope.position.set(ELEV_X, cy + 6 + ropeLen / 2, ELEV_Z);
-    if (W.wheel) W.wheel.rotation.x = cy * 0.4;
-    // Lore zum Händler
-    var wp = cycleProgress("Warehouse", now);
-    var t = wp < 0 ? 0 : wp < 0.5 ? wp * 2 : (1 - wp) * 2;
-    cart.position.x = DEPOT[0] - 4 + (-33 + 1.6 - (DEPOT[0] - 4)) * t;
-    cartLoad.visible = wp >= 0 && wp < 0.5;
+  function animateWorld(dt) {
     // Verkäufer winken, Brunnen
     if (gem) {
       gem.rotation.y += dt * 1.2;
       gem.position.y = gemBase + Math.sin(clock * 1.5) * 0.6;
     }
     if (cloudGroup) cloudGroup.position.x = ((clock * 2) % 200) - 100;
-    // Laufband-Figuren
-    Object.keys(marketFigs).forEach(function (uid) {
-      var mf = marketFigs[uid];
-      mf.phase += dt * 7;
-      if (mf.hold) animFigure(mf.g, clock * 3, 0, false, "cheer");
-      else animFigure(mf.g, mf.phase, 1, false);
-    });
+    if (player.p.y < -8) return;
     STALLS.forEach(function (st, k) {
       if (st.keeperFig) animFigure(st.keeperFig, clock * 2 + k, 0.15, false);
     });
   }
 
-  function fillRatio(stock, cap) {
-    if (B.isZero(stock)) return 0;
-    if (!cap || B.isZero(cap)) return 1;
-    var r = B.toNumber(B.div(stock, cap));
-    return isFinite(r) ? r : 1;
-  }
-
   // Texte (alle 200 ms)
   W.texts = function () {
     if (!W.ok) return;
-    var d = G.data;
-    var ctx = G.context();
-    var h = U.h;
-    for (var i = levelInfo.first; i <= levelInfo.last; i++) {
-      var ref = levelRefs[i];
-      var st = d.Shafts[i - 1];
-      if (!ref || !st) continue;
-      var cap = F.shaftCapacity(d, i);
-      var refs = ref.label.refs;
-      setText(refs.sub, "📦 " + h.fmt(st.Stock) + " / " + h.fmt(cap) + " · ⏱ " + F.shaftDuration(d, i, ctx).toFixed(1) + "s · " + h.money(F.shaftYield(d, i, ctx)));
-      setText(refs.lv, String(F.level(st, "Value")));
-      setHtml(refs.badge, h.badgeHtml(ref.key));
-      var running = G.cycles[ref.key] && G.cycles[ref.key].Running;
-      var full = B.gte(st.Stock, cap);
-      var hasMgr = !!F.managerFor(d, ref.key);
-      setHidden(refs.hint, !(!running && (full || !hasMgr)));
-      setText(refs.hint, full ? "📦 Voll!" : U.touch ? "👆 Tippen!" : "👆 Klicken!");
-      if (refs.hint.classList.contains("full") !== full) refs.hint.classList.toggle("full", full);
-      setFill(ref.fill, ref.y + 0.4, 2.4, fillRatio(st.Stock, cap), -1, PIT_BACK_Z + 6);
-    }
-    // Aufzug
-    var E = stationLabels.Elevator.refs;
-    setText(E.sub, "Ladung " + h.fmt(F.elevatorLoad(d, ctx)) + " · 📦 Lager " + h.fmt(d.Elevator.Stock));
-    setText(E.lv, String(F.level(d.Elevator, "Capacity")));
-    setHtml(E.badge, h.badgeHtml("Elevator"));
-    var eRun = G.cycles.Elevator && G.cycles.Elevator.Running;
-    setHidden(E.hint, !(!eRun && !F.managerFor(d, "Elevator") && !B.isZero(G.totalShaftStock())));
-    setText(E.hint, U.touch ? "👆 Aufzug antippen!" : "👆 Aufzug anklicken!");
-    setText(stationLabels.Depot.el, "📦 Aufzugslager: " + h.fmt(d.Elevator.Stock));
-    var load = F.elevatorLoad(d, ctx);
-    setFill(depotFill, 0.4, 3.4, B.isZero(d.Elevator.Stock) ? 0 : 0.25 + 0.75 * clamp(fillRatio(d.Elevator.Stock, B.mulNum(load, 4)), 0, 1), DEPOT[0], DEPOT[2]);
-    // Händler
-    var Wr = stationLabels.Warehouse.refs;
-    setText(Wr.sub, "x" + F.sellPriceMultiplier(d).toFixed(2) + " Preis · Ladung " + h.fmt(F.warehouseLoad(d, ctx)));
-    setText(Wr.lv, String(F.level(d.Warehouse, "Capacity")));
-    setHtml(Wr.badge, h.badgeHtml("Warehouse"));
-    var wRun = G.cycles.Warehouse && G.cycles.Warehouse.Running;
-    setHidden(Wr.hint, !(!wRun && !F.managerFor(d, "Warehouse") && !B.isZero(d.Elevator.Stock)));
-    setText(Wr.hint, U.touch ? "👆 Händler antippen!" : "👆 Händler anklicken!");
-    // Freischalten
-    if (unlockLabel && unlockLabel.refs) {
-      var cost = F.nextShaftCost(d);
-      if (cost) {
-        setText(unlockLabel.refs.btn, "⛏️ Freischalten " + h.money(cost));
-        unlockLabel.refs.btn.disabled = B.lt(d.Cash, cost);
-      }
-    }
-    marketTexts();
-    syncManagers();
+    syncHelpers();
     syncPets();
-    if (W.mineView) {
-      var mvl = $("mvLabel");
-      var deep = U.deepestSection();
-      var sec = levelInfo.sec;
-      setText(mvl, "Ebenen " + levelInfo.first + "-" + Math.max(levelInfo.first, levelInfo.last || levelInfo.first) + " · " + sec + "/" + deep);
-      var prev = $("mvPrev");
-      var next = $("mvNext");
-      if (prev) prev.disabled = sec <= 1;
-      if (next) next.disabled = sec >= deep;
-    }
   };
 
   // ------------------------------------------------------------------
@@ -1987,18 +1237,14 @@
     }
     player.p.set(SPAWN[0], 0.1, SPAWN[2]);
     player.v.set(0, 0, 0);
-    player.climbing = false;
     player.face = Math.PI;
     cam.yaw = 0;
-    if (!quiet && U) U.toast("🏠 Zurück an deiner Mine", "info");
+    if (!quiet && U) U.toast("🏠 Zurück an deiner Grube", "info");
   }
   W.respawn = function () {
     if (W.ok) respawn(false);
   };
 
-  function ladderZone(P) {
-    return P.x > LADDER_X0 + 0.6 && P.x < LADDER_X1 - 0.6 && P.z > -16.6 && P.z < -13.55 && P.y > PIT_BOTTOM - 1 && P.y < 0.7;
-  }
 
   function moveAxis(axis, d) {
     if (d === 0) return;
@@ -2007,8 +1253,8 @@
     else if (axis === 1) P.y += d;
     else P.z += d;
     var lists = solidLists();
-    for (var li = 0; li < 2; li++) {
-      var L = lists[li];
+    for (var li = 0; li < 3; li++) {
+      var L = li < 2 ? lists[li] : digNear(P.x, P.y, P.z);
       for (var i = 0; i < L.length; i++) {
         var s = L[i];
         if (!overlaps(s, P.x, P.y, P.z)) continue;
@@ -2023,7 +1269,7 @@
           }
         } else {
           var up = s.y1 - P.y;
-          if (up > 0 && up <= STEP && player.onGround && !player.climbing && !hitAny(P.x, s.y1 + 0.001, P.z)) {
+          if (up > 0 && up <= STEP && player.onGround && !hitAny(P.x, s.y1 + 0.001, P.z)) {
             P.y = s.y1 + 0.001;
             continue;
           }
@@ -2034,6 +1280,7 @@
     }
   }
 
+  W.readMove = readMove;
   function readMove() {
     var k = input.keys;
     var f = 0;
@@ -2071,7 +1318,7 @@
     var V = player.v;
     var TU = W.tune;
     var frozen = TU.frozen > Date.now();
-    var mvIn = W.mineView || W.cine || frozen ? { f: 0, s: 0 } : readMove();
+    var mvIn = W.cine || frozen ? { f: 0, s: 0 } : readMove();
     var speed = WALK * (walkingSlow() ? SLOW_MULT : RUN_MULT) * TU.speed;
     var Pl = IM.Play;
     if (Pl && Pl.takeover(dt)) return;
@@ -2082,50 +1329,6 @@
     }
     var Zn = IM.Zones && IM.Zones.cur;
     if (Zn) speed *= Zn.drag(P);
-    if (player.ladderCooldown > 0) player.ladderCooldown -= dt;
-    if (!player.climbing && player.ladderCooldown <= 0 && ladderZone(P)) {
-      player.climbing = true;
-      player.climbedUp = P.y < -2;
-      P.x = clamp(P.x, LADDER_X0 + 1, LADDER_X1 - 1);
-      V.set(0, 0, 0);
-      if (!player.climbHintShown) {
-        player.climbHintShown = true;
-        U.toast(U.touch ? "🪜 Leiter: Joystick hoch/runter · unten „Absteigen“ antippen" : "🪜 Leiter: W/↑ hoch · S/↓ runter · E absteigen · Leertaste abspringen", "info");
-      }
-    }
-    if (player.climbing) {
-      var vy = mvIn.f * CLIMB * (walkingSlow() ? 0.8 : 1.5);
-      var vx = mvIn.s * 6;
-      // seitlich: Kamera-Rechts auf x projizieren
-      var rx = Math.cos(cam.yaw);
-      P.x = clamp(P.x + vx * rx * dt, LADDER_X0 + 1, LADDER_X1 - 1);
-      P.z += (LADDER_Z - P.z) * Math.min(1, dt * 10);
-      if (P.y < -2) player.climbedUp = true;
-      player.onGround = false;
-      moveAxis(1, vy * dt);
-      if (P.y > 0) {
-        if (player.climbedUp && vy > 0) {
-          exitTop();
-        } else {
-          P.y = 0;
-        }
-      }
-      if (wantsJump() && !input.jumpLatch) {
-        input.jumpLatch = true;
-        player.climbing = false;
-        player.ladderCooldown = 0.5;
-        if (P.y > -1.5) {
-          V.set(0, 20, 12);
-        } else {
-          V.set(0, 22, -12);
-        }
-      }
-      if (!wantsJump()) input.jumpLatch = false;
-      player.speed = Math.abs(vy) > 0.1 ? 1 : 0;
-      player.face = 0;
-      if (P.y < PIT_BOTTOM - 20) respawn(true);
-      return;
-    }
     // Laufen relativ zur Kamera
     var fx = -Math.sin(cam.yaw);
     var fz = -Math.cos(cam.yaw);
@@ -2139,13 +1342,13 @@
     V.z += (wz - V.z) * a;
     // kurz nach der Kante darf man noch springen
     player.airT = player.onGround ? 0 : (player.airT || 0) + dt;
-    if (wantsJump() && (player.onGround || (player.airT < 0.1 && V.y <= 0)) && !W.mineView && !frozen) {
+    if (wantsJump() && (player.onGround || (player.airT < 0.1 && V.y <= 0)) && !frozen) {
       V.y = JUMP * TU.jump;
       player.onGround = false;
       player.airT = 1;
       input.jumpLatch = true;
     }
-    if (Pl && !W.mineView) Pl.air(dt, wantsJump() && !input.jumpLatch, wantsJump());
+    if (Pl) Pl.air(dt, wantsJump() && !input.jumpLatch, wantsJump());
     if (wantsJump() && !player.onGround) input.jumpLatch = true;
     if (!wantsJump()) input.jumpLatch = false;
     if (TU.fly) V.y += ((wantsJump() ? 30 : walkingSlow() ? -26 : 0) - V.y) * Math.min(1, dt * 8);
@@ -2180,22 +1383,7 @@
       player.face += diff * Math.min(1, dt * 12);
     }
     player.speed = Math.sqrt(V.x * V.x + V.z * V.z) / WALK;
-    if (P.y < PIT_BOTTOM - 30 && !(Zn && Zn.deep)) respawn(true);
-  }
-  function exitTop() {
-    player.climbing = false;
-    player.moveLock = true;
-    player.ladderCooldown = 0;
-    player.p.set(clamp(player.p.x, LADDER_X0 + 1.2, LADDER_X1 - 1.2), 0.05, PIT_FRONT_Z + 1.7);
-    player.v.set(0, 0, 0);
-  }
-  function exitToCatwalk(slot) {
-    player.climbing = false;
-    player.moveLock = true;
-    player.ladderCooldown = 0;
-    player.p.set(clamp(player.p.x, LADDER_X0 + 1.2, LADDER_X1 - 1.2), -LH * slot + 0.05, -18.6);
-    player.v.set(0, 0, 0);
-    player.face = Math.PI;
+    if (P.y < DEEP && !(Zn && Zn.deep)) respawn(true);
   }
 
   // ------------------------------------------------------------------
@@ -2203,60 +1391,13 @@
   // ------------------------------------------------------------------
   var prompt = { cur: null, holding: false, held: 0, shownKey: "", auto: false };
 
-  function catwalkSlotNear() {
-    var P = player.p;
-    var maxSlot = levelInfo.lockedSlot || levelInfo.lastSlot || 0;
-    if (!levelInfo.lockedSlot && levelInfo.lastSlot === MAXL) maxSlot = MAXL;
-    for (var s = 1; s <= maxSlot; s++) {
-      if (Math.abs(P.y - -LH * s) < 2.6) return s;
-    }
-    return 0;
-  }
 
   function findPrompt() {
-    if (W.mineView || fightOn()) return null;
+    if (fightOn()) return null;
     var P = player.p;
-    if (player.climbing) {
-      var slot = catwalkSlotNear();
-      if (slot) {
-        var idx = levelInfo.first + slot - 1;
-        return { id: "cw" + slot, action: "Absteigen", object: "Ebene " + idx, hold: 0, x: P.x, y: P.y + 3, z: P.z - 2.5, run: function () { exitToCatwalk(slot); } };
-      }
-      if (P.y > -4) return { id: "top", action: "Aussteigen", object: "Oberfläche", hold: 0, x: P.x, y: P.y + 3, z: P.z + 2, run: exitTop };
-      return null;
-    }
     var best = null;
     var bestD = PROMPT_DIST;
     var d = G.data;
-    Object.keys(marketFigs).forEach(function (uid) {
-      var mf = marketFigs[uid];
-      var gp = mf.g.position;
-      var dx = gp.x - P.x;
-      var dz = gp.z - P.z;
-      var dd = Math.sqrt(dx * dx + dz * dz);
-      // Wer angetippt wurde, bleibt gewählt, auch wenn ein anderer näher vorbeiläuft
-      if (prompt.holding && prompt.cur && prompt.cur.id === "mk" + uid && dd < PROMPT_DIST + 10) dd = -9;
-      if (dd < bestD && Math.abs(gp.y - P.y) < 6) {
-        bestD = dd;
-        var e = mf.entry;
-        var r = F.rarityDef(e.Rarity);
-        var br = F.brainrotDef(e.Brainrot);
-        var price = G.marketPrice(e);
-        best = {
-          id: "mk" + uid,
-          action: "Kaufen " + U.h.money(price),
-          object: br ? br.Icon + " " + br.Name : r.Name + " · " + U.h.areaName(e.Area),
-          hold: br ? 0.6 : 0.25,
-          poor: B.lt(d.Cash, price),
-          x: gp.x,
-          y: 6,
-          z: gp.z,
-          run: function () {
-            U.ACTIONS.buyMarket(String(uid));
-          },
-        };
-      }
-    });
     STALLS.forEach(function (st) {
       var dx = st.pos[0] - P.x;
       var dz = st.pos[2] - 4.2 - P.z;
@@ -2306,15 +1447,6 @@
     if (chestNear()) {
       var ck = IM.Progress.chestKind(G.chest.Kind);
       best = { id: "chest" + G.chest.Uid, action: "Öffnen", object: "🎁 " + (ck ? ck.Name : "Truhe"), hold: 0.5, x: chestObj.x, y: 5, z: chestObj.z, run: function () { U.ACTIONS.chest(); } };
-    }
-    // Leiter von oben
-    if (P.y > -1 && P.y < 3 && P.x > LADDER_X0 && P.x < LADDER_X1 && P.z > PIT_FRONT_Z - 0.5 && P.z < PIT_FRONT_Z + 4) {
-      best = { id: "ladder", action: "Hinunterklettern", object: "⬇️ Leiter", hold: 0, x: (LADDER_X0 + LADDER_X1) / 2, y: 4, z: PIT_FRONT_Z, run: function () {
-        player.p.set(clamp(player.p.x, LADDER_X0 + 1.2, LADDER_X1 - 1.2), -0.5, LADDER_Z);
-        player.climbing = true;
-        player.climbedUp = false;
-        player.v.set(0, 0, 0);
-      } };
     }
     return best;
   }
@@ -2386,7 +1518,7 @@
   // Prompt darf keine Knöpfe verdecken (Menü, Joystick, Sprung ...)
   var avoidRects = [];
   var avoidAt = 0;
-  var AVOID_IDS = ["hud", "sidebar", "actions", "joy", "jumpBtn", "mineViewUi"];
+  var AVOID_IDS = ["hud", "sidebar", "actions", "joy", "jumpBtn"];
   function refreshAvoid() {
     avoidRects = [];
     var host = labelsLayer.getBoundingClientRect();
@@ -2461,10 +1593,6 @@
   // ------------------------------------------------------------------
   var camTarget = null;
   var camDir = null;
-  function mvLimits() {
-    var levels = Math.max(levelInfo.lastSlot, levelInfo.lockedSlot, 1);
-    return { min: -LH * (levels + 1) + 8, max: 6 };
-  }
   var fovNow = 0;
   function setFov(f) {
     if (Math.abs(f - fovNow) < 0.01 && Math.abs(camera.fov - f) < 0.01) return;
@@ -2490,15 +1618,7 @@
     if (Math.abs(cam.kick) < 0.05) cam.kick = 0;
     if (IM.Play && IM.Play.mode() && !fightOn() && IM.Play.camera(camera, dt, setFov, baseFov())) return;
     setFov(baseFov() + cam.kick + (cam.run || 0));
-    setNear(W.mineView ? 19.2 : 0.3);
-    if (W.mineView) {
-      var lim = mvLimits();
-      mv.target = clamp(mv.target, lim.min, lim.max);
-      mv.y += (mv.target - mv.y) * (1 - Math.exp(-dt * 8));
-      camera.position.set(14, mv.y, 6);
-      camera.lookAt(14, mv.y - 4, -40);
-      return;
-    }
+    setNear(0.3);
     camTarget.set(player.p.x, player.p.y + 4.6, player.p.z);
     if (cam.shake > 0) {
       cam.shake = Math.max(0, cam.shake - dt * 2.2);
@@ -2514,9 +1634,11 @@
     camDir.set(Math.sin(cam.yaw) * cp, Math.sin(pitch), Math.cos(cam.yaw) * cp);
     var hit = rayBlock(camTarget, camDir, cam.dist + 1);
     var want = Math.max(2, Math.min(cam.dist + (Math.min(cam.dist, 11) - cam.dist) * up, hit - 0.8));
+    if (IM.Graben3D && player.p.y < -1.5) want = Math.min(want, 19);
     if (want < cam.d) cam.d = want;
     else cam.d += (want - cam.d) * Math.min(1, dt * 4);
     camera.position.copy(camTarget).addScaledVector(camDir, cam.d);
+    if (IM.Graben3D) IM.Graben3D.camera(camera);
     if (W.camLimit) W.camLimit(camera.position, camTarget);
     if (IM.Zones && IM.Zones.cur) IM.Zones.cur.camera(camera.position);
     camTarget.y += up * cam.d * 0.52;
@@ -2524,46 +1646,28 @@
     if (IM.Trees && IM.Trees.uSee) IM.Trees.uSee.value = camera.position.distanceTo(camTarget);
   }
 
-  W.toggleMineView = function (on) {
-    if (!W.ok) return;
-    var want = on === undefined ? !W.mineView : !!on;
-    if (want === W.mineView) return;
-    W.mineView = want;
-    if (W.frontWall) W.frontWall.visible = !want;
-    if (want) {
-      mv.target = -LH * 0.5;
-      mv.y = 10;
-      input.keys = {};
-    }
-    doc.body.classList.toggle("mineview", want);
-    var ui = $("mineViewUi");
-    if (ui) ui.hidden = !want;
-    var b = $("mineViewBtn");
-    if (b) b.classList.toggle("on", want);
-    updateOcclusion();
-  };
-  W.mvScroll = function (dir) {
-    mv.target += dir * LH;
-  };
-  W.focusTop = function () {
-    mv.target = -LH * 0.5;
-  };
-
   // ------------------------------------------------------------------
   // Klick / Tippen in die Welt
   // ------------------------------------------------------------------
   var raycaster = null;
   var ndc = null;
-  function pickAt(clientX, clientY) {
+  /** Strahl durch einen Bildpunkt -> { o, d } */
+  function rayAt(clientX, clientY) {
     var rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    var o = raycaster.ray.origin;
-    var d = raycaster.ray.direction;
+    return { o: raycaster.ray.origin, d: raycaster.ray.direction };
+  }
+  W.rayAt = rayAt;
+  function pickAt(clientX, clientY) {
+    var r = rayAt(clientX, clientY);
+    if (!r) return null;
+    var o = r.o;
+    var d = r.d;
     var best = null;
     var bestT = 900;
-    [targetsStatic, targetsLevel].forEach(function (L) {
+    [targetsStatic, targetsDyn].forEach(function (L) {
       for (var i = 0; i < L.length; i++) {
         var t = rayBox(o, d, L[i], bestT);
         if (t < bestT) {
@@ -2580,13 +1684,12 @@
   function clickWorld(clientX, clientY) {
     var t = pickAt(clientX, clientY);
     if (!t) {
+      if (U.touch && IM.Graben3D && IM.Graben3D.tapAt(clientX, clientY)) return;
       // Klick mit der Maus (M1): zuschlagen
       if (!U.touch && IM.Brawl) IM.Brawl.punch();
       return;
     }
-    if (t.kind === "work") U.ACTIONS.work(t.arg);
-    else if (t.kind === "unlock") U.ACTIONS.unlock();
-    else if (t.kind === "panel") U.openPanel(t.arg);
+    if (t.kind === "panel") U.openPanel(t.arg);
     else if (t.kind === "egg") {
       if (Math.abs(player.p.x - counterEggs[t.arg].x) + Math.abs(player.p.z - counterEggs[t.arg].z) < 26) openCounterEgg(t.arg);
       else U.openPanel("pets");
@@ -2626,23 +1729,6 @@
         return;
       }
     }
-    if (W.mineView) {
-      if (U.popupIsOpen()) return;
-      if (code === "KeyW" || code === "ArrowUp") {
-        W.mvScroll(1);
-        e.preventDefault();
-      } else if (code === "KeyS" || code === "ArrowDown") {
-        W.mvScroll(-1);
-        e.preventDefault();
-      } else if ((code === "KeyA" || code === "ArrowLeft") && !e.repeat) {
-        U.ACTIONS.section("-1");
-        e.preventDefault();
-      } else if ((code === "KeyD" || code === "ArrowRight") && !e.repeat) {
-        U.ACTIONS.section("1");
-        e.preventDefault();
-      }
-      return;
-    }
     if (MOVE_CODES[code]) {
       // Leertaste auf einem fokussierten Knopf: Knopf drücken, nicht springen
       var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
@@ -2680,6 +1766,8 @@
     if (fightOn() && e.pointerType === "mouse" && e.button === 0) W.combatHook.pointer(true);
     // M1 beim Herumlaufen: ist ein Gegner nah, zählt schon das Drücken
     else if (!fightOn() && e.pointerType === "mouse" && e.button === 0 && IM.Brawl && IM.Brawl.near(13) && !pickAt(e.clientX, e.clientY)) ptrs[e.pointerId].hit = IM.Brawl.punch();
+    // Maustaste auf einen Block halten: graben
+    else if (!fightOn() && e.pointerType === "mouse" && e.button === 0 && IM.Graben3D && IM.Graben3D.mouse(e.clientX, e.clientY, true)) ptrs[e.pointerId].dig = true;
     ptrCount = Object.keys(ptrs).length;
     if (ptrCount === 2) pinchDist = pinchLen();
     e.preventDefault();
@@ -2707,6 +1795,10 @@
       }
       return;
     }
+    if (p.dig) {
+      IM.Graben3D.mouseMove(e.clientX, e.clientY);
+      return;
+    }
     var dx = e.clientX - p.x;
     var dy = e.clientY - p.y;
     p.x = e.clientX;
@@ -2719,14 +1811,9 @@
     if (ptrCount >= 2) {
       var nd = pinchLen();
       if (pinchDist > 0 && nd > 0) {
-        if (W.mineView) mv.target += (nd - pinchDist) * 0.05;
-        else cam.dist = clamp(cam.dist * (pinchDist / nd), 8, 70);
+        cam.dist = clamp(cam.dist * (pinchDist / nd), 8, 70);
       }
       pinchDist = nd;
-      return;
-    }
-    if (W.mineView) {
-      mv.target += dy * 0.09;
       return;
     }
     var sens = e.pointerType === "touch" ? 0.008 : 0.0065;
@@ -2750,6 +1837,10 @@
     delete ptrs[e.pointerId];
     ptrCount = Object.keys(ptrs).length;
     if (ptrCount < 2) pinchDist = 0;
+    if (p.dig) {
+      IM.Graben3D.mouse(0, 0, false);
+      return;
+    }
     if (fightOn()) {
       if (e.pointerType === "mouse") W.combatHook.pointer(false);
       else if (e.type === "pointerup" && !p.moved && Date.now() - p.t < 400) W.combatHook.tap();
@@ -2763,8 +1854,7 @@
     e.preventDefault();
     var dy = e.deltaY;
     if (e.deltaMode === 1) dy *= 30;
-    if (W.mineView) mv.target -= dy * 0.04;
-    else cam.dist = clamp(cam.dist * (1 + dy * 0.0012), 8, 70);
+    cam.dist = clamp(cam.dist * (1 + dy * 0.0012), 8, 70);
   }
 
   // Joystick & Knöpfe (Touch)
@@ -2862,7 +1952,7 @@
     // Linke untere Ecke des Bildes: dort entsteht der Joystick unter dem Daumen
     W.thumb = {
       zone: function (x, y) {
-        if (W.mineView || (IM.Touch && IM.Touch.opts && IM.Touch.opts.float === 0)) return false;
+        if (IM.Touch && IM.Touch.opts && IM.Touch.opts.float === 0) return false;
         return x < root.innerWidth * 0.4 && y > root.innerHeight * 0.34;
       },
       down: function (e) {
@@ -3196,6 +2286,9 @@
     }),
     extra(function () {
       if (IM.Brawl) IM.Brawl.init();
+    }),
+    extra(function () {
+      if (IM.Graben3D) IM.Graben3D.init();
     }),
     initShaders,
   ];
@@ -3924,6 +3017,7 @@
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     var col = new THREE.Color(1, 1, 1);
     for (var i = 0; i < max; i++) mesh.setColorAt(i, col);
+    mesh.userData.unten = true;
     scene.add(mesh);
     PART[name] = { mesh: mesh, max: max, list: [] };
   }
@@ -4032,42 +3126,13 @@
     });
   }
 
-  // Weltposition einer Station (für Effekte und Pfeil)
-  function stationWorldPos(key) {
-    if (key === "Elevator") return { x: ELEV_X, y: ELEV_TOP - 4, z: ELEV_Z + 4 };
-    if (key === "Warehouse") return { x: WH[0] + 8, y: 6, z: WH[2] + 6 };
-    var idx = parseInt(String(key).split(":")[1], 10);
-    var ref = levelRefs[idx];
-    if (!ref) return null;
-    return { x: 14, y: ref.y + 3, z: PIT_BACK_Z + 6 };
-  }
-  W.worldPos = stationWorldPos;
-  W.screenPosKey = function (key) {
-    var p = stationWorldPos(key);
-    if (!p || !camera) return null;
-    projV.set(p.x, p.y + 4, p.z).project(camera);
-    if (projV.z > 1 || projV.z < -1) return null;
-    return { x: ((projV.x + 1) / 2) * labelsLayer.clientWidth, y: ((1 - projV.y) / 2) * labelsLayer.clientHeight };
-  };
-
   // Effekte zu Spiel-Ereignissen
   W.onEffect = function (kind, p) {
     if (!W.ok) return;
     p = p || {};
     var pp = player.p;
-    if (kind === "Sale") {
-      emitParticles("coin", WH[0] + 6, 5, WH[2] + 4, 10, { speed: 5, up: 14, life: 1.2, size: 1.0, gravity: 26 });
-      emitParticles("spark", WH[0] + 6, 5, WH[2] + 4, 8, { color: 0xffd34a, speed: 4, up: 6, life: 0.7, size: 0.35, gravity: 4 });
-    } else if (kind === "Lucky") {
-      var lp = stationWorldPos(p.Key);
-      if (lp) {
-        emitParticles("spark", lp.x, lp.y, lp.z, 30, { color: [0x7aff7a, 0xffe14a, 0xffffff], speed: 8, up: 9, life: 1.1, size: 0.45, gravity: 6, spread: 3 });
-        emitParticles("coin", lp.x, lp.y, lp.z, 8, { speed: 6, up: 12, life: 1.2, size: 0.9 });
-      }
-    } else if (kind === "Unlock") {
-      var up = stationWorldPos(F.shaftKey(p.Index));
-      var ux = up ? up.x : 14, uy = up ? up.y : -10, uz = up ? up.z : -27;
-      emitParticles("spark", ux, uy, uz, 60, { color: [0xffd34a, 0xff4fa8, 0x4fd8ff, 0xffffff], speed: 14, up: 12, life: 1.6, size: 0.55, gravity: 6, spread: 8 });
+    if (kind === "Unlock") {
+      emitParticles("spark", pp.x, pp.y + 2, pp.z, 60, { color: [0xffd34a, 0xff4fa8, 0x4fd8ff, 0xffffff], speed: 14, up: 12, life: 1.6, size: 0.55, gravity: 6, spread: 8 });
     } else if (kind === "LevelUp") {
       W.petsJoy(2.6);
       W.gesture("gFlex", 2.2);
@@ -4079,9 +3144,6 @@
       W.petsJoy(1.4);
       if (kind === "QuestClaim") W.gesture("gHop", 1.6);
       emitParticles("spark", pp.x, pp.y + 3, pp.z, 40, { color: [0xffd34a, 0xff4fa8, 0x4fd8ff, 0x7aff7a], speed: 9, up: 10, life: 1.2, size: 0.45, gravity: 8, spread: 2 });
-    } else if (kind === "Work") {
-      var wp = stationWorldPos(p.Key);
-      if (wp) emitParticles("spark", wp.x, wp.y, wp.z, 10, { color: 0xffffff, speed: 5, up: 5, life: 0.5, size: 0.3, gravity: 0, spread: 4 });
     } else if (kind === "ChestOpen") {
       if (chestObj) chestObj.opening = 0.001;
     }
@@ -4125,8 +3187,8 @@
       g.add(beam);
       var L = addLabel("wl-sign wl-chest", "🎁 " + esc(kind ? kind.Name : "Truhe") + ' <span class="wl-ct"></span>', pos.x, 7, pos.z, 400);
       chestObj = { uid: c.Uid, g: g, label: L, timeEl: L.el.querySelector(".wl-ct"), x: pos.x, z: pos.z, opening: 0, spark: 0 };
-      target(targetsLevel, pos.x - 2.2, 0, pos.z - 1.8, pos.x + 2.2, 3.4, pos.z + 1.8, "chest", null);
-      chestObj.targetRef = targetsLevel[targetsLevel.length - 1];
+      target(targetsDyn, pos.x - 2.2, 0, pos.z - 1.8, pos.x + 2.2, 3.4, pos.z + 1.8, "chest", null);
+      chestObj.targetRef = targetsDyn[targetsDyn.length - 1];
     }
     if (!chestObj) return;
     var co = chestObj;
@@ -4154,8 +3216,8 @@
     dynGroup.remove(chestObj.g);
     disposeTree(chestObj.g);
     removeLabel(chestObj.label);
-    var idx = targetsLevel.indexOf(chestObj.targetRef);
-    if (idx >= 0) targetsLevel.splice(idx, 1);
+    var idx = targetsDyn.indexOf(chestObj.targetRef);
+    if (idx >= 0) targetsDyn.splice(idx, 1);
     chestObj = null;
   }
   function chestNear() {
@@ -4184,12 +3246,8 @@
     var mt = IM.Meteor && IM.Meteor.guide();
     if (mt) return mt;
     if (!guide) return null;
-    if (guide.kind === "station") return stationWorldPos(guide.key);
-    if (guide.kind === "unlock") {
-      if (levelInfo.lockedSlot) return { x: 18, y: -LH * levelInfo.lockedSlot + 2, z: PIT_BACK_Z + 10 };
-      return { x: 18, y: PIT_BOTTOM + 6, z: PIT_FRONT_Z - 6 };
-    }
-    if (guide.kind === "market") return { x: clamp(player.p.x, -IM.Belt.half + 10, IM.Belt.half - 10), y: 3, z: CONV_Z };
+    if (guide.kind === "dig") return IM.Graben3D && IM.Graben3D.here() ? null : { x: 10, y: 1, z: -14 };
+    if (guide.kind === "sell") return player.p.y < -1.5 ? null : { x: IM.Graben3D.SELL[0], y: 1, z: IM.Graben3D.SELL[2] };
     if (guide.kind === "chest") return chestObj ? { x: chestObj.x, y: 3, z: chestObj.z } : null;
     if (guide.kind === "egg") return { x: EGG_STALL[0], y: 6, z: EGG_STALL[2] - 5 };
     return null;
@@ -4200,7 +3258,7 @@
     mg.add("cyl", 0, 2.2, 0, 1.1, 2.6, 1.1, 0xffd23a, 0, 0, 0, "glow");
     guideObj = mg.build(false);
     guideObj.visible = false;
-    guideObj.userData.keep = true;
+    guideObj.userData.keep = guideObj.userData.unten = true;
     scene.add(guideObj);
     // Leuchtspur: kleine Pfeile laufen vor der Figur her zum Ziel
     var sh = new THREE.Shape();
@@ -4234,13 +3292,15 @@
     guideGround = new THREE.InstancedMesh(gm, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 7);
     guideGround.frustumCulled = false;
     guideGround.visible = false;
-    guideGround.userData.keep = true;
+    guideGround.userData.keep = guideGround.userData.unten = true;
     scene.add(guideGround);
   }
   function updateGuide() {
     if (!guideObj) return;
     var t = guideTarget();
-    var show = !!t && !W.mineView && !(IM.Play && IM.Play.mode()) && !(IM.Fight && IM.Fight.active && IM.Fight.active()) && !(W.cine && W.cine.block);
+    // unter der Erde keine Pfeile zu Zielen an der Oberfläche
+    if (t && player.p.y < -3 && t.y > -2) t = null;
+    var show = !!t && !(IM.Play && IM.Play.mode()) && !(IM.Fight && IM.Fight.active && IM.Fight.active()) && !(W.cine && W.cine.block);
     guideObj.visible = show;
     if (!show) {
       guideGround.visible = false;
@@ -4253,7 +3313,7 @@
     // von weitem größer, damit man das Ziel sieht
     guideObj.scale.setScalar(clamp(Math.sqrt(dx * dx + dz * dz) / 26, 1, 2.6));
     var far = Math.sqrt(dx * dx + dz * dz) > 14 || Math.abs(t.y - player.p.y) > 10;
-    guideGround.visible = far && !player.climbing;
+    guideGround.visible = far;
     if (guideGround.visible) {
       if (player.onGround || Math.abs(player.p.y - guideY) > 14) guideY = player.p.y;
       guideGround.position.set(player.p.x, guideY + 0.75, player.p.z);
@@ -4275,11 +3335,11 @@
     }
   }
 
-  // ---- Porträt eines Managers (für die Enthüllung) ----
+  // ---- Porträt eines Helfers (für die Enthüllung) ----
   var portraitCache = {};
   var portrait = null;
   function portraitKey(m) {
-    return "p" + Mdl.hash([m.Rarity, m.Brainrot || "", m.Mutation || "", lookSeed(m)].join("|"));
+    return "p" + Mdl.hash([m.Rarity, m.Mutation || "", lookSeed(m)].join("|"));
   }
   // Für Listen: sofort aus dem Speicher, sonst später nachladen (1 pro Bild)
   var portraitQueue = [];
@@ -4287,7 +3347,7 @@
     if (!W.ok) return { key: "", url: null };
     var key = portraitKey(m);
     if (portraitCache[key]) return { key: key, url: portraitCache[key] };
-    var copy = { Id: m.Id, Name: m.Name, Rarity: m.Rarity, Brainrot: m.Brainrot, Mutation: m.Mutation, Look: m.Look, Uid: m.Uid };
+    var copy = { Id: m.Id, Name: m.Name, Rarity: m.Rarity, Mutation: m.Mutation, Look: m.Look, Uid: m.Uid };
     if (portraitQueue.length < 150 && !portraitQueue.some(function (q) { return q.key === key; })) portraitQueue.push({ key: key, m: copy });
     return { key: key, url: null };
   };
@@ -4404,11 +3464,16 @@
       };
       view = { fit: id === "shStar" ? 0.72 : 0.86, s: 0.35, e: id === "shStar" ? 1.1 : /^rg/.test(id) ? 0.62 : 0.52 };
     }
-    else if ((kind === "br" && F.brainrotDef(id)) || kind === "mg") {
+    else if ((kind === "pick" || kind === "bag" || kind === "erz") && IM.Graben3D && IM.Graben3D.surface) {
       make = function () {
-        return managerFigure(kind === "br" ? { Rarity: F.brainrotDef(id).Rarity, Brainrot: id, Look: 1 } : { Rarity: id, Name: "Otto", Look: 4711 + F.rarityIndex(id) * 97 });
+        return kind === "pick" ? IM.Graben3D.pickPic(+id) : kind === "bag" ? IM.Graben3D.bagModel(+id) : IM.Graben3D.oreModel(+id);
       };
-      view = kind === "br" ? { fit: 0.9, s: 0.45 } : { y: 4.35, d: 7.4, s: 0.42 };
+      view = kind === "pick" ? { fit: 0.72, s: -1.25, e: 0.85 } : { fit: 0.9, s: 0.5, e: 0.8, p: kind === "erz" ? 0.35 : 0.1 };
+    } else if (kind === "mg") {
+      make = function () {
+        return managerFigure({ Rarity: id, Name: "Otto", Look: 4711 + F.rarityIndex(id) * 97 });
+      };
+      view = { y: 4.35, d: 7.4, s: 0.42 };
     }
     if (!make) return null;
     if (!portraitQueue.some(function (q) { return q.key === key; })) portraitQueue[kind === "ei" ? "unshift" : "push"]({ key: key, make: make, view: view });
@@ -4439,30 +3504,13 @@
       fig.traverse(function (o) {
         if (o.geometry === discGeoCache) o.visible = false;
       });
-      var h = fig.userData.kind === "brainrot" ? fig.userData.height || 6 : 6.2;
+      var h = 6.2;
       fig.rotation.y = 0.45;
       portrait.scene.add(fig);
-      if (fig.userData.kind === "brainrot") Mdl.animBrainrot(fig, 0.3, false);
-      else Mdl.animHuman(fig, 0.6, "idle", 0);
-      var isBr = fig.userData.kind === "brainrot";
-      var dist = isBr ? h * 2.0 + 2.5 : h * 1.18 + 1.5;
-      var look = isBr ? h * 0.5 : h * 0.72;
+      Mdl.animHuman(fig, 0.6, "idle", 0);
+      var dist = h * 1.18 + 1.5;
+      var look = h * 0.72;
       var side = 0;
-      if (isBr) {
-        // ganze Figur ins Bild: manche fliegen, manche sind sehr breit
-        var bb = new THREE.Box3();
-        fig.updateMatrixWorld(true);
-        fig.traverseVisible(function (o) {
-          if (o.isMesh && !(o.material && o.material.transparent && o.material.blending === THREE.AdditiveBlending)) bb.expandByObject(o);
-        });
-        if (!bb.isEmpty()) {
-          look = (bb.min.y + bb.max.y) / 2;
-          side = (bb.min.x + bb.max.x) / 2;
-          var ext = Math.max(bb.max.y - bb.min.y, bb.max.x - bb.min.x);
-          dist = ext * 1.8 + bb.max.z;
-          h = ext;
-        }
-      }
       if (view) {
         fig.rotation.set(view.p || 0, view.s === undefined ? 0.45 : view.s, 0);
         look = view.y;
@@ -4522,39 +3570,13 @@
     }
   };
 
-  // ---- Funkeln um Manager mit Mutation & Animation der Manager ----
-  var mgrSparkT = 0;
-  function animateManagers(dt, now) {
-    mgrSparkT += dt;
-    var doSpark = mgrSparkT > 0.25;
-    if (doSpark) mgrSparkT = 0;
-    Object.keys(mgrFigs).forEach(function (key) {
-      var g = mgrFigs[key].g;
-      var m = F.managerFor(G.data, key);
-      var active = !!(m && m.ActiveUntil > now);
-      if (g.userData.kind === "brainrot") Mdl.animBrainrot(g, clock + key.length, active);
-      else Mdl.animHuman(g, active ? clock * 3 : clock + key.length * 0.7, active ? "cheer" : "idle", 0);
-      if (g.userData.face) Mdl.faceTick(g, dt);
-      if (g.userData.ring) g.userData.ring.rotation.z = clock * 0.8;
-      if (doSpark && g.userData.mutation) {
-        emitParticles("spark", g.position.x, g.position.y + 2 + Math.random() * 4, g.position.z, 1, { color: g.userData.mutColor || 0xffffff, speed: 1.5, up: 2, life: 1.0, size: 0.35, gravity: -1, spread: 3.5 });
-      }
-    });
-    Object.keys(marketFigs).forEach(function (uid) {
-      var mf = marketFigs[uid];
-      if (mf.g.userData.ring) mf.g.userData.ring.rotation.z = clock * 0.8;
-      if (doSpark && mf.g.userData.mutation && Math.random() < 0.5) {
-        emitParticles("spark", mf.g.position.x, 2 + Math.random() * 4, mf.g.position.z, 1, { color: mf.g.userData.mutColor || 0xffffff, speed: 1.5, up: 2, life: 0.9, size: 0.3, gravity: -1, spread: 3 });
-      }
-    });
-  }
-
+  // ---- Funkeln um Helfer mit Mutation & Animation der Helfer ----
   // Sonne folgt dem Spieler (scharfe Schatten in der Nähe)
   var sunOffset = null;
   var shadowAt = 0;
   function updateSun() {
     if (!sunLight) return;
-    var t = W.cine && W.cine.focus ? W.cine.focus : W.mineView ? camTarget : player.p;
+    var t = W.cine && W.cine.focus ? W.cine.focus : player.p;
     var cx = t.x, cz = t.z;
     var Z = IM.Zones && IM.Zones.cur;
     if (Q < 2 && Z) {
@@ -4567,7 +3589,7 @@
     } else {
       // auf Texel-Raster einrasten (kein Flimmern)
       var step = (2 * SHALF[Q]) / sunLight.shadow.mapSize.x;
-      if (Q === 2 && !W.mineView && !(W.cine && W.cine.focus)) {
+      if (Q === 2 && !(W.cine && W.cine.focus)) {
         // kleineres Feld nach vorn schieben: dort schaut man hin
         cx -= Math.sin(cam.yaw) * 20;
         cz -= Math.cos(cam.yaw) * 20;
@@ -4596,7 +3618,7 @@
   function onStage() {
     return !!(IM.Cinema && IM.Cinema.active() && camera.position.y > 640 && camera.position.y < 780 && Math.abs(camera.position.x) < 60 && Math.abs(camera.position.z) < 60);
   }
-  // Himmel & Licht abdunkeln (Ultimate-Szenen, Brainrots ...)
+  // Himmel & Licht abdunkeln (Ultimate-Szenen ...)
   var darkWas = 0;
   function applyDark(dt) {
     var Vx = IM.Vfx;
@@ -4624,6 +3646,7 @@
       hemiLight.intensity = 0.75;
       darkExp = 0.92;
     }
+    if (IM.Graben3D && sunLight) IM.Graben3D.light(sunLight, hemiLight);
     renderer.toneMappingExposure = darkExp;
   }
   var darkExp = 0.95;
@@ -4754,10 +3777,10 @@
     }
     var pc = IM.Brawl ? IM.Brawl.code() : -1;
     if (pc < 0) pc = IM.Play && IM.Play.ready() ? IM.Play.code() : -1;
-    var anim = pc >= 0 ? pc : player.climbing ? 2 : !player.onGround ? 3 : player.speed > 0.05 ? 1 : 0;
+    var anim = pc >= 0 ? pc : !player.onGround ? 3 : player.speed > 0.05 ? 1 : 0;
     N.tick(dt, { x: player.p.x, y: player.p.y, z: player.p.z, face: player.face, anim: anim });
   }
-  /** gezeigte Stelle eines Mitspielers (für getragene Manager) */
+  /** gezeigte Stelle eines Mitspielers (für getragene Helfer) */
   W.remoteAt = function (id) {
     var r = remote[id];
     return r && r.g.visible ? { x: r.g.position.x, y: r.g.position.y, z: r.g.position.z, ry: r.g.rotation.y } : null;
@@ -4766,17 +3789,9 @@
     return Object.keys(remote).length;
   };
 
-  // Nach Reset / Import / Rebirth
+  // Nach Reset / Import / Neustart
   W.reset = function () {
     if (!W.ok) return;
-    levelSig = "";
-    Object.keys(marketFigs).forEach(function (uid) {
-      var mf = marketFigs[uid];
-      dynGroup.remove(mf.g);
-      disposeTree(mf.g);
-      removeLabel(mf.label);
-    });
-    marketFigs = {};
     petSig = "~";
     removeChest();
   };
@@ -4854,14 +3869,6 @@
     var host = canvas.parentNode;
     if (host && (host.clientWidth !== sizeW || host.clientHeight !== sizeH)) resize();
     clock += dt;
-    var sig = levelSignature();
-    if (sig !== levelSig) {
-      levelSig = sig;
-      buildLevels();
-      syncManagers();
-      W.texts();
-    }
-    var now = G.now();
     var fighting = fightOn();
     var M = player.model;
     if (fighting) {
@@ -4883,9 +3890,8 @@
         M.scale.setScalar(M.userData.tune0 * W.tune.size);
       }
       player.phase += dt * (6 + 8 * Math.min(1.6, player.speed));
-      var pp = (IM.Brawl && IM.Brawl.pose()) || (IM.Play && IM.Play.ready() ? IM.Play.pose() : null);
+      var pp = (IM.Brawl && IM.Brawl.pose()) || (IM.Graben3D && IM.Graben3D.pose()) || (IM.Play && IM.Play.ready() ? IM.Play.pose() : null);
       if (pp) animFigure(M, pp.t, pp.amt === undefined ? 1 : pp.amt, false, pp.mode);
-      else if (player.climbing) animFigure(M, player.phase, player.speed > 0 ? 0.8 : 0.0, false, "climb");
       else if (!player.onGround) animFigure(M, player.phase, 1, false, "jump");
       else if (player.speed > 0.05) animFigure(M, player.phase, Math.min(1, player.speed), false);
       else if (W.playerAct) animFigure(M, clock * 8.5, 1, false, W.playerAct);
@@ -4899,18 +3905,17 @@
     }
     // Schatten auf dem Boden darunter
     var groundY = findGroundBelow();
-    player.shadow.visible = Q < 2 && groundY !== null && !player.climbing;
+    player.shadow.visible = Q < 2 && groundY !== null;
     if (groundY !== null) player.shadow.position.set(player.p.x, groundY + 0.05, player.p.z);
-    IM.Belt.tick(dt, player);
     if (IM.Meteor) IM.Meteor.tick(dt, clock);
     if (IM.Play) IM.Play.tick(dt, clock);
     if (IM.Zones) IM.Zones.tick(dt, clock);
     if (IM.Brawl) IM.Brawl.tick(dt);
+    if (IM.Graben3D) IM.Graben3D.tick(dt, clock);
     syncPlayerLook();
     if (!(IM.Zones && IM.Zones.cur)) {
-      syncMarket(now);
-      animateMine(now, dt);
-      animateManagers(dt, now);
+      animateWorld(dt);
+      animateHelpers(dt);
       syncChest(dt);
     }
     updateGuide();
@@ -4969,9 +3974,11 @@
     behindAt = nowMs;
     if (!contextLost && !W.noDraw) {
       if (!(IM.Zones && IM.Zones.cur)) IM.Cull.tick(camera, 1);
-      IM.Scenery.reflect(renderer, scene, camera, dt, [grassMesh, flowerMesh, dynGroup, IM.Scenery.built && IM.Scenery.built.lake]);
+      if (IM.Graben3D) IM.Graben3D.before(scene, camera);
+      if (!(IM.Graben3D && IM.Graben3D.deep)) IM.Scenery.reflect(renderer, scene, camera, dt, [grassMesh, flowerMesh, dynGroup, IM.Scenery.built && IM.Scenery.built.lake]);
       if (usePost) renderPost();
       else renderer.render(scene, camera);
+      if (IM.Graben3D) IM.Graben3D.after(scene);
       if (W.shot) {
         // Foto: direkt nach dem Zeichnen, sonst ist das Bild leer
         var shotCb = W.shot;
@@ -4994,6 +4001,10 @@
           if (best === null || s.y1 > best) best = s.y1;
         }
       }
+    }
+    if (IM.Graben3D && !(IM.Zones && IM.Zones.cur)) {
+      var gf = IM.Graben3D.floor(P.x, P.y, P.z);
+      if (gf !== null && (best === null || gf > best)) best = gf;
     }
     return best;
   }
@@ -5041,10 +4052,6 @@
       player.p.set(x, y, z);
       if (IM.Zones && IM.Zones.moved) IM.Zones.moved();
       player.v.set(0, 0, 0);
-      player.climbing = false;
-    },
-    levelInfo: function () {
-      return levelInfo;
     },
     prompt: function () {
       return prompt.cur ? { id: prompt.cur.id, action: prompt.cur.action, object: prompt.cur.object } : null;
@@ -5053,9 +4060,6 @@
       projV.set(x, y, z).project(camera);
       var rect = canvas.getBoundingClientRect();
       return { x: rect.left + ((projV.x + 1) / 2) * rect.width, y: rect.top + ((1 - projV.y) / 2) * rect.height, z: projV.z };
-    },
-    marketCount: function () {
-      return Object.keys(marketFigs).length;
     },
     labelCount: function () {
       return labels.length;

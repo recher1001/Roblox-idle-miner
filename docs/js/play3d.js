@@ -56,6 +56,7 @@
     var pts = new T.Points(g, m);
     pts.frustumCulled = false;
     pts.userData.keep = true;
+    pts.userData.unten = true;
     X.scene.add(pts);
     return { n: n, list: [], pts: pts };
   }
@@ -428,7 +429,7 @@
       IM.UI.toast("🐷 Erst ein Reittier holen: 🎒 Extras → Reittiere", "info");
       return;
     }
-    if (X.player.climbing || IM.World.mineView || X.player.p.y < -1) {
+    if (X.player.climbing || X.player.p.y < -1) {
       IM.UI.toast("Hier unten ist es zu eng zum Reiten.", "warn");
       return;
     }
@@ -805,7 +806,7 @@
       var s = mount.r.seat;
       M.position.set(pl.p.x + Math.sin(pl.face) * s[2], pl.p.y + s[1] + b - 1.75, pl.p.z + Math.cos(pl.face) * s[2]);
       if (pl.onGround && pl.speed > 1.4 && X.Q > 0 && Math.random() < dt * 14) dust(1, pl.p.x - Math.sin(pl.face) * 2, pl.p.y, pl.p.z - Math.cos(pl.face) * 2, 2, 1.3);
-      if (pl.p.y < -1.5 || busy() || IM.World.mineView) dismount(true);
+      if (pl.p.y < -1.5 || busy()) dismount(true);
     }
   };
   var side = 1;
@@ -819,7 +820,7 @@
   };
   Pl.tick = function (dt, clock) {
     if (!X || !G.data) return;
-    if (mode && mode.abort && (busy() || IM.World.mineView)) mode.abort();
+    if (mode && mode.abort && (busy())) mode.abort();
     var pl = X.player;
     var P = pl.p;
     IM.Extra.tick(dt);
@@ -927,7 +928,7 @@
       places.filter(function (p) {
         return p.id === id;
       })[0] || null;
-    // wandernde Orte (Goldader) sind nicht immer da
+    // manche Orte sind nicht immer da
     if (goal && goal.where && !goal.where()) {
       IM.UI.toast(goal.icon + " " + goal.gone, "info");
       goal = null;

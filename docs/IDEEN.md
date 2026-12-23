@@ -178,3 +178,16 @@
 - ✅ Geheimer Schlüssel: nur der Chef kann bei anderen etwas ändern, dann aber alles (auch wegnehmen)
 - ✅ Rückfrage vor dem Wegnehmen und ↩️ Rückgängig (bis zu 3 Schritte)
 - ✅ Menü zeigt Geld, Gems, Level und Manager des anderen Spielers
+
+## Neues Spielprinzip: Mission Erdkern
+
+Das alte Idle-Spiel mit Laufband, Brainrots, Schächten und Klauen gibt es nicht mehr. Ältere Zeilen in dieser Liste, die davon erzählen, sind Geschichte.
+
+- ✅ Selber graben: ein echtes Blockfeld mit 10 Schichten bis zum Erdkern
+- ✅ Erze, Kristalle, Fossilien, Schatztruhen, Glücksblöcke und TNT im Fels
+- ✅ 20 Spitzhacken und 20 Rucksäcke zum Kaufen, voller Rucksack wird beim Händler verkauft
+- ✅ Aufzug: jede erreichte Schicht hat eine Haltestelle
+- ✅ Helfer sitzen im Fels fest. Wer sie befreit, bekommt ein bisschen Geld nebenbei
+- ✅ Monster-Höhlen mit Truhe und ein Wächter für jede Schicht
+- ✅ Neustart am Erdkern macht für immer stärker
+- ✅ Alte Spielstände werden umgewandelt, das Original bleibt als Sicherung im Browser

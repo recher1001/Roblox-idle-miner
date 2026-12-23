@@ -241,6 +241,34 @@
     coins: function (b, t) {
       for (var i = 0; i < 7; i++) tone(b, t + i * 0.055, "triangle", 1500 + Math.random() * 1700, 0, 0.12, 0.07);
     },
+    // Spitzhacke: Fels, Erde, Erz, Block bricht, Erz im Rucksack
+    hack: function (b, t) {
+      var k = 0.92 + Math.random() * 0.16;
+      noise(b, t, "bandpass", 2600 * k, 900, 0.05, 0.5, 0.001, 1.2);
+      tone(b, t, "triangle", 620 * k, 240, 0.07, 0.32, 0.001);
+      tone(b, t, "sine", 150 * k, 70, 0.09, 0.5, 0.001);
+    },
+    hackErde: function (b, t) {
+      var k = 0.9 + Math.random() * 0.2;
+      noise(b, t, "lowpass", 1500 * k, 260, 0.1, 0.62, 0.002);
+      tone(b, t, "sine", 120 * k, 52, 0.11, 0.6, 0.001);
+    },
+    hackErz: function (b, t) {
+      var k = 0.94 + Math.random() * 0.12;
+      SFX.hack(b, t);
+      tone(b, t, "sine", 2350 * k, 0, 0.22, 0.09, 0.001);
+      tone(b, t, "sine", 3710 * k, 0, 0.14, 0.05, 0.001);
+    },
+    bricht: function (b, t) {
+      noise(b, t, "lowpass", 3400, 220, 0.22, 0.75, 0.001);
+      tone(b, t, "sine", 170, 44, 0.18, 0.75, 0.001);
+      for (var i = 0; i < 4; i++) noise(b, t + 0.05 + i * 0.045 + Math.random() * 0.02, "bandpass", 1100 + Math.random() * 1600, 700, 0.045, 0.24, 0.001, 1.6);
+    },
+    pling: function (b, t) {
+      var k = 1 + Math.floor(Math.random() * 3) * 0.122;
+      tone(b, t, "triangle", 988 * k, 0, 0.09, 0.16, 0.002);
+      tone(b, t + 0.06, "triangle", 1480 * k, 0, 0.2, 0.15, 0.002);
+    },
     // Schlittenglocken, Glockenschlag, Schnee, Plopp
     schellen: function (b, t) {
       for (var i = 0; i < 4; i++)
@@ -1235,7 +1263,7 @@
     S.zone = forced || (Z ? Z.def.id : "");
     S.night = o.night || 0;
     S.gray = o.gray || 0;
-    S.under = forced === "mine" ? 1 : Z || forced ? 0 : W.mineView ? 1 : clamp01((-5 - P.y) / 10);
+    S.under = forced === "mine" ? 1 : Z || forced ? 0 : clamp01((-5 - P.y) / 10);
     S.menu = !!(IM.UI && (IM.UI.panel || (IM.UI.popupIsOpen && IM.UI.popupIsOpen())));
   }
   // Wasser im Gebiet suchen: Richtung und Nähe
@@ -1427,7 +1455,7 @@
     if (!X || !S.on || S.fight || !opts.amb) return;
     var p = X.player;
     var pose = IM.Play && IM.Play.ready && IM.Play.ready() ? IM.Play.pose() : null;
-    var ride = (IM.World.mineView || (IM.Play && IM.Play.mode && IM.Play.mode()) || (pose && pose.mode !== "land")) ? 1 : 0;
+    var ride = ((IM.Play && IM.Play.mode && IM.Play.mode()) || (pose && pose.mode !== "land")) ? 1 : 0;
     // Landen
     if (!p.onGround) ft.vy = Math.max(ft.vy, -p.v.y);
     if (p.onGround && !ft.ground && !ride && ft.vy > 9) {

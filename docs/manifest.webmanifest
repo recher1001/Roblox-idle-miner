@@ -1,6 +1,6 @@
 {
-  "name": "Idle Miner",
-  "short_name": "Idle Miner",
+  "name": "Mission Erdkern",
+  "short_name": "Mission Erdkern",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

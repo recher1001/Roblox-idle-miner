@@ -459,7 +459,7 @@
       d = rad;
     }
     // Schwachstelle
-    var near = d < NEAR && P.y < 5 && P.y > -1 && !busy() && !IM.World.mineView;
+    var near = d < NEAR && P.y < 5 && P.y > -1 && !busy();
     if (dig && near) {
       if (spot.on > 0) spot.on -= dt;
       else {

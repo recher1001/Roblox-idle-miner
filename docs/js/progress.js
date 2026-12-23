@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch", "Farben", "Fuse", "Rennen"];
+  var COUNTERS = ["Block", "Ore", "Fossil", "Cave", "Upgrade", "Sell", "Manager", "Chest", "Egg", "Lucky", "Duel", "Boss", "Crystal", "Dress", "Dance", "Deko", "Ente", "Tausch", "Farben", "Fuse", "Rennen"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -36,12 +36,16 @@
   // Aufgaben-Typen
   // ------------------------------------------------------------------
   var TYPES = {
-    Work: { Icon: "👆", Counter: "Work", Seconds: 60 },
-    Upgrade: { Icon: "⬆️", Counter: "Upgrade", Seconds: 90 },
-    Sell: { Icon: "💰", Counter: "Sell", Seconds: 75 },
-    Manager: { Icon: "👔", Counter: "Manager", Seconds: 120 },
+    Ore: { Icon: "⛏️", Counter: "Ore", Seconds: 60 },
+    Block: { Icon: "🧱", Counter: "Block", Seconds: 60 },
+    Sell: { Icon: "💰", Counter: "Sell", Seconds: 60 },
+    Pick: { Icon: "⛏️", Seconds: 40 },
+    Bag: { Icon: "🎒", Seconds: 40 },
+    Unlock: { Icon: "🕳️", Seconds: 120 },
+    Fossil: { Icon: "🦴", Counter: "Fossil", Seconds: 150 },
+    Cave: { Icon: "👾", Counter: "Cave", Seconds: 120 },
+    Manager: { Icon: "👷", Counter: "Manager", Seconds: 150 },
     Chest: { Icon: "🎁", Counter: "Chest", Seconds: 120 },
-    Ability: { Icon: "⚡", Counter: "Ability", Seconds: 90 },
     Egg: { Icon: "🥚", Counter: "Egg", Seconds: 120 },
     Lucky: { Icon: "🍀", Counter: "Lucky", Seconds: 120 },
     Duel: { Icon: "⚔️", Counter: "Duel", Seconds: 150 },
@@ -49,7 +53,6 @@
     Crystal: { Icon: "🏝️", Counter: "Crystal", Seconds: 180 },
     Dress: { Icon: "👕", Counter: "Dress", Seconds: 90 },
     Dance: { Icon: "🪩", Counter: "Dance", Seconds: 180 },
-    Vein: { Icon: "🌟", Counter: "Vein", Seconds: 180 },
     Deko: { Icon: "🏠", Counter: "Deko", Seconds: 90 },
     Ente: { Icon: "🦆", Counter: "Ente", Seconds: 120 },
     Fuse: { Icon: "✨", Counter: "Fuse", Seconds: 120 },
@@ -57,19 +60,17 @@
     Rennen: { Icon: "🏁", Counter: "Rennen", Seconds: 120 },
     Tausch: { Icon: "🔄", Counter: "Tausch", Seconds: 120 },
     Earn: { Icon: "💵", Seconds: 60 },
-    Level: { Icon: "📈", Seconds: 100 },
-    Unlock: { Icon: "⛏️", Seconds: 150 },
   };
   P.TYPES = TYPES;
 
   // Die ersten Aufgaben führen durchs Spiel
   var TUTORIAL = [
-    { Type: "Work", Target: 5 },
-    { Type: "Sell", Target: 3 },
-    { Type: "Upgrade", Target: 5 },
-    { Type: "Unlock", Target: 2 },
-    { Type: "Manager", Target: 1 },
-    { Type: "Level", Target: 10, Key: "Shaft:1" },
+    { Type: "Ore", Target: 8 },
+    { Type: "Sell", Target: 1 },
+    { Type: "Pick", Target: 1 },
+    { Type: "Block", Target: 25 },
+    { Type: "Bag", Target: 1 },
+    { Type: "Unlock", Target: 1 },
     { Type: "Chest", Target: 1 },
   ];
 
@@ -79,7 +80,7 @@
     { Type: "Crystal", Target: 1, Sh: 8, had: function (e) { return e.S.crystal > 0; } },
     { Type: "Dress", Target: 1, Sh: 5, had: function (e) { return !!e.Look; } },
     { Type: "Dance", Target: 1, Sh: 8, had: function (e) { return e.S.party > 0; } },
-    { Type: "Vein", Target: 1, Sh: 8, had: function (e) { return e.S.vein > 0; } },
+    { Type: "Cave", Target: 1, Sh: 8, had: function () { return counter(G.data, "Cave") > 0; } },
     { Type: "Deko", Target: 1, Sh: 10, had: function () { return false; } },
     { Type: "Ente", Target: 1, Sh: 10, had: function () { return !!IM.Enten && IM.Enten.count() > 0; } },
     { Type: "Farben", Target: 1, Sh: 10, had: function () { return !!IM.Party && IM.Party.plays() > 0; } },
@@ -131,31 +132,38 @@
   }
   P.addCounter = addCounter;
 
-  function valueLevel(d, key) {
-    var st = F.getStation(d, key);
-    return st ? F.level(st, "Value") : 0;
+  /** Stand der Aufgaben, die einen Wert erreichen sollen */
+  function reached(d, type) {
+    return type === "Pick" ? d.Dig.Pick : type === "Bag" ? d.Dig.Bag : IM.Graben.layerOf(d.Dig.Run);
   }
-  function valueMax() {
-    var def = F.trackDef("Shaft", "Value");
-    return def ? def.MaxLevel : 800;
+  function limit(type) {
+    return (type === "Pick" ? IM.Graben.PICKS : type === "Bag" ? IM.Graben.BAGS : IM.Graben.LAYERS).length - 1;
   }
 
   /** Text einer Aufgabe */
   P.questText = function (q) {
     var n = q.Target;
     switch (q.Type) {
-      case "Work":
-        return "Klicke " + n + "x auf Stationen";
-      case "Upgrade":
-        return "Kaufe " + n + " Upgrade-Stufen";
+      case "Ore":
+        return "Grabe " + n + " Erze aus";
+      case "Block":
+        return "Hacke " + n + " Blöcke weg";
       case "Sell":
-        return "Verkaufe " + n + "x beim Händler";
+        return n === 1 ? "Verkaufe deine Erze" : "Verkaufe " + n + "-mal Erze";
+      case "Pick":
+        return "Kaufe die " + IM.Graben.PICKS[n].Name;
+      case "Bag":
+        return "Kaufe: " + IM.Graben.BAGS[n].Name;
+      case "Unlock":
+        return "Grab dich bis " + IM.Graben.stationRow(n) * IM.Graben.METER + " m: " + IM.Graben.LAYERS[n].Name;
+      case "Fossil":
+        return n === 1 ? "Finde ein Fossil" : "Finde " + n + " Fossilien";
+      case "Cave":
+        return n === 1 ? "Besiege ein Höhlen-Monster" : "Besiege " + n + " Höhlen-Monster";
       case "Manager":
-        return n === 1 ? "Kaufe 1 Manager" : "Kaufe " + n + " Manager";
+        return n === 1 ? "Befreie einen Helfer unter der Erde" : "Befreie " + n + " Helfer unter der Erde";
       case "Chest":
         return n === 1 ? "Öffne 1 Schatztruhe" : "Öffne " + n + " Schatztruhen";
-      case "Ability":
-        return "Nutze " + n + "x Manager-Boost";
       case "Egg":
         return n === 1 ? "Öffne 1 Ei" : "Öffne " + n + " Eier";
       case "Lucky":
@@ -182,14 +190,8 @@
         return n === 1 ? "Finde 1 versteckte Goldente" : "Finde " + n + " versteckte Goldenten";
       case "Dance":
         return n === 1 ? "Spiele 1x das Tanzspiel" : "Spiele " + n + "x das Tanzspiel";
-      case "Vein":
-        return n === 1 ? "Hacke 1 Goldader auf" : "Hacke " + n + " Goldadern auf";
       case "Earn":
         return "Verdiene " + F.money(B.from(q.TargetBig));
-      case "Level":
-        return "Ebene " + F.parseKey(q.Key)[1] + ": Erzwert Lv " + n;
-      case "Unlock":
-        return "Schalte Ebene " + n + " frei";
     }
     return "Aufgabe";
   };
@@ -208,10 +210,17 @@
       var r = B.isZero(target) ? 1 : B.toNumber(B.div(got, target));
       r = Math.max(0, Math.min(1, r || 0));
       return { ratio: r, text: F.money(B.min(got, target)) + " / " + F.money(target) };
-    } else if (q.Type === "Level") {
-      cur = valueLevel(d, q.Key);
     } else if (q.Type === "Unlock") {
-      cur = d.Shafts.length;
+      // hier zählt jeder Meter, sonst steht der Balken ewig auf null
+      var row = IM.Graben.stationRow(q.Target);
+      var m = IM.Graben.METER;
+      return { ratio: Math.min(1, d.Dig.Run / row), text: Math.min(row, d.Dig.Run) * m + " / " + row * m + " m" };
+    } else cur = reached(d, q.Type) >= q.Target ? q.Target : 0;
+    if (q.Type === "Pick" || q.Type === "Bag") {
+      var g = IM.Graben[q.Type === "Bag" ? "BAGS" : "PICKS"][q.Target];
+      if (cur) return { ratio: 1, text: "Fertig!" };
+      var cost = B.new(g.Cost);
+      return { ratio: Math.min(0.99, B.toNumber(B.div(d.Cash, cost)) || 0), text: F.money(B.min(d.Cash, cost)) + " / " + F.money(cost) };
     }
     cur = Math.max(0, Math.min(q.Target, cur));
     return { ratio: q.Target > 0 ? cur / q.Target : 1, text: cur + " / " + q.Target };
@@ -220,7 +229,7 @@
   /** Belohnung (Geld wird beim Abholen mit dem aktuellen Einkommen berechnet) */
   P.questReward = function (q) {
     var d = G.data;
-    var min = 120 * Math.max(1, d.PlayerLevel);
+    var min = 15 * Math.max(1, Math.min(d.PlayerLevel, 20));
     var cash = B.max(B.mulNum(G.income(), q.Seconds), B.new(min));
     return { Cash: cash, Gems: q.Gems || 0, Xp: PC.Xp.QuestBase + PC.Xp.QuestPerLevel * Math.min(d.PlayerLevel, 50) };
   };
@@ -228,30 +237,20 @@
   function questValid(d, q) {
     if (!TYPES[q.Type]) return false;
     if (q.Done) return true;
-    if (q.Type === "Level") {
-      if (!F.getStation(d, q.Key)) return false;
-      return q.Target <= valueMax();
-    }
-    if (q.Type === "Unlock") {
-      if (d.Shafts.length >= q.Target) return true; // geschafft
-      return q.Target === d.Shafts.length + 1 && !!F.nextShaftCost(d);
-    }
-    if (q.Type === "Ability") return d.Managers.some(function (m) { return !!m.AssignedTo; });
+    if (q.Type === "Pick" || q.Type === "Bag" || q.Type === "Unlock") return q.Target <= limit(q.Type) && q.Target <= reached(d, q.Type) + 1;
     return true;
   }
 
   function makeQuest(d, spec) {
-    var lv = Math.max(1, d.PlayerLevel);
     var type = spec.Type;
     var q = { Id: "Q" + ++d.QuestSerial, Type: type, Target: spec.Target || 1, Base: 0, Seconds: TYPES[type].Seconds, Gems: 0, Done: false };
     if (TYPES[type].Counter) q.Base = counter(d, TYPES[type].Counter);
     if (type === "Earn") {
-      var target = B.max(B.mulNum(G.income(), 150), B.new(500));
+      var target = B.max(B.mulNum(G.income(), 150), B.new(120));
       q.BaseBig = B.serialize(d.TotalCash);
       q.TargetBig = B.serialize(target);
       q.Target = 1;
     }
-    if (type === "Level") q.Key = spec.Key;
     // jede 4. Aufgabe bringt ein paar Gems
     if (d.QuestSerial % 4 === 0) q.Gems = 2;
     return q;
@@ -260,33 +259,29 @@
   function candidates(d) {
     var lv = Math.max(1, d.PlayerLevel);
     var list = [];
-    var assigned = d.Managers.some(function (m) { return !!m.AssignedTo; });
-    list.push({ Type: "Work", Target: 10 + 5 * Math.min(lv, 8), W: 2 });
-    list.push({ Type: "Upgrade", Target: 10 + 5 * Math.min(lv, 10), W: 3 });
-    list.push({ Type: "Sell", Target: 10 + 4 * Math.min(lv, 10), W: 2 });
-    list.push({ Type: "Manager", Target: Math.min(3, 1 + Math.floor(lv / 6)), W: 2 });
+    ["Pick", "Bag", "Unlock"].forEach(function (t) {
+      var n = reached(d, t) + 1;
+      if (n <= limit(t)) list.push({ Type: t, Target: n, W: t === "Unlock" ? 4 : 3 });
+    });
+    list.push({ Type: "Ore", Target: 20 + 5 * Math.min(lv, 16), W: 3 });
+    list.push({ Type: "Block", Target: 40 + 10 * Math.min(lv, 16), W: 2 });
+    list.push({ Type: "Sell", Target: 3, W: 1 });
     list.push({ Type: "Chest", Target: 1, W: 1 });
     list.push({ Type: "Earn", W: 3 });
-    list.push({ Type: "Lucky", Target: Math.min(4, 1 + Math.floor(lv / 8)), W: 1 });
-    if (assigned) list.push({ Type: "Ability", Target: Math.min(5, 2 + Math.floor(lv / 5)), W: 1 });
+    if (lv >= 4) list.push({ Type: "Fossil", Target: 1, W: 1 });
+    if (lv >= 6) list.push({ Type: "Manager", Target: 1, W: 1 });
     if (lv >= 3) list.push({ Type: "Duel", Target: Math.min(3, 1 + Math.floor(lv / 12)), W: 2 });
     if (lv >= 5) list.push({ Type: "Boss", Target: 1, W: 1 });
     if (world3d() && (d.TourStep || 0) >= TOUR.length) {
       list.push({ Type: "Crystal", Target: 2, W: 1 });
       list.push({ Type: "Dance", Target: 1, W: 1 });
-      list.push({ Type: "Vein", Target: 1, W: 1 });
+      list.push({ Type: "Cave", Target: 2, W: 2 });
       if (IM.Fusion && IM.Fusion.ready()) list.push({ Type: "Fuse", Target: 1, W: 3 });
       if (IM.Race) list.push({ Type: "Rennen", Target: 1, W: 2 });
       if (IM.Party) list.push({ Type: "Farben", Target: 2, W: 2 });
       if (IM.Tausch && IM.Tausch.can()) list.push({ Type: "Tausch", Target: 1, W: 1 });
     }
-    if (d.Shafts.length >= 2) list.push({ Type: "Egg", Target: Math.min(3, 1 + Math.floor(lv / 8)), W: 1 });
-    if (F.nextShaftCost(d)) list.push({ Type: "Unlock", Target: d.Shafts.length + 1, W: 3 });
-    // Erzwert einer Ebene auf den nächsten 10er bringen
-    var idx = randInt(1, d.Shafts.length);
-    var key = F.shaftKey(idx);
-    var nextLv = (Math.floor(valueLevel(d, key) / 10) + 1) * 10;
-    if (nextLv <= valueMax()) list.push({ Type: "Level", Target: nextLv, Key: key, W: 3 });
+    if (lv >= 3) list.push({ Type: "Egg", Target: Math.min(3, 1 + Math.floor(lv / 8)), W: 1 });
     return list;
   }
 
@@ -305,6 +300,7 @@
     while ((d.TutorialStep || 0) < TUTORIAL.length) {
       var tq = makeQuest(d, TUTORIAL[d.TutorialStep || 0]);
       tq.Tut = true;
+      tq.Base = 0; // was man schon getan hat, zählt mit
       if (questValid(d, tq) && !questComplete(d, tq)) return tq;
       d.TutorialStep = (d.TutorialStep || 0) + 1;
     }
@@ -391,31 +387,34 @@
 
   /**
    * Wohin soll der Spieler für eine Aufgabe? (für Pfeil & Hinweise)
-   * { kind: "station"|"unlock"|"market"|"chest"|"egg"|"button", key, button, hint }
+   * { kind: "dig"|"sell"|"chest"|"egg"|"place"|"button"|"hint", button, hint }
    */
   P.guideFor = function (q) {
     var d = G.data;
     if (!q || q.Done) return null;
     switch (q.Type) {
-      case "Work":
-        return { kind: "station", key: "Shaft:1", hint: (IM.World && IM.World.ok ? "Lauf den gelben Pfeilen nach zur Mine und lass den Kumpel graben!" : "Tippe auf die Ebene, damit der Kumpel Erz abbaut!") };
-      case "Sell":
-        if (!B.isZero(d.Elevator.Stock)) return { kind: "station", key: "Warehouse", hint: "Tippe auf den Händler – er verkauft das Erz!" };
-        if (!B.isZero(G.totalShaftStock())) return { kind: "station", key: "Elevator", hint: "Tippe auf den Aufzug – er holt das Erz nach oben!" };
-        return { kind: "station", key: "Shaft:1", hint: "Erst Erz abbauen: Geh zur Mine und lass den Kumpel graben!" };
-      case "Upgrade":
-      case "Level":
-        return { kind: "button", button: "upgrades", key: q.Key || "Shaft:1", hint: "Öffne ⬆️ Upgrades und kaufe Stufen!" };
+      case "Ore":
+      case "Block":
       case "Unlock":
-        return { kind: "unlock", hint: "Spare Geld und schalte die nächste Ebene frei!" };
+      case "Fossil":
+        if (IM.Graben.full()) return { kind: "sell", hint: "Dein Rucksack ist voll! Tippe auf „Nach oben“ und verkaufe am goldenen Kreis." };
+        return { kind: "dig", hint: q.Type === "Unlock" ? "Immer weiter nach unten graben!" : q.Type === "Fossil" ? "Fossilien sind helle Knochen im Fels. Grab dich um!" : IM.Graben3D && IM.Graben3D.here() ? "Halte ⛏️ gedrückt und sammle Erze!" : "Lauf zur Grube und halte die Hacke auf einen Block!" };
       case "Manager":
-        return { kind: "market", hint: "Lauf zum roten Laufband und kaufe einen Manager!" };
+        return { kind: "dig", hint: "Blöcke mit einem gelben Helm: Darin steckt ein Helfer fest!" };
+      case "Cave":
+        return { kind: "dig", hint: "In jeder Schicht ist eine Höhle mit Monstern. Grab dich hin!" };
+      case "Sell":
+        if (!IM.Graben.load()) return { kind: "dig", hint: "Erst Erze ausgraben, dann verkaufen!" };
+        return { kind: "sell", hint: IM.Graben3D && IM.Graben3D.under > 0.2 ? "Tippe auf „Nach oben“, dann wird alles verkauft!" : "Lauf in den goldenen Kreis, dann wird alles verkauft!" };
+      case "Pick":
+      case "Bag":
+        var it = IM.Graben[q.Type === "Bag" ? "BAGS" : "PICKS"][q.Target];
+        if (!B.lt(d.Cash, B.new(it.Cost))) return { kind: "button", button: "gear", hint: "Du hast genug Geld! Tippe auf ⛏️ Ausrüstung." };
+        return IM.Graben.full() || B.gte(B.add(d.Cash, IM.Graben.loadValue()), B.new(it.Cost)) ? { kind: "sell", hint: "Verkaufe deine Erze, dann reicht das Geld!" } : { kind: "dig", hint: "Grab noch ein paar Erze aus, dann reicht das Geld!" };
       case "Chest":
         return G.chest ? { kind: "chest", hint: "Lauf zur Schatztruhe und öffne sie!" } : { kind: "wait", hint: "Bald erscheint eine Schatztruhe – halte Ausschau!" };
       case "Egg":
         return { kind: "egg", hint: "Lauf zum Eier-Stand und öffne ein Ei!" };
-      case "Ability":
-        return { kind: "button", button: "boost", hint: "Drücke ⚡ Alle boosten!" };
       case "Crystal":
         return IM.Isles && IM.Isles.up() ? { kind: "hint", hint: "Geh zu einem glitzernden Kristall und hacke ihn auf!" } : { kind: "place", place: "isles", hint: "Lauf durchs Portal hoch zu den Himmelsinseln!" };
       case "Dress":
@@ -434,8 +433,6 @@
         return { kind: "place", place: "ward", hint: "Quak! Hinter dem Kleiderschrank hat sich eine Goldente versteckt!" };
       case "Dance":
         return { kind: "place", place: "dance", hint: "Lauf zur Tanzfläche und starte das Tanzspiel!" };
-      case "Vein":
-        return IM.Dig && IM.Dig.vein() ? { kind: "place", place: "vein", hint: "Lauf in die Mine zur Goldader!" } : { kind: "hint", hint: "Gleich glitzert eine Goldader in der Mine – der Pfeil zeigt sie dir!" };
     }
     return null;
   };
@@ -512,7 +509,7 @@
   };
 
   P.chestReward = function (kind) {
-    var cash = B.max(B.mulNum(G.income(), kind.Seconds), B.new(kind.Min * Math.max(1, G.data.PlayerLevel)));
+    var cash = B.max(B.mulNum(G.income(), kind.Seconds), B.new(kind.Min * Math.max(1, Math.min(20, G.data.PlayerLevel))));
     return { Cash: cash, Gems: kind.Gems || 0, Xp: kind.Xp };
   };
 
@@ -545,9 +542,8 @@
     d.Xp = int(raw.Xp, 0, 0, 1e12);
     d.QuestsDone = int(raw.QuestsDone, 0, 0, 1e9);
     d.QuestSerial = int(raw.QuestSerial, 0, 0, 1e9);
-    d.TutorialStep = int(raw.TutorialStep, 0, 0, TUTORIAL.length);
-    // alte Spielstände (vor den Aufgaben) überspringen die Anleitung
-    if (typeof raw.TutorialStep !== "number" && (d.Shafts.length >= 3 || d.Rebirths > 0 || d.Managers.length > 0)) d.TutorialStep = TUTORIAL.length;
+    // Wer noch das alte Spiel hatte, lernt das Graben auch neu
+    d.TutorialStep = isObj(raw.Dig) ? int(raw.TutorialStep, 0, 0, TUTORIAL.length) : 0;
     d.TourStep = int(raw.TourStep, 0, 0, TOUR.length);
     d.ChestsOpened = int(raw.ChestsOpened, 0, 0, 1e9);
     d.PlayerName = typeof raw.PlayerName === "string" ? P.cleanName(raw.PlayerName) : "";
@@ -556,7 +552,7 @@
       d.Counters[k] = int(isObj(raw.Counters) ? raw.Counters[k] : 0, 0, 0, 1e12);
     });
     d.Quests = [];
-    if (Array.isArray(raw.Quests)) {
+    if (Array.isArray(raw.Quests) && isObj(raw.Dig)) {
       raw.Quests.forEach(function (q) {
         if (d.Quests.length >= PC.QuestSlots + 1 || !isObj(q) || !TYPES[q.Type] || typeof q.Id !== "string") return;
         var c = {
@@ -576,10 +572,6 @@
         if (q.Type === "Earn") {
           c.BaseBig = B.serialize(B.clampPositive(B.from(q.BaseBig)));
           c.TargetBig = B.serialize(B.clampPositive(B.from(q.TargetBig)));
-        }
-        if (q.Type === "Level") {
-          if (typeof q.Key !== "string") return;
-          c.Key = q.Key;
         }
         d.Quests.push(c);
       });
@@ -615,28 +607,21 @@
     var X = PC.Xp;
     var p = b || {};
     if (kind === "effect") {
-      if (a === "Work") {
-        addCounter("Work");
-        P.addXp(X.Work);
-      } else if (a === "Purchase") {
-        addCounter("Upgrade", p.Levels || 1);
-        P.addXp(Math.min(X.UpgradeMax, X.UpgradeLevel * (p.Levels || 1)));
+      if (a === "Purchase") {
+        addCounter("Upgrade");
+        P.addXp(X.Buy);
       } else if (a === "Unlock") {
         P.addXp(X.UnlockBase + X.UnlockPer * (p.Index || 1));
       } else if (a === "Sale") {
         addCounter("Sell");
-      } else if (a === "Ability") {
-        addCounter("Ability");
-        P.addXp(X.Ability);
       } else if (a === "Lucky") {
         addCounter("Lucky");
-        P.addXp(X.Lucky);
       } else if (a === "Rebirth") {
         P.ensureQuests();
       }
     } else if (kind === "reveal") {
       addCounter("Manager");
-      P.addXp(a && a.Brainrot ? X.Brainrot : X.Manager);
+      P.addXp(X.Manager);
     } else if (kind === "hatch") {
       var n = a && a.Pets ? a.Pets.length : 1;
       addCounter("Egg", n);

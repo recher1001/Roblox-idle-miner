@@ -1,5 +1,5 @@
 /*
-  Idle Miner – Mehrspieler (alle Spieler in EINEM gemeinsamen Raum)
+  Mission Erdkern – Mehrspieler (alle Spieler in EINEM gemeinsamen Raum)
 
   Ohne eigenen Server: Die Browser verbinden sich direkt miteinander
   (WebRTC, Vermittlung über öffentliche Nostr-Relays mit "Trystero").
@@ -7,7 +7,7 @@
 
   Übertragen wird nur: Name, Aussehen, Level, Geld, Position und
   vorgegebene Schnell-Chat-Sätze (kein freier Text -> kindersicher).
-  Jeder Spieler hat seine eigene Mine; man sieht sich gegenseitig
+  Jeder Spieler hat seinen eigenen Spielstand; man sieht sich gegenseitig
   herumlaufen, winkt, chattet und vergleicht sich in der Rangliste.
 */
 (function (root) {
@@ -31,8 +31,8 @@
     "Danke! 🙏",
     "Komm mit! 🏃",
     "Schau mal! 👀",
-    "Ich hab ein Brainrot! 🧠",
-    "Neue Ebene! ⛏️",
+    "Neuer Rekord! 🏆",
+    "Grab mit mir! ⛏️",
     "Truhe gefunden! 🎁",
     "Haha 😂",
     "Bin gleich zurück ⏳",
@@ -134,7 +134,7 @@
     p.via = via;
     if (m.t === "pos") {
       p.x = fnum(m.x, -6000, 6000, p.x);
-      p.y = fnum(m.y, -400, 400, p.y);
+      p.y = fnum(m.y, -760, 400, p.y);
       p.z = fnum(m.z, -6000, 6000, p.z);
       p.hp = fnum(m.h, 0, 100, 100) | 0;
       p.flags = fnum(m.g, 0, 7, 0) | 0;
@@ -189,9 +189,6 @@
       }
     } else if (m.t === "boss") {
       if (p.name && N.onBoss) N.onBoss(m.id, { s: fnum(m.s, 0, 1e12, 0), d: fnum(m.d, 0, 1e6, 0), k: m.k ? 1 : 0, a: fnum(m.a, 0, 9, 0) | 0 }, p);
-    } else if (m.t === "mk") {
-      // gemeinsames Laufband (Inhalt prüft street.js)
-      if (p.name && N.onMarket) N.onMarket(m.id, m, p);
     } else if (m.t === "juke") {
       // jemand hat an der Jukebox ein Lied gewählt
       if (p.name && N.onJuke && t - (p.jukeT || 0) > 8) {
@@ -312,12 +309,6 @@
   N.sendBoss = function (msg) {
     if (!started) return;
     msg.t = "boss";
-    send(msg);
-  };
-  /** gemeinsames Laufband */
-  N.sendMarket = function (msg) {
-    if (!started) return;
-    msg.t = "mk";
     send(msg);
   };
   /** Meteorit: meine Treffer insgesamt */
@@ -544,7 +535,7 @@
     }
   };
 
-  /** Jedes Bild aufrufen. me = { x, y, z, face, anim } (oder null im 2D-Modus) */
+  /** Jedes Bild aufrufen. me = { x, y, z, face, anim } */
   var lastAnim = 0;
   N.tick = function (dt, me) {
     if (!started) return;

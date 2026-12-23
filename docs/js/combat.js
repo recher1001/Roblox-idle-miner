@@ -4,7 +4,7 @@
   * Kräfte mit je 4 Fähigkeiten (Tasten Z X C V) und Abklingzeiten
   * Schlag-Kombo (4 Treffer, letzter schleudert weg), Ausweichen (Dash),
     Blocken mit Schild-Ausdauer, Betäubung, Rückstoß, Verlangsamen, Einfrieren
-  * Bots (Manager) mit Schwierigkeit: reagieren, blocken, ausweichen, Kombos
+  * Bots (Helfer) mit Schwierigkeit: reagieren, blocken, ausweichen, Kombos
   * Speicherdaten: Pokale, Siege, Meisterschaft je Kraft, Liga-Fortschritt
   Die Simulation (Cb.Sim) ist reine Mathematik und läuft auch in Node-Tests.
   fight3d.js zeigt sie in 3D an und schickt Eingaben hinein.
@@ -297,7 +297,7 @@
     return Math.min(-1, d);
   };
 
-  // Manager-Liga (Bots)
+  // Duell-Liga (Bots)
   var LADDER = [
     { Name: "Kumpel Kalle", Rarity: "Common", Power: "pick", Hp: 70, Dmg: 0.55, React: 0.75, Aggro: 0.45, Block: 0.05, Dodge: 0.05, SkillP: 0.15, Skills: 2 },
     { Name: "Schaufel-Susi", Rarity: "Common", Power: "pick", Hp: 95, Dmg: 0.65, React: 0.6, Aggro: 0.55, Block: 0.1, Dodge: 0.1, SkillP: 0.25, Skills: 3 },
@@ -308,7 +308,7 @@
     { Name: "Gold-Gustav", Rarity: "Legendary", Power: "crystal", Hp: 240, Dmg: 1.05, React: 0.3, Aggro: 0.75, Block: 0.32, Dodge: 0.32, SkillP: 0.5, Skills: 4, Gems: 3 },
     { Name: "Diamant-Dana", Rarity: "Legendary", Power: "shadow", Hp: 280, Dmg: 1.12, React: 0.26, Aggro: 0.8, Block: 0.35, Dodge: 0.36, SkillP: 0.55, Skills: 4 },
     { Name: "Mythos-Max", Rarity: "Mythic", Power: "fire", Hp: 330, Dmg: 1.2, React: 0.22, Aggro: 0.85, Block: 0.4, Dodge: 0.4, SkillP: 0.6, Skills: 4, Gems: 4 },
-    { Name: "Boss Tralalero", Rarity: "Mythic", Power: "shadow", Hp: 520, Dmg: 1.3, React: 0.2, Aggro: 0.9, Block: 0.4, Dodge: 0.42, SkillP: 0.65, Skills: 4, Boss: "Tralalero", Gems: 10 },
+    { Name: "Steinkönig Gorm", Rarity: "Mythic", Power: "shadow", Hp: 520, Dmg: 1.3, React: 0.2, Aggro: 0.9, Block: 0.4, Dodge: 0.42, SkillP: 0.65, Skills: 4, Boss: "Gorm", Gems: 10 },
   ];
   Cb.LADDER = LADDER;
   // Training: Puppe, die nicht zurückschlägt
@@ -323,7 +323,7 @@
   Cb.rarityBot = function (rarity) {
     return RARITY_BOT[rarity] || RARITY_BOT.Mythic;
   };
-  // Bot aus einem eigenen Manager (Training gegen die eigene Crew)
+  // Bot aus einem eigenen Helfer (Training gegen die eigene Crew)
   Cb.managerBot = function (m) {
     var base = Cb.rarityBot(m.Rarity);
     var ids = ["pick", "fire", "ice", "bolt", "dyn", "crystal", "shadow"];
@@ -338,10 +338,6 @@
     o.Rarity = m.Rarity;
     o.Power = ids[h % ids.length];
     o.Manager = m.Id || null;
-    if (m.Brainrot) {
-      o.Boss = m.Brainrot;
-      o.Hp = Math.round(o.Hp * 1.3);
-    }
     return o;
   };
 

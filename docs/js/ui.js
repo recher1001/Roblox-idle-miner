@@ -1,9 +1,8 @@
 /*
   UI
   ==
-  Oberfläche im Stil des Roblox-Spiels: HUD, Mine mit Animationen,
-  Manager-Laufband, Menüs (Upgrades, Manager, Rebirth, Shop, Täglich,
-  Pets, Menü, Admin), Popups und Meldungen.
+  Anzeige und Fenster: HUD, Aufgaben, Ausrüstung, Helfer, Neustart, Shop,
+  Täglich, Pets, Menü, Admin, Popups und Meldungen. Die Welt zeichnet world3d.js.
 
   Alle Klicks laufen über data-action Attribute (ein einziger Listener).
 */
@@ -19,10 +18,8 @@
   var U = {};
   IM.UI = U;
 
-  U.section = null; // null = immer der tiefste Abschnitt
   U.panel = null;
-  U.ps = { upgKey: null, mgrTab: "All", mgrStation: null, mgrLimit: 60, exportCode: "" };
-  U.buyAmount = 1;
+  U.ps = { mgrLimit: 60, exportCode: "" };
   U.pointerDown = false;
   U.adminUnlocked = false;
   U.touch = false;
@@ -69,17 +66,6 @@
   function rarityColor(id) {
     return F.rarityDef(id).Color;
   }
-  function areaName(area) {
-    return G.AREA_NAMES[area] || area;
-  }
-  function stationShort(key) {
-    var p = F.parseKey(key);
-    if (p[0] === "Shaft") return "Ebene " + p[1];
-    if (p[0] === "Elevator") return "Aufzug";
-    if (p[0] === "Warehouse") return "Händler";
-    return key;
-  }
-
   // ------------------------------------------------------------------
   // Sound (WebAudio, ohne Dateien)
   // ------------------------------------------------------------------
@@ -386,23 +372,23 @@
 
   function managerPopup(m) {
     var r = F.rarityDef(m.Rarity);
-    var br = F.brainrotDef(m.Brainrot);
     var mut = F.mutationDef(m.Mutation);
-    var ab = C.Managers.Abilities[m.Ability];
-    var big = !!br || F.rarityIndex(m.Rarity) >= F.rarityIndex("Legendary");
+    var big = F.rarityIndex(m.Rarity) >= F.rarityIndex("Legendary");
     var html = '<div class="popup reveal' + (big ? " big" : "") + '" style="--rc:' + r.Color + '">';
-    html += "<h2>" + (br ? "🧠 BRAINROT!" : "👔 Neuer Manager!") + "</h2>";
+    html += "<h2>👷 Helfer befreit!</h2>";
     var w = world();
     var img = w && w.portrait ? w.portrait(m) : null;
-    html += '<div class="face rv-face"><span class="rays"></span>' + (img ? '<img class="portrait" alt="" src="' + img + '">' : '<span class="rv-icon">' + F.managerIcon(m) + "</span>") + "</div>";
+    html += '<div class="face rv-face"><span class="rays"></span>' + (img ? '<img class="portrait" alt="" src="' + img + '">' : '<span class="rv-icon">👷</span>') + "</div>";
     if (mut) html += '<div><span class="tag" style="--rc:' + mut.Color + '">' + mut.Icon + " " + esc(mut.Name.toUpperCase()) + " x" + mut.Mult + "</span></div>";
-    html += '<h2 style="color:' + r.Color + '">' + esc(r.Name) + "</h2>";
-    html += "<div>" + esc(m.Name) + " · " + areaName(m.Area) + "</div>";
-    html += '<div class="note">' + (ab ? ab.Icon + " " + ab.Name + ": " + esc(F.abilityDescription(m)) : "") + "<br>⚡ Tempo x" + (F.passiveSpeed(m)).toFixed(2).replace(/\.?0+$/, "");
-    if (br) html += "<br>🧠 +" + Math.round(br.Income * F.mutationMult(m.Mutation) * 100) + "% Einkommen (solange in der Basis)";
-    html += "<br>" + (m.AssignedTo ? "📍 Arbeitet jetzt: " + stationShort(m.AssignedTo) : "📦 In der Reserve (Manager-Menü)") + "</div>";
+    html += '<h2 style="color:' + r.Color + '">' + esc(m.Name) + "</h2>";
+    html += "<div>" + esc(r.Name) + " · verdient +" + sharePct(m) + "</div>";
+    html += '<div class="note">' + (IM.Graben.team(G.data).indexOf(m) >= 0 ? "Gräbt ab jetzt für dich mit – auch wenn du weg bist!" : "Deine sechs besten Helfer arbeiten schon. Diese Figur wartet bei den anderen.") + "</div>";
     html += '<div class="btns">' + btn("btn-green btn-big", "Super!", "popupClose") + "</div></div>";
     return html;
+  }
+  /** So viel vom eigenen Verdienst bringt ein Helfer nebenbei dazu */
+  function sharePct(m) {
+    return String(Math.round(IM.Graben.helperShare(m) * 1000) / 10).replace(".", ",") + " %";
   }
 
   // ------------------------------------------------------------------
@@ -413,14 +399,7 @@
   function flushSale() {
     saleTimer = null;
     if (saleAcc && !B.isZero(saleAcc)) {
-      var w = world();
-      var pt = w ? w.screenPos("Warehouse") : null;
-      if (w) {
-        if (pt) U.floaterAt("+" + money(saleAcc), pt.x, pt.y);
-        else U.floater("+" + money(saleAcc), $("hudCash"));
-      } else {
-        U.floater("+" + money(saleAcc), $("shopBox"));
-      }
+      U.floater("+" + money(saleAcc), $("hudCash"));
       play("coin");
     }
     saleAcc = null;
@@ -482,40 +461,24 @@
       if (a === "Sale") {
         saleAcc = saleAcc ? B.add(saleAcc, p.Amount) : p.Amount;
         if (!saleTimer) saleTimer = setTimeout(flushSale, 250);
-      } else if (a === "Work") {
-        play("click");
       } else if (a === "Purchase") {
         play("purchase");
       } else if (a === "Unlock") {
         play("reveal");
-        U.section = null;
-        U.mineSig = "";
-        if (p.Index % 5 === 0) scene("level", false, [p.Index], null);
       } else if (a === "Gems") {
         U.floater("+" + p.Amount + " 💎", $("hudGems"), "gem");
       } else if (a === "Cash") {
         U.floater("+" + money(p.Amount), $("hudCash"));
         play("coin");
       } else if (a === "Rebirth") {
-        U.section = null;
-        U.mineSig = "";
-var rebirthPop = function () {
-          U.popup('<div class="popup" style="--rc:var(--gold)"><h2>⭐ REBIRTH!</h2><div class="face">⭐</div><p>Dein Einkommen ist jetzt dauerhaft <b>x' + esc(p.Multiplier) + "</b>!</p><p class=\"note\">Manager, Pets und Gems bleiben. Ebenen und Upgrades kosten mehr.</p><div class=\"btns\">" + btn("btn-gold btn-big", "Los geht's!", "popupClose") + "</div></div>", { sound: "rebirth", front: true });
+        var rebirthPop = function () {
+          U.popup('<div class="popup" style="--rc:var(--gold)"><h2>⭐ NEUSTART!</h2><div class="face">⭐</div><p>Deine Erze sind jetzt für immer <b>x' + esc(p.Multiplier) + "</b> so viel wert!</p><p class=\"note\">Helfer, Pets, Gems und deine Sammlung bleiben. Hacke und Rucksack fangen von vorn an.</p><div class=\"btns\">" + btn("btn-gold btn-big", "Los geht's!", "popupClose") + "</div></div>", { sound: "rebirth", front: true });
         };
         if (!scene("rebirth", true, [p.Multiplier], rebirthPop)) rebirthPop();
-      } else if (a === "Ability") {
-        play("purchase");
-      } else if (a === "Brainrot") {
-        play("alarm");
       } else if (a === "Lucky") {
-        var wl = world();
-        var lp = wl ? wl.screenPos(p.Key) : null;
-        var txt = "🍀 Glücksfund! +" + money(p.Amount);
-        if (lp) U.floaterAt(txt, lp.x, lp.y - 30, "lucky");
-        else U.floater(txt, $("hudCash"), "lucky");
         play("lucky");
       } else if (a === "LevelUp") {
-        U.banner("⬆️ LEVEL " + p.Level + "!", "Einkommen dauerhaft +" + p.Bonus + "%" + (p.Gems ? " · +" + p.Gems + " 💎" : ""));
+        U.banner("⬆️ LEVEL " + p.Level + "!", "Für immer +" + p.Bonus + " % Geld" + (p.Gems ? " · +" + p.Gems + " 💎" : ""));
         U.confetti(60);
         play("levelup");
         var xb = $("xpBar");
@@ -526,7 +489,15 @@ var rebirthPop = function () {
         }
       } else if (a === "QuestDone") {
         play("quest");
-        U.toast("✅ Aufgabe geschafft! Hol dir die Belohnung ab.", "success");
+        if (IM.Progress.inTutorial()) {
+          // in der Anleitung kommt die Belohnung von allein, wenn man nicht tippt
+          setTimeout(function () {
+            var tq = G.data.Quests.filter(function (q) {
+              return q.Id === p.Id && q.Done;
+            })[0];
+            if (tq) U.ACTIONS.quest(p.Id);
+          }, 3500);
+        } else U.toast("✅ Aufgabe geschafft! Hol dir die Belohnung ab.", "success");
         questSig = "";
       } else if (a === "QuestClaim") {
         var qb = $("quests");
@@ -550,7 +521,7 @@ var rebirthPop = function () {
         // story.js zeigt, wie es weitergeht
       } else if (a === "TutorialDone") {
         var P2 = !!IM.Progress.tourQuest();
-        U.popup('<div class="popup" style="--rc:var(--gold)"><h2>🎉 Anleitung geschafft!</h2><div class="face">🏆</div><p>Super gemacht! Ab jetzt hast du immer <b>3 Aufgaben</b> gleichzeitig.</p>' + (P2 ? '<p class="note">🧭 Und jetzt kommt die <b>Entdecker-Tour</b>: Himmelsinseln 🏝️, Kleiderschrank 👕, Tanzfläche 🪩 und Goldader 🌟 – mit Kristallsplittern 💠 als Belohnung!</p>' : '<p class="note">Sammle XP für <b>Level-Ups</b>, suche <b>Schatztruhen</b> 🎁 und kaufe seltene <b>Manager</b>!</p>') + '<div class="btns">' + (P2 ? btn("btn-gold btn-big", "🧭 Zeig mir den Weg!", "tourGo") : "") + btn("btn-green btn-big", "Weiter geht's!", "popupClose") + "</div></div>", { sound: "rebirth" });
+        U.popup('<div class="popup" style="--rc:var(--gold)"><h2>🎉 Anleitung geschafft!</h2><div class="face">🏆</div><p>Super gemacht! Ab jetzt hast du immer <b>3 Aufgaben</b> gleichzeitig.</p>' + (P2 ? '<p class="note">🧭 Und jetzt kommt die <b>Entdecker-Tour</b>: Himmelsinseln 🏝️, Kleiderschrank 👕, Tanzfläche 🪩 und Höhlen-Monster 👾 – mit Kristallsplittern 💠 als Belohnung!</p>' : '<p class="note">Sammle XP für <b>Level-Ups</b>, suche <b>Schatztruhen</b> 🎁 und grab dich bis zum <b>Erdkern</b>!</p>') + '<div class="btns">' + (P2 ? btn("btn-gold btn-big", "🧭 Zeig mir den Weg!", "tourGo") : "") + btn("btn-green btn-big", "Weiter geht's!", "popupClose") + "</div></div>", { sound: "rebirth" });
         U.confetti(70);
       } else if (a === "ChestSpawn") {
         play("chest");
@@ -558,7 +529,7 @@ var rebirthPop = function () {
         U.news("🎁 " + p.Name + " ist da!", "gold", world() ? function () { U.guideChest = true; } : null, true);
       } else if (a === "ChestOpen") {
         play("claim");
-        var boostTxt = p.Boost ? (p.Boost === "Cash" ? "💰 2x Geld" : "⚡ 2x Tempo") + " für " + F.formatDuration(p.BoostSeconds) : "";
+        var boostTxt = p.Boost ? (p.Boost === "Cash" ? "💰 2x Geld" : "⚡ Doppelt so schnell graben") + " für " + F.formatDuration(p.BoostSeconds) : "";
         if (p.Kind === "Wood") {
           U.banner("🎁 " + p.Name + "!", "+" + money(p.Amount));
           U.confetti(25);
@@ -575,7 +546,7 @@ var rebirthPop = function () {
         U.guideChest = false;
       }
     } else if (kind === "reveal") {
-      var bigR = !!a.Brainrot || F.rarityIndex(a.Rarity) >= F.rarityIndex("Legendary");
+      var bigR = F.rarityIndex(a.Rarity) >= F.rarityIndex("Legendary");
       var showCard = function () {
         U.popup(managerPopup(a), {
         sound: bigR ? "rebirth" : "reveal",
@@ -588,8 +559,7 @@ var rebirthPop = function () {
         },
         });
       };
-      var first = !bigR && a.Name && G.data.Managers.length === 1 && G.data.Rebirths === 0 && IM.Progress.inTutorial();
-      if (first ? !scene("hire", false, [a], showCard) : !bigR || !scene("reveal", true, [a], showCard)) showCard();
+      if (G.data.Managers.length === 1 ? !scene("hire", false, [a], showCard) : !bigR || !scene("reveal", true, [a], showCard)) showCard();
     } else if (kind === "hatch") {
       var rare = 1;
       a.Pets.forEach(function (r) {
@@ -637,7 +607,7 @@ var rebirthPop = function () {
     var canDouble = G.data.Gems >= C.Offline.DoubleGemCost;
     return (
       '<div class="popup" style="--rc:var(--gold)"><h2>⏰ Willkommen zurück!</h2><div class="face">💰</div>' +
-      "<p>Du warst " + esc(F.formatDuration(o.Seconds)) + " weg. Deine Manager haben verdient:</p>" +
+      "<p>Du warst " + esc(F.formatDuration(o.Seconds)) + " weg. Deine Helfer haben verdient:</p>" +
       '<div class="big-number">' + esc(money(o.Amount)) + "</div>" +
       (o.Capped ? '<p class="note">Maximal ' + F.offlineCapSeconds(G.data.Passes) / 3600 + " Stunden werden gezählt.</p>" : "") +
       '<div class="btns">' +
@@ -801,7 +771,7 @@ var rebirthPop = function () {
       }
     });
     if (glow) {
-      var target = glow === "boost" ? doc.querySelector('[data-action="boostAll"]') : doc.querySelector('.sidebar [data-action="panel"][data-arg="' + glow + '"]');
+      var target = doc.querySelector('.sidebar [data-action="panel"][data-arg="' + glow + '"]');
       // steckt der Knopf noch hinter „Mehr“, leuchtet zuerst der
       if (target && target.classList.contains("mb-x") && !doc.body.classList.contains("more")) target = $("moreBtn");
       doc.querySelectorAll(".guide-glow").forEach(function (el) {
@@ -832,7 +802,7 @@ var rebirthPop = function () {
       pets: all || lv >= 3 || d.Pets.length > 0,
       duel: all || lv >= 2,
       daily: all || lv >= 2,
-      rebirth: all || lv >= 5,
+      rebirth: G.data.Rebirths > 0 || d.Dig.Stop >= 3,
       extras: all || lv >= 2,
     };
     var first = !shown;
@@ -858,8 +828,6 @@ var rebirthPop = function () {
         layoutSig = "";
       }
     };
-    set(doc.querySelector(".btn-boost"), have);
-    set($("mineViewBtn"), all || d.Shafts.length > 1 || lv >= 2);
     set($("chatBtn"), !!(IM.Net && (IM.Net.count() > 0 || (world() && lv >= 2))));
   }
 
@@ -878,9 +846,11 @@ var rebirthPop = function () {
     var d = G.data;
     var now = G.now();
     $("hudCash").textContent = money(d.Cash);
-    $("hudIncome").textContent = "+" + money(G.income()) + "/s";
+    var hi = IM.Graben.helperIncome(d);
+    setTextIf($("hudIncome"), B.isZero(hi) ? "" : "👷 +" + money(hi) + "/s");
     $("hudGems").textContent = "💎 " + fmt(B.new(d.Gems));
-    $("hudRebirth").textContent = "⭐ x" + fmt(F.rebirthMultiplier(d.Rebirths));
+    setTextIf($("hudRebirth"), "⭐ " + d.Rebirths);
+    if ($("hudRebirth").hidden !== !d.Rebirths) $("hudRebirth").hidden = !d.Rebirths;
     var need = F.xpNeeded(d.PlayerLevel);
     setTextIf($("xpLv"), "Lv " + d.PlayerLevel);
     setTextIf($("xpTxt"), fmt(B.new(d.Xp)) + " / " + fmt(B.new(need)) + " XP");
@@ -906,10 +876,6 @@ var rebirthPop = function () {
     C.Shop.Passes.forEach(function (p) {
       if (d.Passes[p.Id]) chip(p.Icon + " " + p.Name, "var(--pink)", true);
     });
-    if (G.chest && !world()) {
-      var ck = IM.Progress.chestKind(G.chest.Kind);
-      if (ck) chips += '<button class="chip chip-chest" data-action="chest" style="background:' + ck.Color + '">🎁 ' + esc(ck.Name) + " öffnen! " + F.formatDuration(G.chest.Until - now) + "</button>";
-    }
     if (IM.Raid && IM.Raid.partyMult) {
       var pm = IM.Raid.partyMult();
       if (pm > 1) chip("🤝 Freunde-Bonus +" + Math.round((pm - 1) * 100) + " %", "rgb(20,150,120)", true);
@@ -939,7 +905,8 @@ var rebirthPop = function () {
       $("hudChips").innerHTML = chips;
       hudBottom();
     }
-    $("dotRebirth").hidden = F.rebirthPointsAvailable(d) <= 0;
+    $("dotRebirth").hidden = !G.canRebirth();
+    $("dotGear").hidden = !IM.Graben.canBuy().length;
     $("dotDaily").hidden = !F.dailyAvailable(d, now);
     $("adminBtn").hidden = !U.adminUnlocked;
     $("dotMore").hidden = more || ["dotRebirth", "dotDaily", "dotExtras"].every(function (id) {
@@ -947,304 +914,16 @@ var rebirthPop = function () {
     });
   }
 
-  // ------------------------------------------------------------------
-  // Mine
-  // ------------------------------------------------------------------
-  U.mineSig = "";
-  var mineRefs = null;
-
-  function deepestSection() {
-    return F.sectionOf(Math.max(G.data.Shafts.length, 1));
-  }
-  function currentSection() {
-    var deep = deepestSection();
-    if (U.section === null || U.section > deep || U.section < 1) return deep;
-    return U.section;
-  }
-
-  function badgeHtml(key) {
-    var m = F.managerFor(G.data, key);
-    if (!m) return '<span class="mgr-badge empty"' + tap("mgrStation", key) + ">➕ Manager</span>";
-    var r = F.rarityDef(m.Rarity);
-    var mut = F.mutationDef(m.Mutation);
-    var active = m.ActiveUntil > G.now();
-    return (
-      '<span class="mgr-badge' + (active ? " active" : "") + '" style="--rc:' + r.Color + '"' + tap("mgrStation", key) + ">" +
-      F.managerIcon(m) + (mut ? mut.Icon : "") + " " + esc(r.Name) + (active ? " ⚡" : "") + "</span>"
-    );
-  }
-
-  U.currentSection = currentSection;
-  U.deepestSection = deepestSection;
-  U.h = { esc: esc, btn: btn, tap: tap, attr: attr, money: money, fmt: fmt, badgeHtml: badgeHtml, areaName: areaName };
-
-  function buildMine() {
-    var d = G.data;
-    var sec = currentSection();
-    var size = C.ShaftGen.SectionSize;
-    var first = (sec - 1) * size + 1;
-    var last = Math.min(d.Shafts.length, sec * size);
-    var html = "";
-    // Oberfläche
-    html += '<div class="surface">';
-    html += '<span class="cloud" style="top:8px;animation-delay:-12s">☁️</span><span class="cloud" style="top:30px;animation-delay:-41s">☁️</span><span class="sun">☀️</span>';
-    html += '<div class="elev-top"' + tap("work", "Elevator") + ' id="elevTop"><div class="tap-hint" id="hint-Elevator" hidden>👆 Aufzug!</div><div class="big">🛗</div><div>Aufzugslager</div><div id="elevStock">0</div></div>';
-    html += '<div class="road" id="road"></div>';
-    html += '<div class="walker" id="walker">🛒</div>';
-    html += '<div class="shop"' + tap("work", "Warehouse") + ' id="shopBox"><div class="tap-hint" id="hint-Warehouse" hidden>👆 Verkaufen!</div><div class="big">🏪</div><div>Händler</div><div id="whInfo"></div></div>';
-    html += "</div>";
-    html += '<div class="surface-bar">';
-    html += '<div class="sb-group"><span class="sb-label">🛗 Aufzug</span><span id="badge-Elevator">' + badgeHtml("Elevator") + "</span>" + btn("btn-small btn-gold", "⬆️ Lv " + F.level(d.Elevator, "Capacity"), "upg", "Elevator") + "</div>";
-    html += '<div class="sb-group"><span class="sb-label">🏪 Händler</span><span id="badge-Warehouse">' + badgeHtml("Warehouse") + "</span>" + btn("btn-small btn-gold", "⬆️ Lv " + F.level(d.Warehouse, "Capacity"), "upg", "Warehouse") + "</div>";
-    html += "</div>";
-    // Grube
-    html += '<div class="ground" id="ground">';
-    html += '<div class="elev-col"><div class="cabin" id="cabin"' + tap("work", "Elevator") + '><span class="big">🛗</span><span id="cabinLoad"></span></div></div>';
-    for (var i = first; i <= last; i++) {
-      var key = F.shaftKey(i);
-      var def = F.shaftDef(i);
-      html += '<div class="row" id="row-' + i + '">';
-      html += "<div></div>";
-      html += '<div class="tunnel"' + tap("work", key) + ' aria-label="Ebene ' + i + ' abbauen (Taste ' + ((i - first + 1) % 10) + ')"' + ' style="--ore:' + def.OreColor + ";background-color:" + def.RockColor + '">';
-      html += '<div class="crate"><div class="big">🪨</div><span id="stock-' + i + '"></span></div>';
-      html += '<div class="miner" id="miner-' + i + '">👷</div>';
-      html += '<div class="tap-hint" id="hint-' + i + '" hidden>👆 Tippen!</div>';
-      html += '<div class="prog"><i id="prog-' + i + '"></i></div>';
-      html += "</div>";
-      html += '<div class="info"><div class="info-title">Ebene ' + i + " · " + esc(def.Name) + "</div>";
-      html += '<div class="info-sub" id="sub-' + i + '"></div>';
-      html += '<div class="info-btns">' + btn("btn-small btn-gold", "⬆️ Lv <span id=\"lv-" + i + '"></span>', "upg", key) + '<span id="badge-' + key + '">' + badgeHtml(key) + "</span></div>";
-      html += "</div></div>";
-    }
-    var next = d.Shafts.length + 1;
-    if (sec === deepestSection() && next <= C.ShaftCount) {
-      var nd = F.shaftDef(next);
-      html += '<div class="unlock-row"><span>🔒 Ebene ' + next + ": " + esc(nd.Name) + "</span>" + '<button class="btn btn-green" id="unlockBtn"' + attr("unlock") + ">⛏️ Freischalten</button></div>";
-    }
-    html += "</div>";
-    $("mine").innerHTML = html;
-    mineRefs = { first: first, last: last, badges: {} };
-    $("secLabel").textContent = "Ebenen " + first + "-" + Math.max(first, last) + " · Abschnitt " + sec + "/" + deepestSection();
-    $("secPrev").disabled = sec <= 1;
-    $("secNext").disabled = sec >= deepestSection();
-    $("sectionNav").hidden = deepestSection() <= 1;
-  }
-
-  function cycleProgress(key, now) {
-    var c = G.cycles[key];
-    if (!c || !c.Running) return -1;
-    var len = c.End - c.Start;
-    if (len <= 0) return 1;
-    return F.clamp((now - c.Start) / len, 0, 1);
-  }
-
-  function setHint(id, show, text, full) {
-    var h = $(id);
-    if (!h) return;
-    if (h.hidden === show) h.hidden = !show;
-    if (show && text && h.textContent !== text) h.textContent = text;
-    if (h.classList.contains("full-hint") !== !!full) h.classList.toggle("full-hint", !!full);
-  }
-
-  function updateMineAnim() {
-    if (!mineRefs) return;
-    var d = G.data;
-    var now = G.now();
-    // Schächte
-    for (var i = mineRefs.first; i <= mineRefs.last; i++) {
-      var key = F.shaftKey(i);
-      var miner = $("miner-" + i);
-      if (!miner) continue;
-      var tunnel = miner.parentNode;
-      var w = tunnel.clientWidth;
-      var x0 = 56;
-      var x1 = Math.max(x0, w - 46 - 44);
-      var p = cycleProgress(key, now);
-      var x = x0;
-      var face = "👷";
-      var flip = false;
-      if (p >= 0) {
-        if (p < 0.35) {
-          x = x0 + (x1 - x0) * (p / 0.35);
-          flip = true;
-        } else if (p < 0.65) {
-          x = x1;
-          face = "⛏️";
-        } else {
-          x = x1 - (x1 - x0) * ((p - 0.65) / 0.35);
-        }
-      }
-      miner.style.transform = "translateX(" + x + "px)" + (flip ? " scaleX(-1)" : "");
-      if (miner.textContent !== face) miner.textContent = face;
-      var dig = face === "⛏️";
-      if (miner.classList.contains("dig") !== dig) miner.classList.toggle("dig", dig);
-      var bar = $("prog-" + i);
-      if (bar) bar.style.width = (p >= 0 ? p * 100 : 0) + "%";
-    }
-    // Aufzug
-    var cabin = $("cabin");
-    if (cabin) {
-      var ep = cycleProgress("Elevator", now);
-      var lastRow = $("row-" + mineRefs.last);
-      var maxY = lastRow ? lastRow.offsetTop + (lastRow.offsetHeight - cabin.offsetHeight) / 2 : 0;
-      var depth = ep < 0 ? 0 : ep < 0.5 ? ep * 2 : (1 - ep) * 2;
-      cabin.style.transform = "translateY(" + Math.max(4, depth * maxY) + "px)";
-    }
-    // Transporter
-    var walker = $("walker");
-    var road = $("road");
-    if (walker && road) {
-      var wp = cycleProgress("Warehouse", now);
-      var r0 = road.offsetLeft;
-      var r1 = road.offsetLeft + road.offsetWidth - 40;
-      var wx = r0;
-      var wflip = false;
-      if (wp >= 0) {
-        if (wp < 0.5) {
-          wx = r0 + (r1 - r0) * (wp * 2);
-          wflip = true;
-        } else {
-          wx = r1 - (r1 - r0) * ((wp - 0.5) * 2);
-        }
-      }
-      walker.style.transform = "translateX(" + wx + "px)" + (wflip ? " scaleX(-1)" : "");
-    }
-  }
-
-  function updateMineTexts() {
-    if (!mineRefs) return;
-    var d = G.data;
-    var ctx = G.context();
-    for (var i = mineRefs.first; i <= mineRefs.last; i++) {
-      var key = F.shaftKey(i);
-      var st = d.Shafts[i - 1];
-      if (!st) continue;
-      var cap = F.shaftCapacity(d, i);
-      var stock = $("stock-" + i);
-      if (stock) stock.textContent = fmt(st.Stock);
-      var sub = $("sub-" + i);
-      if (sub) sub.textContent = "📦 " + fmt(st.Stock) + " / " + fmt(cap) + " · ⏱ " + F.shaftDuration(d, i, ctx).toFixed(1) + "s · " + money(F.shaftYield(d, i, ctx));
-      var lv = $("lv-" + i);
-      if (lv) lv.textContent = String(F.level(st, "Value"));
-      var running = G.cycles[key] && G.cycles[key].Running;
-      var hasMgr = !!F.managerFor(d, key);
-      var full = B.gte(st.Stock, cap);
-      setHint("hint-" + i, !running && (full || !hasMgr), full ? "📦 Voll!" : "👆 Tippen!", full);
-    }
-    // Aufzug / Händler
-    var es = $("elevStock");
-    if (es) es.textContent = "📦 " + fmt(d.Elevator.Stock);
-    var cl = $("cabinLoad");
-    if (cl) cl.textContent = fmt(F.elevatorLoad(d, ctx));
-    var wh = $("whInfo");
-    if (wh) wh.textContent = "x" + F.sellPriceMultiplier(d).toFixed(2) + " Preis";
-    var eRun = G.cycles.Elevator && G.cycles.Elevator.Running;
-    var wRun = G.cycles.Warehouse && G.cycles.Warehouse.Running;
-    setHint("hint-Elevator", !eRun && !F.managerFor(d, "Elevator") && !B.isZero(G.totalShaftStock()), "👆 Aufzug!");
-    setHint("hint-Warehouse", !wRun && !F.managerFor(d, "Warehouse") && !B.isZero(d.Elevator.Stock), "👆 Verkaufen!");
-    // Manager-Abzeichen
-    var keys = ["Elevator", "Warehouse"];
-    for (var j = mineRefs.first; j <= mineRefs.last; j++) keys.push(F.shaftKey(j));
-    keys.forEach(function (k) {
-      var holder = $("badge-" + k);
-      if (!holder) return;
-      var h = badgeHtml(k);
-      if (mineRefs.badges[k] !== h) {
-        mineRefs.badges[k] = h;
-        holder.innerHTML = h;
-      }
-    });
-    // Freischalten
-    var ub = $("unlockBtn");
-    if (ub) {
-      var cost = F.nextShaftCost(d);
-      if (cost) {
-        var label = "⛏️ Freischalten " + money(cost);
-        if (ub.textContent !== label) ub.textContent = label;
-        ub.disabled = B.lt(d.Cash, cost);
-      }
-    }
-  }
-
-  function mineSignature() {
-    var d = G.data;
-    return currentSection() + "|" + d.Shafts.length + "|" + d.Rebirths + "|" + F.level(d.Elevator, "Capacity") + "|" + F.level(d.Warehouse, "Capacity");
-  }
-
-  // ------------------------------------------------------------------
-  // Laufband
-  // ------------------------------------------------------------------
-  var beltEls = {};
-  function marketCardHtml(e) {
-    var r = F.rarityDef(e.Rarity);
-    var br = F.brainrotDef(e.Brainrot);
-    var mut = F.mutationDef(e.Mutation);
-    var html = "";
-    if (mut) html += '<span class="mk-mut" style="--mc:' + mut.Color + '">' + mut.Icon + " " + esc(mut.Name.toUpperCase()) + " x" + mut.Mult + "</span>";
-    html += '<div class="mk-face">' + (br ? br.Icon : "👔") + "</div>";
-    html += '<div class="mk-rarity">' + esc(br ? br.Name : r.Name) + "</div>";
-    html += '<div class="mk-area">' + (br ? esc(r.Name) + " · +" + Math.round(br.Income * F.mutationMult(e.Mutation) * 100) + "%" : areaName(e.Area)) + "</div>";
-    html += '<div class="mk-price" data-price="' + e.Uid + '"></div>';
-    return html;
-  }
-
-  function updateBelt(full) {
-    var belt = $("belt");
-    if (!belt) return;
-    var now = G.now();
-    var w = belt.clientWidth;
-    var baseCard = w < 700 ? 116 : 132;
-    var pxPerSec = (baseCard + 16) / C.ManagerMarket.SpawnInterval;
-    var seen = {};
-    G.market.forEach(function (e) {
-      seen[e.Uid] = true;
-      var el = beltEls[e.Uid];
-      if (!el) {
-        el = doc.createElement("div");
-        el.className = "mk" + (e.Brainrot ? " brainrot" : "");
-        el.style.setProperty("--rc", F.rarityDef(e.Rarity).Color);
-        el.setAttribute("data-action", "buyMarket");
-        el.setAttribute("data-arg", String(e.Uid));
-        el.setAttribute("tabindex", "0");
-        el.setAttribute("role", "button");
-        el.innerHTML = marketCardHtml(e);
-        belt.appendChild(el);
-        beltEls[e.Uid] = el;
-        full = true;
-      }
-      // feste Geschwindigkeit in Pixeln: Karten überlappen auch auf dem Handy nicht
-      var age = now - e.SpawnedAt;
-      var x = w - age * pxPerSec;
-      el.style.transform = "translateX(" + x + "px)";
-    });
-    Object.keys(beltEls).forEach(function (uid) {
-      if (!seen[uid]) {
-        var el = beltEls[uid];
-        if (el.parentNode) el.parentNode.removeChild(el);
-        delete beltEls[uid];
-      }
-    });
-    if (full) {
-      G.market.forEach(function (e) {
-        var el = beltEls[e.Uid];
-        if (!el) return;
-        var priceEl = el.querySelector(".mk-price");
-        var price = G.marketPrice(e);
-        var text = money(price);
-        if (priceEl.textContent !== text) priceEl.textContent = text;
-        var tooMuch = B.lt(G.data.Cash, price);
-        if (priceEl.classList.contains("too-expensive") !== tooMuch) priceEl.classList.toggle("too-expensive", tooMuch);
-      });
-    }
-  }
+  U.h = { esc: esc, btn: btn, tap: tap, attr: attr, money: money, fmt: fmt };
 
   // ------------------------------------------------------------------
   // Fenster
   // ------------------------------------------------------------------
   var PANEL_TITLES = {
-    upgrades: "⬆️ Upgrades",
-    managers: "👔 Manager",
-    rebirth: "⭐ Rebirth",
+    gear: "⛏️ Ausrüstung",
+    lift: "🛗 Aufzug",
+    managers: "👷 Helfer",
+    rebirth: "⭐ Neustart",
     shop: "🛒 Shop",
     daily: "🎁 Täglich",
     pets: "🐾 Pets",
@@ -1284,7 +963,6 @@ var rebirthPop = function () {
   U.closePanel = function () {
     U.panel = null;
     doc.body.classList.remove("paneled");
-    U.ps.mgrStation = null;
     $("overlay").hidden = true;
     $("panelBody").innerHTML = "";
     panelHtmlCache = "";
@@ -1354,67 +1032,64 @@ var rebirthPop = function () {
     PANELS[name] = fn;
   };
 
-  // --- Upgrades -------------------------------------------------------
-  PANELS.upgrades = function () {
+  // --- Ausrüstung -----------------------------------------------------
+  function gearCard(kind) {
+    var D = IM.Graben;
     var d = G.data;
-    var key = U.ps.upgKey;
-    if (!key || !F.getStation(d, key)) key = F.shaftKey(d.Shafts.length);
-    U.ps.upgKey = key;
-    var p = F.parseKey(key);
-    var area = p[0];
-    var station = F.getStation(d, key);
-    var now = G.now();
-    var html = '<div class="tabs">';
-    html += '<button class="tab' + (area === "Shaft" ? " on" : "") + '"' + attr("upgKey", F.shaftKey(area === "Shaft" ? p[1] : d.Shafts.length)) + ">⛏️ Ebenen</button>";
-    html += '<button class="tab' + (key === "Elevator" ? " on" : "") + '"' + attr("upgKey", "Elevator") + ">🛗 Aufzug</button>";
-    html += '<button class="tab' + (key === "Warehouse" ? " on" : "") + '"' + attr("upgKey", "Warehouse") + ">🏪 Händler</button>";
-    html += "</div>";
-    html += '<div class="upg-row">';
-    if (area === "Shaft") {
-      html += '<div class="field">' + btn("btn-small btn-blue", "◀", "upgKey", F.shaftKey(Math.max(1, p[1] - 1)), null, null, p[1] <= 1) + "<b>" + esc(F.stationDisplayName(key)) + "</b>" + btn("btn-small btn-blue", "▶", "upgKey", F.shaftKey(Math.min(d.Shafts.length, p[1] + 1)), null, null, p[1] >= d.Shafts.length) + "</div>";
-    } else {
-      html += "<h3>" + esc(F.stationDisplayName(key)) + "</h3>";
-    }
-    html += '<div class="tabs"><span class="lbl">Menge</span>';
-    C.BuyAmounts.forEach(function (a) {
-      html += '<button class="tab' + (U.buyAmount === a ? " on" : "") + '"' + attr("buyAmount", String(a)) + ">" + (a === -1 ? "MAX" : "x" + a) + "</button>";
-    });
-    html += "</div></div>";
-    var disc = F.discountFor(d, key, now);
-    if (disc > 0) html += '<p class="note">🏷️ Sparfuchs aktiv: ' + Math.round(disc * 100) + "% günstiger!</p>";
-    html += '<div class="cards">';
-    F.tracksFor(area).forEach(function (def) {
-      var level = F.level(station, def.Id);
-      var q = F.upgradeQuote(d, key, def.Id, U.buyAmount, now);
-      var pic = def.Id === "Speed" ? "shTempo" : def.Id === "Value" ? (area === "Shaft" ? "shErz" : "shGeld") : "shKiste";
-      var ms = def.MilestoneEvery;
-      var to = ms ? (Math.floor(level / ms) + 1) * ms : def.MaxLevel;
-      var from = ms ? to - ms : 0;
-      html += '<div class="card upg-card"><div class="upg-pic">' + bild("obj:" + pic, def.Icon) + "<em>Lv " + level + "</em></div>";
-      html += '<div class="upg-t"><h3>' + esc(def.Name) + '</h3><div class="sub">' + esc(def.Description) + "</div></div>";
-      html += '<div class="upg-ms"><div class="bar"><i style="width:' + Math.min(100, ((level - from) / (to - from)) * 100).toFixed(1) + '%"></i></div>';
-      html += "<small>" + (ms && to <= def.MaxLevel ? "🎁 Bei Level " + to + ": <b>x" + def.MilestoneMultiplier + "!</b>" : "Level " + level + " von " + def.MaxLevel) + "</small></div>";
-      var up = q && !q.Maxed;
-      html += '<div class="upg-vs"><span>' + esc(F.trackEffectText(d, key, def.Id, level)) + "</span>" + (up ? "<i>➜</i><b>" + esc(F.trackEffectText(d, key, def.Id, level + q.Levels)) + "</b>" : "") + "</div>";
-      if (up) {
-        html += btn(q.Affordable ? "btn-green" : "btn-green", "+" + q.Levels + " Level · " + esc(money(q.Cost)), "buyTrack", key, def.Id, String(U.buyAmount), !q.Affordable);
-      } else {
-        html += '<div class="tag" style="--rc:var(--gold)">✅ MAXIMUM</div>';
-      }
-      html += "</div>";
-    });
-    html += "</div>";
+    var list = kind === "Bag" ? D.BAGS : D.PICKS;
+    var i = d.Dig[kind];
+    var now = list[i];
+    var n = list[i + 1];
+    var val2 = function (x) {
+      return kind === "Bag" ? x.Size + " Erze" : fmt(B.new(x.Power)) + " Kraft";
+    };
+    var html = '<div class="gear-card"><div class="gear-pic">' + bild((kind === "Bag" ? "bag:" : "pick:") + i, kind === "Bag" ? "🎒" : "⛏️") + "<em>" + (i + 1) + "/" + list.length + "</em></div>";
+    html += '<div class="gear-t"><small>' + (kind === "Bag" ? "Dein Rucksack" : "Deine Hacke") + "</small><h3>" + esc(now.Name) + "</h3><b>" + val2(now) + "</b></div>";
+    if (n) {
+      var cost = B.new(n.Cost);
+      var ok = !B.lt(d.Cash, cost);
+      html += '<div class="gear-go"><div class="gear-next">' + bild((kind === "Bag" ? "bag:" : "pick:") + (i + 1), kind === "Bag" ? "🎒" : "⛏️") + "<span><small>Als Nächstes</small><b>" + esc(n.Name) + "</b><i>" + val2(n) + "</i></span></div>";
+      html += '<div class="bar"><i style="width:' + Math.min(100, (B.toNumber(B.div(d.Cash, cost)) || 0) * 100).toFixed(1) + '%"></i></div>';
+      html += btn("btn-green btn-big", (ok ? "Kaufen · " : "🔒 ") + esc(money(cost)), "gearBuy", kind, null, null, !ok) + "</div>";
+    } else html += '<div class="gear-go"><div class="tag" style="--rc:var(--gold)">👑 Das Beste, was es gibt!</div></div>';
+    return html + "</div>";
+  }
+  PANELS.gear = function () {
+    var D = IM.Graben;
+    var d = G.data;
+    var html = '<div class="gear">' + gearCard("Pick") + gearCard("Bag") + "</div>";
+    var ks = Object.keys(d.Dig.Load);
+    html += '<h3>🎒 Im Rucksack: ' + D.load() + " von " + D.size() + (ks.length ? " · wert " + esc(money(D.loadValue())) : "") + "</h3>";
+    if (ks.length) {
+      html += '<div class="gear-ores">';
+      ks.sort(function (a, b) {
+        return b - a;
+      }).forEach(function (k) {
+        var o = D.ore(+k);
+        html += '<span style="--oc:#' + ("00000" + o.Color.toString(16)).slice(-6) + '">' + o.Icon + " " + esc(o.Name) + " <b>" + d.Dig.Load[k] + "</b></span>";
+      });
+      html += '</div><p class="note">Verkaufen kannst du oben im goldenen Kreis neben der Grube.</p>';
+    } else html += '<p class="note">Noch leer. Halte den Knopf ⛏️ gedrückt (Taste F) oder zeig mit der Maus auf einen Block und halte gedrückt!</p>';
     return html;
   };
 
-  // --- Manager --------------------------------------------------------
+  // --- Aufzug ---------------------------------------------------------
+  PANELS.lift = function () {
+    var D = IM.Graben;
+    var st = G.data.Dig.Stop;
+    var html = '<p class="note">Der Aufzug hält in jeder Schicht, die du schon erreicht hast.</p><div class="lift">';
+    html += btn("btn-green", "☀️ <b>Nach oben</b><small>Verkaufen und einkaufen</small>", "liftGo", "0");
+    D.LAYERS.forEach(function (l, i) {
+      if (!i) return;
+      html += btn(i <= st ? "btn-blue" : "btn-dark", (i <= st ? l.Icon : "🔒") + " <b>" + esc(i <= st + 1 ? l.Name : "???") + "</b><small>" + D.stationRow(i) * D.METER + " m</small>", "liftGo", String(i), null, null, i > st);
+    });
+    return html + "</div>";
+  };
+
+  // --- Helfer ---------------------------------------------------------
   function mgrSort(list) {
     return list.slice().sort(function (a, b) {
-      var ra = F.rarityIndex(a.Rarity), rb = F.rarityIndex(b.Rarity);
-      if (ra !== rb) return rb - ra;
-      var ma = F.mutationMult(a.Mutation), mb = F.mutationMult(b.Mutation);
-      if (ma !== mb) return mb - ma;
-      return parseInt(a.Id.slice(1), 10) - parseInt(b.Id.slice(1), 10);
+      return IM.Graben.helperShare(b) - IM.Graben.helperShare(a) || parseInt(a.Id.slice(1), 10) - parseInt(b.Id.slice(1), 10);
     });
   }
 
@@ -1424,112 +1099,57 @@ var rebirthPop = function () {
     if (w && w.ok && w.portraitLazy) {
       var p = w.portraitLazy(m);
       if (p.url) return '<span class="card-icon has-portrait"><img class="card-portrait" alt="" src="' + p.url + '"></span>';
-      if (p.key) return '<span class="card-icon has-portrait" data-pk="' + p.key + '">' + F.managerIcon(m) + "</span>";
+      if (p.key) return '<span class="card-icon has-portrait" data-pk="' + p.key + '">' + "👷" + "</span>";
     }
-    return '<span class="card-icon">' + F.managerIcon(m) + "</span>";
+    return '<span class="card-icon">' + "👷" + "</span>";
   }
 
-  function managerCard(m, stationMode) {
-    var now = G.now();
+  function managerCard(m, works) {
     var r = F.rarityDef(m.Rarity);
-    var br = F.brainrotDef(m.Brainrot);
     var mut = F.mutationDef(m.Mutation);
-    var ab = C.Managers.Abilities[m.Ability];
     var html = '<div class="card" style="--rc:' + r.Color + '">';
     html += '<div class="card-head">' + cardFace(m) + "<div><h3>" + esc(m.Name) + "</h3>";
     html += '<span class="tag" style="--rc:' + r.Color + ";color:" + r.Color + '">' + esc(r.Name) + "</span> ";
     if (mut) html += '<span class="tag" style="--rc:' + mut.Color + '">' + mut.Icon + " " + esc(mut.Name) + " x" + mut.Mult + "</span>";
     html += "</div></div>";
-    html += '<div class="sub">' + areaName(m.Area) + " · " + (m.AssignedTo ? "📍 " + stationShort(m.AssignedTo) : "📦 Reserve") + " · 🏃 x" + F.passiveSpeed(m).toFixed(2).replace(/\.?0+$/, "") + "</div>";
-    html += '<div class="sub">' + (ab ? ab.Icon + " " + ab.Name + ": " + esc(F.abilityDescription(m)) : "") + "</div>";
-    if (br) html += '<div class="sub">🧠 +' + Math.round(br.Income * F.mutationMult(m.Mutation) * 100) + "% Einkommen" + (m.AssignedTo ? "" : " (nur in der Basis!)") + "</div>";
-    html += '<div class="row-btns">';
-    if (m.AssignedTo) {
-      if (m.ActiveUntil > now) html += btn("btn-small btn-gold", "⚡ aktiv " + until(m.ActiveUntil), "mgrAbility", m.Id, null, null, true);
-      else if (m.CooldownUntil > now) html += btn("btn-small btn-blue", "⏳ " + until(m.CooldownUntil), "mgrAbility", m.Id, null, null, true);
-      else html += btn("btn-small btn-gold", (ab ? ab.Icon : "⚡") + " Fähigkeit!", "mgrAbility", m.Id);
-    }
-    if (stationMode) {
-      if (m.AssignedTo !== stationMode) html += btn("btn-small btn-green", "📍 Hier einsetzen", "mgrAssign", m.Id, stationMode);
-    } else if (!m.AssignedTo) {
-      html += btn("btn-small btn-green", "📍 Einsetzen", "mgrAssign", m.Id);
-    }
-    if (m.AssignedTo) html += btn("btn-small btn-blue", "📦 Reserve", "mgrUnassign", m.Id);
-    html += btn("btn-small btn-red", "🗑️", "mgrFire", m.Id);
-    html += "</div></div>";
+    html += '<div class="sub">' + (works ? "⛏️ gräbt mit" : "💤 wartet") + " · +" + sharePct(m) + " Geld nebenbei</div>";
+    html += '<div class="row-btns">' + btn("btn-small btn-red", "👋 Verabschieden", "mgrFire", m.Id) + "</div></div>";
     return html;
   }
 
   PANELS.managers = function () {
     var d = G.data;
-    var html = '<div class="grid-actions">' + btn("btn-orange", "⚡ Alle boosten", "boostAll") + btn("btn-purple", "⭐ Beste einsetzen", "assignBest") + "</div>";
-    html += '<p class="note">👔 Neue gibt es am <b>Laufband</b>: Wer zuerst kauft, bekommt ihn! Manager arbeiten von allein und haben eine Fähigkeit. Du hast ' + d.Managers.length + " / " + C.Managers.MaxOwned + ".</p>";
-    var station = U.ps.mgrStation;
-    if (station && F.getStation(d, station)) {
-      var area = F.parseKey(station)[0];
-      html += "<h3>📍 " + esc(F.stationDisplayName(station)) + '</h3><div class="grid-actions">' + btn("btn-small btn-blue", "◀ Alle Manager", "mgrStation", "") + "</div>";
-      var cur = F.managerFor(d, station);
-      html += '<div class="cards">';
-      if (cur) html += managerCard(cur, station);
-      else html += '<div class="card"><h3>Kein Manager</h3><div class="sub">Setze einen aus deiner Reserve ein oder kaufe einen am Laufband.</div></div>';
-      html += "</div><h3>📦 Passende Manager (" + areaName(area) + ")</h3>";
-      var others = mgrSort(d.Managers.filter(function (m) {
-        return m.Area === area && m.AssignedTo !== station;
-      }));
-      if (others.length === 0) html += '<p class="note">Keine weiteren Manager für diesen Bereich.</p>';
-      html += '<div class="cards">';
-      others.slice(0, U.ps.mgrLimit).forEach(function (m) {
-        html += managerCard(m, station);
-      });
-      html += "</div>";
-      if (others.length > U.ps.mgrLimit) html += '<div class="grid-actions">' + btn("btn-blue", "Mehr anzeigen", "mgrMore") + "</div>";
-      return html;
-    }
-    var tab = U.ps.mgrTab;
-    var counts = { All: d.Managers.length, Shaft: 0, Elevator: 0, Warehouse: 0, Reserve: 0 };
-    d.Managers.forEach(function (m) {
-      counts[m.Area]++;
-      if (!m.AssignedTo) counts.Reserve++;
-    });
-    html += '<div class="tabs">';
-    [["All", "Alle"], ["Shaft", "⛏️ Schacht"], ["Elevator", "🛗 Aufzug"], ["Warehouse", "🏪 Händler"], ["Reserve", "📦 Reserve"]].forEach(function (t) {
-      html += '<button class="tab' + (tab === t[0] ? " on" : "") + '"' + attr("mgrTab", t[0]) + ">" + t[1] + " (" + counts[t[0]] + ")</button>";
-    });
-    html += "</div>";
-    var list = mgrSort(d.Managers.filter(function (m) {
-      if (tab === "All") return true;
-      if (tab === "Reserve") return !m.AssignedTo;
-      return m.Area === tab;
-    }));
-    if (list.length === 0) html += '<p class="note">Noch keine Manager hier. Schau aufs Laufband!</p>';
+    var D = IM.Graben;
+    var list = mgrSort(d.Managers);
+    var team = D.team(d);
+    var html = '<div class="team-top"><b>👷 ' + team.length + " von " + D.HELPERS + "</b><p>Deine <b>sechs besten Helfer</b> graben von allein mit" + (team.length ? ": <b>+" + esc(money(D.helperIncome(d))) + " pro Sekunde</b>, auch wenn du weg bist." : " – sogar wenn du weg bist.") + "</p></div>";
+    if (!list.length) return html + '<div class="empty"><div class="face">⛑️</div><h3>Noch keine Helfer</h3><p>Unter der Erde stecken Bergleute fest! Such Blöcke mit einem <b>gelben Helm</b> und hacke sie frei. Je tiefer, desto besser sind sie.</p></div>';
     html += '<div class="cards">';
     list.slice(0, U.ps.mgrLimit).forEach(function (m) {
-      html += managerCard(m, null);
+      html += managerCard(m, team.indexOf(m) >= 0);
     });
     html += "</div>";
     if (list.length > U.ps.mgrLimit) html += '<div class="grid-actions">' + btn("btn-blue", "Mehr anzeigen (" + (list.length - U.ps.mgrLimit) + ")", "mgrMore") + "</div>";
     return html;
   };
 
-  // --- Rebirth --------------------------------------------------------
+  // --- Neustart --------------------------------------------------------
   PANELS.rebirth = function () {
     var d = G.data;
-    var cost = F.rebirthCost(d);
-    var can = F.rebirthPointsAvailable(d) > 0;
-    var points = Math.max(1, F.rebirthPointsFor(d.RunCash));
-    var pct = B.isZero(cost) ? 100 : Math.min(100, Math.max(0, Math.pow(10, B.log10(d.Cash) - B.log10(cost)) * 100));
-    if (!isFinite(pct)) pct = 0;
-    var html = '<div class="rb"><div class="rb-star' + (can ? " can" : "") + '">' + bild("obj:shStar", "⭐") + "<b>" + d.Rebirths + "</b><small>Rebirths</small></div>";
+    var D = IM.Graben;
+    var can = G.canRebirth();
+    var goal = D.stationRow(D.LAYERS.length - 1);
+    var html = '<div class="rb"><div class="rb-star' + (can ? " can" : "") + '">' + bild("obj:shStar", "⭐") + "<b>" + d.Rebirths + "</b><small>" + (d.Rebirths === 1 ? "Neustart" : "Neustarts") + "</small></div>";
     html += '<div class="rb-main"><div class="rb-vs">';
-    html += "<div><small>Dein Einkommen</small><b>x" + esc(fmt(F.rebirthMultiplier(d.Rebirths))) + "</b></div><i>➜</i>";
+    html += "<div><small>Deine Erze sind wert</small><b>x" + esc(fmt(F.rebirthMultiplier(d.Rebirths))) + "</b></div><i>➜</i>";
     html += '<div class="hi"><small>Danach</small><b>x' + esc(fmt(F.rebirthMultiplier(d.Rebirths + 1))) + "</b></div></div>";
-    html += '<div class="rb-gem">Dazu bekommst du <b>💎 ' + F.rebirthGems(points) + "</b> geschenkt!</div>";
-    html += '<div class="bar rb-bar"><i style="width:' + pct.toFixed(1) + '%"></i><span>' + esc(money(d.Cash)) + " von " + esc(money(cost)) + "</span></div>";
-    html += btn("btn-purple btn-big rb-go", can ? "⭐ REBIRTH!" : "🔒 Noch zu wenig Geld", "rebirth", null, null, null, !can);
+    html += '<div class="rb-gem">Dazu bekommst du <b>💎 ' + F.rebirthGems(d.Rebirths + 1) + "</b> geschenkt!</div>";
+    html += '<div class="bar rb-bar"><i style="width:' + Math.min(100, (d.Dig.Run / goal) * 100).toFixed(1) + '%"></i><span>☀️ Erdkern: ' + Math.min(goal, d.Dig.Run) * D.METER + " von " + goal * D.METER + " m</span></div>";
+    html += btn("btn-purple btn-big rb-go", can ? "⭐ NEU STARTEN!" : "🔒 Grab dich zum Erdkern", "rebirth", null, null, null, !can);
     html += "</div></div>";
-    html += '<div class="rb-two"><div class="ok"><h3>✅ Bleibt bei dir</h3><p><span>👔 Manager</span> <span>🐾 Pets</span> <span>💎 Gems</span> <span>⚡ Boosts</span> <span>🎒 Items</span></p></div>';
-    html += '<div class="no"><h3>🔄 Fängt neu an</h3><p><span>💰 Geld</span> <span>⛏️ Ebenen</span> <span>⬆️ Upgrades</span></p></div></div>';
-    html += '<p class="note rb-note">Ebenen und Upgrades kosten danach x' + esc(fmt(F.priceFactor({ Rebirths: d.Rebirths + 1 }))) + ", der nächste Rebirth x" + C.Rebirth.CostGrowth + ".</p>";
+    html += '<div class="rb-two"><div class="ok"><h3>✅ Bleibt bei dir</h3><p><span>👷 Helfer</span> <span>🐾 Pets</span> <span>💎 Gems</span> <span>📖 Sammlung</span> <span>🎒 Items</span></p></div>';
+    html += '<div class="no"><h3>🔄 Fängt neu an</h3><p><span>💰 Geld</span> <span>⛏️ Hacke</span> <span>🎒 Rucksack</span> <span>🛗 Aufzug</span></p></div></div>';
+    html += '<p class="note rb-note">Mit mehr Geld pro Erz bist du viel schneller wieder unten – und jedes Mal wird es leichter!</p>';
     return html;
   };
 
@@ -1544,7 +1164,7 @@ var rebirthPop = function () {
       h += "<h3>" + esc(item.Name) + '</h3><div class="sub">' + (left ? "Läuft noch " + until(left) : esc(item.Description)) + "</div>";
       return h + btn("btn-pink", "💎 " + item.Cost, "shopItem", item.Id, null, null, d.Gems < item.Cost) + "</div>";
     };
-    var html = '<div class="shop-top"><span class="shop-gems">💎 <b>' + d.Gems + "</b></span><p>" + (d.Gems < 15 ? "<b>So bekommst du Gems:</b> " : "Mehr Gems: ") + "🎁 jeden Tag abholen · ⭐ Rebirth · ⏱️ 10 Minuten spielen</p></div>";
+    var html = '<div class="shop-top"><span class="shop-gems">💎 <b>' + d.Gems + "</b></span><p>" + (d.Gems < 15 ? "<b>So bekommst du Gems:</b> " : "Mehr Gems: ") + "🎁 jeden Tag abholen · ⭐ Neustart · ⏱️ 10 Minuten spielen</p></div>";
     html += '<h3 class="shop-h">⚡ Boosts</h3><div class="cards shop-cards">' + C.Shop.GemItems.map(card).join("") + "</div>";
     return html;
   };
@@ -1588,7 +1208,7 @@ var rebirthPop = function () {
     }
     if (slotCost) acts += btn("btn-orange", "➕ Slot " + (slots + 1) + " · " + esc(money(slotCost)), "petSlot", null, null, null, B.lt(d.Cash, slotCost));
     acts += btn("btn-red", "🗑️ Gewöhnliche freilassen", "petWeak", "Common") + btn("btn-red", "🗑️ bis Ungewöhnlich", "petWeak", "Uncommon") + "</div>";
-    acts += '<p class="note">Die Boni der ausgerüsteten Pets werden addiert (zwei x2-Pets = x3). Pets bleiben beim Rebirth.</p>';
+    acts += '<p class="note">Die Boni der ausgerüsteten Pets werden addiert (zwei x2-Pets = x3). Pets bleiben beim Neustart.</p>';
     var html = '<div class="pet-sum"><span>💰 <b>' + F.formatPetMultiplier(F.petMultiplier(d)) + "</b> Einkommen</span><span>🐾 <b>" + eq + " / " + slots + "</b> dabei</span><span>🎒 <b>" + d.Pets.length + " / " + C.Pets.MaxOwned + "</b></span></div>";
     html += "<h3>🥚 Eier</h3><div class=\"cards\">";
     C.Eggs.forEach(function (egg) {
@@ -1633,7 +1253,7 @@ var rebirthPop = function () {
     if (!N || !N.leaderboard) return '<p class="note">Mehrspieler ist nicht verfügbar.</p>';
     var st = N.status();
     var stTxt = st === "online" ? "🟢 Verbunden" : st === "verbinde" ? "🟡 Suche andere Spieler …" : "⚪ Nur dieses Gerät";
-    html += '<p class="note">' + stTxt + " · Alle Spieler sind in derselben Welt. Jeder hat seine eigene Mine.</p>";
+    html += '<p class="note">' + stTxt + " · Alle Spieler sind in derselben Welt. Ihr grabt zusammen in derselben Grube!</p>";
     html += "<h3>👤 Dein Name</h3>";
     html += '<div class="field"><input id="nameBox" maxlength="16" autocomplete="off" placeholder="Dein Name" value="' + esc(N.myName()) + '" />' + btn("btn-green", "✔️ Speichern", "setName") + btn("btn-blue", "🎲", "randomName") + "</div>";
     html += '<p class="note">3–16 Buchstaben oder Zahlen. Sei nett – keine echten Namen!</p>';
@@ -1733,7 +1353,7 @@ var rebirthPop = function () {
         html += setRow("🎨 Grafik", "Jetzt: " + esc(q.name) + (q.auto ? " (automatisch)" : "") + ". Ruckelt es? Nimm eine niedrigere.", qt);
       }
       html += "</div>";
-      if (w3m) html += '<div class="grid-actions">' + btn("btn-blue", "🏠 Zurück zur Mine", "respawn") + btn("btn-purple", "🗺️ 2D-Ansicht", "mineView") + "</div>";
+      if (w3m) html += '<div class="grid-actions">' + btn("btn-blue", "🏠 Zurück zum Start", "respawn") + "</div>";
     } else if (t === "acc") {
       if (IM.Account && IM.Account.panelHtml) html += IM.Account.panelHtml();
       html += "<h3>🏷️ Dein Name im Spiel</h3>";
@@ -1748,14 +1368,14 @@ var rebirthPop = function () {
     } else if (t === "stat") {
       var cd = IM.Combat && IM.Combat.data();
       var rd = IM.Raid && IM.Raid.data();
-      var rows = [["Insgesamt verdient", esc(money(d.TotalCash))], ["Seit letztem Rebirth", esc(money(d.RunCash))], ["Spielzeit", F.formatDuration(d.PlaytimeSeconds)], ["Rebirths", d.Rebirths], ["Ebenen", d.Shafts.length + " / " + C.ShaftCount], ["Manager gekauft", d.Stats.ManagersBought], ["Brainrots gekauft", d.Stats.BrainrotsBought], ["Eier geöffnet", d.EggsOpened]];
+      var g = d.Dig;
+      var rows = [["Insgesamt verdient", esc(money(d.TotalCash))], ["Spielzeit", F.formatDuration(d.PlaytimeSeconds)], ["Blöcke weggehackt", fmt(B.new(g.Blocks))], ["Tiefster Punkt", g.Depth * IM.Graben.METER + " m"], ["Neustarts", d.Rebirths], ["Helfer befreit", d.Stats.ManagersFound], ["Fossilien gefunden", (d.Counters || {}).Fossil || 0], ["Eier geöffnet", d.EggsOpened]];
       if (cd) rows.push(["Kämpfe gewonnen", cd.Wins], ["Duelle gegen Spieler", cd.PvpWins + " : " + cd.PvpLosses]);
       if (IM.Items && IM.Items.data()) rows.push(["Einsatz-Duelle gewonnen", IM.Items.data().Won + " : " + IM.Items.data().Lost]);
       if (rd) rows.push(["Weltbosse besiegt", rd.BossWins]);
       html += kvHtml(rows);
     } else if (t === "help") {
-      if (w3m) html += kvHtml([["WASD / Pfeile", "Laufen"], ["Leertaste", "Springen"], ["Shift", "Langsam gehen (Joystick: nur leicht schieben)"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["Klick", "Ebene / Aufzug / Händler arbeiten lassen"], ["E", "Kaufen am Laufband, Stände, Leiter"], ["1 – 0", "Ebene 1–10 abbauen"], ["Q · H", "Aufzug · Händler"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["Leertaste in der Luft", "Noch mal drücken = Salto, halten = gleiten"], ["Y", "Auf dein Reittier steigen"], ["C", "🗺️ 2D-Ansicht an/aus"], ["U · M · R · G · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"], ["⚔️ Im Kampf", "Klick / F schlagen · Z X C V Kräfte · Q ausweichen · R blocken"], ["📱 Touch", "Joystick links, wischen = Kamera, ⤒ = springen, 🐢 = langsam gehen, Knopf antippen = kaufen"], ["📱 In der Luft", "⤒ noch mal = Salto, ⤒ halten = gleiten, 🐷 = reiten"], ["🎣 Angeln", "Tippen, wenn der Schwimmer untergeht, dann halten und loslassen"]]);
-      else html += kvHtml([["1 – 0", "Ebene 1–10 im Bild abbauen"], ["Leertaste", "Alles im Bild arbeiten lassen"], ["E", "Aufzug fahren"], ["H", "Beim Händler verkaufen"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["◀ ▶", "Abschnitt wechseln"], ["U · M · R · S · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Tab + Enter", "Alles auswählen und antippen"], ["Esc", "Fenster schließen"]]);
+      html += kvHtml([["WASD / Pfeile", "Laufen"], ["F halten", "Graben – beim Laufen nach vorn, im Stehen nach unten"], ["Maus auf Block halten", "Genau diesen Block weghacken"], ["Leertaste", "Springen"], ["Shift", "Langsam gehen (Joystick: nur leicht schieben)"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["E", "Aufzug, Stände, Türen"], ["Leertaste in der Luft", "Noch mal drücken = Salto, halten = gleiten"], ["Y", "Auf dein Reittier steigen"], ["U · M · R · G", "Ausrüstung · Helfer · Neustart · Shop"], ["T · P · O · K", "Täglich · Pets · Menü · Kampf"], ["📱 Handy / iPad", "Joystick links, wischen zum Umschauen, ⛏️ halten zum Graben oder einen Block antippen"], ["📱 In der Luft", "⤒ noch mal = Salto, ⤒ halten = gleiten, 🐷 = reiten"], ["⚔️ Im Kampf", "Klick / F schlagen · Z X C V Kräfte · Q ausweichen · R blocken"], ["🎣 Angeln", "Tippen, wenn der Schwimmer untergeht, dann halten und loslassen"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"]]);
     } else {
       html += "<h3>🛠️ Admin</h3>";
       if (U.adminUnlocked) {
@@ -1765,7 +1385,7 @@ var rebirthPop = function () {
       }
       html += "<h3>♻️ Neu anfangen</h3>" + btn("btn-red", "♻️ Spielstand löschen", "resetSave");
       html += "<h3>ℹ️ Über das Spiel</h3>";
-      html += '<p class="note">Alle Spieler sind in derselben Welt: Ihr seht euch, könnt euch schreiben, zusammen den Weltboss besiegen und Duelle kämpfen. Jeder hat seine eigene Mine.</p>';
+      html += '<p class="note">Alle Spieler sind in derselben Welt: Ihr seht euch, könnt euch schreiben, zusammen graben, den Weltboss besiegen und Duelle kämpfen.</p>';
     }
     return html;
   };
@@ -1800,24 +1420,21 @@ var rebirthPop = function () {
       Cn.title();
       ok = true;
     } else if (id === "rebirth") ok = Cn.rebirth(fmt(F.rebirthMultiplier(G.data.Rebirths + 1)), null);
-    else if (id === "level") ok = Cn.level(Math.max(1, Math.min(G.data.Shafts.length, 5)), null);
+    else if (id === "level") ok = Cn.level(Math.max(1, IM.Graben.layerOf(G.data.Dig.Run)), null);
     else if (id === "hatch") {
       var egg = C.Eggs[C.Eggs.length - 1];
       var pets = egg.Chances.slice().sort(function (x, y) {
         return x.Chance - y.Chance;
       });
       ok = Cn.hatch(egg.Color, null, hatchList({ EggId: egg.Id, Pets: [{ Pet: pets[0].Pet, Chance: pets[0].Chance }] }), null);
-    } else if (id === "manager") ok = Cn.reveal({ Id: "m0", Name: "Test-Manager", Rarity: "Legendary", Area: "Shaft", Ability: "", Uid: Math.floor(Math.random() * 1e6), Look: Math.floor(Math.random() * 1e6) }, null);
-    else if (id === "brainrot") {
-      var bl = C.Brainrots.List;
-      var br = bl[Math.floor(Math.random() * bl.length)];
-      ok = Cn.reveal({ Id: "m0", Name: br.Name, Rarity: br.Rarity, Brainrot: br.Id, Area: "Shaft", Uid: 1 }, null);
+    } else if (id === "manager") {
+      ok = Cn.reveal({ Id: "m0", Name: "Otto", Rarity: "Legendary", Uid: Math.floor(Math.random() * 1e6), Look: Math.floor(Math.random() * 1e6) }, null);
     } else if (id.indexOf("chest:") === 0) {
       var ck = IM.Progress.chestKind(id.slice(6));
       ok = Cn.chest(ck.Id || id.slice(6), ck.Color, money(B.new(1234567)), ck.Name, null);
     } else if (id === "back") ok = Cn.back(money(B.new(1234567)), F.formatDuration(28800), null);
     else if (id === "hire") {
-      var tm = G.data.Managers[0] || { Id: "m0", Name: "Test-Manager", Rarity: "Epic", Area: "Shaft", Look: Math.floor(Math.random() * 1e6) };
+      var tm = G.data.Managers[0] || { Id: "m0", Name: "Otto", Rarity: "Epic", Look: Math.floor(Math.random() * 1e6) };
       ok = Cn.hire(tm, null);
     } else if (id === "jackpot") ok = Cn.jackpot("1 Stunde Geld + 5 💎", null);
     else if (id.indexOf("power:") === 0) ok = Cn.power(id.slice(6), null);
@@ -1840,20 +1457,21 @@ var rebirthPop = function () {
       case "zerocash": r = A.zeroCash(); break;
       case "gems": r = A.gems(parseInt(val("adGems"), 10)); break;
       case "zerogems": r = A.zeroGems(); break;
-      case "levels1": r = A.addLevels(1); break;
-      case "levels10": r = A.addLevels(10); break;
-      case "unlockall": r = A.unlockAll(); break;
-      case "maxupgrades": r = A.maxUpgrades(); break;
-      case "resetupgrades": r = A.resetUpgrades(); break;
-      case "cooldowns": r = A.cooldowns(); break;
-      case "managergive": r = A.giveManager(val("adMgrArea"), val("adMgrRarity"), val("adMgrMut") === "None" ? null : val("adMgrMut")); break;
-      case "managers": r = A.managersEverywhere(val("adMgrRarity") || "Common"); break;
+      case "pick": r = A.pick(parseInt(arg, 10)); break;
+      case "bag": r = A.bag(parseInt(arg, 10)); break;
+      case "maxgear": r = A.maxGear(); break;
+      case "layers": r = A.layers(parseInt(arg, 10)); break;
+      case "fillbag": r = A.fillBag(); break;
+      case "emptybag": r = A.emptyBag(); break;
+      case "finds": r = A.allFinds(arg === "1"); break;
+      case "dig": r = IM.Graben3D ? IM.Graben3D.admin(arg) : [false, "Nur in der 3D-Welt"]; if (r[0] && /^go/.test(arg)) U.closePanel(); break;
+      case "managergive": r = A.giveManager(val("adMgrRarity"), val("adMgrMut") === "None" ? null : val("adMgrMut"), parseInt(arg, 10) || 1); break;
       case "firemanagers":
         if (remote) {
           r = A.fireManagers();
           break;
         }
-        U.confirm("Wirklich ALLE Manager entlassen?", function () {
+        U.confirm("Wirklich ALLE Helfer entlassen?", function () {
           result(A.fireManagers());
         });
         return;
@@ -1881,12 +1499,6 @@ var rebirthPop = function () {
       case "offline": r = A.offline(parseInt(arg, 10)); break;
       case "luck": r = A.luck(parseInt(val("adLuck"), 10), parseInt(val("adLuckDur"), 10)); break;
       case "luckoff": r = A.luck(1, 0); break;
-      case "brspawn": r = A.brainrotSpawn(val("adBr"), val("adBrMut") || undefined, val("adBrArea")); break;
-      case "brbase": r = A.brainrotGive(val("adBr"), val("adBrMut") || "None", val("adBrArea"), "base"); break;
-      case "brreserve": r = A.brainrotGive(val("adBr"), val("adBrMut") || "None", val("adBrArea"), "reserve"); break;
-      case "clearmarket": r = A.clearMarket(); break;
-      case "brtake": r = A.brainrotTake(arg); break;
-      case "brtakeall": r = A.brainrotTakeAll(); break;
       case "xp": r = A.xp(parseInt(val("adXp"), 10)); break;
       case "plevel": r = A.playerLevel(parseInt(arg, 10)); break;
       case "quests": r = A.finishQuests(); break;
@@ -1911,9 +1523,6 @@ var rebirthPop = function () {
         r = IM.Fight.startLadder(parseInt(val("adFoe"), 10)) === false ? [false, "Der Kampf kann gerade nicht starten"] : [true, null];
         break;
       case "scene": r = adminScene(arg); break;
-      case "mkspawn":
-        r = G.spawnMarket ? [!!G.spawnMarket({ Rarity: arg }), "🌟 Kommt aufs Laufband – großer Auftritt!"] : [false, "Geht nicht"];
-        break;
       case "items": r = IM.Items.admin.all(5); break;
       case "itemsclear": r = IM.Items.admin.clear(); break;
       case "staketest":
@@ -1931,7 +1540,7 @@ var rebirthPop = function () {
       case "bossagain": r = IM.Boss.admin.again(); break;
       case "meteor": r = IM.Meteor.admin.call(arg); break;
       case "goplace": r = IM.Play.admin.go(arg); if (r[0]) U.closePanel(); break;
-      case "fun": if (arg === "vein") { r = IM.Dig.admin(); } else if (arg === "crystals") r = IM.Isles.reset(); else if (arg === "isles") r = IM.Isles.go(true); else if (arg === "dance") r = IM.Dance.start(); else if (arg === "shards") r = IM.Look.admin("shards"); else if (arg === "clothes") r = IM.Look.admin("all"); else if (arg === "noclothes") r = IM.Look.admin("reset"); else if (arg === "ward") r = IM.Look.admin("open"); else if (arg === "map") { r = IM.More.startHunt(true); if (r[0]) U.closePanel(); } else if (arg === "weekend") { IM.More.force = !IM.More.force; r = [true, IM.More.weekend() ? "🎉 Wochenend-Bonus an" : "Wochenend-Bonus aus"]; } else if (arg === "fever") r = IM.Show.fever(); else if (arg === "filmneu") { U.closePanel(); r = [IM.Cinema.intro(null, "Abenteuer"), "🎬 Video: das Neue"]; } else if (arg === "filmking" || arg === "filmbrawl" || arg === "filmbase") { U.closePanel(); r = [IM.Cinema.intro(null, arg === "filmking" ? "Drei riesige" : arg === "filmbase" ? "Basen-Straße" : "Kämpfen geht"), arg === "filmking" ? "👑 Die drei Riesen" : arg === "filmbase" ? "🏘️ Die Basen-Straße" : "👊 Kämpfen geht überall"]; } else if (arg === "tour") r = IM.Progress.restartTour(); else if (arg === "tournext") { var tq0 = IM.Progress.tourQuest(); r = tq0 ? [true, "🧭 Schritt fertig – jetzt abholen!"] : [false, "Die Tour läuft gerade nicht"]; if (tq0) tq0.Done = true; } else if (arg === "learn") { delete IM.Extra.data().Seen.digtut; delete IM.Extra.data().Seen.dancetut; r = [true, "👆 Hack-Spiel und Tanzspiel zeigen wieder, wie es geht"]; } else if (arg === "filmisles") r = IM.Show.film("isles"); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
+      case "fun": if (arg === "crystals") r = IM.Isles.reset(); else if (arg === "isles") r = IM.Isles.go(true); else if (arg === "dance") r = IM.Dance.start(); else if (arg === "shards") r = IM.Look.admin("shards"); else if (arg === "clothes") r = IM.Look.admin("all"); else if (arg === "noclothes") r = IM.Look.admin("reset"); else if (arg === "ward") r = IM.Look.admin("open"); else if (arg === "map") { r = IM.More.startHunt(true); if (r[0]) U.closePanel(); } else if (arg === "weekend") { IM.More.force = !IM.More.force; r = [true, IM.More.weekend() ? "🎉 Wochenend-Bonus an" : "Wochenend-Bonus aus"]; } else if (arg === "fever") r = IM.Show.fever(); else if (arg === "filmneu") { U.closePanel(); r = [IM.Cinema.intro(null, "Abenteuer"), "🎬 Video: das Neue"]; } else if (arg === "filmking" || arg === "filmbrawl" || arg === "filmbase") { U.closePanel(); r = [IM.Cinema.intro(null, arg === "filmking" ? "Drei riesige" : arg === "filmbase" ? "Basen-Straße" : "Kämpfen geht"), arg === "filmking" ? "👑 Die drei Riesen" : arg === "filmbase" ? "🏘️ Die Basen-Straße" : "👊 Kämpfen geht überall"]; } else if (arg === "tour") r = IM.Progress.restartTour(); else if (arg === "tournext") { var tq0 = IM.Progress.tourQuest(); r = tq0 ? [true, "🧭 Schritt fertig – jetzt abholen!"] : [false, "Die Tour läuft gerade nicht"]; if (tq0) tq0.Done = true; } else if (arg === "learn") { delete IM.Extra.data().Seen.digtut; delete IM.Extra.data().Seen.dancetut; r = [true, "👆 Hack-Spiel und Tanzspiel zeigen wieder, wie es geht"]; } else if (arg === "filmisles") r = IM.Show.film("isles"); else if (arg === "park" || arg === "night") r = IM.Show.film(arg); else if (arg === "fireworks") { IM.Show.fireworks(12); r = [true, "🎆 Feuerwerk!"]; } else r = arg === "chicken" ? IM.Fun.chicken() : arg === "ghost" ? IM.Fun.ghostReset() : arg === "nugget" ? IM.Fun.nugReset() : IM.Fun.forceFish(arg); break;
       case "extra": r = IM.Extra.admin.run(arg); break;
       case "brawl": {
         var bw = String(arg).split(":");
@@ -1968,10 +1577,6 @@ var rebirthPop = function () {
         if (r[0] && /^(go|home|win)/.test(arg)) U.closePanel();
         break;
       case "skyweather": r = IM.Sky.admin.weather(arg); break;
-      case "belttest":
-        IM.Belt.test = parseInt(arg, 10) || 0;
-        r = [true, IM.Belt.test ? "👥 Teppich wie bei " + IM.Belt.test + " Spielern" : "👥 Teppich wieder normal"];
-        break;
       case "pvpstreak": {
         var sk = Math.max(0, Math.min(100, parseInt(val("adStr"), 10) || 0));
         IM.Combat.data().PvpStreak = sk;
@@ -1981,15 +1586,10 @@ var rebirthPop = function () {
       default: r = IM.Admin.command(cmd, arg) || [false, "Unbekannter Befehl"];
     }
     if (remote) {
-      U.mineSig = "";
       G.save();
       return r;
     }
-    // Rebirth/Brainrot-Popups etc. melden sich selbst
-    if (cmd === "brspawn" && r[0]) r = [true, "🎪 Brainrot läuft aufs Laufband!"];
-    if ((cmd === "brbase" || cmd === "brreserve") && r[0]) r = [true, null];
     result(r, "purchase");
-    U.mineSig = "";
     G.save();
   }
 
@@ -2068,104 +1668,40 @@ var rebirthPop = function () {
     close: function () {
       U.closePanel();
     },
-    section: function (a) {
-      var before = currentSection();
-      var sec = before + parseInt(a, 10);
-      sec = F.clamp(sec, 1, deepestSection());
-      U.section = sec === deepestSection() ? null : sec;
-      var w = world();
-      if (w && sec !== before) w.focusTop();
-    },
-    mineView: function () {
-      var w = world();
-      if (w) w.toggleMineView();
-    },
-    mvScroll: function (a) {
-      var w = world();
-      if (w) w.mvScroll(parseInt(a, 10) || 0);
-    },
     respawn: function () {
       var w = world();
       if (!w) return;
-      w.toggleMineView(false);
       U.closePanel();
       w.respawn();
     },
-    work: function (key) {
-      var r = G.work(key);
-      if (!r[0] && r[1]) U.toast(r[1], "warn");
+    gearBuy: function (kind) {
+      var r = IM.Graben.buy(kind);
+      result(r, "purchase");
+      if (r[0]) U.confetti(35);
     },
-    upg: function (key) {
-      U.ps.upgKey = key;
-      U.openPanel("upgrades");
+    digUp: function () {
+      if (IM.Graben3D) IM.Graben3D.up();
     },
-    upgKey: function (key) {
-      U.ps.upgKey = key;
-    },
-    buyAmount: function (a) {
-      U.buyAmount = parseInt(a, 10);
-    },
-    buyTrack: function (key, track, amount) {
-      result(G.upgrade(key, track, parseInt(amount, 10)));
-    },
-    unlock: function () {
-      result(G.unlockShaft());
-    },
-    buyMarket: function (uid) {
-      var r = G.buyMarket(parseInt(uid, 10));
-      if (!r[0]) U.toast(r[1], "warn");
-      else play("purchase");
-    },
-    boostAll: function () {
-      var r = G.activateAll();
-      result(r);
-    },
-    assignBest: function () {
-      result(G.assignBest());
-    },
-    mgrStation: function (key) {
-      U.ps.mgrStation = key || null;
-      U.ps.mgrLimit = 60;
-      if (U.panel !== "managers") U.openPanel("managers");
-    },
-    mgrTab: function (t) {
-      U.ps.mgrTab = t;
-      U.ps.mgrLimit = 60;
+    liftGo: function (l) {
+      U.closePanel();
+      if (IM.Graben3D) IM.Graben3D.ride(parseInt(l, 10) || 0);
     },
     mgrMore: function () {
       U.ps.mgrLimit += 60;
     },
-    mgrAbility: function (id) {
-      result(G.activateAbility(id));
-    },
-    mgrAssign: function (id, key) {
-      if (!key) {
-        var m = F.findManager(G.data, id);
-        if (!m) return;
-        key = G.firstFreeStation(m.Area);
-        if (!key) {
-          U.toast("Keine freie Station – tippe in der Mine auf einen Manager-Platz, um zu tauschen.", "warn");
-          return;
-        }
-      }
-      result(G.assign(id, key));
-    },
-    mgrUnassign: function (id) {
-      result(G.unassign(id));
-    },
     mgrFire: function (id) {
       var m = F.findManager(G.data, id);
       if (!m) return;
-      U.confirm(m.Name + " (" + F.rarityDef(m.Rarity).Name + ") wirklich entlassen?", function () {
+      U.confirm(m.Name + " (" + F.rarityDef(m.Rarity).Name + ") wirklich gehen lassen?", function () {
         result(G.fire(id));
-      }, "Entlassen");
+      }, "Verabschieden");
     },
     rebirth: function () {
-      U.confirm("Rebirth machen? Geld, Ebenen und Upgrades werden zurückgesetzt – dafür verdienst du für immer x" + C.Rebirth.IncomeFactor + " mehr!", function () {
+      U.confirm("Neu starten? Geld, Hacke, Rucksack und Aufzug fangen von vorn an – dafür sind deine Erze für immer x" + fmt(F.rebirthMultiplier(G.data.Rebirths + 1)) + " so viel wert!", function () {
         var r = G.rebirth(false);
         if (!r[0]) U.toast(r[1], "warn");
         else U.closePanel();
-      }, "⭐ Rebirth!");
+      }, "⭐ Neu starten!");
     },
     shopItem: function (id) {
       result(G.buyGemItem(id), "purchase");
@@ -2424,7 +1960,7 @@ var rebirthPop = function () {
     },
     levelInfo: function () {
       var d = G.data;
-      U.toast("⭐ Level " + d.PlayerLevel + ": +" + Math.round((F.levelBonus(d) - 1) * 100) + "% Einkommen. Noch " + fmt(B.new(F.xpNeeded(d.PlayerLevel) - d.Xp)) + " XP bis Level " + (d.PlayerLevel + 1) + "!", "info");
+      U.toast("⭐ Level " + d.PlayerLevel + ": +" + Math.round((F.levelBonus(d) - 1) * 100) + " % Geld. Noch " + fmt(B.new(F.xpNeeded(d.PlayerLevel) - d.Xp)) + " XP bis Level " + (d.PlayerLevel + 1) + "!", "info");
     },
     chest: function () {
       var r = IM.Progress.openChest();
@@ -2450,14 +1986,7 @@ var rebirthPop = function () {
   function resetView() {
     var w = world();
     if (w) w.reset();
-    U.section = null;
-    U.mineSig = "";
     U.ps.exportCode = "";
-    Object.keys(beltEls).forEach(function (uid) {
-      var el = beltEls[uid];
-      if (el.parentNode) el.parentNode.removeChild(el);
-    });
-    beltEls = {};
     popupQueue = popupQueue.filter(function (p) {
       return p.kind !== "offline";
     });
@@ -2500,7 +2029,12 @@ var rebirthPop = function () {
   // Meldungen und Karten immer genau unter der Anzeige oben
   function hudBottom() {
     var r = visibleRect($("hud"));
-    if (r) doc.documentElement.style.setProperty("--hudb", Math.round(r.bottom + 8) + "px");
+    if (!r) return;
+    var st = doc.documentElement.style;
+    var x = visibleRect($("xpBar"));
+    if (x) st.setProperty("--xpb", Math.round(x.bottom + 5) + "px"); // Rucksack und Tiefe sitzen direkt darunter
+    var g = visibleRect(doc.querySelector(".gr-hud"));
+    st.setProperty("--hudb", Math.round(Math.max(r.bottom, g ? g.bottom : 0) + 8) + "px");
   }
   function visibleRect(el) {
     if (!el || el.hidden) return null;
@@ -2628,33 +2162,19 @@ var rebirthPop = function () {
       if (t === $("overlay")) U.closePanel();
     });
     doc.addEventListener("keydown", onKey);
-    root.addEventListener("resize", function () {
-      updateBelt(true);
-    });
   };
 
   // ------------------------------------------------------------------
   // Tastatur
   // ------------------------------------------------------------------
-  var PANEL_KEYS = { u: "upgrades", m: "managers", r: "rebirth", s: "shop", t: "daily", p: "pets", o: "menu", k: "duel" };
-
-  function workAllVisible() {
-    if (!mineRefs) return;
-    for (var i = mineRefs.first; i <= mineRefs.last; i++) G.work(F.shaftKey(i));
-    G.work("Elevator");
-    G.work("Warehouse");
-  }
-
   function onKey(e) {
     var t = e.target;
     var tag = t && t.tagName ? t.tagName.toLowerCase() : "";
     var typing = tag === "input" || tag === "textarea" || tag === "select";
     if (e.key === "Escape") {
-      var w0 = world();
       if (popupOpen) U.closePopup();
       else if (U.panel) U.closePanel();
       else if (IM.Fight && IM.Fight.active()) IM.Fight.askQuit();
-      else if (w0 && w0.mineView) w0.toggleMineView(false);
       if (typing && t.blur) t.blur();
       return;
     }
@@ -2683,53 +2203,15 @@ var rebirthPop = function () {
     }
     if (e.repeat && e.key !== " " && !/^[0-9]$/.test(e.key)) return;
     var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (world()) {
-      onKey3d(e, k);
-      return;
-    }
-    if (PANEL_KEYS[k]) {
-      if (U.panel === PANEL_KEYS[k]) U.closePanel();
-      else U.openPanel(PANEL_KEYS[k]);
-      e.preventDefault();
-      return;
-    }
-    if (k === "x" && U.adminUnlocked) {
-      if (U.panel === "admin") U.closePanel();
-      else U.openPanel("admin");
-      return;
-    }
-    if (U.panel) return; // restliche Tasten nur in der Mine
-    if (/^[0-9]$/.test(k) && mineRefs) {
-      var idx = mineRefs.first + (k === "0" ? 9 : parseInt(k, 10) - 1);
-      if (idx <= mineRefs.last) ACTIONS.work(F.shaftKey(idx));
-    } else if (k === "e" || k === "a") {
-      ACTIONS.work("Elevator");
-    } else if (k === "h" || k === "v") {
-      ACTIONS.work("Warehouse");
-    } else if (k === " ") {
-      e.preventDefault();
-      workAllVisible();
-    } else if (k === "b") {
-      ACTIONS.boostAll();
-    } else if (k === "f") {
-      ACTIONS.unlock();
-    } else if (k === "ArrowLeft" || k === "PageUp") {
-      ACTIONS.section("-1");
-    } else if (k === "ArrowRight" || k === "PageDown") {
-      ACTIONS.section("1");
-    } else {
-      return;
-    }
-    updateHud();
+    onKey3d(e, k);
   }
 
   // 3D-Welt: WASD, Pfeile, Leertaste, Shift und E steuert world3d.js
-  var PANEL_KEYS_3D = { u: "upgrades", m: "managers", r: "rebirth", g: "shop", t: "daily", p: "pets", o: "menu", k: "duel" };
+  var PANEL_KEYS_3D = { u: "gear", m: "managers", r: "rebirth", g: "shop", t: "daily", p: "pets", o: "menu", k: "duel" };
   function onKey3d(e, k) {
     // Im Arena-Kampf steuert fight3d.js alle Tasten
     if (IM.Fight && IM.Fight.active()) return;
-    if (e.repeat && !/^[0-9]$/.test(k)) return;
-    var w = world();
+    if (e.repeat) return;
     if (PANEL_KEYS_3D[k]) {
       if (U.panel === PANEL_KEYS_3D[k]) U.closePanel();
       else U.openPanel(PANEL_KEYS_3D[k]);
@@ -2742,39 +2224,14 @@ var rebirthPop = function () {
       else U.openPanel("admin");
       return;
     }
-    if (k === "c") {
-      w.toggleMineView();
-      return;
-    }
-    if (U.panel) return;
-    if (/^[0-9]$/.test(k)) {
-      var sec = currentSection();
-      var idx = (sec - 1) * C.ShaftGen.SectionSize + (k === "0" ? 10 : parseInt(k, 10));
-      if (idx <= G.data.Shafts.length) ACTIONS.work(F.shaftKey(idx));
-    } else if (k === "q") {
-      ACTIONS.work("Elevator");
-    } else if (k === "h" || k === "v") {
-      ACTIONS.work("Warehouse");
-    } else if (k === "b") {
-      ACTIONS.boostAll();
-    } else if (k === "f") {
-      ACTIONS.unlock();
-    } else {
-      return;
-    }
-    updateHud();
   }
 
   U.welcome = function () {
-    var ctrl = world()
-      ? U.touch
-        ? "🕹️ Links <b>laufen</b> · rechts <b>wischen</b> zum Umschauen"
-        : "⌨️ <b>WASD</b> laufen · <b>Maus ziehen</b> zum Umschauen"
-      : "";
+    var ctrl = U.touch ? "🕹️ Links <b>laufen</b> · rechts <b>wischen</b> · ⛏️ <b>halten</b> zum Graben" : "⌨️ <b>WASD</b> laufen · <b>Maus ziehen</b> zum Umschauen · auf Blöcke <b>klicken und halten</b> zum Graben";
     U.popup(
       '<div class="popup welcome" style="--rc:var(--gold)"><h2>⛏️ Willkommen!</h2><div class="face">👷</div>' +
-        "<p>Folge einfach den <b>gelben Pfeilen</b>.</p>" +
-        (ctrl ? '<p class="note">' + ctrl + "</p>" : "") +
+        "<p>Grab dich bis zum <b>Erdkern</b>! Folge einfach den gelben Pfeilen.</p>" +
+        '<p class="note">' + ctrl + "</p>" +
         '<div class="btns">' + btn("btn-green btn-big", "Los geht's!", "popupClose") + "</div></div>"
     );
   };
@@ -2784,18 +2241,7 @@ var rebirthPop = function () {
     var nowMs = Date.now();
     var w = world();
     var full = nowMs - lastText > 200;
-    if (w) {
-      w.frame();
-    } else {
-      var sig = mineSignature();
-      if (sig !== U.mineSig) {
-        U.mineSig = sig;
-        buildMine();
-        updateMineTexts();
-      }
-      updateMineAnim();
-      updateBelt(full);
-    }
+    if (w) w.frame();
     if (full) {
       lastText = nowMs;
       updateHud();
@@ -2805,7 +2251,7 @@ var rebirthPop = function () {
         w.texts();
         layout3d();
         layoutQuests();
-      } else updateMineTexts();
+      }
       // Zeit-Anzeigen
       var now = G.now();
       doc.querySelectorAll("[data-until]").forEach(function (el) {

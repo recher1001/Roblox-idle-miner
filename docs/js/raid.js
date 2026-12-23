@@ -2,7 +2,7 @@
   raid.js - Nachbarn, Freunde-Bonus und was Mitspieler von mir sehen
   ==================================================================
   Die Nachbarn (Bots) an der Basen-Straße, der Bonus für jeden Mitspieler und
-  die Manager, die für alle sichtbar in der Basis stehen. Niemand kann einem
+  die Helfer, die für alle sichtbar in der Basis stehen. Niemand kann einem
   anderen etwas wegnehmen.
 */
 (function (root) {
@@ -16,7 +16,6 @@
   var R = {};
   IM.Raid = R;
 
-  var AREAS = ["Shaft", "Elevator", "Warehouse"];
   function now() {
     return Date.now() / 1000;
   }
@@ -87,7 +86,7 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  /** Je Nachbar 4 Manager in der Basis; für alle Spieler gleich, alle 20 Minuten andere */
+  /** Je Nachbar 4 Helfer in der Basis; für alle Spieler gleich, alle 20 Minuten andere */
   var team = null;
   R.shift = 0;
   R.team = function (i) {
@@ -112,9 +111,7 @@
       out.push({
         key: i + ":" + j,
         Name: C.Managers.Names[Math.floor(rnd() * C.Managers.Names.length)],
-        Area: AREAS[rnd() < 0.7 ? 0 : rnd() < 0.5 ? 1 : 2],
         Rarity: rar,
-        Brainrot: null,
         Mutation: null,
         Look: 1 + Math.floor(rnd() * 999999998),
       });
@@ -123,11 +120,10 @@
   }
 
   // ------------------------------------------------------------------
-  // Was andere von mir sehen: die vier besten Manager und die Siegesserie
+  // Was andere von mir sehen: die vier besten Helfer und die Siegesserie
   // ------------------------------------------------------------------
   function power(m) {
-    var br = F.brainrotDef(m.Brainrot);
-    return F.rarityIndex(m.Rarity) * 1000 + F.mutationMult(m.Mutation) * 10 + (br ? br.Income : 0);
+    return F.rarityIndex(m.Rarity) * 1000 + F.mutationMult(m.Mutation) * 10;
   }
   function sorted() {
     return G.data.Managers.slice().sort(function (a, b) {
@@ -142,7 +138,7 @@
       m: sorted()
         .slice(0, 4)
         .map(function (m) {
-          return { i: m.Id, n: m.Name.slice(0, 24), r: m.Rarity, b: m.Brainrot || "", u: m.Mutation || "", a: m.Area, k: m.Look || 0 };
+          return { i: m.Id, n: m.Name.slice(0, 24), r: m.Rarity, u: m.Mutation || "", k: m.Look || 0 };
         }),
     };
   };
@@ -159,12 +155,11 @@
     return out;
   };
   R.cleanMgr = function (m) {
-    if (!m || typeof m !== "object" || typeof m.i !== "string" || !/^M\d{1,9}$/.test(m.i) || AREAS.indexOf(m.a) < 0) return null;
-    var br = typeof m.b === "string" ? F.brainrotDef(m.b) : null;
-    var rar = br ? br.Rarity : typeof m.r === "string" ? F.rarityDef(m.r).Id : "Common";
+    if (!m || typeof m !== "object" || typeof m.i !== "string" || !/^M\d{1,9}$/.test(m.i)) return null;
+    var rar = typeof m.r === "string" ? F.rarityDef(m.r).Id : "Common";
     var name = String(m.n || "")
       .replace(/[^A-Za-z0-9_ÄÖÜäöüß .'-]/g, "")
       .slice(0, 24);
-    return { Id: m.i, Name: br ? br.Name : name || "Manager", Rarity: rar, Brainrot: br ? br.Id : null, Mutation: typeof m.u === "string" && F.mutationDef(m.u) ? m.u : null, Area: m.a, Look: num(m.k, 1, 0, 1e9) | 0 };
+    return { Id: m.i, Name: name || "Helfer", Rarity: rar, Mutation: typeof m.u === "string" && F.mutationDef(m.u) ? m.u : null, Look: num(m.k, 1, 0, 1e9) | 0 };
   };
 })(typeof window !== "undefined" ? window : globalThis);

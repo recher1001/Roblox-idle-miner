@@ -227,7 +227,7 @@
         if (!p || typeof p !== "object" || p.v !== 1) return null;
         if (typeof p.dev !== "string" || p.dev.length > 40) return null;
         if (typeof p.at !== "number" || !isFinite(p.at)) return null;
-        if (!p.save || typeof p.save !== "object" || !p.save.Shafts) return null;
+        if (!p.save || typeof p.save !== "object" || !(p.save.Dig || p.save.Shafts)) return null;
         return p;
       })
       .catch(function () {
@@ -1174,7 +1174,7 @@
   function hasProgress() {
     var d = G.data;
     if (!d) return false;
-    return !!(d.Shafts.length > 1 || d.Managers.length > 0 || d.PlayerLevel > 1 || d.Rebirths > 0 || (d.Pets && d.Pets.length > 0) || d.QuestsDone > 0 || d.PlaytimeSeconds > 300 || (!G.isNewPlayer && d.PlaytimeSeconds > 60));
+    return !!(d.Dig.Blocks > 20 || d.FromOld || d.Managers.length > 0 || d.PlayerLevel > 1 || d.Rebirths > 0 || (d.Pets && d.Pets.length > 0) || d.QuestsDone > 0 || d.PlaytimeSeconds > 300 || (!G.isNewPlayer && d.PlaytimeSeconds > 60));
   }
   function loginWith(cx, payload) {
     // Gast-Spielstand mit Fortschritt sichern
@@ -1236,7 +1236,7 @@
   function gateHtml() {
     return (
       '<div class="acc-wrap">' +
-      '<div class="acc-hero"><div class="acc-logo" aria-hidden="true">⛏️</div><h1 id="accTitle">Idle Miner</h1><p class="acc-tag">Mach dir ein Konto und spiel auf jedem Gerät weiter!</p></div>' +
+      '<div class="acc-hero"><div class="acc-logo" aria-hidden="true">⛏️</div><h1 id="accTitle">Mission Erdkern</h1><p class="acc-tag">Mach dir ein Konto und spiel auf jedem Gerät weiter!</p></div>' +
       '<div class="acc-card">' +
       '<div class="acc-tabs" role="tablist"><button type="button" class="acc-tab on" role="tab" data-m="register">Neu hier</button><button type="button" class="acc-tab" role="tab" data-m="login">Einloggen</button></div>' +
       formHtml("register") +

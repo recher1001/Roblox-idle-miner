@@ -99,7 +99,9 @@
     { Id: "dance", Icon: "🕺", Name: "Partymaus", Text: "Tanze %-mal", T: [3, 30, 150] },
     { Id: "party", Icon: "🪩", Name: "Tanzstar", Text: "Hole % Sterne auf der Tanzfläche", T: [3, 40, 200] },
     { Id: "crystal", Icon: "💠", Name: "Kristallsammler", Text: "Baue % Kristalle auf den Himmelsinseln ab", T: [3, 40, 200] },
-    { Id: "vein", Icon: "🌟", Name: "Goldnase", Text: "Hacke % Goldadern in der Mine auf", T: [1, 15, 80] },
+    { Id: "tief", Icon: "🌍", Name: "Tiefgräber", Text: "Erreiche Schicht %", T: [3, 6, 10], val: function () { return IM.Graben.layerOf(G.data.Dig.Depth || 0) + 1; } },
+    { Id: "fossil", Icon: "🦴", Name: "Knochenjäger", Text: "Grabe % Fossilien aus", T: [2, 25, 120], val: function () { return G.data.Counters.Fossil || 0; } },
+    { Id: "cave", Icon: "👾", Name: "Höhlenheld", Text: "Besiege % Höhlen-Monster", T: [3, 40, 200], val: function () { return G.data.Counters.Cave || 0; } },
     { Id: "wear", Icon: "🎩", Name: "Modestar", Text: "Besitze % besondere Kleidungsstücke", T: [1, 8, 18], val: function () { return IM.Look ? IM.Look.owned() : 0; } },
     { Id: "race", Icon: "🏁", Name: "Rennfahrer", Text: "Gewinne % Himmelsrennen", T: [1, 10, 50] },
     { Id: "fuse", Icon: "✨", Name: "Verschmelzer", Text: "Verschmelze %-mal drei gleiche Pets", T: [1, 10, 60] },
@@ -109,11 +111,11 @@
     { Id: "tausch", Icon: "🤝", Name: "Tauschmeister", Text: "Tausche %-mal mit Tina oder Freunden", T: [1, 15, 80], val: function () { return IM.Tausch ? IM.Tausch.sum() : 0; } },
     { Id: "ente", Icon: "🦆", Name: "Entenforscher", Text: "Finde % versteckte Goldenten", T: [3, 16, 40], val: function () { return IM.Enten ? IM.Enten.count() : 0; } },
     { Id: "wheel", Icon: "🎡", Name: "Glückspilz", Text: "Drehe %-mal am Glücksrad", T: [3, 20, 100] },
-    { Id: "work", Icon: "⛏️", Name: "Fleißiger Kumpel", Text: "Lass %-mal arbeiten", T: [100, 1500, 10000], val: function () { return G.data.Counters.Work || 0; } },
+    { Id: "work", Icon: "⛏️", Name: "Fleißiger Kumpel", Text: "Hacke % Blöcke auf", T: [100, 1500, 10000], val: function () { return G.data.Counters.Block || 0; } },
     { Id: "duel", Icon: "⚔️", Name: "Champion", Text: "Gewinne % Kämpfe", T: [3, 25, 120], val: function () { return G.data.Counters.Duel || 0; } },
     { Id: "boss", Icon: "👹", Name: "Bosskiller", Text: "Besiege den Weltboss %-mal", T: [1, 10, 50], val: function () { return G.data.Counters.Boss || 0; } },
     { Id: "chest", Icon: "🎁", Name: "Schatzsucher", Text: "Öffne % Truhen", T: [5, 50, 250], val: function () { return G.data.ChestsOpened || 0; } },
-    { Id: "reb", Icon: "⭐", Name: "Neustarter", Text: "Mache % Rebirths", T: [1, 10, 50], val: function () { return G.data.Rebirths || 0; } },
+    { Id: "reb", Icon: "⭐", Name: "Neustarter", Text: "Mache % Neustarts", T: [1, 10, 50], val: function () { return G.data.Rebirths || 0; } },
   ];
   E.ACH = ACH;
   var TIER = [
@@ -165,7 +167,7 @@
   // ------------------------------------------------------------------
   // Spielstand
   // ------------------------------------------------------------------
-  var STATS = ["race", "gift", "snow", "fuse", "flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel", "vein", "crystal", "party", "wear"];
+  var STATS = ["race", "gift", "snow", "fuse", "flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel", "crystal", "party", "wear"];
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
   }

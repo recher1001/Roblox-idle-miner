@@ -1,13 +1,13 @@
 /*
   tausch.js - Tauschen und Schenken
   =================================
-  1) Mit Mitspielern: Beide legen bis zu vier Sachen hinein (Manager, Pets,
+  1) Mit Mitspielern: Beide legen bis zu vier Sachen hinein (Helfer, Pets,
      Items). Beide drücken „Passt!“, dann läuft ein kurzer Countdown – ändert
      jemand etwas, geht alles wieder auf. Für die Übergabe nimmt jedes Spiel
      zuerst die eigenen Sachen heraus und legt sie in einen Topf. Erst wenn der
      andere sich meldet, kommen seine Sachen dazu. Reißt die Verbindung ab,
      kommt alles zurück (auch nach einem Neustart).
-  2) Tausch-Tina am Marktplatz: drei gleiche Manager oder Pets gegen etwas
+  2) Tausch-Tina am Marktplatz: drei gleiche Helfer oder Pets gegen etwas
      Besseres, dazu jeden Tag ein besonderes Angebot.
   Gespeichert in G.data.Extra.Tausch = { Day, N, D, Sum, Pot }
 */
@@ -184,7 +184,7 @@
   /** Passt alles in mein Inventar? */
   function room() {
     var d = G.data;
-    if (d.Managers.length - count(s.mine, "m") + count(s.theirs, "m") > C.Managers.MaxOwned) return "Du hast keinen Platz für so viele Manager.";
+    if (d.Managers.length - count(s.mine, "m") + count(s.theirs, "m") > C.Managers.MaxOwned) return "Du hast keinen Platz für so viele Helfer.";
     if (d.Pets.length - count(s.mine, "p") + count(s.theirs, "p") > C.Pets.MaxOwned) return "Du hast keinen Platz für so viele Pets.";
     return "";
   }
@@ -230,7 +230,6 @@
     var W = s.mine.map(It.wire);
     s.mine.forEach(It.takeOut);
     data().Pot = W.length ? W : null;
-    if (G.autoFill) G.autoFill();
     G.save();
     paint();
     if (s.tgo) finish();
@@ -380,7 +379,7 @@
     html += '<div class="tr-side' + (s.ok ? " ok" : "") + '"><h4>Du gibst' + (s.ok ? " ✅" : "") + '</h4><div class="tr-sls">' + slots(s.mine, s.phase === "open") + "</div></div>";
     html += '<div class="tr-side' + (them ? " ok" : "") + '"><h4>' + esc(s.name) + " gibt" + (them ? " ✅" : "") + '</h4><div class="tr-sls">' + slots(s.theirs, false) + "</div></div></div>";
     html += '<div class="tr-pick"><div class="tabs">';
-    [["m", "👔 Manager"], ["p", "🐾 Pets"], ["i", "🎒 Items"]].forEach(function (t) {
+    [["m", "👷 Helfer"], ["p", "🐾 Pets"], ["i", "🎒 Items"]].forEach(function (t) {
       html += '<button class="tab' + (s.tab === t[0] ? " on" : "") + '"' + h.attr("trTab", t[0]) + ">" + t[1] + "</button>";
     });
     html += '</div><div class="stake-list" id="trList">';
@@ -475,8 +474,7 @@
       var P = { name: s.name };
       if (m.k === "of") {
         if (!s.botL) {
-          var br = C.Brainrots.List[Math.floor(Math.random() * 5)];
-          s.botL = [{ t: "m", m: { i: "M1", n: br.Name, r: br.Rarity, b: br.Id, u: "", a: "Shaft", k: 5, o: "", ab: "" } }, { t: "i", p: It.LIST[0].Id, i: "" }];
+          s.botL = [{ t: "m", m: { i: "M1", n: "Otto", r: "Legendary", u: "", k: 5 } }, { t: "i", p: It.LIST[0].Id, i: "" }];
         }
         Tr.onMsg("bot", { k: "of", n: s.n, v: 1, L: s.botL }, P);
       } else if (m.k === "ok") Tr.onMsg("bot", { k: "ok", n: s.n, v: s.trev, w: s.rev }, P);
@@ -491,14 +489,14 @@
   var PR = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"];
   var tab = "m";
   var pickAt = {}; // je Zeile: um wie viele Stellen weitergeblättert
-  /** einfache Manager/Pets dieser Seltenheit, das Unwichtigste zuerst */
+  /** einfache Helfer/Pets dieser Seltenheit, das Unwichtigste zuerst */
   function pool(t, r) {
     var d = G.data;
     if (t === "m") {
       return d.Managers.filter(function (m) {
-        return m.Rarity === r && !m.Brainrot;
+        return m.Rarity === r;
       }).sort(function (a, b) {
-        return (a.Mutation ? 1 : 0) - (b.Mutation ? 1 : 0) || (a.AssignedTo ? 1 : 0) - (b.AssignedTo ? 1 : 0);
+        return (a.Mutation ? 1 : 0) - (b.Mutation ? 1 : 0);
       }).map(function (m) {
         return { t: "m", m: m };
       });
@@ -526,7 +524,7 @@
     var Q = t === "m" ? MR : PR;
     var i = Q.indexOf(r);
     if (i + 1 < Q.length) return t === "m" ? F.rarityDef(Q[i + 1]) : F.petRarity(Q[i + 1]);
-    return t === "m" ? { Id: "BR", Name: "Brainrot", Color: "#ff62ac" } : null;
+    return null;
   }
   // ---- Angebot des Tages: für alle Spieler gleich ----
   function rng(seed) {
@@ -546,7 +544,7 @@
     var give;
     if (r() < 0.5) {
       var nm = C.Managers.Names[Math.floor(r() * C.Managers.Names.length)];
-      give = { t: "m", m: { Id: "M0", Name: nm, Area: ["Shaft", "Elevator", "Warehouse"][Math.floor(r() * 3)], Rarity: r() < 0.3 ? "Legendary" : "Epic", Brainrot: null, Mutation: r() < 0.5 ? C.Mutations[0].Id : null, Ability: "", Look: 1 + Math.floor(r() * 999999) } };
+      give = { t: "m", m: { Id: "M0", Name: nm, Rarity: r() < 0.3 ? "Legendary" : "Epic", Mutation: r() < 0.5 ? C.Mutations[0].Id : null, Look: 1 + Math.floor(r() * 999999) } };
     } else {
       var Q = C.Pets.List.filter(function (p) { return ["Rare", "Epic", "Legendary"].indexOf(p.Rarity) >= 0; });
       give = { t: "p", p: Q[Math.floor(r() * Q.length)].Id, i: "" };
@@ -566,7 +564,7 @@
     var v = It.view(q.give, true);
     var html = '<div class="popup tr-tina"><h2>🔄 Tausch-Tina</h2><div class="tr-shop" id="tinaBody">';
     html += '<div class="tr-day" style="--rc:' + v.col + '"><b class="tr-star">⭐ Heute</b><div class="tr-row"><span class="tr-sl" style="--rc:' + q.it.Color + '"><i>' + It.pic(q.it) + "</i><b>" + q.n + "x " + esc(q.it.Name) + "</b><small>Du hast " + have + '</small></span><span class="tr-ar">➜</span><span class="tr-sl" style="--rc:' + v.col + '"><i>' + v.ic + "</i><b>" + esc(v.name) + "</b><small>" + esc(v.tag) + "</small></span></div>" + (d.D ? '<span class="tr-ok">✅ Erledigt</span>' : h.btn("btn-green", "Tauschen", "tinaDay", null, null, null, have < q.n)) + '<p class="note">Jeden Tag ein anderes Angebot!</p></div>';
-    html += '<div class="tr-rest"><div class="tabs"><button class="tab' + (tab === "m" ? " on" : "") + '"' + h.attr("tinaTab", "m") + '>👔 Manager</button><button class="tab' + (tab === "p" ? " on" : "") + '"' + h.attr("tinaTab", "p") + '>🐾 Pets</button><span class="tr-left">Heute noch <b>' + left + "</b> von " + DAILY + "</span></div>";
+    html += '<div class="tr-rest"><div class="tabs"><button class="tab' + (tab === "m" ? " on" : "") + '"' + h.attr("tinaTab", "m") + '>👷 Helfer</button><button class="tab' + (tab === "p" ? " on" : "") + '"' + h.attr("tinaTab", "p") + '>🐾 Pets</button><span class="tr-left">Heute noch <b>' + left + "</b> von " + DAILY + "</span></div>";
     html += '<p class="note">Gib mir <b>drei gleiche</b> – ich gebe dir etwas <b>Besseres</b>! Tippe auf ein Bild, um etwas anderes zu nehmen.</p><div class="tr-scroll">';
     (tab === "m" ? MR : PR).forEach(function (r) {
       var nx = next(tab, r);
@@ -631,14 +629,11 @@
       o = { t: "p", p: rnd(C.Pets.List.filter(function (p) { return p.Rarity === id; })).Id, i: "" };
     } else {
       var nx = MR[MR.indexOf(r) + 1];
-      var area = T3.L[0].m.Area;
-      var B = nx ? null : rnd(C.Brainrots.List.filter(function (b) { return b.Rarity === "BrainrotGod"; }));
-      o = { t: "m", m: { Id: "M0", Name: B ? B.Name : rnd(C.Managers.Names), Area: area, Rarity: B ? B.Rarity : nx, Brainrot: B ? B.Id : null, Mutation: null, Ability: "", Look: 1 + Math.floor(Math.random() * 999999) } };
+      o = { t: "m", m: { Id: "M0", Name: rnd(C.Managers.Names), Rarity: nx, Mutation: null, Look: 1 + Math.floor(Math.random() * 999999) } };
     }
     T3.L.forEach(It.takeOut);
     d.N++;
     pickAt[t + r] = null;
-    if (G.autoFill) G.autoFill();
     prize(o);
   }
 
@@ -757,7 +752,7 @@
     id: "tina",
     icon: "🔄",
     name: "Tausch-Tina",
-    text: "Gib ihr drei gleiche Manager oder Pets und bekomme etwas Besseres",
+    text: "Gib ihr drei gleiche Helfer oder Pets und bekomme etwas Besseres",
     x: AT[0] + 3,
     z: AT[1],
     ly: 12.6,

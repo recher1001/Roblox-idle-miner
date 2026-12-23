@@ -1,10 +1,10 @@
 /*
   cinema.js - Szenen wie im Film
   ==============================
-  * Startbildschirm beim Beitreten (Kameraflug über die Mine)
+  * Startbildschirm beim Beitreten (Kameraflug über die Grube)
   * Intro-Film: zeigt Schritt für Schritt, wie das Spiel geht
     (jederzeit wieder unter Menü -> "Anleitung ansehen")
-  * kleine Szenen: Rebirth, Ei öffnen, seltene Manager/Brainrots,
+  * kleine Szenen: Neustart, Ei öffnen, seltene Helfer,
     neue Kraft, Level-Meilensteine
   Alles läuft live in der 3D-Welt - keine Video-Datei.
 */
@@ -244,7 +244,7 @@
     g.traverse(function (c) {
       if (c.isMesh) c.castShadow = true;
     });
-    var a = { g: g, mode: "idle", t: Math.random() * 3, speed: 1, once: null, brain: g.userData.kind === "brainrot" };
+    var a = { g: g, mode: "idle", t: Math.random() * 3, speed: 1, once: null };
     a.play = function (mode, dur) {
       a.once = { mode: mode, t: 0, dur: dur };
     };
@@ -436,10 +436,6 @@
       a.t += dt * a.speed;
       if (a.pet) {
         IM.Pets3D.anim(a.g, a.t, a.sp || 0, dt, a.joy);
-        return;
-      }
-      if (a.brain) {
-        Mdl.animBrainrot(a.g, a.t, a.mode === "walk");
         return;
       }
       if (a.once) {
@@ -702,7 +698,6 @@
       look = new THREE.Vector3();
       focus = new THREE.Vector3();
     }
-    if (W.mineView) W.toggleMineView(false);
     if (U.panel) U.closePanel();
     X.clearInput();
     shakeV = 0;
@@ -952,7 +947,6 @@
       onEnd: function (skipped) {
         S.cheer(0);
         Vx.dark(0, 0);
-        W.hideMarket = false;
         if (A) A.setOpt("film", 3);
         if (onEnd) onEnd(skipped);
       },
@@ -1303,20 +1297,15 @@
     return parseCol(c || 0xffffff);
   }
 
-  /** seltener Manager oder Brainrot */
+  /** seltener Helfer */
   Cn.reveal = function (m, after) {
     if (!libs()) return false;
-    var br = F.brainrotDef(m.Brainrot);
     var rd = F.rarityDef(m.Rarity);
     var colS = rd ? rd.Color : "#ffd24a";
     var col = parseCol(colS);
     function figure(c) {
-      var g = br
-        ? Mdl.brainrot(br.Id, { mutation: m.Mutation || null })
-        : Mdl.human(Mdl.lookFor(m.Look || Mdl.hash(String(m.Id || "") + "|" + String(m.Name || "") + "|" + String(m.Uid || "")), m.Rarity, { name: m.Name }), { mutation: m.Mutation || null });
-      var a = c.actor(g, 0, STAGE_Y, 0, 0);
-      a.brain = !!br;
-      return a;
+      var g = Mdl.human(Mdl.lookFor(m.Look || Mdl.hash(String(m.Id || "") + "|" + String(m.Name || "") + "|" + String(m.Uid || "")), m.Rarity, { name: m.Name }), { mutation: m.Mutation || null });
+      return c.actor(g, 0, STAGE_Y, 0, 0);
     }
     return small(
       {
@@ -1372,10 +1361,8 @@
               c.stage(colS, 0x1a0a4a);
               var a = figure(c);
               c.a = a;
-              if (!br) {
-                a.play("slam", 0.7);
-                a.mode = "victory";
-              } else a.g.scale.setScalar(1.15);
+              a.play("slam", 0.7);
+              a.mode = "victory";
               c.at(0.12, function () {
                 Cn.slow(0.3, 0.45);
               });
@@ -1387,17 +1374,11 @@
               Vx.shake(1);
               sfx("ult");
               sfx("crowd");
-              Cn.slam('<span style="color:' + esc(colS) + '">' + esc(rd ? rd.Name : "") + "</span><br>" + esc(br ? br.Name : m.Name || "Manager"), "loot wht");
+              Cn.slam('<span style="color:' + esc(colS) + '">' + esc(rd ? rd.Name : "") + "</span><br>" + esc(m.Name || "Helfer"), "loot wht");
               for (var i = 0; i < 5; i++)
                 c.at(0.3 + i * 0.35, function () {
                   Vx.sparks((Math.random() - 0.5) * 9, STAGE_Y + 9, (Math.random() - 0.5) * 5, 18, [col, 0xffffff, 0xffd34a], { speed: 5, up: 3, life: 1.4, gravity: 7, size: 0.4 });
                 });
-            },
-            upd: function (c, t) {
-              if (br) {
-                c.a.g.position.y = STAGE_Y + (t < 0.25 ? (0.25 - t) * 26 : Math.abs(Math.sin(t * 6)) * 0.4);
-                c.a.g.rotation.y = Math.sin(t * 2.4) * 0.5;
-              }
             },
           },
         ],
@@ -1495,11 +1476,11 @@
     );
   };
 
-  /** neue Ebene (nur Meilensteine) */
+  /** neue Schicht (Admin und Film): Blick aus der Tiefe auf die Spitzhacke */
   Cn.level = function (index, after) {
     if (!libs()) return false;
-    var wp = W.worldPos("Shaft:" + index);
-    var y = wp ? wp.y - 3 : -14;
+    var L = IM.Graben.LAYERS[index] || IM.Graben.LAYERS[1];
+    var col = L.ores[2].Color;
     return small(
       {
         cls: "small",
@@ -1508,23 +1489,24 @@
           {
             dur: 2.7,
             flash: "#fff",
-            cam: function (k, t, o, p, l) {
-              var e = EASE.io(clamp(t / 1.2, 0, 1));
-              p.set(lerp(34, 25, e), lerp(18, y + 6, e), lerp(4, -17.5, e));
-              l.set(14, lerp(-4, y + 3.5, e), -33);
-              o.fov = lerp(74, 58, e);
-              o.roll = (1 - e) * 0.12;
-            },
-            lines: "rgba(255,230,170,.9)",
+            a: [6, STAGE_Y + 2, 12],
+            b: [2.5, STAGE_Y + 4.6, 8.5],
+            la: [0, STAGE_Y + 3, 0],
+            fov: [66, 52],
+            ease: "out",
             enter: function (c) {
-              sfx("bigwhoosh");
-              c.at(1.15, function () {
-                Cn.lines(false);
-                Vx.explosion(14, y + 3, -31, 6, 0xffa030, { air: true });
-                Vx.debris(14, y + 3, -30, 18, { color: 0x9a7a5a, speed: 13, up: 20, floor: y + 0.3 });
-                Vx.sparks(14, y + 4, -30, 50, [0xffd34a, 0x4fd8ff, 0xffffff], { speed: 15, up: 12, life: 1.2 });
+              c.stage(col, L.dark);
+              c.h = c.hero(0, STAGE_Y, 0, 0.4);
+              c.h.mode = "dig";
+              sfx("riser", 0.6);
+              c.at(0.9, function () {
+                c.h.mode = "victory";
+                Vx.explosion(0, STAGE_Y + 2, -2, 6, col, { air: true });
+                Vx.debris(0, STAGE_Y + 2, -1, 18, { color: L.rock[0], speed: 13, up: 18, floor: STAGE_Y + 0.2 });
+                Vx.sparks(0, STAGE_Y + 4, 0, 50, [col, 0xffffff, 0xffd34a], { speed: 14, up: 12, life: 1.2 });
                 Vx.shake(1);
-                Cn.slam("EBENE " + index, "gold big");
+                Cn.slam(L.Icon + " " + esc(L.Name).toUpperCase(), "gold big");
+                sfx("boom", 0.7);
                 sfx("fanfare");
               });
             },

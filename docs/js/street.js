@@ -1,11 +1,9 @@
 /*
-  street.js - Basen-Straße und gemeinsames Laufband
-  ==================================================
-  Rechts und links vom eigenen Grundstück stehen acht Basen am Laufband. Jeder
+  street.js - die Basen-Straße
+  ============================
+  Rechts und links vom eigenen Grundstück stehen acht Basen am Boulevard. Jeder
   Mitspieler wohnt für ALLE an derselben Stelle, freie Basen bewohnen Nachbarn
-  (Bots). In jeder Basis stehen die besten Manager zum Anschauen.
-  Auf dem Laufband sehen alle dieselben Manager: Einer im Raum schickt sie
-  hinein (wer am längsten da ist), Käufe sieht jeder.
+  (Bots). In jeder Basis stehen die besten Helfer zum Anschauen.
 */
 (function (root) {
   "use strict";
@@ -54,7 +52,7 @@
   }
 
   // ------------------------------------------------------------------
-  // Wer ist schon länger da? (für Basen und Laufband)
+  // Wer ist schon länger da? (wer zuerst da war, behält seine Basis)
   // ------------------------------------------------------------------
   var born = now();
   St.age = function () {
@@ -240,7 +238,7 @@
   }
 
   // ------------------------------------------------------------------
-  // Manager auf den Podesten
+  // Helfer auf den Podesten
   // ------------------------------------------------------------------
   function offerOf(pd) {
     var o = occ[pd.s];
@@ -264,7 +262,7 @@
     peds.forEach(function (pd) {
       var near = inMain() && Math.hypot(pd.x - P.x, pd.z - P.z) < (pd.g ? 125 : 110);
       var m = near ? offerOf(pd) : null;
-      var sig = m ? [m.Name, m.Rarity, m.Brainrot, m.Mutation, m.Look, m.Id || m.key].join("|") : "";
+      var sig = m ? [m.Name, m.Rarity, m.Mutation, m.Look, m.Id || m.key].join("|") : "";
       pd.m = m;
       if (sig === pd.sig) return;
       pd.sig = sig;
@@ -428,11 +426,6 @@
       acc = 0.5;
       sync();
     }
-    // ab und zu abgleichen, damit alle dasselbe an derselben Stelle sehen
-    if (now() - allT > 15) {
-      allT = now();
-      if (peersOn().length && G.beltHost()) sendAll();
-    }
     var on = inMain();
     if (!fr) {
       fr = new X.THREE.Frustum();
@@ -459,118 +452,14 @@
       if (pd.g.userData.limbs) {
         Mdl.animHuman(pd.g, clock + pd.x, d < 13 ? "gWave" : "idle", 1);
         Mdl.blendHuman(pd.g, dt, 8);
-      } else if (Mdl.animBrainrot) Mdl.animBrainrot(pd.g, clock, false);
+      }
     });
   };
 
-  // ==================================================================
-  // Gemeinsames Laufband
-  // ==================================================================
-  function fresh(p) {
-    return now() - p.seen < 7 && p.up !== undefined;
-  }
-  /** Wer schickt die Manager aufs Band? Rückgabe: "" = ich, sonst die ID */
-  St.host = function () {
-    var best = null;
-    peersOn().forEach(function (p) {
-      if (!fresh(p) || p.hid) return;
-      if (!best || ageOf(p) > ageOf(best) + 4 || (Math.abs(ageOf(p) - ageOf(best)) <= 4 && p.id < best.id)) best = p;
-    });
-    return best && elder(best) ? best.id : "";
-  };
-  G.beltHost = function () {
-    return !St.host();
-  };
-  // Glück gilt für alle: Das beste Glück im Raum zählt auf dem Band
-  G.roomLuck = function () {
-    var l = 1;
-    peersOn().forEach(function (p) {
-      if (fresh(p)) l = Math.max(l, Math.min(64, p.luck || 1));
-    });
-    return l;
-  };
-  function pack(e) {
-    if (!e.Key) e.Key = myId().slice(0, 7) + e.Uid;
-    return { u: e.Key, a: e.Area, r: e.Rarity, b: e.Brainrot || "", m: e.Mutation || "", l: e.Look, n: e.Name, p: +Math.max(0, Math.min(1, G.marketProgress(e, G.now()))).toFixed(4) };
-  }
-  function clean(x) {
-    if (!x || typeof x.u !== "string" || !/^[a-z0-9]{2,20}$/.test(x.u) || typeof x.p !== "number" || !(x.p >= 0 && x.p < 1)) return null;
-    var m = R.cleanMgr({ i: "M1", n: x.n, r: x.r, b: x.b, u: x.m, a: x.a, k: x.l, o: "" });
-    if (!m) return null;
-    return { Key: x.u, Area: m.Area, Rarity: m.Rarity, Brainrot: m.Brainrot, Mutation: m.Mutation || "None", Look: Math.max(1, m.Look), Name: m.Name, Progress: x.p, Remote: true };
-  }
-  function has(key) {
-    return G.market.some(function (e) {
-      return (e.Key || pack(e).u) === key;
-    });
-  }
-  var gone = {}; // gerade gekauft: nicht aus Versehen zurückholen
-  G.onMarketSpawn = function (e) {
-    if (peersOn().length) IM.Net.sendMarket({ k: "sp", e: pack(e) });
-  };
-  G.onMarketBuy = function (e) {
-    var k = pack(e).u;
-    gone[k] = now();
-    if (peersOn().length) IM.Net.sendMarket({ k: "buy", u: k });
-  };
-  var allT = 0;
-  function sendAll() {
-    allT = now();
-    IM.Net.sendMarket({ k: "all", l: G.market.slice(-40).map(pack) });
-  }
-  var askT = 0;
-  if (IM.Net) {
+  if (IM.Net)
     IM.Net.onJoin = function () {
-      // Neue bekommen das ganze Band vom Gastgeber
-      root.clearTimeout(askT);
-      askT = root.setTimeout(function () {
-        if (G.beltHost()) sendAll();
-      }, 900);
-      allT = Math.min(allT, now() - 11);
       acc = Math.min(acc, 0.1);
     };
-    IM.Net.onMarket = function (id, m, p) {
-      if (!G.data) return;
-      if (m.k === "sp") {
-        var e = clean(m.e);
-        if (!e || has(e.Key) || gone[e.Key] || G.market.length > 60) return;
-        e.Quiet = e.Progress > 0.2;
-        G.spawnMarket(e);
-      } else if (m.k === "all" && Array.isArray(m.l) && St.host() === id) {
-        var list = m.l.slice(0, 40).map(clean).filter(function (q) {
-          return q && !gone[q.Key];
-        });
-        var keep = {};
-        list.forEach(function (q) {
-          keep[q.Key] = true;
-        });
-        G.market = G.market.filter(function (q) {
-          return q.Key && keep[q.Key];
-        });
-        list.forEach(function (q) {
-          // schon da: nur an die Stelle rücken, an der ihn der Gastgeber sieht
-          var old = G.market.filter(function (e) {
-            return e.Key === q.Key;
-          })[0];
-          if (old) {
-            var at = G.now() - q.Progress * G.travelTime();
-            if (Math.abs(at - old.SpawnedAt) > 0.7) old.SpawnedAt = at;
-            return;
-          }
-          q.Quiet = true;
-          G.spawnMarket(q);
-        });
-      } else if (m.k === "buy" && typeof m.u === "string") {
-        gone[m.u] = now();
-        for (var i = G.market.length - 1; i >= 0; i--) {
-          var q = G.market[i];
-          if (pack(q).u !== m.u) continue;
-          G.market.splice(i, 1);
-          if (F.rarityIndex(q.Rarity) >= 3 && IM.UI) IM.UI.news("🛒 " + p.name + " hat " + q.Name + " vom Laufband geholt!", "info");
-        }
-      }
-    };
-  }
 
   // ------------------------------------------------------------------
   // Admin
@@ -578,7 +467,7 @@
   St.admin = {
     /** Zeilen fürs Menü: [Befehl, Text, Farbe, an?] */
     rows: function () {
-      return [["home", "🏠 Meine Basis", "green"], ["new", "🔁 Nachbarn: neue Manager", "gold"], ["move", "🚚 Basis umziehen", "cyan"], ["d:auf", "🔨 Einrichten", "green"], ["d:alles", "🔨 Alle Deko freischalten", "gold"], ["d:zufall", "🎲 Zufällig einrichten", "purple"], ["d:herz", "❤️ +10 Herzen", "pink"], ["d:herzneu", "❤️ Wieder Herzen geben", "pink"], ["d:leer", "🧹 Deko zurücksetzen", "red"]].concat(
+      return [["home", "🏠 Meine Basis", "green"], ["new", "🔁 Nachbarn: neue Helfer", "gold"], ["move", "🚚 Basis umziehen", "cyan"], ["d:auf", "🔨 Einrichten", "green"], ["d:alles", "🔨 Alle Deko freischalten", "gold"], ["d:zufall", "🎲 Zufällig einrichten", "purple"], ["d:herz", "❤️ +10 Herzen", "pink"], ["d:herzneu", "❤️ Wieder Herzen geben", "pink"], ["d:leer", "🧹 Deko zurücksetzen", "red"]].concat(
         occ
           .filter(function (o) {
             return o.k !== "me";
@@ -596,7 +485,7 @@
       if (a === "new") {
         R.shift += 1000 + Math.floor(Math.random() * 1e5);
         acc = 0;
-        return [true, "🔁 Neue Manager bei den Nachbarn"];
+        return [true, "🔁 Neue Helfer bei den Nachbarn"];
       }
       if (a === "move") {
         var taken = occ.map(function (o) {
@@ -615,7 +504,7 @@
       }
       if (a.indexOf("go:") === 0) {
         var b = SLOTS[+a.slice(3)];
-        if (!b || !inMain()) return [false, "Erst zurück zur Mine reisen"];
+        if (!b || !inMain()) return [false, "Erst zurück zur Grube reisen"];
         IM.World.debug.teleport(b.x, 0.5, b.z + 20);
         return [true, "➡️ Da bist du!"];
       }
@@ -627,7 +516,7 @@
     id: "basis",
     icon: "🏠",
     name: "Deine Basis",
-    text: "Hier wohnen deine Manager. Links und rechts sind die Basen der anderen!",
+    text: "Hier wohnen deine Helfer. Links und rechts sind die Basen der anderen!",
     x: SLOTS.length ? SLOTS[0].x : 0,
     z: SLOTS.length ? SLOTS[0].z : 0,
     ly: 15,

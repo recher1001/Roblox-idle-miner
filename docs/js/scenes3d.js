@@ -1,7 +1,7 @@
 /*
   scenes3d.js - kleine Filme mitten im Spiel
   ==========================================
-  Truhe öffnen, Willkommen zurück, erster Manager, bestohlen, Beute nach Hause
+  Truhe öffnen, Willkommen zurück, erster Helfer
   bringen, Jackpot am Glücksrad. Alle sind kurz und mit einem Tippen weg.
   Einstellung "Szenen" (alle / nur wichtige / aus) gilt auch hier.
 */
@@ -15,12 +15,8 @@
     return a + (b - a) * k;
   }
   function figure(K, c, m, x, y, z, face) {
-    var br = K.F.brainrotDef(m.Brainrot);
-    var g = br
-      ? K.Mdl.brainrot(br.Id, { mutation: m.Mutation || null })
-      : K.Mdl.human(K.Mdl.lookFor(m.Look || K.Mdl.hash(String(m.Id || "") + "|" + String(m.Name || "")), m.Rarity, { name: m.Name }), { mutation: m.Mutation || null });
+    var g = K.Mdl.human(K.Mdl.lookFor(m.Look || K.Mdl.hash(String(m.Id || "") + "|" + String(m.Name || "")), m.Rarity, { name: m.Name }), { mutation: m.Mutation || null });
     var a = c.actor(g, x, y, z, face);
-    a.brain = !!br;
     return a;
   }
   // Goldhaufen für den Karren
@@ -164,7 +160,7 @@
               l.set(mix(e, -26, -24.5), mix(e, 3.6, 5), 49);
               o.fov = mix(e, 54, 74);
             },
-            cap: { t: "Willkommen zurück!", s: "Deine Mine hat <b>" + K.esc(time) + "</b> ohne dich gearbeitet." },
+            cap: { t: "Willkommen zurück!", s: "Deine Helfer haben <b>" + K.esc(time) + "</b> ohne dich gearbeitet." },
             enter: function (c) {
               c.h = c.hero(-19, 0.05, 51, -1.0);
               c.h.mode = "gWave";
@@ -242,14 +238,14 @@
               l.set(-26, 4.2, 50);
               o.fov = mix(e, 52, 46);
             },
-            cap: { t: "Dein erster Manager!", s: "<b>" + K.esc(m.Name) + "</b> arbeitet ab jetzt ganz von allein." },
+            cap: { t: "Dein erster Helfer!", s: "<b>" + K.esc(m.Name) + "</b> verdient ab jetzt ganz von allein mit." },
             enter: function (c) {
               c.h = c.hero(-28.6, 0.05, 50, 1.1);
               c.m = figure(K, c, m, -16, 0.05, 50, -HP / 2);
               c.m.mode = "run";
               K.Mdl.mood(c.h.g, "happy", "grin");
               K.sfx("whoosh");
-              c.say(c.m, "Hallo Boss! Ich fange sofort an.", 1.2, 2.1, false);
+              c.say(c.m, "Danke fürs Ausgraben! Ich helfe dir.", 1.2, 2.1, false);
               c.at(1.05, function () {
                 c.there = true;
                 c.m.mode = "gWave";

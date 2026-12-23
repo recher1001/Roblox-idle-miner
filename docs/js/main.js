@@ -28,7 +28,7 @@
   function boot() {
     G.on(U.onGame);
     U.init();
-    // 3D-Welt in kleinen Schritten starten (der Balken bewegt sich); ohne WebGL bleibt die 2D-Ansicht
+    // 3D-Welt in kleinen Schritten starten (der Balken bewegt sich); ohne WebGL gibt es eine Erklärung
     var W = IM.World;
     function broken(err) {
       if (root.console) root.console.error(err);
@@ -59,9 +59,21 @@
       }, wait ? 50 : 0);
     })();
   }
+  /** Ohne WebGL kann die Welt nicht gemalt werden: freundlich sagen, was hilft */
+  function no3d() {
+    bar(100);
+    var el = doc.createElement("div");
+    el.className = "no3d";
+    el.innerHTML = '<div><h2>😕 Die 3D-Welt startet hier nicht</h2><p>Dein Browser hat 3D (WebGL) gerade ausgeschaltet. Das hilft meistens:</p><ul><li>Seite neu laden</li><li>andere Tabs schließen</li><li>Browser aktualisieren oder Chrome, Safari oder Firefox nehmen</li></ul><p>Dein Spielstand ist sicher.</p><button class="btn btn-green btn-big">🔄 Neu laden</button></div>';
+    el.querySelector("button").addEventListener("click", function () {
+      root.location.reload();
+    });
+    doc.body.appendChild(el);
+  }
   function go(is3d) {
+    if (!is3d) return no3d();
     bar(95);
-    doc.body.classList.toggle("mode3d", is3d);
+    doc.body.classList.add("mode3d");
     var touchCapable = (root.matchMedia && root.matchMedia("(any-pointer: coarse)").matches) || (root.navigator && root.navigator.maxTouchPoints > 0);
     if (touchCapable) U.setTouch(true);
     G.start();
@@ -78,7 +90,7 @@
       }
       // Startbildschirm + Intro-Film (?skipintro überspringt beides)
       var intro = false;
-      if (is3d && IM.Cinema && !/[?&]skipintro\b/.test(root.location.search)) {
+      if (IM.Cinema && !/[?&]skipintro\b/.test(root.location.search)) {
         try {
           intro = IM.Cinema.title();
         } catch (err) {
@@ -89,6 +101,17 @@
       if (!intro && G.isNewPlayer) U.welcome();
       if (IM.Full) root.setTimeout(IM.Full.hint, 9000);
       U.started = true;
+      // Spielstand aus dem alten Spiel: einmal in Ruhe erklären, was neu ist
+      root.setInterval(function () {
+        if (!G.data.FromOld || root.document.hidden || U.popupIsOpen() || (IM.Cinema && IM.Cinema.active())) return;
+        delete G.data.FromOld;
+        U.popup(
+          '<div class="popup" style="--rc:var(--gold)"><h2>⛏️ Das Spiel ist neu!</h2><div class="face">🌍</div><p>Laufband und Klauen sind weg. Jetzt <b>gräbst du selbst</b> bis zum Erdkern!</p><p>Deine Helfer, Pets, Level, Reittiere und dein Haus hast du noch. Geld und Neustarts fangen neu an – dafür gibt es eine <b>bessere Hacke</b> und <b>Gems</b>.</p><div class="btns">' +
+            U.h.btn("btn-green btn-big", "Los, graben!", "popupClose") + "</div></div>",
+          { sound: "reveal" }
+        );
+        G.save();
+      }, 900);
     };
     if (IM.Account && IM.Account.start) {
       try {
@@ -113,25 +136,13 @@
     }, C.World.TickInterval * 1000);
 
     // Anzeige
-    var lastNet = 0;
     var shown = 0;
-    var loop = function (ts) {
+    var loop = function () {
       if (shown < 3 && ++shown === 3) bar(100); // erst zeigen, wenn die Welt gemalt ist
       try {
         U.frame();
       } catch (err) {
         reportError(err);
-      }
-      // im 2D-Modus: nur Rangliste/Chat (keine Figuren)
-      if (!is3d && IM.Net) {
-        var t = ts || Date.now();
-        var dt = lastNet ? Math.min(0.5, (t - lastNet) / 1000) : 0.016;
-        lastNet = t;
-        try {
-          IM.Net.tick(dt, null);
-        } catch (err) {
-          reportError(err);
-        }
       }
       root.requestAnimationFrame(loop);
     };

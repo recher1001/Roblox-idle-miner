@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#2a1470" />
-    <meta name="description" content="Idle Miner Tycoon im Browser: Baue deine Mine aus, kaufe Manager am Laufband, finde Brainrots und mache Rebirths." />
-    <title>Idle Miner</title>
+    <meta name="description" content="Grab dich mit der Spitzhacke bis zum Erdkern: Erze, Schätze, Höhlen-Monster, Pets und eine große 3D-Welt – direkt im Browser." />
+    <title>Mission Erdkern</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⛏️%3C/text%3E%3C/svg%3E" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Idle Miner" />
+    <meta name="apple-mobile-web-app-title" content="Mission Erdkern" />
     <link rel="apple-touch-icon" href="icon-180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="css/style.css" />
@@ -25,10 +25,11 @@
     <link rel="stylesheet" href="css/touch.css" />
     <link rel="stylesheet" href="css/adventure.css" />
     <link rel="stylesheet" href="css/story.css" />
+    <link rel="stylesheet" href="css/graben.css" />
   </head>
   <body>
     <noscript>
-      <div class="noscript">Bitte JavaScript aktivieren, um Idle Miner zu spielen.</div>
+      <div class="noscript">Bitte JavaScript aktivieren, um Mission Erdkern zu spielen.</div>
     </noscript>
 
     <!-- Ladebild: bewegt sich schon, während die Dateien kommen -->
@@ -39,7 +40,7 @@
       #load u { display: block; height: 100%; width: 100%; transform: translateX(-96%); border-radius: 11px; background: linear-gradient(#ffe45c, #ffa51f); transition: transform 0.5s ease-out; }
       #load.off { opacity: 0; pointer-events: none; }
     </style>
-    <div id="load"><b>⛏️ Idle Miner</b><i><u id="loadBar"></u></i><span id="loadTxt" style="color:#2a1470">Lädt …</span></div>
+    <div id="load"><b>⛏️ Mission Erdkern</b><i><u id="loadBar"></u></i><span id="loadTxt" style="color:#2a1470">Lädt …</span></div>
     <script>
       function imLoad(p) {
         var l = document.getElementById("load");
@@ -69,12 +70,12 @@
       <!-- HUD oben -->
       <header class="hud" id="hud">
         <div class="hud-row">
-          <div class="pill pill-rebirth" id="hudRebirth" data-action="panel" data-arg="rebirth" title="Rebirth-Multiplikator">⭐ x1</div>
+          <div class="pill pill-rebirth" id="hudRebirth" data-action="panel" data-arg="rebirth" title="Neustarts" hidden>⭐ 0</div>
           <div class="pill pill-cash">
             <span class="pill-icon">💰</span>
             <div class="pill-stack">
               <span class="cash" id="hudCash">$0</span>
-              <span class="income" id="hudIncome">+$0/s</span>
+              <span class="income" id="hudIncome"></span>
             </div>
           </div>
           <div class="pill pill-gems" id="hudGems" data-action="panel" data-arg="shop" title="Gems">💎 0</div>
@@ -91,34 +92,14 @@
       <div class="quests" id="quests"></div>
       <button class="guide" id="guide" data-action="guideTap" hidden></button>
 
-      <main class="main">
-        <!-- Manager-Laufband -->
-        <section class="conveyor" id="conveyor" aria-label="Manager-Laufband">
-          <div class="conveyor-title">👔 Manager-Laufband <span class="conveyor-hint">Tippe einen Manager an, um ihn zu kaufen</span></div>
-          <div class="conveyor-belt" id="belt">
-            <div class="belt-stripes"></div>
-          </div>
-        </section>
-
-        <!-- Mine -->
-        <section class="mine-wrap" id="mineWrap" aria-label="Mine">
-          <div class="mine" id="mine"></div>
-          <div class="section-nav" id="sectionNav">
-            <button class="btn btn-small btn-blue" data-action="section" data-arg="-1" id="secPrev">◀</button>
-            <span id="secLabel">Ebenen 1-10</span>
-            <button class="btn btn-small btn-blue" data-action="section" data-arg="1" id="secNext">▶</button>
-          </div>
-        </section>
-      </main>
-
       <!-- Menü-Leiste -->
       <nav class="sidebar" id="sidebar" aria-label="Menü">
-        <button class="menu-btn mb-gold" data-action="panel" data-arg="upgrades"><span class="mb-icon">⬆️</span><span class="mb-text">Upgrades</span></button>
-        <button class="menu-btn mb-blue" data-action="panel" data-arg="managers"><span class="mb-icon">👔</span><span class="mb-text">Manager</span></button>
+        <button class="menu-btn mb-gold" data-action="panel" data-arg="gear"><span class="mb-icon">⛏️</span><span class="mb-text">Ausrüstung</span><span class="dot" id="dotGear" hidden>!</span></button>
+        <button class="menu-btn mb-blue" data-action="panel" data-arg="managers"><span class="mb-icon">👷</span><span class="mb-text">Helfer</span></button>
         <button class="menu-btn mb-pink" data-action="panel" data-arg="shop"><span class="mb-icon">🛒</span><span class="mb-text">Shop</span></button>
         <button class="menu-btn mb-cyan" data-action="more" id="moreBtn" aria-expanded="false"><span class="mb-icon">☰</span><span class="mb-text">Mehr</span><span class="dot" id="dotMore" hidden>!</span></button>
         <!-- erst nach „Mehr“ zu sehen -->
-        <button class="menu-btn mb-x mb-purple" data-action="panel" data-arg="rebirth"><span class="mb-icon">⭐</span><span class="mb-text">Rebirth</span><span class="dot" id="dotRebirth" hidden>!</span></button>
+        <button class="menu-btn mb-x mb-purple" data-action="panel" data-arg="rebirth"><span class="mb-icon">⭐</span><span class="mb-text">Neustart</span><span class="dot" id="dotRebirth" hidden>!</span></button>
         <button class="menu-btn mb-x mb-orange" data-action="panel" data-arg="pets"><span class="mb-icon">🐾</span><span class="mb-text">Pets</span></button>
         <button class="menu-btn mb-x mb-green" data-action="panel" data-arg="extras"><span class="mb-icon">🎒</span><span class="mb-text">Extras</span><span class="dot" id="dotExtras" hidden>!</span></button>
         <button class="menu-btn mb-x mb-red" data-action="panel" data-arg="duel"><span class="mb-icon">⚔️</span><span class="mb-text">Kampf</span></button>
@@ -128,22 +109,10 @@
       </nav>
 
       <div class="actions" id="actions">
-        <button class="btn btn-purple btn-mv" data-action="mineView" id="mineViewBtn">🗺️<span class="bt">2D-Ansicht</span></button>
-        <button class="btn btn-gold btn-boost" data-action="boostAll">⚡<span class="bt"> Alle boosten</span></button>
         <div class="act-row">
           <button class="btn btn-blue btn-online" data-action="players" id="onlineBtn" title="Spieler online &amp; Rangliste">👥 1</button>
           <button class="btn btn-cyan btn-chat" data-action="chatMenu" id="chatBtn" title="Schnell-Chat" aria-label="Schnell-Chat">💬</button>
         </div>
-      </div>
-
-      <!-- Minenansicht (Querschnitt durch die Grube) -->
-      <div class="mv-ui" id="mineViewUi" hidden>
-        <button class="btn btn-blue" data-action="mvScroll" data-arg="1" aria-label="Nach oben">▲</button>
-        <button class="btn btn-blue" data-action="mvScroll" data-arg="-1" aria-label="Nach unten">▼</button>
-        <button class="btn btn-blue" data-action="section" data-arg="-1" id="mvPrev" aria-label="Vorheriger Abschnitt">◀</button>
-        <span class="mv-label" id="mvLabel"></span>
-        <button class="btn btn-blue" data-action="section" data-arg="1" id="mvNext" aria-label="Nächster Abschnitt">▶</button>
-        <button class="btn btn-red" data-action="mineView">❌ Schließen</button>
       </div>
 
       <!-- Touch-Steuerung (Handy / iPad) -->
@@ -165,7 +134,7 @@
       </div>
     </div>
 
-    <!-- Popups (Manager, Eier, Offline, Bestätigung) -->
+    <!-- Popups (Helfer, Eier, Offline, Bestätigung) -->
     <div class="popup-layer" id="popupLayer"></div>
     <div class="toasts" id="toasts" aria-live="polite"></div>
     <div class="floaters" id="floaters"></div>
@@ -176,7 +145,7 @@
       <div class="rotate-box">
         <div class="rotate-phone">📱</div>
         <h2>Bitte dreh dein Gerät</h2>
-        <p>Idle Miner spielt man im <b>Querformat</b>.</p>
+        <p>Mission Erdkern spielt man im <b>Querformat</b>.</p>
         <button class="btn btn-green btn-big" data-action="fullscreen" id="rotateFs">⛶ Vollbild &amp; drehen</button>
       </div>
     </div>
@@ -186,6 +155,7 @@
     <script src="js/formulas.js"></script>
     <script src="js/game.js"></script>
     <script src="js/progress.js"></script>
+    <script src="js/graben.js"></script>
     <script src="js/combat.js"></script>
     <script src="js/net.js"></script>
     <script src="js/vendor/schnorr.min.js"></script>
@@ -212,9 +182,7 @@
     <script src="js/scenery3d.js"></script>
     <script>imLoad(47);</script>
     <script src="js/world3d.js"></script>
-    <script src="js/mine3d.js"></script>
-    <script src="js/belt3d.js"></script>
-    <script src="js/spawnfx.js"></script>
+    <script src="js/allee.js"></script>
     <script src="js/vfx3d.js"></script>
     <script src="js/cinema.js"></script>
     <script src="js/fight3d.js"></script>
@@ -233,6 +201,8 @@
     <script src="js/show.js"></script>
     <script src="js/more3d.js"></script>
     <script src="js/brawl3d.js"></script>
+    <script src="js/graben3d.js"></script>
+    <script src="js/hoehlen.js"></script>
     <script src="js/zones.js"></script>
     <script src="js/haus.js"></script>
     <script src="js/enten.js"></script>

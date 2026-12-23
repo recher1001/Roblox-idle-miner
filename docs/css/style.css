@@ -1,4 +1,4 @@
-/* Idle Miner - Browser-Version. Farben wie im Roblox-Spiel (Theme.luau) */
+/* Mission Erdkern - Browser-Version. Farben wie im Roblox-Spiel (Theme.luau) */
 
 /* Spielschrift (Fredoka, SIL Open Font License - siehe fonts/OFL.txt) */
 @font-face {
@@ -394,53 +394,6 @@ textarea {
   border-radius: 999px;
 }
 
-/* ------------------------------------------------------------------
-   Manager-Laufband
-   ------------------------------------------------------------------ */
-.conveyor {
-  border-radius: 18px;
-  border: 3px solid #fff;
-  background: linear-gradient(rgb(86, 52, 214), rgb(64, 34, 176));
-  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3);
-  overflow: hidden;
-}
-
-.conveyor-title {
-  padding: 6px 14px;
-  font-size: 18px;
-}
-
-.conveyor-hint {
-  font-size: 13px;
-  color: var(--muted);
-  margin-left: 8px;
-}
-
-.conveyor-belt {
-  position: relative;
-  height: 128px;
-  background: linear-gradient(rgb(190, 20, 40), rgb(140, 10, 30));
-  border-top: 4px solid rgb(255, 210, 60);
-  border-bottom: 4px solid rgb(255, 210, 60);
-  overflow: hidden;
-}
-
-.belt-stripes {
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 20px, rgba(0, 0, 0, 0) 20px 60px);
-  animation: belt 3s linear infinite;
-  pointer-events: none;
-}
-
-@keyframes belt {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: -120px 0;
-  }
-}
 
 .mk {
   position: absolute;
@@ -467,48 +420,6 @@ textarea {
   filter: brightness(1.15);
 }
 
-.mk-face {
-  font-size: 32px;
-  line-height: 1.1;
-}
-
-.mk-rarity {
-  font-size: 13px;
-  color: var(--rc, #fff);
-}
-
-.mk-area {
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.mk-price {
-  font-size: 14px;
-  color: var(--money);
-}
-
-.mk-price.too-expensive {
-  color: rgb(255, 140, 150);
-}
-
-.mk-mut {
-  font-size: 11px;
-  color: #fff;
-  background: var(--mc, transparent);
-  border-radius: 6px;
-  padding: 0 4px;
-}
-
-.mk.brainrot {
-  width: 160px;
-  box-shadow: 0 0 18px var(--rc), 0 4px 0 rgba(0, 0, 0, 0.35);
-  animation: glow 1.2s ease-in-out infinite alternate;
-}
-
-.mk.brainrot .mk-face {
-  font-size: 40px;
-}
-
 .mut-Rainbow {
   border-image: linear-gradient(90deg, red, orange, yellow, lime, cyan, blue, violet) 1;
 }
@@ -522,40 +433,11 @@ textarea {
   }
 }
 
-/* ------------------------------------------------------------------
-   Mine
-   ------------------------------------------------------------------ */
-.mine-wrap {
-  border-radius: 18px;
-  border: 3px solid #fff;
-  overflow: hidden;
-  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3);
-  background: rgb(60, 44, 36);
-}
-
-.mine {
-  position: relative;
-}
-
 .surface {
   position: relative;
   height: var(--surface-h);
   background: linear-gradient(rgb(110, 190, 255) 0%, rgb(170, 220, 255) 62%, rgb(80, 170, 60) 62%, rgb(60, 140, 50) 100%);
   overflow: hidden;
-}
-
-.sun {
-  position: absolute;
-  top: 12px;
-  right: 30%;
-  font-size: 34px;
-}
-
-.cloud {
-  position: absolute;
-  font-size: 30px;
-  opacity: 0.9;
-  animation: cloud 60s linear infinite;
 }
 
 @keyframes cloud {
@@ -565,25 +447,6 @@ textarea {
   to {
     transform: translateX(1300px);
   }
-}
-
-.elev-top {
-  position: absolute;
-  left: 8px;
-  bottom: 10px;
-  width: calc(var(--elev-w) + 40px);
-  padding: 4px;
-  border-radius: 12px;
-  border: 3px solid #fff;
-  background: linear-gradient(rgb(120, 120, 140), rgb(80, 80, 100));
-  text-align: center;
-  cursor: pointer;
-  font-size: 13px;
-  line-height: 1.15;
-}
-
-.elev-top .big {
-  font-size: 26px;
 }
 
 .shop {
@@ -625,17 +488,6 @@ textarea {
   pointer-events: none;
 }
 
-.surface-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 6px 10px;
-  background: linear-gradient(rgb(60, 140, 50), rgb(46, 110, 38));
-  border-bottom: 4px solid rgb(40, 30, 24);
-}
-
 .sb-group {
   display: flex;
   align-items: center;
@@ -648,27 +500,8 @@ textarea {
   font-size: 14px;
 }
 
-.elev-top .tap-hint,
-.shop .tap-hint {
-  top: auto;
-  bottom: 100%;
-  transform: translate(-50%, -6px);
-}
-
 .ground {
   position: relative;
-}
-
-.elev-col {
-  position: absolute;
-  left: 8px;
-  top: 0;
-  bottom: 0;
-  width: var(--elev-w);
-  background: repeating-linear-gradient(0deg, rgb(40, 34, 30) 0 6px, rgb(50, 42, 36) 6px 12px);
-  border-left: 4px solid rgb(150, 150, 165);
-  border-right: 4px solid rgb(150, 150, 165);
-  z-index: 2;
 }
 
 .cabin {
@@ -703,43 +536,6 @@ textarea {
   border-bottom: 4px solid rgb(40, 30, 24);
 }
 
-.tunnel {
-  position: relative;
-  margin: 10px 0;
-  border-radius: 0 40px 40px 0;
-  background: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.55));
-  cursor: pointer;
-  overflow: hidden;
-}
-
-.tunnel::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 46px;
-  background: var(--ore, #555);
-  border-radius: 0 40px 40px 0;
-  box-shadow: inset 6px 0 0 rgba(0, 0, 0, 0.25);
-  opacity: 0.9;
-}
-
-.crate {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  font-size: 13px;
-  line-height: 1.05;
-  text-align: center;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.crate .big {
-  font-size: 26px;
-}
-
 .miner {
   position: absolute;
   left: 0;
@@ -761,23 +557,6 @@ textarea {
   to {
     rotate: 12deg;
   }
-}
-
-.tap-hint {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(255, 214, 0, 0.95);
-  color: #3a2000;
-  text-shadow: none;
-  font-size: 14px;
-  pointer-events: none;
-  animation: pulse 0.9s infinite;
-  z-index: 3;
-  white-space: nowrap;
 }
 
 .full-hint {
@@ -1484,10 +1263,6 @@ textarea {
     font-size: 28px;
   }
 
-  .crate .big {
-    font-size: 20px;
-  }
-
   .shop {
     width: 104px;
   }
@@ -1514,21 +1289,8 @@ textarea {
     font-size: 12px;
   }
 
-  .elev-top {
-    width: calc(var(--elev-w) + 30px);
-    font-size: 11px;
-  }
-
   .mk {
     width: 116px;
-  }
-
-  .mk.brainrot {
-    width: 140px;
-  }
-
-  .conveyor-hint {
-    display: none;
   }
 
   .panel-head h2 {
@@ -1541,10 +1303,7 @@ textarea {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .belt-stripes,
-  .cloud,
   .dot,
-  .tap-hint,
   .miner.dig {
     animation: none;
   }
@@ -1567,7 +1326,6 @@ textarea {
   outline-offset: 2px;
 }
 
-.tunnel:focus-visible,
 .mk:focus-visible,
 .pet:focus-visible {
   outline-offset: -4px;
@@ -1811,11 +1569,6 @@ body.mode3d .btn-mv {
   font-size: 13px;
 }
 
-.wl-tag .mk-mut {
-  display: inline-block;
-  margin-bottom: 2px;
-}
-
 .wl-price {
   font-size: 13px;
   color: var(--money);
@@ -1926,8 +1679,7 @@ body.mode3d .touch-ui {
   pointer-events: none;
 }
 
-body.mode3d .touch-ui[hidden],
-body.mineview .touch-ui {
+body.mode3d .touch-ui[hidden] {
   display: none;
 }
 
@@ -2556,7 +2308,7 @@ body.mode3d .q.extra.hide {
 }
 
 /* ==================================================================
-   Animationen: Enthüllung (Manager/Brainrot), Eier schlüpfen
+   Animationen: Enthüllung (Helfer), Eier schlüpfen
    ================================================================== */
 .popup {
   max-height: calc(100vh - 16px);

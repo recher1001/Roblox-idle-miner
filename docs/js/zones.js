@@ -820,7 +820,7 @@
   /** Gebiet betreten; at = Marke im Gebiet (optional) */
   Zs.enter = function (id, at) {
     var d = defs[id];
-    if (!X || !d || going || IM.Play.busy() || IM.World.mineView || IM.Play.mode()) return false;
+    if (!X || !d || going || IM.Play.busy() || IM.Play.mode()) return false;
     var shut = lockText(d);
     if (shut) {
       IM.UI.toast("🔒 " + d.icon + " " + d.name + " öffnet sich " + shut + ".", "warn");
@@ -865,7 +865,7 @@
     else {
       if (going) return false;
       if (IM.Audio) IM.Audio.sfx("bigwhoosh", 0.5);
-      curtain("<b>⛏️ Zurück zur Mine</b>", go);
+      curtain("<b>⛏️ Zurück zur Grube</b>", go);
     }
     return true;
   };
@@ -878,7 +878,7 @@
     if (!X) return;
     loadAhead(dt);
     var P = X.player.p;
-    var other = IM.Play.busy() || IM.World.mineView;
+    var other = IM.Play.busy();
     if (Zs.cur && other) {
       // Kampf in der Arena oder Film: kurz die Hauptwelt zeigen
       Zs.held = Zs.cur;
@@ -966,7 +966,7 @@
   Zs.mapHtml = function () {
     return (
       '<div class="popup zone-map"><h2>🗺️ Wohin?</h2><div class="zm-list">' +
-      (Zs.cur ? '<button class="zm" data-action="zoneHome"><i>⛏️</i><b>Deine Mine</b><span>Zurück nach Hause</span></button>' : "") +
+      (Zs.cur ? '<button class="zm" data-action="zoneHome"><i>⛏️</i><b>Deine Grube</b><span>Zurück nach Hause</span></button>' : "") +
       Zs.list()
         .map(function (d) {
           var lock = lockText(d);

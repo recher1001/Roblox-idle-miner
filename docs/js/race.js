@@ -1327,7 +1327,7 @@
     var fight = IM.Fight && IM.Fight.active();
     var on = !!race || Rc.film;
     gate.visible = main && !on && Ps.y > -9 && Math.hypot(Ps.x - AT[0], Ps.z - AT[1]) < 260;
-    st.g.visible = on || (main && Ps.y > -9 && !fight && !IM.World.mineView);
+    st.g.visible = on || (main && Ps.y > -9 && !fight);
     st.near.visible = on;
     if (!race) tickRemote(dt);
     if (invite || inv) tickInvite();

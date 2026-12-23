@@ -1,10 +1,9 @@
 /*
   Game
   ====
-  Die komplette Spiellogik (Port der Roblox-Services):
-    MineService, UpgradeService, ManagerService, ManagerMarketService,
-    RebirthService, OfflineService, RewardService, EventService,
-    ShopService, PetService und die Einzelspieler-Teile des AdminService.
+  Spielstand, Geld, Helfer, Neustart, Offline-Geld, Belohnungen, Events,
+  Shop, Pets und Admin-Befehle für den eigenen Spielstand. Das Graben selbst
+  (Schichten, Hacken, Rucksack) steht in graben.js.
 
   Kein DOM-Zugriff hier drin - die Oberfläche (ui.js) liest nur den
   Zustand und ruft die Aktionen auf. Alle Aktionen geben [ok, meldung] zurück.
@@ -20,16 +19,11 @@
   G.VERSION = 1;
   G.clockOffset = 0; // nur für Tests
   G.data = null;
-  G.cycles = {};
-  G.pending = {};
-  G.market = [];
   G.event = null; // { Id, Name, EndsAt, Cash, Speed }
   G.offline = null; // { Amount, Seconds, Capped }
   G.hiddenAt = 0;
   G.paused = false;
-  G.nextSpawnAt = 0;
   G.nextEventAt = 0;
-  G.marketUid = 1;
   G.listeners = [];
   G.storage = null; // localStorage oder Ersatz (Tests)
 
@@ -74,29 +68,15 @@
   // ------------------------------------------------------------------
   // Spielstand
   // ------------------------------------------------------------------
-  function newStation(area) {
-    var levels = {};
-    F.tracksFor(area).forEach(function (def) {
-      levels[def.Id] = 1;
-    });
-    return { Levels: levels, Stock: B.zero() };
-  }
-  G.newStation = newStation;
-
   G.newData = function () {
     return {
       Version: G.VERSION,
       Cash: B.new(C.StartingCash),
-      RunCash: B.zero(),
       TotalCash: B.zero(),
       Gems: 0,
-      RebirthPoints: 0,
       Rebirths: 0,
-      Shafts: [newStation("Shaft")],
-      Elevator: newStation("Elevator"),
-      Warehouse: newStation("Warehouse"),
+      Dig: IM.Graben ? IM.Graben.fresh() : null,
       Managers: [],
-      ManagersHired: {},
       NextManagerId: 1,
       Boosts: {},
       LastOnline: 0,
@@ -112,7 +92,7 @@
       PetSlotsBought: 0,
       PetSlotsExtra: 0,
       EggsOpened: 0,
-      Stats: { ManagersBought: 0, BrainrotsBought: 0, CyclesWorked: 0 },
+      Stats: { ManagersFound: 0 },
       Settings: { Sound: true },
       PlayerLevel: 1,
       Xp: 0,
@@ -141,29 +121,26 @@
     return v !== null && typeof v === "object" && !Array.isArray(v);
   }
 
-  function sanitizeStation(raw, area) {
-    var st = newStation(area);
-    if (!isObj(raw)) return st;
-    if (isObj(raw.Levels)) {
-      F.tracksFor(area).forEach(function (def) {
-        st.Levels[def.Id] = int(raw.Levels[def.Id], 1, 1, def.MaxLevel);
-      });
-    }
-    st.Stock = posBig(raw.Stock);
-    return st;
-  }
-
-  function validArea(a) {
-    return a === "Shaft" || a === "Elevator" || a === "Warehouse";
-  }
   function validRarity(id) {
     return C.Managers.Rarities.some(function (r) {
       return r.Id === id;
     });
   }
-  function validAbility(area, ab) {
-    var list = C.Managers.AbilitiesByArea[area];
-    return !!list && list.indexOf(ab) !== -1;
+  /**
+   * Spielstand aus dem alten Spiel (Schächte, Aufzug, Laufband) umwandeln:
+   * Pets, Gems, Level, Reittiere, Haus und Helfer bleiben. Das alte Geld ist im
+   * neuen Spiel nichts wert, dafür gibt es eine bessere Hacke und Gems.
+   */
+  function fromOldGame(raw, d) {
+    var shafts = Array.isArray(raw.Shafts) ? raw.Shafts.length : 1;
+    if (shafts <= 1 && !d.Rebirths) return;
+    d.Cash = B.new(C.StartingCash);
+    d.TotalCash = B.zero();
+    d.Gems += Math.min(150, d.Rebirths * 10 + Math.floor(shafts / 2));
+    d.Rebirths = 0;
+    d.Dig.Pick = Math.min(4, 1 + Math.floor(shafts / 4));
+    d.Dig.Bag = Math.min(3, 1 + Math.floor(shafts / 6));
+    d.FromOld = true;
   }
 
   /** Prüft einen geladenen Spielstand gegen das erwartete Format */
@@ -175,50 +152,32 @@
       return d;
     }
     d.Cash = posBig(raw.Cash);
-    d.RunCash = posBig(raw.RunCash);
     d.TotalCash = posBig(raw.TotalCash);
     d.Gems = int(raw.Gems, 0, 0, 1e12);
-    d.RebirthPoints = int(raw.RebirthPoints, 0, 0, 1e15);
     d.Rebirths = int(raw.Rebirths, 0, 0, 1e6);
 
-    if (Array.isArray(raw.Shafts) && raw.Shafts.length > 0) {
-      d.Shafts = [];
-      for (var i = 0; i < raw.Shafts.length && i < C.ShaftCount; i++) {
-        d.Shafts.push(sanitizeStation(raw.Shafts[i], "Shaft"));
-      }
-    }
-    d.Elevator = sanitizeStation(raw.Elevator, "Elevator");
-    d.Warehouse = sanitizeStation(raw.Warehouse, "Warehouse");
+    d.Dig = IM.Graben.clean(raw.Dig);
+    if (!isObj(raw.Dig)) fromOldGame(raw, d);
+    else if (raw.FromOld === true) d.FromOld = true;
 
-    // Manager
+    // Helfer
     var usedIds = {};
-    var usedStations = {};
     var maxId = 0;
     if (Array.isArray(raw.Managers)) {
       raw.Managers.forEach(function (m) {
         if (d.Managers.length >= C.Managers.MaxOwned) return;
         if (!isObj(m) || typeof m.Id !== "string" || usedIds[m.Id]) return;
-        if (!validArea(m.Area) || !validRarity(m.Rarity) || !validAbility(m.Area, m.Ability)) return;
-        var assigned = null;
-        if (typeof m.AssignedTo === "string" && !usedStations[m.AssignedTo]) {
-          var p = F.parseKey(m.AssignedTo);
-          if (p[0] === m.Area && F.getStation(d, m.AssignedTo)) assigned = m.AssignedTo;
-        }
-        if (assigned) usedStations[assigned] = true;
+        // seltene Figuren aus dem alten Spiel werden mythische Helfer
+        var oldRare = m.Rarity === "BrainrotGod" || m.Rarity === "Secret" || m.Rarity === "OG";
+        if (!validRarity(m.Rarity) && !oldRare) return;
         usedIds[m.Id] = true;
-        var brainrot = F.brainrotDef(m.Brainrot);
+        var look = int(m.Look, 0, 0) || randInt(1, 999999999);
         var mgr = {
           Id: m.Id,
-          Name: typeof m.Name === "string" ? m.Name.slice(0, 40) : "Manager",
-          Area: m.Area,
-          Rarity: brainrot ? brainrot.Rarity : m.Rarity,
-          Ability: m.Ability,
-          Brainrot: brainrot ? brainrot.Id : null,
+          Name: oldRare || typeof m.Name !== "string" ? C.Managers.Names[look % C.Managers.Names.length] : m.Name.slice(0, 40),
+          Rarity: oldRare ? "Mythic" : m.Rarity,
           Mutation: F.mutationDef(m.Mutation) ? m.Mutation : null,
-          AssignedTo: assigned,
-          ActiveUntil: num(m.ActiveUntil, 0, 0),
-          CooldownUntil: num(m.CooldownUntil, 0, 0),
-          Look: int(m.Look, 0, 0),
+          Look: look,
         };
         var idNum = parseInt(String(m.Id).replace(/^M/, ""), 10);
         if (!isNaN(idNum)) maxId = Math.max(maxId, idNum);
@@ -226,12 +185,6 @@
       });
     }
     d.NextManagerId = Math.max(int(raw.NextManagerId, 1, 1), maxId + 1);
-    if (isObj(raw.ManagersHired)) {
-      ["Shaft", "Elevator", "Warehouse"].forEach(function (a) {
-        d.ManagersHired[a] = int(raw.ManagersHired[a], 0, 0, 1e6);
-      });
-    }
-
     if (isObj(raw.Boosts)) {
       ["Cash", "Speed"].forEach(function (k) {
         var v = num(raw.Boosts[k], 0, 0);
@@ -256,7 +209,7 @@
     }
     if (isObj(raw.Luck)) {
       var lm = num(raw.Luck.Mult, 1, 1, 64);
-      d.Luck = { Mult: C.Brainrots.LuckLevels.indexOf(lm) !== -1 ? lm : 1, Until: num(raw.Luck.Until, 0, 0) };
+      d.Luck = { Mult: C.Luck.Levels.indexOf(lm) !== -1 ? lm : 1, Until: num(raw.Luck.Until, 0, 0) };
     }
 
     // Pets
@@ -286,9 +239,7 @@
     });
     d.EggsOpened = int(raw.EggsOpened, 0, 0);
     if (isObj(raw.Stats)) {
-      d.Stats.ManagersBought = int(raw.Stats.ManagersBought, 0, 0);
-      d.Stats.BrainrotsBought = int(raw.Stats.BrainrotsBought, 0, 0);
-      d.Stats.CyclesWorked = int(raw.Stats.CyclesWorked, 0, 0);
+      d.Stats.ManagersFound = int(raw.Stats.ManagersFound, 0, 0);
     }
     if (isObj(raw.Settings)) {
       d.Settings.Sound = raw.Settings.Sound !== false;
@@ -316,7 +267,6 @@
     if (B.isNegative(amount) || B.isZero(amount)) return;
     var d = G.data;
     d.Cash = B.add(d.Cash, amount);
-    d.RunCash = B.add(d.RunCash, amount);
     d.TotalCash = B.add(d.TotalCash, amount);
   };
   G.spendCash = function (amount) {
@@ -335,311 +285,42 @@
     return true;
   };
 
+  /** So viel verdient man beim Graben ungefähr pro Sekunde: Maßstab für Belohnungen */
   G.income = function () {
-    return F.incomePerSecond(G.data, G.context(), false);
+    return F.incomePerSecond(G.data, G.context());
+  };
+  /** Belohnung in "Sekunden graben": gibt das Geld sofort und liefert den Betrag */
+  G.reward = function (seconds, minimum) {
+    var a = incomeFor(seconds, minimum === undefined ? 5 : minimum);
+    G.addCash(a);
+    return a;
   };
   function incomeFor(seconds, minimum) {
     return B.max(B.mulNum(G.income(), seconds), B.new(minimum));
   }
 
   // ------------------------------------------------------------------
-  // Mine (MineService)
+  // Helfer: man befreit sie unter der Erde, die besten arbeiten von allein mit
   // ------------------------------------------------------------------
-  G.ensureCycles = function () {
-    var valid = {};
-    F.allStationKeys(G.data).forEach(function (key) {
-      valid[key] = true;
-      if (!G.cycles[key]) G.cycles[key] = { Running: false, Start: 0, End: 0 };
-    });
-    Object.keys(G.cycles).forEach(function (key) {
-      if (!valid[key]) {
-        delete G.cycles[key];
-        delete G.pending[key];
-      }
-    });
-  };
-
-  G.resetCycles = function () {
-    Object.keys(G.cycles).forEach(function (key) {
-      G.cycles[key].Running = false;
-      delete G.pending[key];
-    });
-    G.ensureCycles();
-  };
-
-  function setCycle(key, running, start, finish) {
-    var c = G.cycles[key];
-    if (!c) {
-      c = { Running: false, Start: 0, End: 0 };
-      G.cycles[key] = c;
-    }
-    c.Running = running;
-    c.Start = start;
-    c.End = finish;
-  }
-
-  function totalShaftStock() {
-    var sum = B.zero();
-    G.data.Shafts.forEach(function (s) {
-      sum = B.add(sum, s.Stock);
-    });
-    return sum;
-  }
-  G.totalShaftStock = totalShaftStock;
-
-  G.tryStart = function (key) {
-    var c = G.cycles[key];
-    if (c && c.Running) return [false, null];
-    var d = G.data;
-    var ctx = G.context();
-    var now = ctx.Now;
-    var p = F.parseKey(key);
-    var area = p[0], index = p[1];
-    if (area === "Shaft") {
-      var shaft = d.Shafts[index - 1];
-      if (!shaft) return [false, "Ebene nicht freigeschaltet"];
-      if (B.gte(shaft.Stock, F.shaftCapacity(d, index))) return [false, "Schachtlager voll! Aufzug starten."];
-      G.pending[key] = F.shaftYield(d, index, ctx);
-      setCycle(key, true, now, now + F.shaftDuration(d, index, ctx));
-      return [true, null];
-    } else if (area === "Elevator") {
-      if (B.isZero(totalShaftStock())) return [false, "Nichts abzuholen - erst abbauen!"];
-      G.pending[key] = F.elevatorLoad(d, ctx);
-      setCycle(key, true, now, now + F.elevatorDuration(d, ctx));
-      return [true, null];
-    } else if (area === "Warehouse") {
-      if (B.isZero(d.Elevator.Stock)) return [false, "Aufzugslager leer - Aufzug starten!"];
-      G.pending[key] = F.warehouseLoad(d, ctx);
-      setCycle(key, true, now, now + F.warehouseDuration(d, ctx));
-      return [true, null];
-    }
-    return [false, "Unbekannte Station"];
-  };
-
-  function complete(key) {
-    var d = G.data;
-    var amount = G.pending[key] || B.zero();
-    delete G.pending[key];
-    var c = G.cycles[key];
-    setCycle(key, false, c.Start, c.End);
-    var p = F.parseKey(key);
-    var area = p[0], index = p[1];
-    if (area === "Shaft") {
-      var shaft = d.Shafts[index - 1];
-      if (shaft) {
-        var cap = F.shaftCapacity(d, index);
-        shaft.Stock = B.min(B.add(shaft.Stock, amount), cap);
-        var pc = C.Progress;
-        if (pc && !B.isZero(amount)) {
-          // Glücksfund: Extra-Geld sofort aufs Konto
-          if (rand() < pc.LuckyChance) {
-            var bonus = F.saleValue(d, B.mulNum(amount, pc.LuckyMult), G.context());
-            G.addCash(bonus);
-            effect("Lucky", { Key: key, Amount: bonus });
-          }
-          // ganz selten ein Gem
-          if (rand() < pc.GemDropChance) {
-            G.addGems(1);
-            effect("Gems", { Amount: 1, Key: key });
-          }
-        }
-      }
-    } else if (area === "Elevator") {
-      var remaining = amount;
-      var collected = B.zero();
-      for (var i = 0; i < d.Shafts.length; i++) {
-        if (B.isZero(remaining) || B.isNegative(remaining)) break;
-        var s = d.Shafts[i];
-        var take = B.min(s.Stock, remaining);
-        if (!B.isZero(take)) {
-          s.Stock = B.clampPositive(B.sub(s.Stock, take));
-          remaining = B.sub(remaining, take);
-          collected = B.add(collected, take);
-        }
-      }
-      d.Elevator.Stock = B.add(d.Elevator.Stock, collected);
-    } else if (area === "Warehouse") {
-      var take2 = B.min(amount, d.Elevator.Stock);
-      if (!B.isZero(take2)) {
-        d.Elevator.Stock = B.clampPositive(B.sub(d.Elevator.Stock, take2));
-        var cash = F.saleValue(d, take2, G.context());
-        G.addCash(cash);
-        effect("Sale", { Amount: cash });
-      }
-    }
-  }
-
-  /** Spieler-Aktion "Arbeiten" (Klick auf eine Station) */
-  G.work = function (key) {
-    if (!F.parseKey(key)[0] || !F.getStation(G.data, key)) return [false, "Unbekannte Station"];
-    var c = G.cycles[key];
-    if (c && c.Running) return [true, null];
-    var r = G.tryStart(key);
-    if (r[0]) {
-      G.data.Stats.CyclesWorked += 1;
-      effect("Work", { Key: key });
-    }
-    return r;
-  };
-
-  function tickMine(now) {
-    Object.keys(G.cycles).forEach(function (key) {
-      var c = G.cycles[key];
-      if (c.Running && now >= c.End) complete(key);
-    });
-    var ms = G.data.Managers;
-    for (var i = 0; i < ms.length; i++) {
-      var key = ms[i].AssignedTo;
-      if (key) {
-        var c = G.cycles[key];
-        if (c && !c.Running) G.tryStart(key);
-      }
-    }
-  }
-
-  // ------------------------------------------------------------------
-  // Upgrades (UpgradeService)
-  // ------------------------------------------------------------------
-  G.upgrade = function (key, trackId, amount) {
-    if (C.BuyAmounts.indexOf(amount) === -1) return [false, "Ungültige Menge"];
-    var area = F.parseKey(key)[0];
-    var station = F.getStation(G.data, key);
-    if (!area || !station || !F.trackDef(area, trackId)) return [false, "Unbekanntes Upgrade"];
-    var q = F.upgradeQuote(G.data, key, trackId, amount, G.now());
-    if (!q) return [false, "Unbekanntes Upgrade"];
-    if (q.Maxed) return [false, "Maximales Level erreicht!"];
-    if (!q.Affordable || !G.spendCash(q.Cost)) return [false, "Nicht genug Geld"];
-    station.Levels[trackId] = F.level(station, trackId) + q.Levels;
-    effect("Purchase", { Key: key, Track: trackId, Levels: q.Levels, Cost: q.Cost });
-    return [true, null];
-  };
-
-  G.unlockShaft = function () {
-    var d = G.data;
-    var nextIndex = d.Shafts.length + 1;
-    var cost = F.nextShaftCost(d);
-    if (!cost) return [false, "Alle Ebenen freigeschaltet!"];
-    if (!G.spendCash(cost)) return [false, "Nicht genug Geld"];
-    var def = F.shaftDef(nextIndex);
-    d.Shafts.push(newStation("Shaft"));
-    G.ensureCycles();
-    G.autoFill();
-    effect("Unlock", { Index: nextIndex, Name: def.Name });
-    notify("⛏️ Neue Ebene: " + def.Name + "!", "success");
-    G.save();
-    return [true, null];
-  };
-
-  // ------------------------------------------------------------------
-  // Manager (ManagerService)
-  // ------------------------------------------------------------------
-  var AREA_LIST = ["Shaft", "Elevator", "Warehouse"];
-  G.AREA_NAMES = { Shaft: "⛏️ Schacht", Elevator: "🛗 Aufzug", Warehouse: "🏪 Händler" };
-
-  G.firstFreeStation = function (area) {
-    var d = G.data;
-    if (area === "Shaft") {
-      for (var i = 1; i <= d.Shafts.length; i++) {
-        var key = F.shaftKey(i);
-        if (!F.managerFor(d, key)) return key;
-      }
-      return null;
-    }
-    return F.managerFor(d, area) ? null : area;
-  };
-
-  function managersChanged() {
-    F.invalidateManagers(G.data);
-  }
-  G.managersChanged = managersChanged;
-
-  /**
-   * Manager einstellen. opts: { Rarity, Brainrot, Mutation, Free, Silent, Reserve }
-   * Gibt [ok, meldung, manager] zurück.
-   */
-  G.hire = function (area, opts) {
+  /** opts: { Layer, Rarity, Mutation, Name, Look, Silent } -> Helfer oder null (alles voll) */
+  G.hire = function (opts) {
     opts = opts || {};
-    if (AREA_LIST.indexOf(area) === -1) return [false, "Ungültiger Bereich"];
     var d = G.data;
-    if (d.Managers.length >= C.Managers.MaxOwned) {
-      return [false, "Maximal " + C.Managers.MaxOwned + " Manager! Entlasse einen."];
-    }
-    if (!opts.Free) {
-      if (!G.spendCash(F.managerHireCost(d, area))) return [false, "Nicht genug Geld"];
-    }
-    var brainrot = F.brainrotDef(opts.Brainrot);
-    var rarity = brainrot ? F.rarityDef(brainrot.Rarity) : opts.Rarity ? F.rarityDef(opts.Rarity) : rollMarketRarity();
-    var abilities = C.Managers.AbilitiesByArea[area];
+    if (d.Managers.length >= C.Managers.MaxOwned) return null;
     var names = C.Managers.Names;
-    var manager = {
+    var mut = opts.Mutation === undefined ? rollMutation() : F.mutationDef(opts.Mutation);
+    var m = {
       Id: "M" + d.NextManagerId,
-      Name: brainrot ? brainrot.Name : typeof opts.Name === "string" && opts.Name ? opts.Name : names[randInt(0, names.length - 1)],
-      Area: area,
-      Rarity: rarity.Id,
-      Ability: abilities.indexOf(opts.Ability) >= 0 ? opts.Ability : abilities[randInt(0, abilities.length - 1)],
-      Brainrot: brainrot ? brainrot.Id : null,
-      Mutation: F.mutationDef(opts.Mutation) ? opts.Mutation : null,
-      AssignedTo: opts.Reserve ? null : G.firstFreeStation(area),
-      ActiveUntil: 0,
-      CooldownUntil: 0,
+      Name: typeof opts.Name === "string" && opts.Name ? opts.Name : names[randInt(0, names.length - 1)],
+      Rarity: (opts.Rarity ? F.rarityDef(opts.Rarity) : rollRarity(opts.Layer || 0)).Id,
+      Mutation: mut ? mut.Id : null,
       Look: typeof opts.Look === "number" && opts.Look > 0 ? Math.floor(opts.Look) : randInt(1, 999999999),
     };
     d.NextManagerId += 1;
-    d.ManagersHired[area] = (d.ManagersHired[area] || 0) + 1;
-    d.Managers.push(manager);
-    managersChanged();
-    if (!opts.Silent) emit("reveal", manager);
-    return [true, null, manager];
-  };
-
-  /**
-   * Bringt einen Manager in die Basis: freie Station oder - wenn alles
-   * besetzt ist - Platz des schwächsten Managers (der geht in die Reserve).
-   */
-  function placeInBase(m) {
-    if (m.AssignedTo) return true;
-    var free = G.firstFreeStation(m.Area);
-    var weakest = null;
-    if (!free) {
-      G.data.Managers.forEach(function (o) {
-        if (o !== m && o.Area === m.Area && o.AssignedTo) {
-          if (!weakest || managerPower(o) < managerPower(weakest)) weakest = o;
-        }
-      });
-      if (!weakest || managerPower(weakest) >= managerPower(m)) return false;
-      free = weakest.AssignedTo;
-      weakest.AssignedTo = null;
-    }
-    m.AssignedTo = free;
-    managersChanged();
-    return true;
-  }
-  G.placeInBase = placeInBase;
-
-  function managerPower(m) {
-    var br = F.brainrotDef(m.Brainrot);
-    return F.rarityIndex(m.Rarity) * 1000 + F.mutationMult(m.Mutation) + (br ? br.Income : 0);
-  }
-
-  G.assign = function (managerId, key) {
-    var d = G.data;
-    var m = F.findManager(d, managerId);
-    if (!m) return [false, "Manager nicht gefunden"];
-    var area = F.parseKey(key)[0];
-    if (area !== m.Area || !F.getStation(d, key)) return [false, "Dieser Manager passt nicht zu dieser Station"];
-    var current = F.managerFor(d, key);
-    if (current && current !== m) current.AssignedTo = null;
-    m.AssignedTo = key;
-    managersChanged();
-    return [true, null];
-  };
-
-  G.unassign = function (managerId) {
-    var m = F.findManager(G.data, managerId);
-    if (!m) return [false, "Manager nicht gefunden"];
-    m.AssignedTo = null;
-    managersChanged();
-    return [true, null];
+    d.Stats.ManagersFound += 1;
+    d.Managers.push(m);
+    if (!opts.Silent) emit("reveal", m);
+    return m;
   };
 
   G.fire = function (managerId) {
@@ -647,109 +328,12 @@
     for (var i = 0; i < list.length; i++) {
       if (list[i].Id === managerId) {
         list.splice(i, 1);
-        managersChanged();
         return [true, null];
       }
     }
-    return [false, "Manager nicht gefunden"];
+    return [false, "Helfer nicht gefunden"];
   };
 
-  function activate(m, now) {
-    if (!m.AssignedTo || m.CooldownUntil > now) return false;
-    var r = F.rarityDef(m.Rarity);
-    m.ActiveUntil = now + r.AbilityDuration;
-    m.CooldownUntil = m.ActiveUntil + r.AbilityCooldown;
-    effect("Ability", { Key: m.AssignedTo, Ability: m.Ability });
-    return true;
-  }
-
-  G.activateAbility = function (managerId) {
-    var m = F.findManager(G.data, managerId);
-    if (!m) return [false, "Manager nicht gefunden"];
-    if (!m.AssignedTo) return [false, "Manager muss einer Station zugewiesen sein"];
-    var now = G.now();
-    if (m.CooldownUntil > now) return [false, "Fähigkeit lädt noch: " + F.formatDuration(m.CooldownUntil - now)];
-    activate(m, now);
-    return [true, null];
-  };
-
-  G.activateAll = function () {
-    var now = G.now();
-    var count = 0;
-    G.data.Managers.forEach(function (m) {
-      if (activate(m, now)) count++;
-    });
-    if (count === 0) return [false, "Keine Fähigkeit bereit"];
-    return [true, count + " Fähigkeiten aktiviert!", count];
-  };
-
-  function byRarity(list) {
-    list.sort(function (a, b) {
-      var ra = F.rarityIndex(a.Rarity), rb = F.rarityIndex(b.Rarity);
-      if (ra !== rb) return rb - ra;
-      var ma = F.mutationMult(a.Mutation), mb = F.mutationMult(b.Mutation);
-      if (ma !== mb) return mb - ma;
-      return a.Id < b.Id ? -1 : a.Id > b.Id ? 1 : 0;
-    });
-  }
-
-  function stationsFor(area) {
-    if (area !== "Shaft") return [area];
-    var keys = [];
-    for (var i = G.data.Shafts.length; i >= 1; i--) keys.push(F.shaftKey(i));
-    return keys;
-  }
-
-  /** Freie Stationen mit Managern aus der Reserve besetzen (beste zuerst) */
-  G.autoFill = function () {
-    var d = G.data;
-    var filled = 0;
-    AREA_LIST.forEach(function (area) {
-      var reserve = d.Managers.filter(function (m) {
-        return m.Area === area && !m.AssignedTo;
-      });
-      byRarity(reserve);
-      var next = 0;
-      stationsFor(area).forEach(function (key) {
-        if (next >= reserve.length) return;
-        if (!F.managerFor(d, key)) {
-          reserve[next].AssignedTo = key;
-          next++;
-          filled++;
-          managersChanged();
-        }
-      });
-    });
-    return filled;
-  };
-
-  /** Die seltensten Manager an die wichtigsten Stationen, Rest in die Reserve */
-  G.assignBest = function () {
-    var d = G.data;
-    var count = 0;
-    AREA_LIST.forEach(function (area) {
-      var list = d.Managers.filter(function (m) {
-        return m.Area === area;
-      });
-      list.forEach(function (m) {
-        m.AssignedTo = null;
-      });
-      byRarity(list);
-      stationsFor(area).forEach(function (key, i) {
-        if (list[i]) {
-          list[i].AssignedTo = key;
-          count++;
-        }
-      });
-    });
-    managersChanged();
-    if (count === 0) return [false, "Du hast noch keine Manager"];
-    return [true, "⭐ " + count + " beste Manager eingesetzt!"];
-  };
-
-  // ------------------------------------------------------------------
-  // Manager-Laufband (ManagerMarketService)
-  // ------------------------------------------------------------------
   G.luck = function () {
     var l = G.data.Luck;
     return l && l.Until > G.now() ? l.Mult : 1;
@@ -769,45 +353,25 @@
   }
   G.weightedPick = weightedPick;
 
-  // Auf dem gemeinsamen Laufband zählt das beste Glück aller Spieler
-  var onBelt = false;
-  function beltLuck() {
-    var l = G.luck();
-    return onBelt && G.roomLuck ? Math.max(l, G.roomLuck()) : l;
-  }
-
-  function rollMarketRarity() {
-    var luck = beltLuck();
+  function rollRarity(layer) {
+    var luck = G.luck();
     var lucky = G.data.Passes.LuckyManagers === true;
     var weights = {};
     var order = [];
     C.Managers.Rarities.forEach(function (r, i) {
       var w = r.Weight;
       if (lucky && i >= 1) w *= C.Managers.LuckyMultiplier;
-      // Glück macht Episch und besser häufiger
-      if (i >= 2) w *= luck;
+      // tiefer unten und mit Glück kommen Episch und besser häufiger
+      if (i >= 2) w *= luck * (1 + layer * 0.35);
       weights[r.Id] = w;
       order.push(r.Id);
     });
     return F.rarityDef(weightedPick(weights, order));
   }
-  G.rollMarketRarity = rollMarketRarity;
-
-  function pickBrainrot(tier) {
-    var weights = {};
-    var order = [];
-    C.Brainrots.List.forEach(function (def) {
-      if (def.Rarity === tier) {
-        weights[def.Id] = def.Weight;
-        order.push(def.Id);
-      }
-    });
-    if (order.length === 0) return null;
-    return F.brainrotDef(weightedPick(weights, order));
-  }
+  G.rollRarity = rollRarity;
 
   function rollMutation() {
-    var luck = beltLuck();
+    var luck = G.luck();
     var roll = rand();
     var acc = 0;
     for (var i = 0; i < C.Mutations.length; i++) {
@@ -819,155 +383,25 @@
   }
   G.rollMutation = rollMutation;
 
-  function rollBrainrot() {
-    var luck = beltLuck();
-    var roll = rand();
-    var acc = 0;
-    var tiers = ["OG", "Secret", "BrainrotGod"];
-    for (var i = 0; i < tiers.length; i++) {
-      acc += Math.min((C.Brainrots.TierChance[tiers[i]] || 0) * luck, 0.5);
-      if (roll < acc) return pickBrainrot(tiers[i]);
-    }
-    return null;
-  }
-  G.rollBrainrot = rollBrainrot;
-
-  /**
-   * Neuer Manager auf dem Laufband. options: { Brainrot, Area, Mutation, Progress }
-   * Mutation: undefined = würfeln, "None" = keine, sonst Id
-   */
-  G.spawnMarket = function (options) {
-    options = options || {};
-    var forced = !!options.Brainrot || !!options.Rarity;
-    if (G.market.length >= C.ManagerMarket.MaxActive && !forced) return null;
-    onBelt = true;
-    var brainrot = options.Brainrot ? F.brainrotDef(options.Brainrot) : options.Rarity ? null : rollBrainrot();
-    var rarity = brainrot ? F.rarityDef(brainrot.Rarity) : options.Rarity ? F.rarityDef(options.Rarity) : rollMarketRarity();
-    var mutation;
-    if (options.Mutation === "None") mutation = null;
-    else if (options.Mutation) mutation = F.mutationDef(options.Mutation);
-    else mutation = rollMutation();
-    onBelt = false;
-    var area = options.Area && AREA_LIST.indexOf(options.Area) !== -1 ? options.Area : weightedPick(C.ManagerMarket.AreaWeights, AREA_LIST);
-    var now = G.now();
-    var entry = {
-      Uid: G.marketUid++,
-      Area: area,
-      Rarity: rarity.Id,
-      Brainrot: brainrot ? brainrot.Id : null,
-      Mutation: mutation ? mutation.Id : null,
-      Look: options.Look || randInt(1, 999999999),
-      Name: brainrot ? brainrot.Name : options.Name || C.Managers.Names[randInt(0, C.Managers.Names.length - 1)],
-      SpawnedAt: now - (options.Progress || 0) * G.travelTime(),
-    };
-    if (options.Key) entry.Key = options.Key;
-    G.market.push(entry);
-    if (!options.Remote && G.onMarketSpawn) G.onMarketSpawn(entry);
-    if (!options.Quiet) {
-      var big3d = IM.World && IM.World.ok && IM.SpawnFx; // dort zeigt die Auftritts-Karte alles
-      if (big3d) {
-        if (brainrot) effect("Brainrot", { Brainrot: brainrot.Id });
-      } else if (brainrot) {
-        news("🧠 " + (mutation ? mutation.Icon + " " + mutation.Name + " " : "") + brainrot.Icon + " " + brainrot.Name + " (" + rarity.Name + ") läuft auf dem Laufband!", "gold");
-        effect("Brainrot", { Brainrot: brainrot.Id });
-      } else if (mutation && mutation.Mult >= 3) {
-        news(mutation.Icon + " Ein " + mutation.Name + "-Manager läuft auf dem Laufband!", "gold");
-      }
-    }
-    return entry;
-  };
-
-  /** Der Teppich wird mit mehr Spielern länger: gleiche Laufgeschwindigkeit, längerer Weg */
-  G.beltScale = 1;
-  G.travelTime = function () {
-    return C.ManagerMarket.TravelTime * G.beltScale;
-  };
-  G.setBeltScale = function (scale) {
-    var old = G.travelTime();
-    G.beltScale = Math.max(1, scale || 1);
-    // Er wächst nach beiden Seiten: alle Manager bleiben genau da, wo sie sind
-    var shift = (G.travelTime() - old) / 2;
-    G.market.forEach(function (e) {
-      e.SpawnedAt -= shift;
-    });
-  };
-  G.marketProgress = function (entry, now) {
-    return (now - entry.SpawnedAt) / G.travelTime();
-  };
-
-  G.marketPrice = function (entry) {
-    return F.marketPrice(G.data, entry.Area, entry.Rarity, entry.Mutation);
-  };
-
-  G.buyMarket = function (uid) {
-    var entry = null;
-    var idx = -1;
-    for (var i = 0; i < G.market.length; i++) {
-      if (G.market[i].Uid === uid) {
-        entry = G.market[i];
-        idx = i;
-      }
-    }
-    if (!entry) return [false, "Zu spät - der Manager ist weg!"];
-    var d = G.data;
-    if (d.Managers.length >= C.Managers.MaxOwned) return [false, "Maximal " + C.Managers.MaxOwned + " Manager!"];
-    var price = G.marketPrice(entry);
-    if (!G.spendCash(price)) return [false, "Nicht genug Geld – kostet " + F.money(price)];
-    G.market.splice(idx, 1);
-    if (G.onMarketBuy) G.onMarketBuy(entry);
-    var r = G.hire(entry.Area, { Rarity: entry.Rarity, Free: true, Brainrot: entry.Brainrot, Mutation: entry.Mutation, Look: entry.Look, Name: entry.Name });
-    // Brainrots bringen nur in der Basis Einkommen -> sofort einsetzen
-    if (entry.Brainrot && r[2]) placeInBase(r[2]);
-    d.Stats.ManagersBought += 1;
-    if (entry.Brainrot) d.Stats.BrainrotsBought += 1;
-    G.save();
-    return [true, null, r[2]];
-  };
-
-  function tickMarket(now) {
-    for (var i = G.market.length - 1; i >= 0; i--) {
-      if (G.marketProgress(G.market[i], now) >= 1) G.market.splice(i, 1);
-    }
-    if (now >= G.nextSpawnAt) {
-      G.nextSpawnAt = now + C.ManagerMarket.SpawnInterval;
-      if (!G.beltHost || G.beltHost()) G.spawnMarket(); // sonst schickt sie ein Mitspieler
-    }
-  }
-
-  /** Laufband beim Start schon füllen, damit es nicht leer ist */
-  G.fillMarket = function () {
-    G.market = [];
-    var n = Math.floor(G.travelTime() / C.ManagerMarket.SpawnInterval);
-    for (var i = n - 1; i >= 1; i--) {
-      G.spawnMarket({ Progress: (i * C.ManagerMarket.SpawnInterval) / G.travelTime(), Quiet: true });
-    }
-    G.nextSpawnAt = G.now() + C.ManagerMarket.SpawnInterval;
-  };
-
   // ------------------------------------------------------------------
-  // Rebirth (RebirthService)
+  // Neustart (intern "Rebirth")
   // ------------------------------------------------------------------
+  /** Geht, sobald man in diesem Durchgang im Erdkern war */
+  G.canRebirth = function () {
+    return G.data.Dig.Run >= IM.Graben.stationRow(IM.Graben.LAYERS.length - 1);
+  };
   G.rebirth = function (force) {
     var d = G.data;
-    var points = force ? F.rebirthPointsFor(d.RunCash) : F.rebirthPointsAvailable(d);
-    if (points <= 0 && !force) {
-      return [false, "Der Rebirth kostet " + F.money(F.rebirthCost(d)) + " – spare noch etwas!"];
-    }
-    var gems = F.rebirthGems(points);
-    d.RebirthPoints += points;
+    if (!force && !G.canRebirth()) return [false, "Grab dich erst bis zum ☀️ Erdkern durch!"];
     d.Rebirths += 1;
+    var gems = F.rebirthGems(d.Rebirths);
     d.Cash = B.new(C.StartingCash);
-    d.RunCash = B.zero();
-    d.Shafts = [newStation("Shaft")];
-    d.Elevator = newStation("Elevator");
-    d.Warehouse = newStation("Warehouse");
-    d.Managers.forEach(function (m) {
-      if (m.AssignedTo && !F.getStation(d, m.AssignedTo)) m.AssignedTo = null;
-    });
-    managersChanged();
+    d.Dig.Pick = 0;
+    d.Dig.Bag = 0;
+    d.Dig.Load = {};
+    d.Dig.Run = 0;
+    d.Dig.Stop = 0;
     G.addGems(gems);
-    G.autoFill();
-    G.resetCycles();
     G.save();
     effect("Rebirth", { Multiplier: B.format(F.rebirthMultiplier(d.Rebirths)) });
     effect("Gems", { Amount: gems });
@@ -984,7 +418,7 @@
     ctx.EventCashMultiplier = 1;
     ctx.EventSpeedMultiplier = 1;
     ctx.PartyMultiplier = 1; // Freunde und Wetter zählen nur, wenn man da ist
-    var income = F.incomePerSecond(G.data, ctx, true);
+    var income = IM.Graben.helperIncome(G.data, ctx);
     var amount = B.mulNum(income, seconds * C.Offline.Efficiency);
     return { Amount: amount, Seconds: seconds, Capped: elapsed > cap };
   };
@@ -994,7 +428,7 @@
     if (!(elapsed >= C.Offline.MinSeconds)) return false;
     var r = G.computeOffline(elapsed);
     if (B.isZero(r.Amount)) {
-      if (elapsed > 300 && !quietTip) news("Tipp: Stelle Manager ein, dann verdienst du auch offline!", "info");
+      if (elapsed > 300 && !quietTip) news("Tipp: Befreie Helfer unter der Erde, dann verdienst du auch offline!", "info");
       return false;
     }
     if (G.offline) {
@@ -1307,8 +741,7 @@
     if (G.paused) return;
     // gegen Sprünge (Tab war eingefroren): max. 1,5 s Spielzeit pro Tick
     dt = F.clamp(dt, 0, 1.5);
-    tickMine(now);
-    tickMarket(now);
+    G.addCash(B.mulNum(IM.Graben.helperIncome(), dt));
     tickEvents(now);
     tickPlaytime(dt);
     if (G.tickExtra) G.tickExtra(now, dt);
@@ -1363,23 +796,28 @@
     }
   };
 
+  /** Sicherheitskopie vom alten Spiel, bevor er umgewandelt wird */
+  function keepOld(raw) {
+    var s = storage();
+    try {
+      if (s && !s.getItem("IdleMiner_AltesSpiel")) s.setItem("IdleMiner_AltesSpiel", JSON.stringify(raw));
+    } catch (e) {
+      /* kein Platz: dann ohne Kopie */
+    }
+  }
+
   /** Startet das Spiel (lädt den Spielstand oder legt einen neuen an) */
   G.start = function () {
     var raw = G.loadRaw();
     G.isNewPlayer = raw === null;
+    if (raw && !raw.Dig) keepOld(raw);
     G.data = G.sanitize(raw);
-    G.cycles = {};
-    G.pending = {};
     G.event = null;
     G.offline = null;
     G.hiddenAt = 0;
     G.paused = false;
     lastTick = 0;
     G.nextEventAt = 0;
-    managersChanged();
-    G.ensureCycles();
-    G.autoFill();
-    G.fillMarket();
     var lastOnline = G.data.LastOnline;
     if (lastOnline > 0) G.checkOffline(G.now() - lastOnline, false);
     G.save();
@@ -1412,7 +850,7 @@
     } catch (e) {
       return [false, "Ungültiger Spielstand-Code"];
     }
-    if (!isObj(raw) || !raw.Shafts) return [false, "Ungültiger Spielstand-Code"];
+    if (!isObj(raw) || !(raw.Dig || raw.Shafts)) return [false, "Ungültiger Spielstand-Code"];
     var s = storage();
     if (s) {
       try {
@@ -1440,10 +878,7 @@
     G.hiddenAt = 0;
     G.paused = false;
     lastTick = 0;
-    if (elapsed >= C.Offline.MinSeconds) {
-      G.checkOffline(elapsed, true);
-      G.fillMarket();
-    }
+    if (elapsed >= C.Offline.MinSeconds) G.checkOffline(elapsed, true);
     G.save();
   };
 
@@ -1487,76 +922,65 @@
     G.data.Gems = 0;
     return [true, "Gems auf 0"];
   };
-  A.addLevels = function (n) {
-    var d = G.data;
-    var added = 0;
-    while (added < n && d.Shafts.length < C.ShaftCount) {
-      d.Shafts.push(newStation("Shaft"));
-      added++;
-    }
-    if (added === 0) return [false, "Alle Ebenen sind schon frei"];
-    G.ensureCycles();
-    G.autoFill();
-    return [true, "⛏️ +" + added + " Ebenen"];
-  };
-  A.unlockAll = function () {
-    return A.addLevels(C.ShaftCount);
-  };
-  function maxStation(station, area) {
-    F.tracksFor(area).forEach(function (def) {
-      station.Levels[def.Id] = def.MaxLevel;
-    });
+  // --- Graben ---
+  function D() {
+    return IM.Graben;
   }
-  A.maxUpgrades = function () {
-    var d = G.data;
-    d.Shafts.forEach(function (s) {
-      maxStation(s, "Shaft");
-    });
-    maxStation(d.Elevator, "Elevator");
-    maxStation(d.Warehouse, "Warehouse");
-    return [true, "⬆️ Alle Upgrades auf Maximum"];
+  A.pick = function (tier) {
+    G.data.Dig.Pick = F.clamp(Math.floor(tier), 0, D().PICKS.length - 1);
+    return [true, "⛏️ " + D().PICKS[G.data.Dig.Pick].Name];
   };
-  A.resetUpgrades = function () {
-    var d = G.data;
-    d.Shafts.forEach(function (s, i) {
-      d.Shafts[i] = newStation("Shaft");
-      d.Shafts[i].Stock = s.Stock;
-    });
-    var es = d.Elevator.Stock;
-    d.Elevator = newStation("Elevator");
-    d.Elevator.Stock = es;
-    d.Warehouse = newStation("Warehouse");
-    return [true, "Upgrades zurückgesetzt"];
+  A.bag = function (tier) {
+    G.data.Dig.Bag = F.clamp(Math.floor(tier), 0, D().BAGS.length - 1);
+    return [true, "🎒 " + D().BAGS[G.data.Dig.Bag].Name];
   };
-  /** Manager überall: jede freie Station bekommt einen Manager der Seltenheit */
-  A.managersEverywhere = function (rarityId) {
-    var count = 0;
-    AREA_LIST.forEach(function (area) {
-      while (G.firstFreeStation(area) && G.data.Managers.length < C.Managers.MaxOwned) {
-        var r = G.hire(area, { Rarity: rarityId, Free: true, Silent: true });
-        if (!r[0]) break;
-        count++;
-      }
-    });
-    if (count === 0) return [false, "Alle Stationen haben schon Manager"];
-    return [true, "👔 " + count + " Manager eingesetzt"];
+  A.maxGear = function () {
+    A.pick(99);
+    A.bag(99);
+    return [true, "⬆️ Beste Hacke und bester Rucksack"];
   };
-  A.giveManager = function (area, rarityId, mutationId) {
-    var r = G.hire(area, { Rarity: rarityId, Free: true, Mutation: mutationId });
-    return r[0] ? [true, "👔 Manager gegeben"] : r;
+  /** Aufzug bis zu dieser Schicht frei (0 = nur oben) */
+  A.layers = function (l) {
+    var g = G.data.Dig;
+    l = F.clamp(Math.floor(l), 0, D().LAYERS.length - 1);
+    g.Stop = l;
+    g.Run = D().stationRow(l);
+    g.Depth = Math.max(g.Depth, g.Run);
+    return [true, l ? "🛗 Aufzug fährt bis " + D().LAYERS[l].Name : "🛗 Aufzug nur noch oben"];
+  };
+  A.fillBag = function () {
+    var l = D().layerOf(G.data.Dig.Run);
+    var n = D().size() - D().load();
+    if (n < 1) return [false, "Der Rucksack ist schon voll"];
+    for (var i = 0; i < n; i++) {
+      var o = l * 3 + (i % 3);
+      G.data.Dig.Load[o] = (G.data.Dig.Load[o] || 0) + 1;
+    }
+    return [true, "🎒 Rucksack gefüllt"];
+  };
+  A.emptyBag = function () {
+    G.data.Dig.Load = {};
+    return [true, "🎒 Rucksack leer"];
+  };
+  A.allFinds = function (on) {
+    var f = (G.data.Dig.Found = {});
+    if (on)
+      D().LAYERS.forEach(function (_, l) {
+        f["f" + l] = 1;
+        for (var k = 0; k < 3; k++) f["o" + (l * 3 + k)] = 1;
+      });
+    return [true, on ? "📖 Sammlung voll" : "📖 Sammlung leer"];
+  };
+  A.giveManager = function (rarityId, mutationId, count) {
+    var n = 0;
+    count = F.clamp(Math.floor(count || 1), 1, 20);
+    for (var i = 0; i < count; i++) if (G.hire({ Rarity: rarityId, Mutation: mutationId || null, Silent: count > 1 })) n++;
+    return n ? [true, "👷 " + n + " Helfer gegeben"] : [false, "Maximal " + C.Managers.MaxOwned + " Helfer"];
   };
   A.fireManagers = function () {
     var n = G.data.Managers.length;
     G.data.Managers = [];
-    managersChanged();
-    return [true, "🔥 " + n + " Manager entlassen"];
-  };
-  A.cooldowns = function () {
-    G.data.Managers.forEach(function (m) {
-      m.CooldownUntil = 0;
-      m.ActiveUntil = 0;
-    });
-    return [true, "⏱️ Alle Fähigkeiten bereit"];
+    return [true, "🔥 " + n + " Helfer entlassen"];
   };
   A.rebirth = function () {
     return G.rebirth(true);
@@ -1565,12 +989,11 @@
     n = Math.floor(n);
     if (!(n > 0)) return [false, "Ungültige Anzahl"];
     G.data.Rebirths = Math.min(G.data.Rebirths + n, 1e6);
-    return [true, "⭐ +" + n + " Rebirths"];
+    return [true, "⭐ +" + n + " Neustarts"];
   };
   A.zeroRebirth = function () {
     G.data.Rebirths = 0;
-    G.data.RebirthPoints = 0;
-    return [true, "Rebirths auf 0"];
+    return [true, "Neustarts auf 0"];
   };
   A.boost = function (boostId, seconds) {
     addBoost(boostId, seconds);
@@ -1621,7 +1044,7 @@
   A.offline = function (seconds) {
     var had = G.offline;
     if (!G.checkOffline(seconds, true)) {
-      if (!had) return [false, "Offline verdienen nur Stationen MIT Manager!"];
+      if (!had) return [false, "Offline verdienen nur deine Helfer – du hast noch keine!"];
     }
     return [true, null];
   };
@@ -1631,43 +1054,10 @@
       G.data.Luck = { Mult: 1, Until: 0 };
       return [true, "🍀 Glück aus"];
     }
-    if (C.Brainrots.LuckLevels.indexOf(mult) === -1) return [false, "Ungültiges Glück"];
+    if (C.Luck.Levels.indexOf(mult) === -1) return [false, "Ungültiges Glück"];
     G.data.Luck = { Mult: mult, Until: G.now() + seconds };
     notify("🍀 " + mult + "x GLÜCK für " + F.formatDuration(seconds) + "!", "gold");
     return [true, null];
-  };
-  A.brainrotSpawn = function (brainrotId, mutation, area) {
-    if (!F.brainrotDef(brainrotId)) return [false, "Unbekannter Brainrot"];
-    var e = G.spawnMarket({ Brainrot: brainrotId, Mutation: mutation, Area: area });
-    return e ? [true, null] : [false, "Spawnen fehlgeschlagen"];
-  };
-  /** Brainrot direkt geben: target "base" (in die Basis) oder "reserve" */
-  A.brainrotGive = function (brainrotId, mutation, area, target) {
-    if (!F.brainrotDef(brainrotId)) return [false, "Unbekannter Brainrot"];
-    if (AREA_LIST.indexOf(area) === -1) area = "Shaft";
-    var r = G.hire(area, {
-      Brainrot: brainrotId,
-      Mutation: mutation === "None" ? null : mutation,
-      Free: true,
-      Reserve: target === "reserve",
-    });
-    if (!r[0]) return r;
-    if (target !== "reserve") placeInBase(r[2]);
-    return [true, null];
-  };
-  A.brainrotTake = function (managerId) {
-    var m = F.findManager(G.data, managerId);
-    if (!m || !m.Brainrot) return [false, "Brainrot nicht gefunden"];
-    return G.fire(managerId);
-  };
-  A.brainrotTakeAll = function () {
-    var before = G.data.Managers.length;
-    G.data.Managers = G.data.Managers.filter(function (m) {
-      return !m.Brainrot;
-    });
-    managersChanged();
-    var n = before - G.data.Managers.length;
-    return n > 0 ? [true, "🧠 " + n + " Brainrots gelöscht"] : [false, "Keine Brainrots vorhanden"];
   };
   // --- Spieler-Level, Aufgaben, Truhen ---
   A.xp = function (n) {
@@ -1757,10 +1147,5 @@
     var t = IM.Combat.tier(c.Rating);
     return [true, t.Icon + " " + t.Name + " (" + c.Rating + ")"];
   };
-  A.clearMarket = function () {
-    G.market = [];
-    return [true, "Laufband geleert"];
-  };
-
   IM.Game = G;
 })(typeof window !== "undefined" ? window : globalThis);

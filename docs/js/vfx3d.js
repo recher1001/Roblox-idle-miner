@@ -3,7 +3,7 @@
   ============================================
   Feuerbälle, Hiebe, Strahlen, Bodenrisse, Auren, Nachbilder und die sieben
   Ultimate-Spektakel. Wird von den Kämpfen, vom Intro-Film und von den
-  Szenen (Rebirth, Ei, Kräfte) benutzt. Alles eigene Effekte, keine Bilder.
+  Szenen (Neustart, Ei, Kräfte) benutzt. Alles eigene Effekte, keine Bilder.
 */
 (function (root) {
   "use strict";
@@ -533,6 +533,7 @@
       return null;
     }
     // Geometrie gehört der Figur: nur das Material wegräumen
+    g.userData.unten = true;
     X.scene.add(g);
     var e = add(null, life || 0.35, function (ee, k) {
       mat.opacity = (op || 0.5) * (1 - k);
@@ -612,6 +613,7 @@
     }
     var len = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
     path(x0, y0, z0, x1, y1, z1, Math.max(4, Math.min(13, Math.round(len / 4))), o.jit || len * 0.11, o.w || 0.6, q() >= 1 ? 1 : 0);
+    g.userData.unten = true;
     X.scene.add(g);
     var e = add(null, o.life || 0.34, function (ee, k) {
       g.visible = k < 0.22 || (k > 0.32 && k < 0.5) || (k > 0.6 && k < 0.78);

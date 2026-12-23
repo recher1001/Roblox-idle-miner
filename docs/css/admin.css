@@ -63,8 +63,7 @@
 .panel-body .mgr-card, .panel-body .pet-card, .panel-body .mc { content-visibility: auto; contain-intrinsic-size: auto 150px; }
 
 /* ---- Kleine Meldungen am rechten Rand ---- */
-body.mode3d:not(.infight) .toasts,
-body.mode3d:not(.infight) .arrive.in ~ .toasts, body.mode3d:not(.infight):has(.arrive.in) .toasts {
+body.mode3d:not(.infight) .toasts {
   top: var(--toast-top, 150px); left: auto; right: calc(10px + env(safe-area-inset-right)); transform: none;
   width: auto; max-width: min(290px, 36vw); align-items: flex-end; gap: 5px;
 }

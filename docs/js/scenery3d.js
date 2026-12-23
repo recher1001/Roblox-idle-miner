@@ -1,5 +1,5 @@
 /*
-  scenery3d.js - Landschaft rund um die Mine
+  scenery3d.js - Landschaft rund um die Grube
   ==========================================
   * Gelände mit Hügeln, Bergen, Schnee und einem See (ein großes Mesh)
   * Himmel mit Sonne, Dunst und weichem Horizont
@@ -46,7 +46,7 @@
     portal: [68, 30],
     dance: [100, 112],
   };
-  // Basen am Laufband (street.js), nächste zuerst; Eingang nach +z
+  // Basen an der Straße (street.js), nächste zuerst; Eingang nach +z
   S.BASES = [-84, 84, -111, 111, -138, 138, -165, 165].map(function (x) {
     return { x: x, z: 43 };
   });
@@ -295,7 +295,7 @@
       g.fillStyle = col(ch, a === undefined ? 1 : a);
       g.fillRect(px(x0), pz(z0), (x1 - x0) * kx, (z1 - z0) * kz);
     }
-    // Boulevard mit Laufband
+    // Boulevard mit Allee
     rect(WALK.x0 - 12, L.convZ - 20, WALK.x1 + 12, L.convZ + 20, 1);
     rect(WALK.x0 - 12, L.convZ - 21.5, WALK.x1 + 12, L.convZ + 21.5, 1, 0.35);
     // Platz, Stände
@@ -310,9 +310,9 @@
     stroke([[L.plaza[0] - 20, L.plaza[2] + 14], [-40, 168], [-62, 190], [ARENA.x + ARENA.wall + 2, ARENA.z]], 8, 0, 6);
     // Grundstück: Wege vom Spawn
     stroke([[L.spawn[0], L.spawn[2]], [L.spawn[0], L.convZ - 18]], 7, 0, 3);
-    stroke([[L.spawn[0], L.spawn[2]], [L.ladder[0], L.pit.z1 + 6]], 6, 0, 3);
+    stroke([[L.spawn[0], L.spawn[2]], [10, L.pit.z1 + 6]], 6, 0, 3);
     stroke([[L.spawn[0], L.spawn[2]], [-22, 8], [L.wh[0] + 4, L.wh[2] + 14]], 6, 0, 3);
-    stroke([[-22, 8], [L.depot[0], L.depot[2] + 6]], 5, 0, 2);
+    stroke([[-22, 8], [-36, -8]], 5, 0, 2);
     // Erde rund um die Grube
     rect(L.pit.x0 - 6, L.pit.z0 - 6, L.pit.x1 + 6, L.pit.z1 + 5, 0, 0.55);
     rect(L.pit.x0 - 3, L.pit.z0 - 3, L.pit.x1 + 3, L.pit.z1 + 3, 0, 0.5);
@@ -1125,7 +1125,7 @@
       solidOf(x, z, 0.6, 7);
     }
     if (hasAsset("lamp")) {
-      // Boulevard: zwei Reihen, Querstange zeigt zum Laufband
+      // Boulevard: zwei Reihen, Querstange zeigt zur Straße
       for (var lx = -204; lx <= 204; lx += 24) {
         if (Math.abs(lx) < 9) continue;
         lampAt(lx + 12, L.convZ - 13, 0);
@@ -2193,7 +2193,7 @@
       a.group.add(sg);
     });
     sc.signpost.forEach(function (p) {
-      [["MINE", 7.2, Math.PI / 2], ["MANAGER", 5.6, -Math.PI / 2], ["ARENA", 4.0, -2.27]].forEach(function (b) {
+      [["GRUBE", 7.2, Math.PI / 2], ["MARKT", 5.6, -Math.PI / 2], ["ARENA", 4.0, -2.27]].forEach(function (b) {
         var sg = signBoth(b[0], 3.6, 0.9, false, 0.25);
         sg.position.set(0, 0, 0);
         var holder = new THREE.Group();

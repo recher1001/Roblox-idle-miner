@@ -142,7 +142,7 @@
           flash: "#000",
           flashMs: 700,
           cam: pan([34, 34, 262], [16, 84, 240], [14, 14, 180], [0, 10, 50], 62, 70),
-          cap: { t: "Willkommen im Mega-Park!", s: "Rund um deine Mine gibt es jetzt ganz viel zu erleben." },
+          cap: { t: "Willkommen im Mega-Park!", s: "Rund um deine Grube gibt es jetzt ganz viel zu erleben." },
           enter: function () {
             A().sfx("bigwhoosh");
           },
@@ -239,7 +239,7 @@
           flash: "#fff",
           flashMs: 600,
           cam: pan(v(-78, -22, 74), v(-58, 24, 82), v(0, -4, 0), v(0, 6, -10), 58, 62),
-          cap: { t: "Die Himmelsinseln", s: "Hoch über deiner Mine wachsen Kristalle." },
+          cap: { t: "Die Himmelsinseln", s: "Hoch über deiner Grube wachsen Kristalle." },
           enter: function () {
             A().sfx("bigwhoosh");
           },
@@ -354,7 +354,7 @@
   var musT = 0;
   function quiet() {
     var U = IM.UI;
-    return IM.World.ok && !IM.World.mineView && !U.panel && !U.popupIsOpen() && !IM.Fight.active() && !IM.Cinema.active() && !IM.Play.mode() && !doc.getElementById("accGate");
+    return IM.World.ok && !U.panel && !U.popupIsOpen() && !IM.Fight.active() && !IM.Cinema.active() && !IM.Play.mode() && !doc.getElementById("accGate");
   }
   Sh.tick = function (dt) {
     if (!G.data) return;

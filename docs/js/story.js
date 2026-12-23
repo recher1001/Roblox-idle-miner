@@ -1,9 +1,9 @@
 /*
   story.js - die Geschichte vom Sonnenstein
   =========================================
-  Der Sonnenstein unter der Mine ist in vier Splitter zersprungen. Ohne sein
+  Der Sonnenstein tief unter der Erde ist in vier Splitter zersprungen. Ohne sein
   Licht bekommen alle den „Grummel“. Ein Klaps vertreibt ihn, danach sind alle
-  wieder nett. Kapitel 0 spielt bei der Mine, 1 im Wald, 2 an der Küste, 3 im
+  wieder nett. Kapitel 0 spielt an der Grube, 1 im Wald, 2 an der Küste, 3 im
   Frost. Damit ist der Sonnenstein heil. Kapitel 4 spielt beim Dino-Vulkan.
   Danach (oder wenn ein Gebiet noch fehlt) gibt es freie Aufträge.
 
@@ -51,12 +51,12 @@
     eisriese: { n: "Eisriese", e: "🥶", p: 0.5, c: "#5a9ad8" },
   };
   var SMALL = {
-    knolle: ["Weißt du, was das Beste an der Mine ist? Der Feierabend.", "Hast du mein Käsebrot gesehen? Es war noch gut!", "Spiel ruhig, was du magst. Ich lauf nicht weg. Mein Knie auch nicht."],
+    knolle: ["Weißt du, was das Beste am Graben ist? Der Feierabend.", "Hast du mein Käsebrot gesehen? Es war noch gut!", "Spiel ruhig, was du magst. Ich lauf nicht weg. Mein Knie auch nicht."],
     foerster: ["Psst. Der Baum da erzählt gerade einen Witz.", "Ich habe jedem Baum einen Namen gegeben. Der da heißt Baum.", "Schön, dass du da bist! Pass auf die Wurzeln auf."],
     kraeuter: ["Meine Suppe heilt alles. Außer den Geschmack.", "Kind, du bist ja ganz dünn! Nimm ein Blatt.", "Pilze pflückt man mit Gefühl. Und mit Handschuhen."],
     kapitaen: ["Ahoi! Auf dem Land wird mir nie schlecht.", "Mein Schiff heißt ‚Hoppla‘. Frag nicht, warum.", "Bei Nebel hilft nur eins: laut singen!"],
     fischer: ["Jo.", "Fisch.", "Ruhig heute. Gut."],
-    bergfuehrer: ["Das war Schritt 4812! Oh, hallo.", "Kalte Füße? Hüpfen! Eins, zwei, drei!", "Von hier oben sieht man deine Mine. Fast."],
+    bergfuehrer: ["Das war Schritt 4812! Oh, hallo.", "Kalte Füße? Hüpfen! Eins, zwei, drei!", "Von hier oben sieht man deine Grube. Fast."],
     professor: ["Ich suche seit 40 Jahren Knochen. Und die laufen hier einfach herum!", "Das große Gerippe heißt Gerd. Er sagt nicht viel.", "Vorsicht, heiß! Das gilt hier eigentlich für alles."],
     mila: ["Rexi kann schon Sitz! Also … fast. Er kann Hinfallen.", "Lange Lore hört dich. Aber erst morgen. Der Hals ist so lang.", "Dino-Eier trägt man auf dem Kopf. Das weiß doch jeder!"],
     schmied: ["Hmpf. Schal gefällig?", "Eisen ist wie Wolle. Nur lauter.", "Zwei links, zwei rechts, einmal Hammer."],
@@ -71,29 +71,29 @@
     {
       n: "Der zersprungene Stein", icon: "⛏️", zone: "", col: 0xffc21a,
       m: [
-        { t: "talk", id: "knolle", i: "👴", s: "Geh zu Opa Bruno", w: "Er kennt das Geheimnis unter deiner Mine.", say: ["knolle", "Huhu! Hier drüben! Ich muss dir was erzählen!"], dlg: [
-          ["knolle", "Da bist du ja! Ich bin’s, Opa Bruno. Früher war das hier meine Mine."],
+        { t: "talk", id: "knolle", i: "👴", s: "Geh zu Opa Bruno", w: "Er kennt das Geheimnis unter deiner Grube.", say: ["knolle", "Huhu! Hier drüben! Ich muss dir was erzählen!"], dlg: [
+          ["knolle", "Da bist du ja! Ich bin’s, Opa Bruno. Früher habe ich hier gegraben."],
           ["knolle", "Tief unten hat der Sonnenstein geleuchtet. Alle hatten gute Laune."],
           ["knolle", "Dann ist er zersprungen. In vier Stücke! Seitdem haben alle den Grummel."],
           ["knolle", "Wer den Grummel hat, sucht Streit. Dabei sind sie eigentlich nett!"],
           ["knolle", "Hilf mir, die vier Splitter zu finden. Und mein Käsebrot. Das ist auch weg."],
         ] },
-        { t: "cnt", id: "Upgrade", c: 5, i: "⬆️", s: "Kauf 5 Upgrades", w: "Die Mine bezahlt unsere Reise.", go: "upgrades", say: ["knolle", "Erst machen wir die Mine stark. Sie bezahlt unsere Reise!"], end: ["knolle", "Hörst du das? Die Mine schnurrt wie eine Katze!"] },
-        { t: "cnt", id: "Manager", c: 1, i: "👔", s: "Kauf einen Manager", w: "Manager arbeiten weiter, während du Abenteuer erlebst.", guide: { kind: "market" }, say: ["knolle", "Manager arbeiten weiter, wenn du unterwegs bist. Hol noch einen!"], end: ["knolle", "Prima! Der schuftet, und du hast Zeit für Abenteuer."] },
+        { t: "cnt", id: "Upgrade", c: 3, i: "⬆️", s: "Kauf 3 bessere Ausrüstungen", w: "Bessere Hacke, größerer Rucksack: So kommst du tiefer.", go: "gear", say: ["knolle", "Mit der alten Hacke kommst du nicht weit. Kauf dir was Besseres!"], end: ["knolle", "Oho! Die glänzt ja mehr als meine Glatze!"] },
+        { t: "cnt", id: "Manager", c: 1, i: "👷", s: "Befreie einen Helfer unter der Erde", w: "Such im Fels nach einem gelben Helm und hack den Block auf.", guide: { kind: "dig" }, say: ["knolle", "Da unten sitzt noch jemand fest! Such nach einem gelben Helm."], end: ["knolle", "Prima! Der schuftet, und du hast Zeit für Abenteuer."] },
         { t: "fish", c: 2, i: "🎣", s: "Fang 2 Fische", w: "Opa Bruno hat Hunger. Und im See glitzert etwas.", place: "fish", say: ["knolle", "Mein Bauch knurrt! Fängst du mir 2 Fische?"], blade: 1, dlg: [
           ["knolle", "Oh! Der Fisch hat was ausgespuckt. Ein Holzschwert!"],
           ["knolle", "Du nimmst das Schwert, ich nehm den Fisch. Das ist gerecht."],
         ] },
         { t: "kill", id: "rowdy", c: 1, i: "👊", s: "Klopf einem Raufbold den Grummel raus", w: "Ein paar Klapse, und der Grummel fliegt weg. Danach sind alle wieder nett.", say: ["knolle", "Der Kuno grummelt schon wieder. Ein paar Klapse, dann ist es vorbei!"], dlg: [
           ["kuno", "Huch? Warum war ich denn so sauer? Danke dir!"],
-          ["kuno", "Du suchst was, das glitzert? Unten in deiner Mine leuchtet was. Ebene 1!"],
+          ["kuno", "Du suchst was, das glitzert? Unten in der Steinschicht ist eine Höhle. Da leuchtet was!"],
           ["kuno", "Das Käsebrot war ich nicht. Ehrlich."],
         ] },
-        { t: "use", id: "splitter", c: 1, i: "💛", s: "Hol den Splitter aus der Mine", w: "Er leuchtet auf der ersten Ebene.", end: ["knolle", "Du hast ihn! Ich seh es bis hier oben leuchten!"] },
+        { t: "use", id: "splitter", c: 1, i: "💛", s: "Hol den Splitter aus der Stein-Höhle", w: "Er schwebt in der Höhle der Steinschicht. Vorsicht, Krabben!", end: ["knolle", "Du hast ihn! Ich seh es bis hier oben leuchten!"] },
         { t: "talk", id: "knolle", i: "👴", s: "Bring Opa Bruno den Splitter", w: "Er weiß, wo die anderen drei sind.", dlg: [
           ["knolle", "Der erste Splitter! Ach, ist der schön warm."],
           ["knolle", "Die anderen liegen weit weg: im Wald, am Meer und oben im Schnee."],
-          ["knolle", "Das Reise-Tor bringt dich hin. Die Mine läuft solange weiter."],
+          ["knolle", "Das Reise-Tor bringt dich hin. Die Grube wartet solange auf dich."],
           ["knolle", "Hier, mein altes Eisenschwert. Grüß die Eichhörnchen!"],
         ] },
       ],
@@ -218,7 +218,7 @@
   var FREE = [
     ["kill", "", "rowdy", 1, "👊", "Klopf einem Raufbold den Grummel raus", "Er grummelt schon wieder. Warum? Montag."],
     ["fish", "", "", 2, "🎣", "Fang 2 Fische", "Opa Bruno macht Fischbrötchen."],
-    ["cnt", "", "Upgrade", 8, "⬆️", "Kauf 8 Upgrades", "Die Mine wünscht sich ein bisschen Liebe."],
+    ["cnt", "", "Upgrade", 2, "⬆️", "Kauf 2 bessere Ausrüstungen", "Deine Hacke sieht müde aus."],
     ["cnt", "", "Crystal", 1, "💠", "Hacke einen Kristall auf den Himmelsinseln", "Der Sonnenstein mag Gesellschaft."],
     ["cnt", "", "Dance", 1, "🪩", "Mach ein Tanzspiel", "Gegen Grummel hilft Tanzen."],
     ["kill", "wald", "stumpling", 4, "🪵", "Klopf 4 Stumplinge wach", "Falk hört schon wieder Gegrummel."],
@@ -241,6 +241,8 @@
     ["use", "vulkan", "lavalauf", 1, "🔥", "Lauf noch mal über den Lavasee", "Der Professor hat seinen Stift vergessen."],
     ["use", "vulkan", "rundflug", 1, "🪽", "Mach einen Rundflug mit Fluffi", "Fluffi braucht Bewegung."],
     ["boss", "vulkan", "magmarex", 1, "🌋", "Übe mit dem Magma-Rex", "Er will wissen, ob das Sodbrennen weg ist."],
+    ["cnt", "", "Cave", 3, "👾", "Besiege 3 Höhlen-Monster", "Sie klopfen nachts von unten an Opas Bett."],
+    ["cnt", "", "Fossil", 1, "🦴", "Grabe ein Fossil aus", "Der Professor sammelt Knochen. Alte. Zum Glück."],
   ];
   var RANK = { Crystal: "isles", Dance: "dance" };
 
@@ -325,7 +327,7 @@
     if (s.F < 0 || !FREE[s.F] || !freeOk(FREE[s.F])) pickFree(s);
     var f = FREE[s.F];
     var k = "f" + s.FreeN + ":" + s.F;
-    if (made.key !== k) made = { free: true, key: k, t: f[0], zone: f[1], id: f[2], c: f[3], i: f[4], s: f[5], w: f[6], spot: f[0] === "reach" ? f[2] : "", place: f[0] === "fish" ? "fish" : RANK[f[2]], go: f[2] === "Upgrade" ? "upgrades" : "" };
+    if (made.key !== k) made = { free: true, key: k, t: f[0], zone: f[1], id: f[2], c: f[3], i: f[4], s: f[5], w: f[6], spot: f[0] === "reach" ? f[2] : "", place: f[0] === "fish" ? "fish" : RANK[f[2]], go: f[2] === "Upgrade" ? "gear" : "", guide: f[2] === "Cave" || f[2] === "Fossil" ? { kind: "dig" } : null };
     return made;
   }
   function need(m) {
@@ -349,11 +351,14 @@
   // ------------------------------------------------------------------
   var queue = []; // Gespräche und Karten, die warten, bis es ruhig ist
   var flash = null; // { text, until } kleine Feier auf der Karte
+  var pre = null; // Zählerstand direkt nach der letzten Mission
   function begin(m) {
     var s = data();
     s.K = m.key;
     s.N = 0;
-    s.B = polled(m) ? source(m) : 0;
+    // was während der kleinen Feier passiert, zählt schon mit
+    s.B = polled(m) ? (pre && pre.k === m.key ? Math.min(pre.b, source(m)) : source(m)) : 0;
+    pre = null;
     if (!m.free && (m.t === "collect" || m.t === "use")) {
       // schon vorher gesammelt: zählt mit
       var tk = m.t + ":" + m.id;
@@ -407,6 +412,8 @@
       s.M = 0;
     } else s.M++;
     s.K = "";
+    var nx = current();
+    pre = nx && polled(nx) ? { k: nx.key, b: source(nx) } : null;
     var end = last ? give({ sec: 900, gems: c.end.gems || 3, shards: 20, item: 1 }, c.end.blade, c.end.own, c.end.ownN) : "";
     if (last && IM.Brawl) {
       IM.Brawl.data().Hearts = Math.min(20, IM.Brawl.data().Hearts + 1);
@@ -516,7 +523,7 @@
   St.tutDone = function () {
     if (!ready() || data().Ch || data().M) return false;
     U().popup(
-      '<div class="popup" style="--rc:var(--gold)"><h2>🎉 Anleitung geschafft!</h2><div class="face">☀️</div><p>Deine Mine läuft. Aber wozu das Ganze?</p><p><b>Tief unter der Mine lag einmal der Sonnenstein.</b> Er ist in 4 Splitter zersprungen. Finde sie!</p><p class="note">Oben rechts steht immer dein nächstes Ziel. Keine Lust? Dann spiel einfach frei.</p><div class="btns">' +
+      '<div class="popup" style="--rc:var(--gold)"><h2>🎉 Anleitung geschafft!</h2><div class="face">☀️</div><p>Du gräbst schon wie ein Profi. Aber was ist da unten?</p><p><b>Tief unter der Erde lag einmal der Sonnenstein.</b> Er ist in 4 Splitter zersprungen. Finde sie!</p><p class="note">Oben rechts steht immer dein nächstes Ziel. Keine Lust? Dann spiel einfach frei.</p><div class="btns">' +
         U().h.btn("btn-gold btn-big", "📖 Los geht's!", "storyStart") + U().h.btn("btn-blue btn-big", "🎈 Frei spielen", "storyFree") + "</div></div>",
       { sound: "rebirth" }
     );
@@ -581,7 +588,14 @@
   // ------------------------------------------------------------------
   var KN = [3, 9]; // Opa Bruno, daneben der Sockel
   var STONE = [-4, 6];
-  var SPL = [28, -14, -33];
+  // der erste Splitter schwebt in der Höhle der Steinschicht (hoehlen.js)
+  var SPL = [0, -40, -32];
+  function splAt() {
+    var q = IM.Hoehlen && IM.Hoehlen.list().filter(function (c) {
+      return c.l === 1;
+    })[0];
+    if (q) SPL = [q.x, q.y, q.z];
+  }
   function spotPos(Z, id) {
     var q = Z.spots.filter(function (x) {
       return x.id === id;
@@ -612,7 +626,7 @@
     if (!Z) {
       if (m.id === "knolle") return { x: KN[0], y: 7, z: KN[1] };
       if (m.id === "sonnenstein") return { x: STONE[0], y: 9, z: STONE[1] };
-      if (m.id === "splitter") return { x: SPL[0], y: SPL[1] + 5, z: SPL[2] };
+      if (m.id === "splitter") return pl.y > -1.5 ? { x: 10, y: 1, z: -14 } : { x: SPL[0], y: SPL[1] + 5, z: SPL[2] };
       if (m.place && !(m.place === "isles" && IM.Isles && IM.Isles.up && IM.Isles.up())) {
         var p = IM.Play.places().filter(function (q) {
           return q.id === m.place;
@@ -649,7 +663,6 @@
     if (!m || dlg) return;
     if (m.go) return U().openPanel(m.go);
     if (IM.Play.busy() || IM.Play.mode() || Zs.going()) return;
-    if (IM.World.mineView && U().ACTIONS.mineView) U().ACTIONS.mineView();
     var Z = Zs.cur;
     sfx("quest", 0.5);
     if (m.zone && (!Z || Z.id !== m.zone)) {
@@ -839,13 +852,13 @@
   }
   function calm() {
     var u = U();
-    return !dlg && u.calm() && !u.panel && !u.popupIsOpen() && !IM.Play.mode() && !IM.Play.busy() && !IM.World.mineView && !(IM.Zones && IM.Zones.going()) && !(IM.Fight && IM.Fight.active && IM.Fight.active()) && !doc.getElementById("accGate");
+    return !dlg && u.calm() && !u.panel && !u.popupIsOpen() && !IM.Play.mode() && !IM.Play.busy() && !(IM.Zones && IM.Zones.going()) && !(IM.Fight && IM.Fight.active && IM.Fight.active()) && !doc.getElementById("accGate");
   }
 
   // ------------------------------------------------------------------
   // Opa Bruno, Sockel und Splitter
   // ------------------------------------------------------------------
-  /** Opa Bruno sieht überall gleich aus: hier neben der Mine und im Start-Film (film3d.js) */
+  /** Opa Bruno sieht überall gleich aus: hier neben der Grube und im Start-Film (film3d.js) */
   St.brunoLook = function () {
     var L = IM.Models.lookFor(7, null, { miner: true, name: "Bruno" });
     L.hair = 0xf2efe6;
@@ -913,6 +926,7 @@
     spl = crystal(T, 0xffd23a, 1.3);
     spl.position.set(SPL[0], SPL[1] + 3, SPL[2]);
     spl.visible = false;
+    spl.userData.unten = true;
     X.scene.add(spl);
     refreshStone();
   }
@@ -944,6 +958,9 @@
     }
     spl.visible = !!(m && m.id === "splitter");
     if (spl.visible) {
+      splAt();
+      spl.position.x = SPL[0];
+      spl.position.z = SPL[2];
       spl.rotation.y = clock * 1.4;
       spl.position.y = SPL[1] + 3.4 + Math.sin(clock * 2) * 0.35;
     }
@@ -1059,7 +1076,7 @@
     A.storyWhy = function () {
       U().closePopup();
       if (IM.Play.mode() || IM.Play.busy()) return;
-      dialog([["knolle", "Der Sonnenstein ist in vier Splitter zersprungen. Darum grummeln alle."], ["knolle", "Die Mine bezahlt die Reise. Die Manager arbeiten, wenn du weg bist."], ["knolle", "Ein paar Klapse vertreiben den Grummel. Danach sind alle wieder nett."], ["knolle", "Finde die Splitter: Mine, Wald, Küste, Schnee. Und mein Käsebrot!"]]);
+      dialog([["knolle", "Der Sonnenstein ist in vier Splitter zersprungen. Darum grummeln alle."], ["knolle", "Graben bringt Geld und bessere Hacken. Deine Helfer verdienen mit."], ["knolle", "Ein paar Klapse vertreiben den Grummel. Danach sind alle wieder nett."], ["knolle", "Finde die Splitter: Höhle, Wald, Küste, Schnee. Und mein Käsebrot!"]]);
     };
     if (Zs) {
       var note = Zs.note;

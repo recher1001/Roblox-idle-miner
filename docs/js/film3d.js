@@ -1,7 +1,7 @@
 /*
   film3d.js - die Video-Anleitung (der große Film beim ersten Start)
   ==================================================================
-  Opa Bruno schenkt dir seine Mine und zeigt dir alles. Bei jedem Schritt
+  Opa Bruno gräbt mit dir bis zum Erdkern und zeigt dir alles. Bei jedem Schritt
   sieht man, WO man drücken muss: echte Knöpfe leuchten, ein Finger (iPad)
   oder Mauszeiger tippt darauf, und in der 3D-Welt passiert es sofort.
   Motor, Kapitel, Übergänge und Sprechblasen stehen in cinema.js.
@@ -18,7 +18,8 @@
     var X = K.X, THREE = K.T, W = K.W, U = K.U, F = K.F, Mdl = K.Mdl, S = K.S, Vx = K.Vx, A = K.A;
     var BAR = K.BAR, EASE = K.EASE, STAGE_Y = K.STAGE_Y, lerp = K.lerp, clamp = K.clamp, sfx = K.sfx, esc = K.esc;
     var touch = !!U.touch;
-    var lvY = -14; // Ebene 1
+    var D = IM.Graben;
+    var G3 = IM.Graben3D;
     var ax = S.ARENA.x;
     var az = S.ARENA.z;
     var name = IM.Net && IM.Net.myName ? IM.Net.myName() : "Minenboss";
@@ -41,55 +42,11 @@
     function hammy(c, x, y, z, face, s) {
       return c.pet("Hamster", x, y, z, face, s || 1.05);
     }
-    // Erzbrocken mit Kristallen
-    function oreRock(c, x, y, z, col, s) {
-      if (IM.Assets && IM.Assets.has("erzStein")) {
-        var eg = new THREE.Group();
-        var fels = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-        var kri = Vx.solid(col, { em: col, ei: 0.14, rough: 0.12, metal: 0.05 });
-        kri.vertexColors = true;
-        [["std", fels], ["metal", kri]].forEach(function (q) {
-          var em = new THREE.Mesh(IM.Assets.geo(THREE, "erzStein", q[0]), q[1]);
-          em.castShadow = em.receiveShadow = true;
-          em.userData.fxMat = true;
-          eg.add(em);
-        });
-        eg.position.set(x, y, z);
-        eg.scale.setScalar((s || 1) * 0.86);
-        c.add(eg);
-        return eg;
-      }
-      var m = new Mdl.Merger();
-      m.add("ball", 0, 1.1, 0, 3.6, 2.9, 3.0, 0x6d6276);
-      m.add("ball", 1.2, 0.6, 0.7, 2.0, 1.7, 1.9, 0x5a5064);
-      m.add("ball", -1.3, 0.5, 0.5, 1.8, 1.5, 1.8, 0x7b7084);
-      [[-0.7, 2.4, 0.5, 0.35], [0.6, 2.6, 0.3, -0.3], [0, 2.1, 1.3, 0.05], [1.4, 1.6, 1.1, -0.8], [-1.6, 1.5, 0.9, 0.9], [-0.2, 2.9, -0.3, 0.1]].forEach(function (q, i) {
-        m.add("cone", q[0], q[1], q[2], 0.62, 1.5 - (i % 3) * 0.25, 0.62, col, 0.25, 0, q[3], "gloss");
-        m.add("cone", q[0], q[1], q[2], 0.4, 1.3 - (i % 3) * 0.25, 0.4, col, 0.25, 0.5, q[3], "glow");
-      });
-      var g = m.build();
-      g.position.set(x, y, z);
-      g.scale.setScalar(s || 1);
-      c.add(g);
-      return g;
-    }
     function gemMesh(c, col, s) {
       var m = Vx.lump(col, { kind: col === 0xffd23a || col === ORE[0] ? "gold" : "gem" });
       m.scale.setScalar(s);
       c.add(m);
       return m;
-    }
-    // Lore voller Erz
-    function cart(c) {
-      var m = new Mdl.Merger();
-      m.add("rbox", 0, 1.15, 0, 3.4, 1.7, 2.5, 0x8a5a34);
-      m.add("rbox", 0, 2.0, 0, 3.8, 0.35, 2.9, 0xffc22a, 0, 0, 0, "metal");
-      m.add("rbox", 0, 0.4, 0, 3.6, 0.3, 2.6, 0x3a3a46, 0, 0, 0, "metal");
-      [[-1.1, 1.2], [1.1, 1.2], [-1.1, -1.2], [1.1, -1.2]].forEach(function (w) {
-        m.add("cyl", w[0], 0.42, w[1], 0.85, 0.3, 0.85, 0x2a2a34, HP / 2, 0, 0, "metal");
-      });
-      for (var i = 0; i < 13; i++) m.add("ball", Math.sin(i * 2.4) * 1.2, 2.25 + (i % 3) * 0.28, Math.cos(i * 1.7) * 0.8, 0.95, 0.9, 0.95, ORE[i % 4], i, i, 0, i % 2 ? "gloss" : "glow");
-      return c.add(m.build());
     }
 
     // ==================================================================
@@ -117,7 +74,7 @@
       enter: function (c) {
         sfx("bigwhoosh");
         c.at(BAR, function () {
-          Cn.slam('<span class="lg">IDLE</span><span class="lg b">MINER</span>', "logo", BAR * 1700);
+          Cn.slam('<span class="lg">MISSION</span><span class="lg b">ERDKERN</span>', "logo", BAR * 1700);
           sfx("mega");
           Vx.shake(0.7);
           A.level(3);
@@ -163,7 +120,7 @@
         Mdl.mood(h.g, "big", "open");
         var ha = hammy(c, -24.4, 0.05, 51.5, 0.9);
         c.say(b, "Hallo " + name + "! Ich bin Opa Bruno.", 0.25, 1.75, BRUNO);
-        c.say(b, "Meine Mine gehört jetzt dir!", 2.0, 1.4, BRUNO);
+        c.say(b, "Hilf mir! Wir graben bis zum Erdkern!", 2.0, 1.4, BRUNO);
         var T1 = BAR * 1.75;
         var pk = Vx.pickaxe(1);
         var pg = new THREE.Group();
@@ -319,134 +276,153 @@
     });
 
     // ==================================================================
-    // GELD VERDIENEN
+    // GRABEN
     // ==================================================================
+    /** Höhle aus echten Blöcken: Boden, Rückwand, linke Wand. ore(i, r) -> Inhalt der Rückwand */
+    function cave(c, l, ore, w) {
+      w = w || 3;
+      var cells = [];
+      var id = {};
+      for (var i = -w; i <= w; i++) {
+        for (var k = -1; k < 4; k++) cells.push({ x: i * 4, y: STAGE_Y - 2, z: k * 4, l: l });
+        for (var r = 0; r < 4; r++) {
+          id[i + "," + r] = cells.length;
+          cells.push({ x: i * 4, y: STAGE_Y + 2 + r * 4, z: -4, l: l, t: ore(i, r) });
+          // dahinter noch eine Reihe, damit Löcher tief aussehen
+          cells.push({ x: i * 4, y: STAGE_Y + 2 + r * 4, z: -8, l: l, t: (i * 7 + r * 3 + 21) % 4 === 0 ? 1 : undefined });
+        }
+      }
+      for (var k2 = 0; k2 < 4; k2++) for (var r2 = 0; r2 < 4; r2++) cells.push({ x: -w * 4 - 4, y: STAGE_Y + 2 + r2 * 4, z: k2 * 4, l: l, t: (k2 + r2 * 2) % 3 === 0 ? 0 : undefined, f: [2] });
+      var dome = c.stage(D.LAYERS[l].ores[2].Color, D.LAYERS[l].dark);
+      dome.children[1].visible = dome.children[2].visible = false;
+      var set = G3.set(cells);
+      c.add(set.g);
+      c.set = set;
+      c.id = id;
+      return set;
+    }
+    /** Hackschlag: trifft bei jeder Zeit in hits (Ende der Schwungbewegung) */
+    function digPose(h, hits, t) {
+      var u = 0.6;
+      for (var i = 0; i < hits.length; i++) {
+        var d = t - hits[i];
+        if (d < -0.24) break;
+        u = d < 0 ? -0.35 * Math.pow(-d / 0.24, 0.6) : Math.min(0.62, (d / 0.3) * 0.62);
+      }
+      h.mode = "dig";
+      h.speed = 0;
+      h.t = (HP / 2 + u * HP * 2) / 1.6;
+    }
+    function chips(x, y, z, l, col, big) {
+      Vx.debris(x, y, z, big ? 16 : 6, { color: D.LAYERS[l].rock[0], speed: big ? 11 : 7, up: 12, size: big ? 0.7 : 0.4, floor: STAGE_Y + 0.2, life: 1.2 });
+      Vx.sparks(x, y, z, big ? 34 : 14, [col, 0xffffff], { speed: big ? 13 : 9, up: 8, life: 0.7 });
+      Vx.shake(big ? 0.45 : 0.2);
+      sfx(big ? "boom" : "heavy", big ? 0.5 : 0.6);
+    }
+
     shots.push({
-      ch: "Abbauen",
-      dur: BAR * 3,
+      ch: "Graben",
+      dur: BAR * 3.6,
       tr: "iris",
-      trAt: [58, 52],
-      cam: cam([10.5, lvY + 5.4, -16.5], [12.6, lvY + 4.6, -19.6], [13, lvY + 3.6, -31], [12.8, lvY + 3.8, -31], 60, 50, "out"),
-      cap: { no: 2, t: "Bau Erz ab!", s: touch ? "<b>Tippe</b> eine Ebene an – jeder Schlag bringt Erz." : "<b>Klick</b> eine Ebene an – jeder Schlag bringt Erz." },
-      say: "Tippe eine Ebene an. Jeder Schlag bringt Erz!",
+      cam: function (k, t, o, p, l) {
+        var e = EASE.io(k);
+        p.set(lerp(9.5, 6.5, e), STAGE_Y + lerp(7.4, 5.4, e), lerp(13, 9.6, e));
+        l.set(lerp(-1, -0.4, e), STAGE_Y + 3.4, -2.5);
+        o.fov = lerp(60, 54, e);
+      },
+      cap: { no: 2, t: "Grab dich nach unten!", s: touch ? "Halte den Knopf <b>⛏️</b> gedrückt – oder tippe auf einen Block." : "Halte die <b>Maus</b> auf einem Block gedrückt – oder die Taste <b>F</b>." },
+      say: "Grab dich mit der Spitzhacke nach unten! Überall stecken Erze.",
       sayO: BRUNO,
       enter: function (c) {
-        var h = c.hero(11, lvY + 0.1, -29.6, 1.15);
-        Cn.hold(h.g, Vx.pickaxe(1), 0.62);
-        Mdl.mood(h.g, null, "grin");
-        var cols = [ORE[1], ORE[0], ORE[2]];
-        c.rock = oreRock(c, 15.2, lvY + 0.1, -29.2, cols[0], 1);
-        var pet = hammy(c, 8.2, lvY + 0.1, -27.6, 0.9, 0.9);
-        pet.joy = true;
-        c.fly = [];
-        [0.75, 1.75, 2.75, 3.6, 4.45].forEach(function (t0, i) {
-          if (t0 > BAR * 3 - 0.5) return;
-          var big = i === 4;
-          c.tap({ x: 15.2, y: lvY + 2.4, z: -28 }, t0, function () {
-            h.play("slam", 0.62);
-            sfx("whoosh", 0.8);
-          });
-          c.at(t0 + 0.27, function () {
-            c.kick = 1;
-            Vx.flare(14.6, lvY + 2.8, -28, big ? 11 : 6, { color: cols[i % 3], life: 0.22 });
-            Vx.sparks(14.6, lvY + 2.8, -28.2, big ? 44 : 20, [cols[i % 3], 0xffffff], { speed: 12, up: 10, life: 0.8 });
-            Vx.debris(15, lvY + 2.6, -28.6, big ? 16 : 6, { color: cols[i % 3], speed: 8, up: 13, size: 0.4, floor: lvY + 0.3, life: 1.3 });
-            Vx.shake(big ? 0.8 : 0.35);
-            sfx(big ? "boom" : "heavy", 0.75);
-            if (big) Cn.slow(0.3, 0.45);
-            for (var j = 0; j < 3; j++) {
-              var m = gemMesh(c, cols[(i + j) % 3], 0.42);
-              c.fly.push({ m: m, t: 0, d: j * 0.09, a: j * 2 });
-            }
-          });
+        cave(c, 0, function (i, r) {
+          return [[1, 0, undefined, 2], [0, 2, 0, undefined], [2, undefined, 1, 0]][(i + 9) % 3][r];
         });
+        var h = c.hero(0, STAGE_Y + 0.03, 1.2, HP - 0.12);
+        Cn.hold(h.g, G3.pickModel(0), 1);
+        Mdl.mood(h.g, null, "grin");
+        c.h = h;
+        var pet = hammy(c, -5.2, STAGE_Y + 0.03, 2.6, 2.2);
+        pet.joy = true;
+        // vier Blöcke: links, Mitte unten, Mitte oben, rechts
+        var goal = [[0, 0], [0, 1], [1, 0], [1, 1]];
+        c.hits = [];
+        c.fly = [];
+        var bag = c.el("cn-cash", "🎒 <b>0 / 20</b>").querySelector("b");
+        var have = 0;
+        if (touch) {
+          var btn = c.hud("#digBtn");
+          c.at(0.15, function () {
+            c.finger().tg = btn || { x: root.innerWidth * 0.82, y: root.innerHeight * 0.82 };
+            c.finger().d.classList.add("dn");
+          });
+        }
+        goal.forEach(function (q, n) {
+          var t0 = 0.75 + n * BAR * 0.78;
+          var cell = c.id[q[0] + "," + q[1]];
+          var x = q[0] * 4, y = STAGE_Y + 2 + q[1] * 4;
+          var ty = c.set.cells[cell].t;
+          var col = ty === undefined ? D.LAYERS[0].rock[0] : D.LAYERS[0].ores[ty].Color;
+          if (!touch)
+            c.at(Math.max(0, t0 - 0.55), function () {
+              c.finger().tg = { x: x, y: y, z: -2 };
+            });
+          if (n === 2)
+            c.at(t0 - 0.5, function () {
+              c.go = 1;
+            });
+          for (var j = 0; j < 3; j++)
+            (function (j) {
+              c.hits.push(t0 + j * 0.36);
+              c.at(t0 + j * 0.36, function () {
+                c.set.hit(cell, (j + 1) / 3);
+                chips(x, y, -1.9, 0, col, j === 2);
+                if (j < 2) return;
+                c.set.kill(cell);
+                sfx("coins", 0.4);
+                for (var f = 0; f < 4; f++) c.fly.push({ m: gemMesh(c, col, 0.5), t: 0, d: f * 0.07, x: x, y: y });
+                c.at(c.t + 0.6, function () {
+                  have += 2;
+                  bag.textContent = have + " / 20";
+                  bag.parentNode.classList.toggle("bump");
+                });
+              });
+            })(j);
+        });
+        c.noFinger(BAR * 3.2);
       },
       upd: function (c, t, k, dt) {
-        c.kick = Math.max(0, (c.kick || 0) - dt * 5);
-        c.rock.scale.set(1 + c.kick * 0.1, 1 - c.kick * 0.13, 1 + c.kick * 0.1);
-        c.rock.rotation.z = Math.sin(t * 60) * 0.05 * c.kick;
+        digPose(c.h, c.hits, t);
+        if (c.go) {
+          c.go += dt * 3;
+          c.h.g.position.x = lerp(0, 3.4, EASE.io(clamp(c.go - 1, 0, 1)));
+        }
+        c.set.tick(dt);
+        var P = c.h.g.position;
         c.fly.forEach(function (f) {
           f.t += dt;
-          var q = clamp((f.t - f.d) / 0.95, 0, 1);
+          var q = clamp((f.t - f.d) / 0.6, 0, 1);
           f.m.visible = q > 0 && q < 1;
-          var e = EASE.in(q);
-          f.m.position.set(lerp(15 + Math.sin(f.a) * q * 5, -7, e), lvY + 3 + Math.sin(q * HP) * 4, lerp(-28, -30, e));
+          f.m.position.set(lerp(f.x + Math.sin(f.d * 40) * 1.4, P.x, q), lerp(f.y, P.y + 3, q) + Math.sin(q * HP) * 2.4, lerp(-2, P.z + 0.8, q));
           f.m.rotation.set(f.t * 6, f.t * 8, 0);
         });
       },
     });
 
-    // Aufzug: Lore voller Erz, der Hamster sitzt oben drauf
+    // ==================================================================
+    // VERKAUFEN: Geldregen beim Händler
+    // ==================================================================
     shots.push({
       ch: "Verkaufen",
-      dur: BAR * 2.3,
-      tr: "wipe",
-      cam: function (k, t, o, p, l) {
-        var y = this.cy || lvY;
-        p.set(lerp(-1, 5, k), y + lerp(1.6, 4.4, k), lerp(-17.5, -15, k));
-        l.set(-6.6, y + 2.6, -31);
-        o.fov = lerp(46, 56, k);
-        o.roll = lerp(-0.05, 0.04, k);
-      },
-      cap: { no: 3, t: "Der Aufzug holt es hoch", s: "Je besser der Aufzug, desto mehr Erz auf einmal." },
-      say: "Der Aufzug bringt das Erz nach oben.",
-      sayO: BRUNO,
-      enter: function (c) {
-        var g = new THREE.Group();
-        var m = new Mdl.Merger();
-        m.add("rbox", 0, 0, 0, 7.4, 0.5, 5.4, 0x8a5a34);
-        m.add("rbox", 0, -0.32, 0, 7.8, 0.3, 5.8, 0x3a3a46, 0, 0, 0, "metal");
-        [-3.4, 3.4].forEach(function (x) {
-          m.add("rbox", x, 4, -2.4, 0.4, 8, 0.4, 0xffc22a, 0, 0, 0, "metal");
-        });
-        m.add("rbox", 0, 8, -2.4, 7.4, 0.5, 0.6, 0xffc22a, 0, 0, 0, "metal");
-        [-2.6, 2.6].forEach(function (x) {
-          m.add("ball2", x, 7.5, -2.1, 0.6, 0.6, 0.6, 0xffe9a0, 0, 0, 0, "glow");
-          m.add("cyl", x, 48, -2.4, 0.12, 80, 0.12, 0x2a2a34, 0, 0, 0, "metal");
-        });
-        g.add(m.build());
-        c.add(g);
-        c.lift = g;
-        c.cart = cart(c);
-        c.cart.rotation.y = 0.35;
-        c.pet1 = hammy(c, 0, 0, 0, 0.75, 1);
-        c.pet1.joy = true;
-        c.h = c.hero(0, 0, 0, 0.6);
-        c.h.mode = "gWave";
-        c.h.speed = 0.5;
-        sfx("riser", 0.7);
-        for (var i = 0; i < 8; i++)
-          c.at(i * 0.45, function () {
-            sfx("block", 0.25);
-          });
-        c.at(BAR * 1.95, function () {
-          sfx("gong", 0.5);
-          Vx.sparks(-7, 4, -30, 30, [0xffd34a, 0xffffff], { speed: 9, up: 10, life: 0.9 });
-        });
-      },
-      upd: function (c, t, k) {
-        var y = lerp(lvY + 0.3, 1.2, EASE.io(clamp(t / (BAR * 1.95), 0, 1)));
-        this.cy = y;
-        c.lift.position.set(-7, y, -31);
-        c.cart.position.set(-8.2, y + 0.25, -30.6);
-        c.cart.rotation.z = Math.sin(t * 9) * 0.012;
-        c.pet1.g.position.set(-8.2, y + 3, -30.6);
-        c.h.g.position.set(-4.9, y + 0.28, -30.2);
-        c.h.t %= 1;
-      },
-    });
-
-    // Händler: Geldregen
-    shots.push({
       dur: BAR * 3,
+      tr: "wipe",
       a: [-26.5, 3, -4.5],
       b: [-25, 6.6, -2],
       la: [-34.5, 5.4, -15],
       lb: [-37, 6.4, -20],
       ease: "io",
       fov: [52, 62],
-      cap: { no: 4, t: "Der Händler zahlt dafür", s: "Mehr Erz = mehr 💵 Geld für deine Mine!" },
-      say: "Oben kauft der Händler alles. Das gibt Geld!",
+      cap: { no: 3, t: "Rucksack voll? Verkaufen!", s: "Lauf zum <b>Händler</b> neben der Grube. Er zahlt dir 💵 Geld." },
+      say: "Ist dein Rucksack voll? Dann verkauf alles beim Händler!",
       sayO: BRUNO,
       enter: function (c) {
         var h = c.hero(-33, 0.05, -14, 0.62);
@@ -454,7 +430,7 @@
         Mdl.mood(h.g, "happy", "open");
         var ha = hammy(c, -29.6, 0.05, -13.2, 0.35);
         ha.joy = true;
-        c.money([[0.2, 0], [BAR * 0.9, 1250], [BAR * 1.8, 48000], [BAR * 2.8, 1250000]]);
+        c.money([[0.2, 0], [BAR * 0.9, 120], [BAR * 1.8, 850], [BAR * 2.8, 4200]]);
         for (var i = 0; i < 12; i++) {
           c.at(0.15 + i * BAR * 0.23, function () {
             Vx.sparks(-37, 7, -20, 24, 0xffffff, { pool: "coin", speed: 9, up: 24, life: 1.8, size: 1.15, gravity: 30, spread: 6 });
@@ -482,266 +458,323 @@
       },
     });
 
-    // Upgrades: echter Knopf, Karte, dreimal tippen
+    // ==================================================================
+    // AUSRÜSTUNG: echter Knopf, Karte, dreimal tippen
+    // ==================================================================
     shots.push({
-      ch: "Upgraden",
+      ch: "Ausrüstung",
       dur: BAR * 3.3,
       tr: "wipe",
       letter: false,
-      cam: cam([40, 20, 20], [26, 9, 8], [14, -3, -26], [13, -7, -30], 58, 60),
-      cap: { no: 5, t: "Mach alles besser!", s: "Tippe auf <b>⬆️ Upgrades</b> – dann wird deine Mine schneller.", mid: true },
-      say: "Mit dem Geld machst du alles besser. Tippe auf Upgrades!",
+      a: [4.5, STAGE_Y + 3.2, 13],
+      b: [-1.5, STAGE_Y + 4.4, 10.5],
+      la: [3.6, STAGE_Y + 3.2, 0],
+      ease: "io",
+      fov: [54, 50],
+      cap: { no: 4, t: "Bessere Hacke, mehr Erz", s: "Tippe auf <b>⛏️ Ausrüstung</b>: bessere Hacken und größere Rucksäcke.", mid: true },
+      say: "Mit dem Geld kaufst du bessere Hacken und größere Rucksäcke!",
       sayO: BRUNO,
       enter: function (c) {
-        var b = c.hud('#sidebar [data-arg="upgrades"]');
-        c.tap(b, 1.15, function () {
+        c.stage(0xffb040, 0x7a3a10);
+        var h = c.hero(0, STAGE_Y, 0, 0.35);
+        c.h = h;
+        h.mode = "idle";
+        Mdl.mood(h.g, null, "grin");
+        var TI = [0, 3, 7, 14];
+        var held = null;
+        function take(n) {
+          if (held && held.parent) held.parent.remove(held);
+          held = G3.pickModel(TI[n]);
+          Cn.hold(h.g, held, 1.25);
+        }
+        take(0);
+        c.tap(c.hud('#sidebar [data-arg="gear"]'), 1.1, function () {
           sfx("boing", 0.5);
-          var d = c.el("cn-card", '<span class="ci">⛏️</span><div class="ct">Ebene 1<small>Erzwert <b class="lv">Lv 9</b></small></div><span class="cb">⬆️ Kaufen</span>');
-          c.card = d;
-          c.btn = d.querySelector(".cb");
+          var P = D.PICKS[TI[1]];
+          c.card = c.el("cn-card", '<span class="ci">⛏️</span><div class="ct"><i class="nm">' + P.Name + '</i><small>Kraft <b class="lv">' + P.Power + '</b></small></div><span class="cb">Kaufen</span>');
+          c.btn = c.card.querySelector(".cb");
         });
-        [2.35, 3.2, 4.05].forEach(function (t, i) {
+        [2.2, 3.05, 3.9].forEach(function (t, i) {
           c.tap(
             function () {
               return c.btn;
             },
             t,
             function () {
+              var P = D.PICKS[TI[i + 1]];
               c.btn.classList.add("cn-press");
               setTimeout(function () {
                 if (c.btn) c.btn.classList.remove("cn-press");
               }, 150);
-              c.card.querySelector(".lv").textContent = "Lv " + [10, 25, 50][i];
-              var x = [14, -7, 30][i];
-              Vx.column(x, 0, [-27, -34, -24][i], 1.7, 34, { color: [0x4fd8ff, 0x7aff7a, 0xffc83a][i], core: 0xffffff, life: 1.1, op: 0.6 });
-              Vx.sparks(x, 2, -24, 30, [0xffd34a, 0x7aff7a, 0xffffff], { speed: 8, up: 22, life: 1.1, gravity: 5 });
-              Vx.flare(x, 5, -24, 20 + i * 8, { color: 0xffe28a, life: 0.35 });
+              c.card.querySelector(".nm").textContent = P.Name;
+              c.card.querySelector(".lv").textContent = P.Power.toLocaleString("de-DE");
+              take(i + 1);
+              h.play("upper", 0.5);
+              h.mode = "victory";
+              Vx.column(0, STAGE_Y, 0, 1.8, 26, { color: P.Color, core: 0xffffff, life: 1, op: 0.55 });
+              Vx.sparks(1, STAGE_Y + 5, 0.5, 34, [P.Color, 0xffffff, 0xffd34a], { speed: 11, up: 12, life: 1 });
+              Vx.flare(1, STAGE_Y + 6, -1, 14 + i * 6, { color: P.Color, life: 0.4 });
               Vx.shake(0.25 + i * 0.15);
               sfx("sparkle");
               sfx("coins", 0.5);
             }
           );
         });
-        c.at(4.5, function () {
-          Cn.slam("DOPPELT SO SCHNELL!", "up", 900);
+        c.at(4.4, function () {
+          Cn.slam("VIEL STÄRKER!", "up", 1000);
           sfx("fanfare", 0.6);
         });
-        c.noFinger(4.7);
+        c.noFinger(4.5);
       },
     });
 
-    // Neue Ebene: Bohrfahrt in die Tiefe, die Bretter fliegen weg
+    // ==================================================================
+    // SCHICHTEN: mit dem Aufzug an allen vorbei bis zum Erdkern
+    // ==================================================================
     shots.push({
-      dur: BAR * 2.4,
+      ch: "Schichten",
+      dur: BAR * 3.4,
       flash: "rgba(255,190,80,.9)",
       cam: function (k, t, o, p, l) {
-        var T1 = BAR * 0.95;
-        if (t < T1) {
-          var e = EASE.io(clamp(t / T1, 0, 1));
-          p.set(lerp(24, 19, e), lerp(9, lvY * 2 + 6, e), lerp(0, -15, e));
-          l.set(14, lerp(0, lvY * 2 + 3, e), -32);
-          o.fov = lerp(70, 56, e);
-          o.roll = (1 - e) * 0.14;
-        } else {
-          var f = EASE.out((t - T1) / (BAR * 2.4 - T1));
-          p.set(lerp(9, 13, f), lvY + lerp(3.2, 6.4, f), lerp(-20.5, -14.5, f));
-          l.set(lerp(12, 13.5, f), lvY + 3.4, -31);
-          o.fov = lerp(66, 56, f);
-        }
+        var y = this.y === undefined ? STAGE_Y + 34 : this.y;
+        p.set(lerp(11, 7.5, k), y + lerp(5.5, 4, k), lerp(15, 12.5, k));
+        l.set(-0.5, y + 3, -2);
+        o.fov = lerp(64, 58, k);
+        o.roll = Math.sin(t * 1.3) * 0.025;
       },
-      cap: { t: "Grab immer tiefer", s: "Neue Ebenen bringen <b>viel mehr</b> Geld." },
-      enter: function (c) {
-        var T1 = BAR * 0.95;
-        Cn.lines(true, "rgba(255,230,170,.9)");
+      cap: { no: 5, t: "Zehn Schichten warten", s: "Stein, Moos, Gold, Eis, Lava … Ganz unten liegt der <b>Erdkern</b>!" },
+      say: "Je tiefer du kommst, desto wertvoller das Erz. Ganz unten ist der Erdkern!",
+      sayO: BRUNO,
+      enter: function (c, s) {
+        var LS = [0, 1, 2, 4, 6, 7, 9];
+        c.LS = LS;
+        var cells = [];
+        LS.forEach(function (l, n) {
+          for (var r = 0; r < 3; r++)
+            for (var i = -4; i <= 3; i++) {
+              var h = (i * 13 + r * 7 + l * 5 + 80) % 7;
+              cells.push({ x: i * 4, y: STAGE_Y + 34 - n * 12 - r * 4, z: -5, l: l, t: h < 2 ? 0 : h === 3 ? 1 : h === 5 && r === 1 ? 2 : undefined });
+            }
+        });
+        var dome = (c.dome = c.stage(D.LAYERS[0].ores[2].Color, D.LAYERS[0].dark));
+        dome.children[1].visible = dome.children[2].visible = false;
+        var set = G3.set(cells);
+        c.add(set.g);
+        // Aufzug
+        var m = new Mdl.Merger();
+        m.add("rbox", 0, -0.25, 0, 6.4, 0.5, 5.2, 0x8a5a34);
+        m.add("rbox", 0, -0.6, 0, 6.8, 0.3, 5.6, 0x3a3a46, 0, 0, 0, "metal");
+        [-3, 3].forEach(function (x) {
+          m.add("rbox", x, 3.9, -2.2, 0.35, 7.8, 0.35, 0xffc22a, 0, 0, 0, "metal");
+          m.add("ball2", x, 7.2, -1.9, 0.6, 0.6, 0.6, 0xffe9a0, 0, 0, 0, "glow");
+        });
+        m.add("rbox", 0, 7.8, -2.2, 6.4, 0.45, 0.5, 0xffc22a, 0, 0, 0, "metal");
+        m.add("cyl", 0, 48, -2.2, 0.14, 80, 0.14, 0x2a2a34, 0, 0, 0, "metal");
+        c.lift = c.add(m.build());
+        c.h = c.hero(0, 0, 0, 0.55);
+        c.h.mode = "gWave";
+        c.h.speed = 0.5;
+        Cn.hold(c.h.g, G3.pickModel(7), 1);
+        c.pet1 = hammy(c, 0, 0, 0, 0.75, 1);
+        c.pet1.joy = true;
+        c.cur = -1;
         sfx("riser", 0.7);
-        [0.5, 0.75].forEach(function (q) {
-          c.at(T1 * q, function () {
-            Vx.shake(0.45);
-            Vx.debris(14, lvY * 2 + 3, -28, 7, { color: 0x9a6a3a, speed: 9, up: 10, floor: lvY * 2, life: 1 });
-            sfx("heavy");
-          });
-        });
-        c.at(T1, function () {
-          Cn.lines(false);
-          Cn.flash("#ffe2a0", 420);
-          var men = [[8.4, -28.4, 0.7], [18.6, -28.2, -0.7], [13.4, -31.4, 0]];
-          men.forEach(function (q, i) {
-            var a = c.human(Mdl.hash("tief" + i), null, { miner: true }, q[0], lvY + 0.1, q[1], q[2]);
-            a.mode = "dig";
-            a.speed = 1.3;
-            a.t = i * 0.7;
-            oreRock(c, q[0] + Math.sin(q[2]) * 3.2, lvY + 0.1, q[1] + Math.cos(q[2]) * 2.6, ORE[[2, 1, 3][i]], 0.72);
-          });
-          hammy(c, 13.4, lvY + 0.1, -25.2, 0, 1).joy = true;
-          Vx.explosion(14, lvY + 3, -34, 5, 0xb06bff, { air: true });
-          Vx.debris(14, lvY + 3, -28, 20, { color: 0x9a6a3a, speed: 13, up: 18, floor: lvY + 0.3 });
-          Vx.sparks(14, lvY + 5, -29, 60, [0xb06bff, 0x4fd8ff, 0xffd34a], { speed: 14, up: 12, life: 1.4 });
-          Vx.shake(0.9);
-          Cn.slam("NEUE EBENE!", "gold big", 1500);
-          sfx("boom");
-          sfx("fanfare", 0.7);
-        });
+      },
+      upd: function (c, t, k) {
+        var y = STAGE_Y + lerp(33, -44, EASE.io(clamp(k * 1.06, 0, 1)));
+        this.y = y;
+        c.lift.position.set(-1, y, 0);
+        c.h.g.position.set(-2.2, y + 0.03, 0.4);
+        c.h.t %= 1;
+        c.pet1.g.position.set(0.8, y + 0.03, 0.8);
+        c.dome.position.y = y;
+        var n = clamp(Math.floor((STAGE_Y + 36 - (y + 3)) / 12), 0, c.LS.length - 1);
+        if (n !== c.cur) {
+          c.cur = n;
+          var L = D.LAYERS[c.LS[n]];
+          c.stageU.uC.value.set(L.ores[2].Color);
+          c.stageU.uC2.value.set(L.dark);
+          var last = n === c.LS.length - 1;
+          Cn.slam(L.Icon + " " + esc(L.Name).toUpperCase(), last ? "gold big" : "up", last ? 1500 : 620);
+          Vx.sparks(-1, y + 3, -2, last ? 70 : 24, [L.ores[1].Color, L.ores[2].Color, 0xffffff], { speed: last ? 15 : 9, up: 9, life: 1 });
+          Vx.shake(last ? 0.8 : 0.25);
+          sfx(last ? "fanfare" : "heavy", 0.5);
+        }
       },
     });
 
     // ==================================================================
-    // MANAGER
+    // HELFER befreien
     // ==================================================================
-    var RAR = ["Common", "Rare", "Epic", "Legendary", "Mythic"];
     shots.push({
-      ch: "Manager",
-      dur: BAR * 3.4,
+      ch: "Helfer",
+      dur: BAR * 3.2,
       tr: "iris",
       cam: function (k, t, o, p, l) {
-        var T1 = BAR * 1.7;
-        if (t < T1) {
-          var e = EASE.io(t / T1);
-          p.set(lerp(-17, 6, e), lerp(3.2, 4.4, e), lerp(92.5, 93, e));
-          l.set(lerp(-7, 5, e), 4, 80);
-          o.fov = lerp(58, 50, e);
-        } else {
-          var f = EASE.out((t - T1) / (BAR * 1.7));
-          p.set(lerp(9, 3, f), lerp(3, 4.2, f), lerp(90.5, 96, f));
-          l.set(lerp(5.8, 5, f), 4.4, 82);
-          o.fov = lerp(44, 56, f);
-        }
+        var e = EASE.io(clamp((t - BAR * 1.1) / 1.4, 0, 1));
+        p.set(lerp(6.5, 0.5, e), STAGE_Y + lerp(4.8, 5, e), lerp(9.5, 15, e));
+        l.set(lerp(0.4, 0, e), STAGE_Y + lerp(3, 3.6, e), lerp(-3, 0, e));
+        o.fov = lerp(52, 54, e);
       },
-      cap: { no: 6, t: "Kauf Manager am Laufband", s: "Sie arbeiten <b>ganz von allein</b> – sogar wenn du offline bist!" },
-      say: "Kauf Manager! Sie arbeiten auch, wenn du schläfst.",
+      cap: { no: 6, t: "Befreie Helfer", s: "Siehst du einen <b>gelben Helm</b>? Hack den Block auf! Helfer verdienen von allein ein bisschen mit." },
+      say: "Hinter gelben Helmen steckt jemand fest. Befreie ihn, dann hilft er dir!",
       sayO: BRUNO,
-      exit: function () {
-        W.hideMarket = false;
-      },
       enter: function (c) {
-        W.hideMarket = true;
-        c.row = RAR.map(function (r, i) {
-          return c.human(Mdl.hash("film" + i), r, {}, -14 + i * 6.5, 0.35, 80, 0);
+        cave(c, 1, function (i, r) {
+          return i === 0 && r === 0 ? "helmet" : [0, undefined, 1, undefined, 2][(i * 3 + r * 2 + 20) % 5];
         });
-        RAR.forEach(function (r, i) {
-          var d = F.rarityDef(r);
-          c.at(0.12 + i * BAR * 0.32, function () {
-            var a = c.row[i];
-            var cc = d ? K.parseCol(d.Color) : 0xffffff;
-            Vx.column(a.g.position.x, 1.2, 78.6, 1.7, 15, { color: cc, core: cc, life: 0.9, op: 0.45 });
-            Vx.flare(a.g.position.x, 5, 80.5, 12, { color: cc, life: 0.4 });
-            Cn.slam(esc(d ? d.Name : r).toUpperCase(), "rar", 400);
-            K.slamVar("--sc", d ? d.Color : "#fff");
-            a.play("gHop", 0.9);
-            Vx.shake(0.2 + i * 0.08);
-            sfx(i === 4 ? "ult" : "heavy", 0.6);
+        var h = c.hero(-1.4, STAGE_Y + 0.03, 1.4, HP - 0.35);
+        Cn.hold(h.g, G3.pickModel(3), 1);
+        c.h = h;
+        c.hits = [0.7, 1.1, 1.5];
+        var cell = c.id["0,0"];
+        c.hits.forEach(function (t, j) {
+          c.at(t, function () {
+            c.set.hit(cell, (j + 1) / 3);
+            chips(0, STAGE_Y + 2, -1.9, 1, 0xffd23a, j === 2);
+            if (j === 2) c.set.kill(cell);
           });
         });
-        var T1 = BAR * 1.7;
+        var T1 = 1.5;
         c.at(T1, function () {
-          Cn.slam("");
-          c.h = c.hero(1.2, 0.05, 86.4, 2.45);
-          var d = c.el("cn-card low", '<span class="ci">👔</span><div class="ct">Legendärer Manager<small>arbeitet <b>rund um die Uhr</b></small></div><span class="cb">💵 Kaufen</span>');
-          c.btn = d.querySelector(".cb");
-          c.card = d;
+          var a = (c.a = c.human(Mdl.hash("film3"), "Legendary", { miner: true }, 0, STAGE_Y + 0.03, -4, 0));
+          a.mode = "jump";
+          c.out = 0;
+          Mdl.mood(a.g, "happy", "open");
+          c.say(a, "Danke! Ich komme mit!", 0.5 + T1, 1.7, false);
+          Vx.flare(0, STAGE_Y + 3, -3, 16, { color: 0xffd23a, life: 0.5 });
+          Vx.sparks(0, STAGE_Y + 3, -2, 46, [0xffd34a, 0xffffff], { speed: 12, up: 12, life: 1.1 });
+          sfx("fanfare", 0.8);
+          c.done = true;
+          h.mode = "cheer";
+          h.speed = 1;
+          h.g.rotation.y = 0.2;
         });
-        c.tap(
-          function () {
-            return c.btn;
-          },
-          T1 + 1.0,
-          function () {
-            c.btn.classList.add("cn-press");
-            c.bought = 0.0001;
-            var a = c.row[3];
-            Vx.column(a.g.position.x, 1, 80, 2.6, 22, { color: 0xffbe00, core: 0xffffff, life: 1.3 });
-            Vx.sparks(a.g.position.x, 4, 80.5, 46, [0xffd34a, 0xffffff], { speed: 12, up: 14, life: 1.2 });
-            Vx.shock(a.g.position.x, 81, 10, 0xffbe00, 0.6);
-            sfx("fanfare");
-            sfx("crowd", 0.6);
-            c.h.mode = "cheer";
-          }
-        );
-        c.at(T1 + 1.25, function () {
-          if (c.card) c.card.style.display = "none";
+        // die anderen kommen dazu
+        ["Rare", "Epic", "Mythic"].forEach(function (r, i) {
+          c.at(T1 + 0.9 + i * 0.35, function () {
+            var x = [-6.2, 6.2, 9.6][i];
+            var b = c.human(Mdl.hash("film" + i), r, { miner: true }, x, STAGE_Y + 0.03, 0.4 - (i % 2), x < 0 ? 0.3 : -0.3);
+            b.mode = "victory";
+            Vx.column(x, STAGE_Y, 0.4, 1.6, 14, { color: [0x4a9aff, 0xb45cff, 0xff4a6a][i], core: 0xffffff, life: 0.8, op: 0.45 });
+            sfx("sparkle", 0.7);
+          });
         });
-        c.noFinger(T1 + 1.2);
-        c.at(T1 + 1.75, function () {
-          c.h.g.rotation.y = 0.35;
-          c.h.mode = "gFlex";
-          c.h.speed = 0.5;
+        c.at(BAR * 2.35, function () {
+          Cn.slam("💤 VERDIENEN AUCH NACHTS", "up", 1300);
+          sfx("coins");
         });
       },
       upd: function (c, t, k, dt) {
-        if (c.h && c.h.mode === "gFlex") c.h.t %= 1;
-        if (c.bought) {
-          // Sprung vom Band zum Spieler
-          c.bought += dt;
-          var q = clamp(c.bought / 0.7, 0, 1);
-          var a = c.row[3];
-          a.g.position.set(lerp(5.5, 6.2, q), 0.35 * (1 - q) + 0.05 + Math.sin(q * HP) * 3.4, lerp(80, 86.2, q));
-          a.mode = q < 1 ? "jump" : "victory";
-          if (q >= 1 && !c.landed) {
-            c.landed = 1;
-            Vx.shock(6.2, 86.2, 7, 0xffd24a, 0.5);
-            Vx.shake(0.35);
-            sfx("punch");
-          }
+        if (!c.done) digPose(c.h, c.hits, t);
+        c.set.tick(dt);
+        if (c.a) {
+          c.out += dt;
+          var q = clamp(c.out / 0.6, 0, 1);
+          c.a.g.position.set(lerp(0, 2.4, q), STAGE_Y + 0.03 + Math.sin(q * HP) * 2, lerp(-4, 0.8, q));
+          if (q >= 1 && c.a.mode === "jump") c.a.mode = "gWave";
+          if (c.a.mode === "gWave") c.a.t %= 1;
         }
       },
     });
 
     // ==================================================================
-    // SAMMELN
+    // HÖHLEN und Wächter
     // ==================================================================
     shots.push({
-      ch: "Sammeln",
-      dur: BAR * 3,
+      ch: "Höhlen",
+      dur: BAR * 3.6,
       tr: "fade",
       cam: function (k, t, o, p, l) {
-        var i = Math.min(2, Math.floor(t / BAR));
-        var kk = t / BAR - i;
-        var a = [-0.5, 0.45, 0][i] + kk * 0.35 * (i % 2 ? -1 : 1);
-        var r = lerp(17, 12.5, EASE.out(kk));
-        p.set(Math.sin(a) * r, STAGE_Y + [2.2, 6, 3.5][i], Math.cos(a) * r);
-        l.set(0, STAGE_Y + 4.2, 0);
-        o.fov = lerp(58, 46, EASE.out(kk));
-        o.roll = [0.06, -0.06, 0][i];
+        var e = EASE.io(k);
+        p.set(lerp(-9, 11, e), STAGE_Y + lerp(3.4, 6, e), lerp(14, 14.5, e));
+        l.set(lerp(1.5, -0.5, e), STAGE_Y + 4.4, 0);
+        o.fov = lerp(62, 58, e);
+        o.roll = lerp(-0.05, 0.03, e);
       },
-      cap: { no: 7, t: "Finde geheime Brainrots", s: "Mega selten – und sie bringen <b>riesige</b> Boni!" },
-      say: "Ganz selten findest du geheime Brainrots!",
+      cap: { no: 7, t: "Höhlen und Wächter", s: "Unten warten Truhen, Monster und drei <b>Wächter</b>. Spring über ihre Welle!" },
+      say: "In den Höhlen warten Monster und Wächter. Spring über ihre Wellen und hol dir den Schatz!",
       sayO: BRUNO,
       enter: function (c) {
-        c.stage(0xb040ff, 0x3a0aff);
-        var ids = ["Tralalero", "TungSahur", "StrawberryElephant"].map(function (id) {
-          return F.brainrotDef(id) ? id : null;
-        });
-        IM.Config.Brainrots.List.forEach(function (b) {
-          var j = ids.indexOf(null);
-          if (j >= 0 && ids.indexOf(b.Id) < 0) ids[j] = b.Id;
-        });
-        c.bs = ids.map(function (id, i) {
-          var a = c.actor(Mdl.brainrot(id, {}), 0, STAGE_Y, 0, 0);
-          a.brain = true;
-          a.g.visible = false;
-          a.g.scale.setScalar(1.15);
-          c.at(i * BAR + 0.02, function () {
-            c.bs.forEach(function (x) {
-              x.g.visible = x === a;
-            });
-            var d = F.brainrotDef(id);
-            var col = [0xb040ff, 0xffb020, 0xff3a7a][i];
-            c.stageU.uC.value.set(col);
-            Vx.flare(0, STAGE_Y + 4, -3, 46, { color: col, life: 0.5 });
-            Vx.shock(0, 0, 9, 0xffffff, 0.5, STAGE_Y + 0.1);
-            Cn.slam(esc(d ? d.Name : id), "brain", BAR * 800);
-            if (i) Cn.flash("rgba(255,255,255,.9)", 240);
-            Vx.shake(0.6);
-            sfx("heavy");
+        cave(c, 2, function (i, r) {
+          return [undefined, 0, undefined, 2, 1][(i * 3 + r * 2 + 20) % 5];
+        }, 6);
+        c.b = c.add(IM.Hoehlen.figure(2));
+        c.b.userData.rig.body.children[0].material.color.multiplyScalar(1.6);
+        c.b.position.set(5.5, STAGE_Y + 0.03, 1);
+        c.b.rotation.y = -HP / 2;
+        c.h = c.hero(-6, STAGE_Y + 0.03, 1, HP / 2);
+        c.h.mode = "guard";
+        Cn.hold(c.h.g, G3.pickModel(7), 1);
+        Mdl.mood(c.h.g, null, "smirk", "angry");
+        var ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), Vx.glow(0x6ae04a, 0.9, 1.6));
+        ring.userData.fxMat = true;
+        ring.material.side = THREE.DoubleSide;
+        ring.rotation.x = -HP / 2;
+        ring.visible = false;
+        c.ring = c.add(ring);
+        c.slam = [BAR * 0.7, BAR * 1.75];
+        c.slam.forEach(function (t) {
+          c.at(t, function () {
+            Vx.shake(0.9);
+            Vx.debris(2.5, STAGE_Y + 0.5, 1, 14, { color: D.LAYERS[2].rock[0], speed: 12, up: 14, floor: STAGE_Y + 0.2 });
+            sfx("boom", 0.8);
           });
-          return a;
+          c.at(t + 0.18, function () {
+            c.jump = 0.0001;
+            c.h.play("flip", 0.7);
+            sfx("whoosh");
+          });
+        });
+        c.at(BAR * 1.95, function () {
+          Cn.slow(0.35, 0.5);
+        });
+        // dann ist man dran
+        [0, 0.32, 0.64].forEach(function (d, i) {
+          c.at(BAR * 2.35 + d, function () {
+            c.h.play(["punchR", "punchL", "slam"][i], 0.4);
+            Vx.flare(3.4, STAGE_Y + 5, 2, i === 2 ? 14 : 8, { color: 0xffffff, life: 0.25 });
+            Vx.sparks(3.6, STAGE_Y + 5, 1.6, i === 2 ? 60 : 24, [0x9aff6a, 0xffffff, 0xffd34a], { speed: 13, up: 9, life: 0.8 });
+            Vx.shake(i === 2 ? 0.8 : 0.35);
+            sfx(i === 2 ? "mega" : "punch", 0.7);
+            if (i === 2) {
+              c.ko = 0.0001;
+              Cn.slow(0.4, 0.4);
+            }
+          });
+        });
+        c.at(BAR * 3, function () {
+          Cn.slam("+4 💎 UND EIN HELFER!", "gold big", 1300);
+          Vx.sparks(5, STAGE_Y + 3, 1, 60, 0xffffff, { pool: "coin", speed: 11, up: 20, life: 1.6, gravity: 28, spread: 3 });
+          c.h.mode = "victory";
+          Mdl.mood(c.h.g, "happy", "grin");
+          sfx("fanfare");
         });
       },
-      upd: function (c, t) {
-        c.bs.forEach(function (a, i) {
-          var kk = (t - i * BAR) / 0.3;
-          a.g.position.y = STAGE_Y + (kk < 1 && kk > 0 ? (1 - kk) * 7 : Math.abs(Math.sin(t * 6.6)) * 0.35);
-          a.g.rotation.y = Math.sin(t * 2) * 0.35;
+      upd: function (c, t, k, dt) {
+        var P = c.h.g.position;
+        if (c.jump) {
+          c.jump += dt;
+          var q = clamp(c.jump / 0.7, 0, 1);
+          P.y = STAGE_Y + 0.03 + Math.sin(q * HP) * 5;
+          if (q >= 1) c.jump = 0;
+        }
+        P.x = lerp(-6, 1.2, EASE.io(clamp((t - BAR * 2.05) / 0.6, 0, 1)));
+        var act = null;
+        c.ring.visible = false;
+        c.slam.forEach(function (s) {
+          var u = t - s;
+          if (u > -0.6 && u < 0.55) act = { kind: "slam", idx: 0, u: u < 0 ? 0.42 * (1 + u / 0.6) : 0.42 + (u / 0.55) * 0.58 };
+          if (u > 0 && u < 0.8) {
+            c.ring.visible = true;
+            c.ring.position.set(3.5, STAGE_Y + 0.4, 1);
+            c.ring.scale.setScalar(2 + u * 20);
+          }
         });
+        if (c.ko) c.ko += dt;
+        var fall = c.ko ? clamp(c.ko / 0.9, 0, 1) : 0;
+        IM.Boss.animate(c.b, t, dt || 0.016, { walk: 0, phase: 0, act: act, fall: fall });
+        c.b.rotation.x = -1.35 * fall * fall;
       },
     });
 
@@ -826,10 +859,10 @@
     });
 
     // ==================================================================
-    // REBIRTH
+    // NEUSTART
     // ==================================================================
     shots.push({
-      ch: "Rebirth",
+      ch: "Neustart",
       dur: BAR * 3.2,
       tr: "wipe",
       cam: function (k, t, o, p, l) {
@@ -841,8 +874,8 @@
         o.fov = lerp(50, 70, k);
       },
       letter: false,
-      cap: { no: 9, t: "Mach einen Rebirth ⭐", s: "Du startest neu – aber <b>für immer viel stärker</b>.", mid: true },
-      say: "Mit einem Rebirth fängst du neu an und bist viel stärker!",
+      cap: { no: 9, t: "Am Erdkern: Neustart ⭐", s: "Du fängst oben neu an – aber dein Erz ist <b>für immer mehr wert</b>.", mid: true },
+      say: "Bist du am Erdkern? Dann starte neu. Dein Erz ist für immer mehr wert!",
       sayO: BRUNO,
       enter: function (c) {
         var h = c.hero(-14, 0.05, 50, 0.4);
@@ -917,7 +950,7 @@
           o.fov = lerp(58, 52, q);
         }
       },
-      cap: { no: 10, t: "Kämpfe in der Arena!", s: "Gegen Manager, Bosse – und <b>echte Spieler</b>." },
+      cap: { no: 10, t: "Kämpfe in der Arena!", s: "Gegen starke Gegner, Bosse – und <b>echte Spieler</b>." },
       say: "Und in der Arena zeigst du, wer der Boss ist!",
       sayO: BRUNO,
       enter: function (c) {
@@ -1210,7 +1243,7 @@
       },
     });
     // ==================================================================
-    // GOLDADER - das Hack-Spiel: tippen, wenn der Ring passt
+    // KRISTALLE HACKEN: tippen, wenn der Ring passt
     // ==================================================================
     var DAY = 0.3;
     function daytime(v) {
@@ -1286,75 +1319,6 @@
       h.t = (HP / 2 + u * HP * 2) / 1.6 / 5;
     }
 
-    (function () {
-      var vx = 10.5;
-      var spot = { x: vx, y: lvY + 4.4, z: -36.6, floor: lvY + 0.1 };
-      var HIT = [BAR * 1.25, BAR * 1.75, BAR * 2.25];
-      var END = BAR * 2.42;
-      shots.push({
-        ch: "Goldader",
-        dur: BAR * 3.5,
-        tr: "wipe",
-        level: 2,
-        cam: function (k, t, o, p, l) {
-          var a = EASE.out(clamp(t / (BAR * 0.95), 0, 1));
-          var b = EASE.io(clamp((t - END) / 0.9, 0, 1));
-          p.set(lerp(lerp(vx + 1, vx + 5.4, a), vx + 2.6, b), lvY + lerp(lerp(4.6, 5.8, a), 4.6, b), lerp(lerp(-31.5, -26.4, a), -26.2, b));
-          l.set(lerp(vx, vx - 0.7, a), lvY + lerp(lerp(4.4, 4.0, a), 3.7, b), -36);
-          o.fov = lerp(lerp(40, 56, a), 50, b);
-        },
-        cap: { no: 12, t: "Finde die Goldader", s: (touch ? "Tippe" : "Klicke") + " genau dann, wenn der <b>Ring passt</b>!" },
-        say: "Glitzert es in der Mine? Eine Goldader! Triff sie genau im richtigen Moment.",
-        sayO: BRUNO,
-        enter: function (c) {
-          var v = IM.Play.model("goldVein");
-          v.scale.setScalar(0.92);
-          v.position.set(vx, lvY + 4.2, -38.1);
-          c.add(v);
-          c.v = v;
-          c.bump = 0;
-          var h = c.hero(vx - 1.2, lvY + 0.05, -34.9, HP - 0.28);
-          Cn.hold(h.g, Vx.pickaxe(1), 0.6);
-          h.mode = "dig";
-          c.h = h;
-          var pet = hammy(c, vx - 5.4, lvY + 0.05, -32.6, 2.4);
-          c.ring = ringGame(c, HIT, spot, 0xffc22a, function (i) {
-            c.bump = 1;
-            v.scale.setScalar(0.92 - i * 0.05);
-            pet.joy = true;
-          });
-          sfx("sparkle", 0.8);
-          for (var i = 0; i < 9; i++)
-            c.at(i * 0.27, function () {
-              Vx.sparks(vx + (Math.random() - 0.5) * 6, lvY + 2.6 + Math.random() * 3.6, -36.4, 3, [0xffe07a, 0xffffff], { speed: 2, up: 3, life: 0.8 });
-            });
-          c.at(END, function () {
-            v.visible = false;
-            h.done = true;
-            h.speed = 1;
-            h.t = 0;
-            h.mode = "victory";
-            h.g.rotation.y = 0.3;
-            Mdl.mood(h.g, "happy", "grin");
-            c.noFinger(END);
-            Vx.debris(vx, lvY + 4.4, -36.6, 26, { color: 0xffc22a, em: 0xffa000, ei: 0.4, size: 0.75, speed: 14, up: 19, floor: lvY + 0.1, life: 1.8 });
-            Vx.sparks(vx, lvY + 4.6, -36.2, 60, [0xffffff, 0xffd23a, 0xff9a1a], { speed: 16, up: 11, life: 1.2 });
-            Vx.shock(vx, -36.4, 12, 0xffd23a, 0.7, lvY + 0.12);
-            Vx.shake(0.75);
-            Cn.slam("GOLD!", "gold big", 1500);
-            sfx("boom", 0.8);
-            sfx("fanfare", 0.8);
-          });
-        },
-        upd: function (c, t, k, dt) {
-          c.ring(t);
-          c.bump = Math.max(0, c.bump - dt * 5);
-          c.v.position.x = vx + Math.sin(t * 70) * 0.1 * c.bump;
-          if (!c.h.done) swing(c.h, HIT, t);
-        },
-      });
-    })();
-
     // ==================================================================
     // HIMMELSINSELN
     // ==================================================================
@@ -1371,7 +1335,7 @@
         l.set(GP[0] - lerp(6, 1, e), lerp(6.4, 6, e), GP[1]);
         o.fov = lerp(60, 50, e);
       },
-      cap: { no: 13, t: "Ab durchs Portal!", s: "Es steht gleich neben dem Startplatz." },
+      cap: { no: 12, t: "Ab durchs Portal!", s: "Es steht gleich neben dem Startplatz." },
       say: "Dieses Portal bringt dich hoch zu den Himmelsinseln!",
       sayO: BRUNO,
       enter: function (c) {
@@ -1591,7 +1555,7 @@
             l.set(SX, lerp(5.4, 5.9, e), SZ);
             o.fov = lerp(62, 54, e);
           },
-          cap: { no: 14, t: "Finde den Sonnenstein!", s: "Jedes Kapitel bringt dir einen Splitter – immer nur <b>ein Ziel</b> und nie Zeitdruck." },
+          cap: { no: 13, t: "Finde den Sonnenstein!", s: "Jedes Kapitel bringt dir einen Splitter – immer nur <b>ein Ziel</b> und nie Zeitdruck." },
           say: "Mein Sonnenstein ist zersprungen! Hilfst du mir, ihn zu finden?",
           sayO: BRUNO,
           enter: function (c) {
@@ -1900,7 +1864,7 @@
         l.set(WP[0] - lerp(3.6, 4.6, e), 4.1, WP[1] + 0.4);
         o.fov = lerp(62, 52, e);
       },
-      cap: { no: 15, t: "Zieh an, was du willst", s: "Hüte, Flügel, Brillen am <b>Kleiderschrank</b> – alle sehen deinen Look!", mid: true },
+      cap: { no: 14, t: "Zieh an, was du willst", s: "Hüte, Flügel, Brillen am <b>Kleiderschrank</b> – alle sehen deinen Look!", mid: true },
       say: "Am Kleiderschrank ziehst du dich um. Schau mal, wie cool!",
       sayO: BRUNO,
       enter: function (c) {
@@ -2480,7 +2444,7 @@
         l.set(DP[0] - 3.4, lerp(6.4, 5, k), DP[1]);
         o.fov = lerp(68, 62, EASE.out(k));
       },
-      cap: { no: 16, t: "Tanz im Takt", s: touch ? "Tippe, wenn die Noten <b>unten ankommen</b>." : "Drücke <b>A S D</b>, wenn die Noten unten sind." },
+      cap: { no: 15, t: "Tanz im Takt", s: touch ? "Tippe, wenn die Noten <b>unten ankommen</b>." : "Drücke <b>A S D</b>, wenn die Noten unten sind." },
       say: "Und auf der Tanzfläche geht die Party ab! Tippe im Takt.",
       sayO: BRUNO,
       enter: function (c) {
@@ -2565,8 +2529,8 @@
     // ==================================================================
     // Zum Schluss ein schneller Zusammenschnitt: vier kurze Stücke, vier Worte
     [
-      ["Bau Erz ab!", "GRABEN!"],
-      ["Basen-Straße", "KLAUEN!"],
+      ["Grab dich nach unten", "GRABEN!"],
+      ["Höhlen und Wächter", "MUTIG SEIN!"],
       ["Drei riesige", "KÄMPFEN!"],
       ["Himmelsinseln", "ENTDECKEN!"],
     ].forEach(function (q, i) {

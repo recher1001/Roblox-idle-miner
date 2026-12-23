@@ -234,7 +234,7 @@
   var told = false;
   var poolT = 0;
   function calm() {
-    return !Pl.mode() && !Pl.busy() && !IM.World.mineView && !(IM.Cinema && IM.Cinema.active()) && !(IM.Progress && IM.Progress.inTutorial());
+    return !Pl.mode() && !Pl.busy() && !(IM.Cinema && IM.Cinema.active()) && !(IM.Progress && IM.Progress.inTutorial());
   }
   function tick(dt, clock) {
     if (!X || !G.data || !ready()) return;

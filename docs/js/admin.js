@@ -28,9 +28,9 @@
 
   Ad.vals = {
     adCash: "1M", adGems: "100", adXp: "1000", adTro: "1000", adRat: "1500", adStr: "5", adLv: "10", adReb: "5",
-    adMgrArea: "Shaft", adMgrRarity: "Mythic", adMgrMut: "None",
+    adMgrRarity: "Mythic", adMgrMut: "None",
     adPet: "DivineChicken", adLuck: "2", adLuckDur: "900",
-    adBr: "StrawberryElephant", adBrMut: "", adBrArea: "Shaft", adFoe: "0", adOwn: "",
+    adPick: "5", adBag: "5", adFoe: "0", adOwn: "",
   };
   var V = Ad.vals;
   var who = "me"; // "me" | "all" | Spieler-ID
@@ -62,51 +62,48 @@
   // ------------------------------------------------------------------
   // Auswahl-Listen: id -> [[wert, text, farbe]]
   // ------------------------------------------------------------------
-  function muts(withRoll) {
-    var l = withRoll ? [["", "🎲 Zufall"]] : [];
-    l.push(["None", "Keine"]);
-    return l.concat(C.Mutations.map(function (m) {
+  function muts() {
+    return [["None", "Keine"]].concat(C.Mutations.map(function (m) {
       return [m.Id, m.Icon + " " + m.Name + " x" + m.Mult, m.Color];
     }));
   }
-  var AREAS = [["Shaft", "⛏️ Ebene"], ["Elevator", "🛗 Aufzug"], ["Warehouse", "🏪 Händler"]];
   function mgrRow(m, rest) {
-    var b = F.brainrotDef(m.Brainrot);
     var mu = F.mutationDef(m.Mutation);
     var r = F.rarityDef(m.Rarity);
-    return [m.Id, (mu ? mu.Icon : "") + (b ? b.Icon + " " : "👔 ") + m.Name, r.Color, r.Name + " · " + h.areaName(m.Area) + (rest ? " · Reserve" : "")];
+    return [m.Id, (mu ? mu.Icon + " " : "👷 ") + m.Name, r.Color, r.Name + (rest ? " · wartet" : " · gräbt mit")];
   }
   var info = {}; // Spieler-ID -> was sein Gerät über ihn gemeldet hat
   var exec = false; // gerade läuft ein Befehl vom Chef
   var OPT = {
-    adMgrArea: function () { return AREAS; },
-    adBrArea: function () { return AREAS; },
     adMgrRarity: function () {
       return C.Managers.Rarities.map(function (r) {
         return [r.Id, r.Name, r.Color];
       });
     },
-    adMgrMut: function () { return muts(false); },
-    adBrMut: function () { return muts(true); },
+    adMgrMut: function () { return muts(); },
+    adPick: function () {
+      return IM.Graben.PICKS.map(function (p, i) {
+        return [String(i), i + 1 + ". " + p.Name, "#" + ("00000" + p.Color.toString(16)).slice(-6)];
+      });
+    },
+    adBag: function () {
+      return IM.Graben.BAGS.map(function (p, i) {
+        return [String(i), i + 1 + ". " + p.Name, "", p.Size + " Erze"];
+      });
+    },
     adPet: function () {
       return C.Pets.List.map(function (p) {
         var r = F.petRarity(p.Rarity);
         return [p.Id, p.Icon + " " + p.Name, r ? r.Color : "", F.formatPetMultiplier(p.Multiplier)];
       });
     },
-    adBr: function () {
-      return C.Brainrots.List.map(function (b) {
-        var r = F.rarityDef(b.Rarity);
-        return [b.Id, b.Icon + " " + b.Name, r.Color, r.Name + " · +" + Math.round(b.Income * 100) + "%"];
-      });
-    },
     adLuck: function () {
-      return C.Brainrots.LuckLevels.map(function (l) {
+      return C.Luck.Levels.map(function (l) {
         return [String(l), l + "x"];
       });
     },
     adLuckDur: function () {
-      return C.Brainrots.LuckDurations.map(function (s) {
+      return C.Luck.Durations.map(function (s) {
         return [String(s), s / 60 + " Min"];
       });
     },
@@ -117,7 +114,7 @@
     },
     adOwn: function () {
       if (who !== "me" && !exec) {
-        // die Manager des anderen (von seinem Gerät geschickt)
+        // die Helfer des anderen (von seinem Gerät geschickt)
         return ((info[who] && info[who].mgr) || []).map(function (m) {
           return mgrRow(m, m.Rest);
         });
@@ -125,7 +122,7 @@
       return G.data.Managers.slice().sort(function (a, b) {
         return F.rarityIndex(b.Rarity) - F.rarityIndex(a.Rarity);
       }).map(function (m) {
-        return mgrRow(m, !m.AssignedTo);
+        return mgrRow(m, IM.Graben.team(G.data).indexOf(m) < 0);
       });
     },
   };
@@ -144,15 +141,15 @@
   // Diese Befehle brauchen Werte aus dem Menü
   var VALS = {
     cash: ["adCash"], setcash: ["adCash"], gems: ["adGems"], setgems: ["adGems"], xp: ["adXp"], trophies: ["adTro"], rating: ["adRat"], pvpstreak: ["adStr"],
-    setlevel: ["adLv"], setrebirth: ["adReb"], managergive: ["adMgrArea", "adMgrRarity", "adMgrMut"], managers: ["adMgrRarity"], petgive: ["adPet"],
-    luck: ["adLuck", "adLuckDur"], brspawn: ["adBr", "adBrMut", "adBrArea"], brbase: ["adBr", "adBrMut", "adBrArea"], brreserve: ["adBr", "adBrMut", "adBrArea"],
+    setlevel: ["adLv"], setrebirth: ["adReb"], managergive: ["adMgrRarity", "adMgrMut"], setpick: ["adPick"], setbag: ["adBag"], petgive: ["adPet"],
+    luck: ["adLuck", "adLuckDur"],
     fightstart: ["adFoe"], mgredit: ["adOwn"],
   };
   // Nur am eigenen Gerät sinnvoll
-  var LOCAL = { goto: 1, street: 1, staketest: 1, belttest: 1, klang: 1, offline: 1 };
+  var LOCAL = { goto: 1, street: 1, staketest: 1, klang: 1, offline: 1 };
   // Nimmt etwas weg: vorher fragen, und der Empfänger merkt sich den Spielstand
   var TAKES = {
-    setcash: 1, halfcash: 1, zerocash: 1, setgems: 1, zerogems: 1, firemanagers: 1, brtakeall: 1, rebirth: 1, zerorebirth: 1, setrebirth: 1, resetupgrades: 1, pettake: 1,
+    setcash: 1, halfcash: 1, zerocash: 1, setgems: 1, zerogems: 1, firemanagers: 1, rebirth: 1, zerorebirth: 1, setrebirth: 1, emptybag: 1, "finds 0": 1, "layers 0": 1, setpick: 1, setbag: 1, pettake: 1,
     setlevel: 1, zerotrophies: 1, rating: 1, nopowers: 1, ladderreset: 1, itemsclear: 1, tutagain: 1, wipe: 1, "mgredit del": 1, "fun noclothes": 1,
     "extra reset": 1, "extra buchleer": 1, "extra rennenreset": 1, "extra farbenreset": 1, "extra enteneu": 1, "frost reset": 1,
   };
@@ -231,38 +228,38 @@
         ["⏰ Offline-Geld testen", function () { return row(many("blue", "offline", [["3600", "1 Stunde"], ["28800", "8 Stunden"]])); }],
       ];
     } },
-    { id: "glueck", icon: "🍀", name: "Glück & Laufband", f: function () {
+    { id: "glueck", icon: "🍀", name: "Glück", f: function () {
       var l = G.luck();
       return [
         ["🍀 Glück" + (who === "me" ? (l > 1 ? ": gerade " + l + "x" : ": gerade aus") : ""), function () { return chips("adLuck") + chips("adLuckDur") + row(b("green", "🍀 " + V.adLuck + "x Glück für " + V.adLuckDur / 60 + " Min an", "luck") + b("red", "Glück aus", "luckoff")); }],
-        ["🎪 Manager aufs Laufband schicken", function () { return row(C.Managers.Rarities.map(function (r) { return b("purple", r.Name, "mkspawn", r.Id); }).join("")) + row(b("orange", "Laufband leeren", "clearmarket")); }],
-        ["🧠 Brainrot", function () { return pick("adBr", "Welcher Brainrot?") + lbl("Mutation") + chips("adBrMut") + lbl("Arbeitet als") + chips("adBrArea") + row(b("purple", "🎪 Aufs Laufband", "brspawn") + b("green", "🏠 In die Basis", "brbase") + b("blue", "📦 In die Reserve", "brreserve") + b("red", "Alle Brainrots löschen", "brtakeall")); }],
-        ["👥 Laufband so lang wie bei … Spielern", function () { return row(many("cyan", "belttest", [["1", "1"], ["2", "2"], ["4", "4"], ["6", "6"], ["8", "8"], ["0", "Wie echt"]])); }],
       ];
     } },
-    { id: "manager", icon: "👔", name: "Manager", f: function () {
+    { id: "manager", icon: "👷", name: "Helfer", f: function () {
       var own = who === "me" ? F.findManager(G.data, V.adOwn) : ((info[who] && info[who].mgr) || []).filter(function (m) {
         return m.Id === V.adOwn;
       })[0];
       return [
-        ["👔 Neuer Manager", function () { return lbl("Seltenheit") + chips("adMgrRarity") + lbl("Mutation") + chips("adMgrMut") + lbl("Arbeitet als") + chips("adMgrArea") + row(b("green", "Manager geben", "managergive") + b("gold", "Auf alle freien Plätze", "managers")); }],
-        ["✏️ Einen Manager ändern", function () {
+        ["👷 Neuer Helfer", function () { return lbl("Seltenheit") + chips("adMgrRarity") + lbl("Mutation") + chips("adMgrMut") + row(b("green", "Helfer geben", "managergive", "1") + b("gold", "Gleich sechs davon", "managergive", "6")); }],
+        ["✏️ Einen Helfer ändern", function () {
           var s = b("blue", "", "mgredit", "x");
           if (!s) return "";
-          var html = pick("adOwn", "Welcher Manager?");
+          var html = pick("adOwn", "Welcher Helfer?");
           if (!own) return html;
           html += lbl("Seltenheit") + row(C.Managers.Rarities.map(function (r) { return b("purple", r.Name, "mgredit", "rar:" + r.Id, own.Rarity === r.Id); }).join(""));
-          html += lbl("Mutation") + row(muts(false).map(function (m) { return b("cyan", m[1], "mgredit", "mut:" + m[0], (own.Mutation || "None") === m[0]); }).join(""));
-          return html + row(b("green", "👯 Verdoppeln", "mgredit", "copy") + b("gold", "🏠 Einsetzen", "mgredit", "base") + b("blue", "📦 In die Reserve", "mgredit", "rest") + b("red", "🗑️ Löschen", "mgredit", "del"));
+          html += lbl("Mutation") + row(muts().map(function (m) { return b("cyan", m[1], "mgredit", "mut:" + m[0], (own.Mutation || "None") === m[0]); }).join(""));
+          return html + row(b("green", "👯 Verdoppeln", "mgredit", "copy") + b("red", "🗑️ Löschen", "mgredit", "del"));
         }],
-        ["👥 Alle Manager", function () { return row(b("blue", "⏱️ Fähigkeiten sofort bereit", "cooldowns") + b("purple", "⭐ Beste einsetzen", "best") + b("red", "Alle entlassen", "firemanagers")); }],
+        ["👥 Alle Helfer", function () { return row(b("red", "Alle verabschieden", "firemanagers")); }],
       ];
     } },
-    { id: "mine", icon: "⛏️", name: "Mine & Rebirth", f: function () {
+    { id: "mine", icon: "⛏️", name: "Graben & Neustart", f: function () {
       return [
-        ["⛏️ Ebenen", function () { return row(b("green", "+1 Ebene", "levels1") + b("green", "+10 Ebenen", "levels10") + b("gold", "Alle Ebenen", "unlockall")); }],
-        ["⬆️ Upgrades", function () { return row(b("gold", "Alle auf Maximum", "maxupgrades") + b("red", "Zurücksetzen", "resetupgrades")); }],
-        ["⭐ Rebirth" + now_(function () { return G.data.Rebirths; }, "rb"), function () { return row(b("purple", "Rebirth jetzt (gratis)", "rebirth") + b("green", "+1", "rebirth1") + b("green", "+10", "rebirth10") + b("red", "Auf 0", "zerorebirth")) + num("adReb", ["1", "5", "25", "100"]) + row(b("blue", "Genau so viele", "setrebirth")); }],
+        ["⛏️ Hacke", function () { return pick("adPick", "Welche Hacke?") + row(b("green", "Diese Hacke geben", "setpick") + b("gold", "👑 Beste Hacke + bester Rucksack", "maxgear")); }],
+        ["🎒 Rucksack", function () { return pick("adBag", "Welcher Rucksack?") + row(b("green", "Diesen Rucksack geben", "setbag") + b("gold", "Mit Erz füllen", "fillbag") + b("red", "Ausleeren", "emptybag")); }],
+        ["🛗 Schichten", function () { return row(IM.Graben.LAYERS.map(function (l, i) { return b(i ? "blue" : "red", l.Icon + " " + (i ? "bis " + l.Name : "Nur " + l.Name), "layers", String(i)); }).join("")); }],
+        ["🧨 In der Grube", function () { return world() ? row(many("orange", "dig", [["boom", "🧨 Explosion"], ["boombig", "💥 Riesen-Explosion"], ["regrow", "🌱 Alles nachwachsen"], ["boost:1", "Kraft x1"], ["boost:10", "Kraft x10"], ["boost:1000", "Kraft x1000"]]) + many("cyan", "dig", [["gocave", "👾 Zur nächsten Höhle"], ["goboss", "👑 Zum nächsten Wächter"], ["gochest", "🎁 Zur nächsten Truhe"], ["gohelper", "⛑️ Zum nächsten Helfer"], ["gofossil", "🦴 Zum nächsten Fossil"], ["goup", "☀️ Nach oben"]])) : ""; }],
+        ["📖 Funde", function () { return row(b("gold", "Alle Erze und Fossilien entdeckt", "finds", "1") + b("red", "Wieder leeren", "finds", "0")); }],
+        ["⭐ Neustart" + now_(function () { return G.data.Rebirths; }, "rb"), function () { return row(b("purple", "Neustart jetzt (gratis)", "rebirth") + b("green", "+1", "rebirth1") + b("green", "+10", "rebirth10") + b("red", "Auf 0", "zerorebirth")) + num("adReb", ["1", "5", "25", "100"]) + row(b("blue", "Genau so viele", "setrebirth")); }],
       ];
     } },
     { id: "pets", icon: "🐾", name: "Pets", f: function () {
@@ -319,7 +316,7 @@
         ["🕐 Tageszeit (nur auf dem einen Gerät)", function () { return world() ? row(many("blue", "skytime", [["0.02", "🌅 Morgen"], ["0.25", "☀️ Mittag"], ["0.595", "🌇 Abend"], ["0.8", "🌙 Nacht"], ["echt", "🔁 Wie bei allen"]])) : ""; }],
         ["🌦️ Wetter (nur auf dem einen Gerät)", function () { return world() ? row(S.KINDS.map(function (k) { return b("cyan", k.Icon + " " + k.Name, "skyweather", k.Id); }).join("") + b("cyan", "🔁 Wie bei allen", "skyweather", "echt")) : ""; }],
         ["🔊 Klang anhören (nur bei dir)", function () { return world() ? row(many("blue", "klang", [["wald", "🌲 Wald"], ["kueste", "🌊 Küste"], ["frost", "❄️ Frost"], ["vulkan", "🌋 Vulkan"], ["mine", "⛏️ Mine"], ["brawl", "🥊 Kampf-Musik"], ["boss", "🐲 Boss-Musik"], ["echt", "🔁 Wieder echt"]])) : ""; }],
-        ["✨ Überraschungen", function () { return world() ? row(many("cyan", "fun", [["fever", "🔥 Fieber"], ["chicken", "🐔 Goldhuhn"], ["ghost", "👻 Geisterstunde"], ["nugget", "✨ Nuggets neu"], ["vein", "🌟 Goldader"], ["crystals", "💠 Kristalle neu"], ["fireworks", "🎆 Feuerwerk"], ["map", "🗺️ Schatzsuche"], ["weekend", "🎉 Wochenende an/aus"]])) : ""; }],
+        ["✨ Überraschungen", function () { return world() ? row(many("cyan", "fun", [["fever", "🔥 Fieber"], ["chicken", "🐔 Goldhuhn"], ["ghost", "👻 Geisterstunde"], ["nugget", "✨ Nuggets neu"], ["crystals", "💠 Kristalle neu"], ["fireworks", "🎆 Feuerwerk"], ["map", "🗺️ Schatzsuche"], ["weekend", "🎉 Wochenende an/aus"]])) : ""; }],
         ["🎣 Nächster Fisch", function () { return world() ? row(many("blue", "fun", [["hai", "🦈 Hai"], ["mond", "🐳 Mondwal"]])) : ""; }],
       ];
     } },
@@ -330,7 +327,7 @@
         ["🏘️ Basen-Straße", function () { return who === "me" && IM.Street && world() ? row(IM.Street.admin.rows().map(function (q) { return b(q[2], esc(q[1]), "street", q[0], q[3]); }).join("")) : ""; }],
         ["🗺️ Abenteuer-Gebiete", function () {
           if (!IM.Zones) return "";
-          return row(IM.Zones.list().map(function (z) { return b("gold", z.icon + " " + z.name, "zone", z.id); }).join("") + b("cyan", "🏠 Zurück zur Mine", "zone", "home") + b("purple", "🔓 Alle Gebiete frei", "zone", "free", cur(function () { return IM.Zones.free; }, "zf")));
+          return row(IM.Zones.list().map(function (z) { return b("gold", z.icon + " " + z.name, "zone", z.id); }).join("") + b("cyan", "🏠 Zurück zur Grube", "zone", "home") + b("purple", "🔓 Alle Gebiete frei", "zone", "free", cur(function () { return IM.Zones.free; }, "zf")));
         }],
         ["📖 Geschichte", function () {
           if (!IM.Story) return "";
@@ -383,7 +380,7 @@
       if (!world() || !IM.Cinema) return [];
       return [
         ["🎬 Videos", function () { return row(many("gold", "scene", [["intro", "Anleitung"], ["title", "Startbildschirm"]]) + many("cyan", "fun", [["filmneu", "Nur das Neue"], ["filmking", "👑 Drei Riesen"], ["filmbrawl", "👊 Freier Kampf"], ["filmbase", "🏘️ Basen-Straße"], ["park", "Mega-Park"], ["night", "Erste Nacht"], ["filmisles", "Himmelsinseln"]])); }],
-        ["🎞️ Kleine Szenen", function () { return row(many("purple", "scene", [["rebirth", "⭐ Rebirth"], ["hatch", "🥚 Ei"], ["manager", "👔 Legendärer"], ["brainrot", "🧠 Brainrot"], ["level", "⛏️ Neue Ebene"], ["chest:Gold", "🎁 Goldtruhe"], ["chest:Diamond", "💎 Diamanttruhe"], ["back", "⏰ Zurück"], ["hire", "🤝 Erster Manager"], ["jackpot", "👑 Jackpot"]])); }],
+        ["🎞️ Kleine Szenen", function () { return row(many("purple", "scene", [["rebirth", "⭐ Neustart"], ["hatch", "🥚 Ei"], ["manager", "👷 Legendärer"], ["level", "⛏️ Neue Schicht"], ["chest:Gold", "🎁 Goldtruhe"], ["chest:Diamond", "💎 Diamanttruhe"], ["back", "⏰ Zurück"], ["hire", "🤝 Erster Helfer"], ["jackpot", "👑 Jackpot"]])); }],
         ["💥 Kräfte", function () { return row(IM.Combat.POWERS.map(function (p) { return b("red", p.Icon + " " + p.Name, "scene", "power:" + p.Id); }).join("")); }],
       ];
     } },
@@ -626,7 +623,7 @@
       var n = int("adReb", 0, 1e6);
       if (n === null) return [false, "Ungültige Anzahl"];
       G.data.Rebirths = n;
-      return [true, "⭐ Rebirths: " + n];
+      return [true, "⭐ Neustarts: " + n];
     },
     setlevel: function () {
       var n = int("adLv", 1, C.Progress.MaxLevel);
@@ -642,27 +639,27 @@
       IM.Progress.ensureQuests();
       return [true, "📖 Anleitung beginnt von vorn"];
     },
-    best: function () {
-      return G.assignBest();
+    setpick: function () {
+      return G.admin.pick(parseInt(V.adPick, 10) || 0);
+    },
+    setbag: function () {
+      return G.admin.bag(parseInt(V.adBag, 10) || 0);
     },
     mgredit: function (arg) {
       var m = F.findManager(G.data, V.adOwn);
-      if (!m) return [false, "Erst einen Manager auswählen"];
+      if (!m) return [false, "Erst einen Helfer auswählen"];
       var p = String(arg).split(":");
       if (p[0] === "rar") {
-        if (m.Brainrot) return [false, "Ein Brainrot behält seine Seltenheit"];
         m.Rarity = p[1];
       } else if (p[0] === "mut") m.Mutation = p[1] === "None" ? null : p[1];
       else if (p[0] === "copy") {
-        var r = G.hire(m.Area, { Free: true, Silent: true, Rarity: m.Rarity, Brainrot: m.Brainrot, Mutation: m.Mutation, Ability: m.Ability, Name: m.Name, Look: m.Look });
-        return r[0] ? [true, "👯 Verdoppelt"] : r;
-      } else if (p[0] === "base") return G.placeInBase(m) ? [true, "🏠 Eingesetzt"] : [false, "Alle Plätze haben schon bessere Manager"];
-      else if (p[0] === "rest") return G.unassign(m.Id);
+        return G.hire({ Silent: true, Rarity: m.Rarity, Mutation: m.Mutation, Name: m.Name, Look: m.Look }) ? [true, "👯 Verdoppelt"] : [false, "Kein Platz mehr"];
+      }
       else if (p[0] === "del") {
         V.adOwn = "";
         return G.fire(m.Id)[0] ? [true, "🗑️ Gelöscht"] : [false, "Nicht gefunden"];
       } else return [false, "Unbekannt"];
-      G.managersChanged();
+      G.save();
       return [true, "✏️ Geändert"];
     },
     power: function (arg) {
@@ -795,7 +792,7 @@
       mgr: d.Managers.slice().sort(function (a, b) {
         return F.rarityIndex(b.Rarity) - F.rarityIndex(a.Rarity);
       }).slice(0, 150).map(function (m) {
-        return [m.Id, m.Name, m.Rarity, m.Brainrot || "", m.Mutation || "", m.Area, m.AssignedTo ? 0 : 1];
+        return [m.Id, m.Name, m.Rarity, m.Mutation || "", IM.Graben.team(d).indexOf(m) < 0 ? 1 : 0];
       }),
     };
   }
@@ -814,7 +811,7 @@
       mgr: (Array.isArray(x.mgr) ? x.mgr.slice(0, 150) : []).filter(function (m) {
         return Array.isArray(m) && /^M\d{1,12}$/.test(m[0]);
       }).map(function (m) {
-        return { Id: m[0], Name: t(m[1], 30), Rarity: t(m[2], 20), Brainrot: t(m[3], 40) || null, Mutation: t(m[4], 20) || null, Area: AREAS.some(function (a) { return a[0] === m[5]; }) ? m[5] : "Shaft", Rest: !!m[6] };
+        return { Id: m[0], Name: t(m[1], 30), Rarity: t(m[2], 20), Mutation: t(m[3], 20) || null, Rest: !!m[4] };
       }),
     };
   }

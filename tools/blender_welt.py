@@ -341,8 +341,10 @@ def plakat():
     tile_roof(-22.6, 22.6, 0, 2.2, 30.4, 32.6, [0xd8412f, 0xc4372a, 0xe5563a, 0xb93024], rnd, .8, 3, 1.5)
     for s in (1, -1):
         f = M(3.3 * s, 22.0, s * .95, 0, 0 if s > 0 else math.pi, 0)
-        text("IDLE MINER", 6.7, .9, lambda p, n: mix(lin(0xff9a1a), lin(0xffe24a), smooth(19, 25, p.y)), f @ M(0, 0, .3), "std", .02, .1)
-        text("IDLE MINER", 6.7, .5, 0x1c0c50, f @ M(0, -.22, 0), "std", .26)
+        for word, y, sz in (("MISSION", 25.0, 4.7), ("ERDKERN", 19.9, 6.5)):
+            t = f @ M(0, y - 22.0, 0)
+            text(word, sz, .9, lambda p, n, y=y, sz=sz: mix(lin(0xff9a1a), lin(0xffe24a), smooth(y - sz * .4, y + sz * .4, p.y)), t @ M(0, 0, .3), "std", .02, .1)
+            text(word, sz, .5, 0x1c0c50, t @ M(0, -.2, 0), "std", .26)
         g = M(-15.3 * s, 21.8, s * 1.3, 0, 0 if s > 0 else math.pi, 0)
         pick(g @ M(0, 0, 0, 0, 0, -.6 * 1), 4.3, 0xd8e4f4, 0x9c6a38)
         for i, (x, y, h, c) in enumerate(((-3, -4.4, 3.2, 0x5ae6ff), (-1.4, -4.6, 2.3, 0xff5ad2), (2.6, -4.5, 2.8, 0x7dff9b), (3.8, -4.6, 1.8, 0xffb03a))):

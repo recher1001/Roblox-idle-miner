@@ -1,8 +1,8 @@
 /*
-  Idle Miner – Arena-Duelle in 3D
+  Mission Erdkern – Arena-Duelle in 3D
   ===============================
-  Kämpfe in der Arena: gegen die Manager-Liga (Bots), gegen die eigenen
-  Manager, gegen die Trainingspuppe oder live gegen andere Spieler.
+  Kämpfe in der Arena: gegen die Duell-Liga (Bots), gegen die eigenen
+  Helfer, gegen die Trainingspuppe oder live gegen andere Spieler.
 
   Die Regeln (Treffer, Kombos, Kräfte, Abklingzeiten, Bot-KI) stehen in
   combat.js. Hier: Steuerung, Kamera, Figuren, Effekte, Anzeige, Menü und
@@ -502,13 +502,13 @@
     if (cfg.dummy) return dummyModel();
     if (cfg.golem) return cfg.golem;
     var g;
-    if (cfg.boss && F.brainrotDef(cfg.boss)) {
-      g = Mdl.brainrot(cfg.boss, { mutation: cfg.mutation || null });
-      g.userData.kind = "brainrot";
-      g.userData.boss = true;
-    } else if (cfg.boss) {
-      g = Mdl.brainrot("Tralalero", {});
-      g.userData.kind = "brainrot";
+    if (cfg.boss) {
+      // der Steinkönig: groß, mit goldener Rüstung
+      var kl = Mdl.lookFor(Mdl.hash("liga|" + cfg.name), "Mythic", { name: "Gorm" });
+      kl.hat = "none";
+      kl.wear = "viking";
+      g = Mdl.human(kl, { mutation: "Gold" });
+      g.scale.multiplyScalar(1.22);
       g.userData.boss = true;
     } else if (cfg.manager) {
       g = Mdl.human(Mdl.lookFor(lookSeedOf(cfg.manager), cfg.manager.Rarity, { name: cfg.manager.Name }), { mutation: cfg.mutation || null });
@@ -659,17 +659,6 @@
           sfx("heavy", 0.35);
           if (hiQ() && IM.Vfx) IM.Vfx.shock(f.x, f.z, 6, 0xd8c8a0, 0.35);
         }
-      }
-    } else if (v.kind === "brainrot") {
-      Mdl.animBrainrot(g, clockT, (f.speedMove || 0) > 0.1 || f.anim === "dash");
-      g.rotation.x = -fall * 1.4;
-      if (f.anim === "m1" || f.anim === "cast") g.rotation.x = 0.3 * Math.sin(clamp(f.act ? f.act.t / f.act.dur : 0, 0, 1) * Math.PI);
-      var bp = st && st.pose[f.id];
-      if (bp) {
-        bp.t += dt;
-        var bk = bp.dur ? Math.min(1, bp.t / bp.dur) : 0;
-        g.rotation.x = -0.28 * Math.sin(bk * Math.PI);
-        g.position.y += bp.mode === "victory" ? Math.abs(Math.sin(bp.t * 5)) * 1.2 : bk > 0.74 ? 0 : Math.sin(bp.t * 70) * 0.05;
       }
     } else {
       var mode = "guard";
@@ -999,7 +988,7 @@
       if (cfg.sub) bits.push(esc(cfg.sub));
       else if (cfg.boss && cfg.kind === "ladder") bits.push("👑 BOSS");
       else if (cfg.kind === "ladder") bits.push("Liga-Gegner " + (cfg.stage + 1));
-      else if (cfg.kind === "manager") bits.push("Dein Manager");
+      else if (cfg.kind === "manager") bits.push("Dein Helfer");
       else if (cfg.kind === "quick") bits.push("Übungs-Bot");
       else if (cfg.pvp) bits.push(tierHtml(cfg.pvp.rating));
     } else if (cfg.pvp || cfg.kind === "quick") bits.push(tierHtml(Cb.data().Rating));
@@ -1874,7 +1863,6 @@
     THREE = X.THREE;
     if (!projV) projV = new THREE.Vector3();
     buildHud();
-    if (W.mineView) W.toggleMineView(false);
     if (U.panel) U.closePanel();
     lastCfg = cfg;
     var data = Cb.data();
@@ -3558,7 +3546,6 @@
   Ft.goToArena = function () {
     libs();
     if (!W || !W.ok || st) return;
-    if (W.mineView) W.toggleMineView(false);
     X = W.internals();
     X.player.p.set(A.x + A.wall + 20, 0.05, A.z - 2);
     X.player.v.set(0, 0, 0);
@@ -3642,26 +3629,25 @@
       html += '<div class="grid-actions">' + h.btn("btn-gold btn-big", "🥊 Training starten", "duelTrain", null, null, null, !W || !W.ok) + h.btn("btn-blue btn-big", "🏟️ Zur Arena laufen", "duelGoArena", null, null, null, !W || !W.ok) + "</div>";
       html += controlsHtml();
       html += '<div class="tips"><p>💡 <b>Kombo:</b> 4× schlagen – der letzte Schlag schleudert den Gegner weg. Danach sofort eine Kraft hinterher!</p><p>💡 <b>Perfekt blocken:</b> Drück Blocken genau, wenn der Schlag kommt. Dann ist der Gegner betäubt!</p><p>💡 <b>Ausweichen</b> macht kurz unverwundbar. Zu viel Blocken bricht die Deckung.</p></div>';
-      html += '<h3 class="raid-h">👔 Gegen eigene Manager</h3>';
+      html += '<h3 class="raid-h">👷 Gegen eigene Helfer</h3>';
       var list = G.data.Managers.slice().sort(function (a, b) {
-        return F.rarityIndex(b.Rarity) - F.rarityIndex(a.Rarity) || (b.Brainrot ? 1 : 0) - (a.Brainrot ? 1 : 0);
+        return F.rarityIndex(b.Rarity) - F.rarityIndex(a.Rarity);
       });
-      html += '<p class="note">Kämpfe gegen deine eigenen Manager! Je seltener, desto stärker. Brainrots sind Bosse. Sieg: 🏆 +2 und Geld.</p>';
-      if (!list.length) html += '<p class="note">Du hast noch keine Manager. Kauf welche am Laufband!</p>';
+      html += '<p class="note">Kämpfe gegen deine eigenen Helfer! Je seltener, desto stärker. Sieg: 🏆 +2 und Geld.</p>';
+      if (!list.length) html += '<p class="note">Du hast noch keine Helfer. Befreie welche unter der Erde!</p>';
       var seen = {};
       var shown = 0;
       html += '<div class="cards duel-cards">';
       list.forEach(function (m) {
         if (shown >= 24) return;
-        var key = m.Rarity + "|" + (m.Brainrot || "") + "|" + m.Name;
+        var key = m.Rarity + "|" + m.Name;
         if (seen[key]) return;
         seen[key] = true;
         shown++;
         var bot = Cb.managerBot(m);
         var p = Cb.power(bot.Power);
-        var br = F.brainrotDef(m.Brainrot);
-        html += '<div class="card duel-card' + (br ? " boss" : "") + '" style="--rc:' + rarColor(m.Rarity) + '">';
-        html += '<div class="card-head"><span class="card-icon lg-pic">' + mgrBild(m, br ? br.Icon : "👔") + "</span><div><h3>" + esc(br ? br.Name : m.Name) + '</h3><div class="sub">' + esc(F.rarityDef(m.Rarity).Name) + " · " + p.Icon + " " + esc(p.Name) + " · ❤️ " + bot.Hp + "</div></div></div>";
+        html += '<div class="card duel-card" style="--rc:' + rarColor(m.Rarity) + '">';
+        html += '<div class="card-head"><span class="card-icon lg-pic">' + mgrBild(m, "👷") + "</span><div><h3>" + esc(m.Name) + '</h3><div class="sub">' + esc(F.rarityDef(m.Rarity).Name) + " · " + p.Icon + " " + esc(p.Name) + " · ❤️ " + bot.Hp + "</div></div></div>";
         html += h.btn("btn-blue", "⚔️ Duell", "duelMgr", String(m.Id), null, null, !W || !W.ok);
         html += "</div>";
       });
@@ -3683,7 +3669,7 @@
         html += '<div class="lb-row"><span class="lb-name">' + ((p.lf || 0) > now() ? "⚡ " : "") + esc(p.name) + '</span><span class="lb-lv">Lv ' + p.level + "</span>" + (streakOf(id) >= 2 ? '<span class="lb-bty">🎯 +' + Cb.bounty(streakOf(id)) + " 🏆</span>" : "") + h.btn("btn-small " + (waiting ? "btn-blue" : "btn-red"), waiting ? "⏳ Wartet …" : "⚔️ Duell", "duelInvite", id, null, null, waiting || !W || !W.ok) + (waiting ? "" : h.btn("btn-small btn-gold", "💰 Einsatz", "duelStake", id, null, null, !W || !W.ok)) + "</div>";
       });
       html += "</div>";
-      html += '<div class="stake-info"><span>💰</span><p><b>Einsatz-Duell:</b> Ihr legt beide etwas hinein – einen Manager, ein Pet oder ein Item. Beide müssen zustimmen. Der Gewinner bekommt <b>beides</b>!</p></div>';
+      html += '<div class="stake-info"><span>💰</span><p><b>Einsatz-Duell:</b> Ihr legt beide etwas hinein – einen Helfer, ein Pet oder ein Item. Beide müssen zustimmen. Der Gewinner bekommt <b>beides</b>!</p></div>';
       html += '<p class="note">PvP-Bilanz: ' + c.PvpWins + " Siege · " + c.PvpLosses + " Niederlagen</p>";
     } else if (tab === "powers") {
       html += '<p class="note">Kauf dir Kräfte mit 🏆 Pokalen aus gewonnenen Kämpfen. Je öfter du mit einer Kraft kämpfst, desto höher steigt ihre <b>Meisterschaft</b> – so werden alle vier Angriffe frei.</p>';
@@ -3740,9 +3726,8 @@
         if (String(x.Id) === String(uid)) m = x;
       });
       if (!m) return;
-      var br = F.brainrotDef(m.Brainrot);
       var mut = F.mutationDef(m.Mutation) ? m.Mutation : null;
-      Ft.start({ kind: "manager", name: br ? br.Name : m.Name, rarity: m.Rarity, bot: Cb.managerBot(m), boss: br ? br.Id : null, manager: m, mutation: mut });
+      Ft.start({ kind: "manager", name: m.Name, rarity: m.Rarity, bot: Cb.managerBot(m), boss: null, manager: m, mutation: mut });
     };
     AC.duelTrain = function () {
       Ft.start({ kind: "training", name: "Trainingspuppe", bot: Cb.DUMMY, dummy: true });

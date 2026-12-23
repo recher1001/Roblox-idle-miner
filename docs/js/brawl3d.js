@@ -5,7 +5,7 @@
   Gegner: wandernde Raufbolde, Monster (andere Dateien melden sie mit
   IM.Brawl.mob an) und echte Mitspieler. Bei Mitspielern entscheidet immer
   das Spiel des Getroffenen über Schaden, Abstand und Tempo.
-  Man verliert nie etwas - außer dem Manager, den man gerade wegträgt.
+  Man verliert nie etwas. Unter der Erde (o.y) bleiben Gegner in ihrer Höhle.
 */
 (function (root) {
   "use strict";
@@ -98,7 +98,7 @@
   // Darf gerade gekämpft werden?
   // ------------------------------------------------------------------
   function blocked() {
-    return !X || !G.data || Pl.busy() || !!Pl.mode() || IM.World.mineView || !!IM.World.cine || X.player.climbing || (!!IM.Party && IM.Party.here);
+    return !X || !G.data || Pl.busy() || !!Pl.mode() || !!IM.World.cine || X.player.climbing || (!!IM.Party && IM.Party.here);
   }
   /** Mitspieler können mir gerade nichts tun */
   function shielded() {
@@ -130,7 +130,7 @@
   // ------------------------------------------------------------------
   /**
    * o: { id, zone, kind, name, icon, x, z, lv, hp, dmg, speed, see, leash, r, h, reach, wind, rest,
-   *      hostile, human(bool), look, make() -> Object3D, anim(g,mob,dt), respawn, sec, xp, onKo(mob), boss, stay, tint }
+   *      y (Bodenhöhe unter der Erde), hostile, human(bool), look, make() -> Object3D, anim(g,mob,dt), respawn, sec, xp, onKo(mob), boss, stay, tint }
    */
   Br.mob = function (o) {
     var lv = o.lv || 1;
@@ -165,10 +165,19 @@
       lv: lv,
     };
     m.hp = m.max;
-    m.y = floorAt(o.x, o.z);
+    m.y = homeY(m);
     mobs.push(m);
     return m;
   };
+  function homeY(m) {
+    return floorAt(m.hx, m.hz, m.o.y === undefined ? undefined : m.o.y + 2);
+  }
+  /** zurück an den Heimatplatz (auch wenn die Höhle inzwischen anders aussieht) */
+  function goHome(m) {
+    m.x = m.hx;
+    m.z = m.hz;
+    m.y = homeY(m);
+  }
   Br.mobs = function () {
     return mobs;
   };
@@ -242,7 +251,9 @@
     m.t = t || 0;
   }
   function solidAt(m, x, z) {
-    return X.blocked(x, m.y + 1.6, z);
+    if (X.blocked(x, m.y + 1.6, z)) return true;
+    // nicht in die Grube fallen und nicht aus der Höhle klettern
+    return !m.zone && (m.o.y !== undefined || IM.Graben.inField(x, z, 4)) && floorAt(x, z, m.y + 2) < m.y - 3;
   }
   function walk(m, a, sp, dt) {
     m.face = turn(m.face, a, dt * 9);
@@ -285,9 +296,7 @@
       m.kt += dt;
       if (m.kt > 1.6 && m.g) hideMob(m);
       if (m.t <= 0 && o.respawn !== 0 && d > 26) {
-        m.x = m.hx;
-        m.z = m.hz;
-        m.y = floorAt(m.x, m.z);
+        goHome(m);
         m.hp = m.max;
         m.mad = false;
         setSt(m, "idle", 1);
@@ -803,7 +812,7 @@
   // ------------------------------------------------------------------
   // Raufbolde in der Hauptwelt: friedlich, bis man sie haut
   // ------------------------------------------------------------------
-  var LINES = ["Na, traust du dich?", "Hau mich doch!", "Ich bin stärker als du!", "Meine Mine ist größer!", "Suchst du Streit?"];
+  var LINES = ["Na, traust du dich?", "Hau mich doch!", "Ich bin stärker als du!", "Meine Hacke ist größer!", "Suchst du Streit?"];
   function spawnRowdies() {
     var spots = [[-58, 96], [44, 121], [-110, 30], [104, 32], [20, 168]];
     IM.Raid.RIVALS.forEach(function (rv, i) {
@@ -875,7 +884,8 @@
     doc.getElementById("app").appendChild(hitEl);
     doc.addEventListener("keydown", function (e) {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || "") || IM.UI.panel || IM.UI.popupIsOpen()) return;
-      if (e.code === "KeyF") Br.punch();
+      // am Grabungsfeld gehört F der Spitzhacke (die haut auch Monster)
+      if (e.code === "KeyF" && !(IM.Graben3D && IM.Graben3D.here())) Br.punch();
       else if (e.code === "KeyR") Br.power();
     });
   }
@@ -932,19 +942,21 @@
     if (me.atk && blocked()) me.atk = null;
     tickAtk(dt);
     var z = zoneId();
-    var hidden = Pl.busy() || IM.World.mineView;
+    var hidden = Pl.busy();
     for (var i = mobs.length - 1; i >= 0; i--) {
       var m = mobs[i];
       var d = Math.hypot(m.x - P3.x, m.z - P3.z);
-      var on = m.zone === z && d < (m.o.boss ? 190 : 110) && !hidden && !(m.o.off && m.o.off());
+      // oben sieht man nur oben, unten nur die Höhle, in der man steht
+      var deep = m.o.y === undefined ? P3.y > -9 : Math.abs(P3.y - m.y) < 21;
+      if (z || m.zone) deep = true;
+      var on = m.zone === z && deep && d < (m.o.boss ? 190 : 110) && !hidden && !(m.o.off && m.o.off());
       if (!on) {
-        if (m.g && (m.zone !== z || d > 135 || hidden || (m.o.off && m.o.off()))) hideMob(m);
+        if (m.g && (m.zone !== z || !deep || d > 135 || hidden || (m.o.off && m.o.off()))) hideMob(m);
         if (m.st === "ko") {
           m.t -= dt;
           if (m.t <= 0 && m.o.respawn !== 0) {
             m.hp = m.max;
-            m.x = m.hx;
-            m.z = m.hz;
+            goHome(m);
             setSt(m, "idle", 1);
           }
         } else if (m.mad) {
@@ -954,7 +966,8 @@
         if (!m.g) continue;
       }
       if (!m.g && m.st !== "ko") {
-        m.y = floorAt(m.x, m.z);
+        if (m.o.y !== undefined && X.blocked(m.x, m.y + 1.6, m.z)) goHome(m);
+        else m.y = m.o.y === undefined ? floorAt(m.x, m.z) : floorAt(m.x, m.z, m.y + 2);
         showMob(m);
       }
       tickMob(m, dt, P3);

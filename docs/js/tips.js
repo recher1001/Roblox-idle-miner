@@ -62,7 +62,6 @@
     if (U.panel || U.popupIsOpen()) return true;
     if (IM.Cinema && IM.Cinema.active()) return true;
     if (IM.Fight && IM.Fight.active && IM.Fight.active()) return true;
-    if (IM.World && IM.World.mineView) return true;
     if (IM.Party && IM.Party.here) return true;
     if (doc.getElementById("accGate")) return true;
     if (IM.Play && IM.Play.mode && IM.Play.mode()) return true;
@@ -184,7 +183,7 @@
     id: "mehr",
     icon: "☰",
     title: "Mehr",
-    text: "Hier findest du alles andere: Pets, Rebirth, Kampf, 2D-Ansicht und mehr.",
+    text: "Hier findest du alles andere: Pets, Helfer, Neustart, Kampf und mehr.",
     when: function () {
       return !doc.body.classList.contains("more");
     },

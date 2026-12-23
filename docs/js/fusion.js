@@ -91,7 +91,7 @@
     if (!r[0]) return U.toast(r[1], "warn");
     count(1);
     U.closePopup();
-    var near = X && m && !Pl.mode() && !Pl.busy() && !(IM.Zones && IM.Zones.cur) && !IM.World.mineView && Math.hypot(X.player.p.x - AT[0], X.player.p.z - AT[1]) < 34 && X.player.p.y > -2 && X.player.p.y < 8;
+    var near = X && m && !Pl.mode() && !Pl.busy() && !(IM.Zones && IM.Zones.cur) && Math.hypot(X.player.p.x - AT[0], X.player.p.z - AT[1]) < 34 && X.player.p.y > -2 && X.player.p.y < 8;
     if (near) {
       U.closePanel();
       scene(id, r[2]);

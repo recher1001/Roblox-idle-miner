@@ -37,7 +37,7 @@
     { Id: "viking", Name: "Wikingerhelm", Need: "Gewinne 15 Kämpfe", has: wins(15) },
     { Id: "wizard", Name: "Zauberhut", Need: "Minenpass Stufe 15", has: pass(15), tint: 1 },
     { Id: "halo", Name: "Heiligenschein", Cost: 60 },
-    { Id: "crown", Name: "Goldkrone", Need: "Mache 5 Rebirths", has: reb(5) },
+    { Id: "crown", Name: "Goldkrone", Need: "Mache 5 Neustarts", has: reb(5) },
     { Id: "ice", Name: "Kristallkrone", Cost: 120 },
     { Id: "dino", Name: "Dino-Kapuze", Cost: 90, tint: 1 },
     { Id: "santa", Name: "Weihnachtsmütze", Need: "Fang 3 Geschenke (🎄 im Winter)", has: stat("gift", 3), tint: 1 },

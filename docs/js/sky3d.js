@@ -634,7 +634,7 @@
     uw.value = Math.max(0, Math.min(1, uw.value + (tgt.rain ? dt / (14 * fast) : -dt / (50 * fast))));
     o.gray += (Math.max(tgt.storm * 1, tgt.rain * 0.8, tgt.snow * 0.85, tgt.fog * 0.95) - o.gray) * (hold ? 1 : Math.min(1, k * 0.8));
     // unter der Erde ist es immer gleich hell
-    var uTgt = (X.camera.position.y < -1.5 || (IM.World && IM.World.mineView)) && !(IM.World.cine && IM.World.cine.block) ? 1 : 0;
+    var uTgt = X.camera.position.y < -1.5 && !(IM.World.cine && IM.World.cine.block) ? 1 : 0;
     o.under += (uTgt - o.under) * (snap ? 1 : Math.min(1, dt * 3.5));
     o.flash = Math.max(0, o.flash - dt * 3.4);
 

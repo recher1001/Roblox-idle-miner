@@ -15,7 +15,7 @@
   var T = {};
   IM.Touch = T;
   // Knöpfe, die schon beim Drücken reagieren (brauchen keinen click)
-  var PRESS = "#joy, #jumpBtn, #mountBtn, #prompt, .ft-tb, .ft-sk, .ft-emb";
+  var PRESS = "#joy, #jumpBtn, #mountBtn, #prompt, #digBtn, .ft-tb, .ft-sk, .ft-emb";
   var fingers = {}; // id -> { el, x, y, moved, multi }
   T.count = 0;
 
