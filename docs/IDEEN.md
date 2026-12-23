@@ -158,3 +158,11 @@
 - ✅ Schneebälle werfen: auf Schneemänner und Mitspieler
 - ✅ Neu zu holen: Reittier „Rentier“, Weihnachtsmütze, zwei Erfolge, ein Lied für die Jukebox
 - ✅ Admin: Winter an/aus/nach Kalender, Schlitten rufen, Geschenk erneuern, Schneebälle
+
+## Himmelsrennen
+- ✅ Regenbogenbahn hoch über der Karte mit Looping, Lücke, Hürden, Turbofeldern und Münzen – man sieht sie vom Boden aus
+- ✅ Zwei Runden auf dem eigenen Reittier gegen fünf Bots; das Tier rennt von allein, man lenkt und springt
+- ✅ Wunderkisten: Turbo, Kokosnuss zum Werfen, Schutzblase
+- ✅ Mitspieler bekommen eine Einladung und fahren im selben Rennen mit
+- ✅ Bestzeit, erster Sieg am Tag = 1 Dreh, alle drei Siege 1 Gem, Erfolg „Rennfahrer“
+- ✅ Admin: hinbringen, Dauer-Turbo, Turbo, Bestzeit löschen

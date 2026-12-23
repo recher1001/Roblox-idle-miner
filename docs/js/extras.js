@@ -101,6 +101,7 @@
     { Id: "crystal", Icon: "💠", Name: "Kristallsammler", Text: "Baue % Kristalle auf den Himmelsinseln ab", T: [3, 40, 200] },
     { Id: "vein", Icon: "🌟", Name: "Goldnase", Text: "Hacke % Goldadern in der Mine auf", T: [1, 15, 80] },
     { Id: "wear", Icon: "🎩", Name: "Modestar", Text: "Besitze % besondere Kleidungsstücke", T: [1, 8, 18], val: function () { return IM.Look ? IM.Look.owned() : 0; } },
+    { Id: "race", Icon: "🏁", Name: "Rennfahrer", Text: "Gewinne % Himmelsrennen", T: [1, 10, 50] },
     { Id: "fuse", Icon: "✨", Name: "Verschmelzer", Text: "Verschmelze %-mal drei gleiche Pets", T: [1, 10, 60] },
     { Id: "gift", Icon: "🎁", Name: "Geschenkejäger", Text: "Fang % Winter-Geschenke", T: [5, 40, 150] },
     { Id: "snow", Icon: "⛄", Name: "Schneeballprofi", Text: "Triff % Schneemänner um", T: [3, 25, 120] },
@@ -164,7 +165,7 @@
   // ------------------------------------------------------------------
   // Spielstand
   // ------------------------------------------------------------------
-  var STATS = ["gift", "snow", "fuse", "flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel", "vein", "crystal", "party", "wear"];
+  var STATS = ["race", "gift", "snow", "fuse", "flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel", "vein", "crystal", "party", "wear"];
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
   }
@@ -183,6 +184,7 @@
     if (IM.Haus) d.Haus = IM.Haus.cleanData(r.Haus);
     if (IM.Tausch) d.Tausch = IM.Tausch.clean(r.Tausch);
     if (IM.Winter) d.Winter = IM.Winter.clean(r.Winter);
+    if (IM.Race) d.Rennen = IM.Race.clean(r.Rennen);
     if (IM.Party) d.Farben = IM.Party.clean(r.Farben);
     if (IM.Enten) d.Enten = IM.Enten.clean(r.Enten);
     STATS.forEach(function (k) {
@@ -691,6 +693,7 @@
       else if (/^tausch/.test(what)) return IM.Tausch.admin(what);
       else if (/^fuse/.test(what)) return IM.Fusion.admin(what);
       else if (/^winter/.test(what)) return IM.Winter.admin(what);
+      else if (/^rennen/.test(what)) return IM.Race.admin(what);
       else if (/^farben/.test(what)) return IM.Party.admin(what);
       else if (/^ente/.test(what)) return IM.Enten.admin(what);
       else if (what === "reset") G.data.Extra = clean({});

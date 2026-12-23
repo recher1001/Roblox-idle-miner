@@ -2461,6 +2461,49 @@
     }
 
     // ==================================================================
+    // HIMMELSRENNEN - auf Reittieren durch den Looping
+    // ==================================================================
+    if (IM.Race) {
+      shots.push({
+        ch: "Rennen",
+        when: function () {
+          return !!IM.Race._().st;
+        },
+        dur: BAR * 3,
+        tr: "wipe",
+        level: 2,
+        cam: function (k, t, o, p, l) {
+          var c = this._c;
+          if (!c || !c.f) return;
+          var f = c.f;
+          if (!c.v) c.v = p.clone();
+          var q = EASE.io(Math.min(1, k / 0.75));
+          p.set(lerp(-160, -199, q), lerp(133, 142, q), lerp(-44, -63, q));
+          l.copy(f.p).lerp(c.v.set(-190, 143, -16), lerp(0.15, 0.6, q));
+          o.fov = 58;
+        },
+        cap: { t: "🏁 Himmelsrennen", s: "Auf deinem <b>Reittier</b> über die Regenbogenbahn – gegen Bots und echte Spieler!" },
+        say: "Festhalten! Da vorne ist ein Looping!",
+        enter: function (c) {
+          daytime(0.35);
+          this._c = c;
+          c.s0 = IM.Race._().loop - 78;
+          c.f = IM.Race.show(c.s0, 0, 0);
+          sfx("go", 0.6);
+          c.at(1.9, function () {
+            sfx("bigwhoosh", 0.8);
+          });
+        },
+        upd: function (c, t, k, dt) {
+          c.f = IM.Race.show(c.s0 + t * 34, dt, t);
+        },
+        exit: function () {
+          IM.Race.show(null);
+        },
+      });
+    }
+
+    // ==================================================================
     // WINTERZAUBER - nur in der Weihnachtszeit
     // ==================================================================
     if (IM.Winter) {

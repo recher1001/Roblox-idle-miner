@@ -147,7 +147,7 @@
   var heldT = 0;
   U.calm = function () {
     if (popupOpen || (IM.Cinema && IM.Cinema.active && IM.Cinema.active())) return false;
-    if (IM.Party && IM.Party.playing()) return false;
+    if ((IM.Party && IM.Party.playing()) || (IM.Race && IM.Race.busy())) return false;
     var m = IM.Play && IM.Play.mode && IM.Play.mode();
     return !(m && (m.id === "dig" || m.id === "dance" || m.id === "fuse" || m.id === "talk"));
   };

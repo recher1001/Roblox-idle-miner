@@ -91,7 +91,7 @@ body.touch .tbtn-mount:not([hidden]) { display: grid; place-items: center; }
   .fish-bar { height: 42px; width: 44vw; } .fish-prog { width: 44vw; height: 13px; }
   .fish-card b { font-size: 21px; } .fish-card { padding: 5px 20px 7px; } .fish-card span { font-size: 14px; }
 }
-body.riding .tbtn-jump { display: none !important; }
+body.riding:not(.rnon) .tbtn-jump { display: none !important; }
 @media (max-height: 599px) {
   .panel[data-p="extras"] .tabs { flex-wrap: nowrap; overflow-x: auto; }
   .panel[data-p="extras"] .tab { padding: 4px 9px; font-size: 14px; white-space: nowrap; }

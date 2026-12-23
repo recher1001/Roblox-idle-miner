@@ -986,6 +986,7 @@
     if (r.mnt) {
       var g = r.mnt.g;
       g.visible = M.visible;
+      if (IM.Race && IM.Race.remote(p.id, r, dt, clock)) return true;
       g.position.set(M.position.x, p.y === undefined ? M.position.y : r.gy || p.y, M.position.z);
       r.gy = (r.gy === undefined ? p.y : r.gy) + (p.y - (r.gy === undefined ? p.y : r.gy)) * Math.min(1, dt * 10);
       g.rotation.y = M.rotation.y;

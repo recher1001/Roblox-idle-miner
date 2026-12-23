@@ -223,6 +223,9 @@
     } else if (m.t === "sw") {
       // Schneeball eines Mitspielers (nur zum Anschauen)
       if (p.name && IM.Winter) IM.Winter.onMsg(m.id, { x: fnum(m.x, -400, 400, 0), y: fnum(m.y, -5, 80, 0), z: fnum(m.z, -400, 400, 0), a: fnum(m.a, -7, 7, 0), v: fnum(m.v, -40, 60, 0), n: fnum(m.n, 0, 1e9, 0) }, p);
+    } else if (m.t === "rn") {
+      // Himmelsrennen (Inhalt prüft race.js)
+      if (p.name && IM.Race) IM.Race.onMsg(m.id, m, p);
     } else if (m.t === "fp") {
       // Farben-Party: Startzeit eines Mitspielers (Inhalt prüft party.js)
       if (p.name && IM.Party) IM.Party.onMsg(m.id, m);
@@ -372,6 +375,12 @@
   N.sendParty = function (msg) {
     if (!started) return;
     msg.t = "fp";
+    send(msg);
+  };
+  /** Himmelsrennen: Start und Stelle auf der Bahn */
+  N.sendRace = function (msg) {
+    if (!started) return;
+    msg.t = "rn";
     send(msg);
   };
   N.sendSnow = function (msg) {

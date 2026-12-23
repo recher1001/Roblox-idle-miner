@@ -537,7 +537,7 @@
     el.innerHTML = html;
     el.style.display = "none";
     labelsLayer.appendChild(el);
-    var L = { el: el, pos: new THREE.Vector3(x, y, z), maxDist: maxDist, shown: false, occluded: false, html: html, z: -1, mvOnly: false, always: false, calm: CALM.test(cls), crowd: false, vis: false, sx: 0, sy: 0 };
+    var L = { el: el, pos: new THREE.Vector3(x, y, z), maxDist: maxDist, shown: false, occluded: false, html: html, z: -1, mvOnly: false, who: cls === "wl-player", always: false, calm: CALM.test(cls), crowd: false, vis: false, sx: 0, sy: 0 };
     labels.push(L);
     return L;
   }
@@ -582,11 +582,12 @@
     var cp = camera.position;
     var topBand = h < 560 ? 70 : 128;
     refreshLabelZones();
+    var race = !!IM.Race && IM.Race.active();
     for (var i = 0; i < labels.length; i++) {
       var L = labels[i];
       var show = true;
       var dist = cp.distanceTo(L.pos);
-      if ((L.mvOnly && !W.mineView) || L.hideFight) show = false;
+      if ((L.mvOnly && !W.mineView) || L.hideFight || (race && !L.who)) show = false;
       else if (!L.always && !W.mineView && dist > L.maxDist) show = false;
       else if (L.occluded) show = false;
       var x = 0;
