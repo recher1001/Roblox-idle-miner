@@ -100,3 +100,5 @@ body.grab .tbtn-mount { display: none !important; }
 /* Platz schaffen: unten keine Welt-Meldungen, am Feld rutschen sie unter den Rucksack */
 body.unten .chip-boss, body.unten .st-bub { display: none; }
 body.grab .chips { margin-top: 50px; }
+/* Erfolge erscheinen unter der Anzeige, nicht darauf */
+body.mode3d:not(.fpon):not(.infight) .ach-pop { top: calc(var(--hudb, 112px) + 4px); }

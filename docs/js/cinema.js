@@ -1138,7 +1138,7 @@
               Vx.shake(1);
               sfx("ult");
               sfx("mega");
-              Cn.slam("REBIRTH", "gold big", 2300);
+              Cn.slam("NEUSTART", "gold big", 2300);
               for (var i = 0; i < 8; i++)
                 c.at(0.5 + i * 0.22, function () {
                   Vx.sparks(P.x, P.y + 4, P.z, 16, [0xffd34a, 0xb06bff, 0xffffff], { speed: 8, up: 30, life: 1.4, gravity: 4 });

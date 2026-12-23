@@ -2036,6 +2036,12 @@
     var g = visibleRect(doc.querySelector(".gr-hud"));
     st.setProperty("--hudb", Math.round(Math.max(r.bottom, g ? g.bottom : 0) + 8) + "px");
   }
+  U.hudBottom = hudBottom;
+  // wächst die Anzeige (Einkommen, Rucksack), rückt alles darunter mit
+  if (window.ResizeObserver)
+    ["hud", "xpBar"].forEach(function (id) {
+      if ($(id)) new ResizeObserver(hudBottom).observe($(id));
+    });
   function visibleRect(el) {
     if (!el || el.hidden) return null;
     var r = el.getBoundingClientRect();

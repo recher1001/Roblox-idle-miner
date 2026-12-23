@@ -1189,6 +1189,16 @@
   // ------------------------------------------------------------------
   // Rauf und runter
   // ------------------------------------------------------------------
+  /** Nach dem Neustart: raus aus dem Loch, frisches Feld, Aufzug auf Anfang */
+  W.restart = function () {
+    if (!X) return;
+    D.build();
+    scan();
+    if (X.player.p.y < -1 || W.here()) {
+      go(14, 0.1, 24, Math.PI, 0);
+    }
+    lastLayer = 0;
+  };
   function stand(l) {
     return [-26.5, -S * (D.stationRow(l) + 2) + 0.05, -30];
   }
@@ -1236,6 +1246,7 @@
   // ------------------------------------------------------------------
   var hud = {};
   var hudSig = "";
+  var hudHere = false;
   function buildHud() {
     var tu = doc.getElementById("touchUi");
     var b = doc.createElement("button");
@@ -1315,6 +1326,10 @@
       }
       doc.body.classList.toggle("grab", here);
       doc.body.classList.toggle("unten", below);
+      if (here !== hudHere) {
+        hudHere = here;
+        IM.UI.hudBottom();
+      }
     }
     if (below) {
       if (l > lastLayer && row > G.data.Dig.Run && l > G.data.Dig.Stop) {

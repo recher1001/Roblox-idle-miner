@@ -115,7 +115,7 @@
     { Id: "duel", Icon: "⚔️", Name: "Champion", Text: "Gewinne % Kämpfe", T: [3, 25, 120], val: function () { return G.data.Counters.Duel || 0; } },
     { Id: "boss", Icon: "👹", Name: "Bosskiller", Text: "Besiege den Weltboss %-mal", T: [1, 10, 50], val: function () { return G.data.Counters.Boss || 0; } },
     { Id: "chest", Icon: "🎁", Name: "Schatzsucher", Text: "Öffne % Truhen", T: [5, 50, 250], val: function () { return G.data.ChestsOpened || 0; } },
-    { Id: "reb", Icon: "⭐", Name: "Neustarter", Text: "Mache % Neustarts", T: [1, 10, 50], val: function () { return G.data.Rebirths || 0; } },
+    { Id: "reb", Icon: "⭐", Name: "Neustarter", Text: "Neustarts geschafft: %", T: [1, 10, 50], val: function () { return G.data.Rebirths || 0; } },
   ];
   E.ACH = ACH;
   var TIER = [
@@ -334,7 +334,7 @@
       var got = E.data().Ach[a.Id] || 0;
       if (achReady(a) && !pinged[a.Id + got]) {
         pinged[a.Id + got] = 1;
-        E.banner("🏅 Erfolg: " + a.Name, a.Text.replace("%", a.T[got]) + " – geschafft!");
+        E.banner("🏅 Erfolg: " + a.Name, a.Text.replace("%", a.T[got]) + " ✔️");
       }
     });
     // neue Reittiere / Spuren melden

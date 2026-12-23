@@ -401,6 +401,7 @@
     d.Dig.Load = {};
     d.Dig.Run = 0;
     d.Dig.Stop = 0;
+    if (IM.Graben3D && IM.Graben3D.restart) IM.Graben3D.restart(); // erst hochbringen, sonst zählt die Tiefe sofort wieder
     G.addGems(gems);
     G.save();
     effect("Rebirth", { Multiplier: B.format(F.rebirthMultiplier(d.Rebirths)) });
