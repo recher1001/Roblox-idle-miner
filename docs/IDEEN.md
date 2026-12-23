@@ -120,3 +120,9 @@
 - ✅ Jedes Stück bringt +1 % Geld, alle Mitspieler sehen deine Basis genau so
 - ✅ Namensschild am Tor jeder Basis
 - ✅ ❤️ Gefällt mir: Besucher geben Herzen, beide bekommen Kristallsplitter
+
+## Goldenten und Fotos (neu)
+- ✅ 40 versteckte Goldenten, acht in jeder Welt: in der Nähe hört man sie quaken, im Sammelbuch steht zu jeder ein Rätsel
+- ✅ Gefundene Enten schwimmen im Brunnen am Marktplatz
+- ✅ Hauptpreis: auf der Riesen-Goldente reiten
+- ✅ Fotomodus: neun Posen, sechs Filter, vier Rahmen, Sticker, Teilen direkt vom iPad

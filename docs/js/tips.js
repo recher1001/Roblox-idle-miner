@@ -184,6 +184,9 @@
     icon: "🗺️",
     title: "2D-Ansicht",
     text: "Tippe hier: Du siehst deine ganze Mine von der Seite und kannst alles antippen!",
+    when: function () {
+      return !(IM.Zones && IM.Zones.cur); // in den Abenteuer-Gebieten gibt es keine Mine
+    },
     target: function () {
       return doc.getElementById("mineViewBtn");
     },

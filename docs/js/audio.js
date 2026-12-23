@@ -274,6 +274,13 @@
     tone(b, t, "sawtooth", 210, 330, 0.09, 0.16, 0.01);
     tone(b, t + 0.12, "sawtooth", 300, 170, 0.14, 0.18, 0.01);
   };
+  SFX.quak = function (b, t) {
+    // zwei kurze, näselnde Töne, die nach unten kippen
+    [0, 0.17].forEach(function (d, i) {
+      tone(b, t + d, "sawtooth", 560 - i * 60, 330 - i * 40, 0.13, 0.13, 0.012, 1700);
+      tone(b, t + d, "square", 840 - i * 90, 500 - i * 60, 0.1, 0.035, 0.012, 2300);
+    });
+  };
   SFX.cluck = function (b, t) {
     [0, 0.12, 0.24].forEach(function (d, i) {
       tone(b, t + d, "square", 520 + i * 90, 380 + i * 160, i === 2 ? 0.2 : 0.07, 0.09, 0.008);

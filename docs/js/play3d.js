@@ -285,6 +285,7 @@
     cloud: { body: "cloudBody", seat: [0, 2.35, -0.1], gait: 0, hover: 1, snd: "whoosh" },
     dragon: { body: "dragonBody", leg: "dragonLeg", legs: [[-0.85, 1.8, 0.9], [0.85, 1.8, 0.9], [-0.8, 1.8, -1.3], [0.8, 1.8, -1.3]], wing: "dragonWing", seat: [0, 3.75, 0], gait: 1, snd: "roar" },
     cart: { body: "coasterCar", seat: [0, 2.35, -0.75], gait: 0, snd: "whoosh" },
+    duck: { pack: "assets_haus", s: 0.92, body: "hsReitente", leg: "hsReitenteBein", legs: [[-0.55, 1.25, 0.1], [0.55, 1.25, 0.1]], seat: [0, 3.05, -0.25], gait: 1.3, snd: "quak" },
     // Dinos: Teile aus assets_vulkan.js (kommt nach dem Start), s = Größe
     tri: { pack: "assets_vulkan", s: 0.82, body: "dTriBody", add: [["dTriHead", 0, 3.7, 2.3], ["dTriSat", 0, 0, 0]], leg: "dTriLeg", legs: [[1.05, 2.3, 1.4], [-1.05, 2.3, 1.4], [1.05, 2.3, -1.6], [-1.05, 2.3, -1.6]], flip: 1, seat: [0, 4.35, 0.1], gait: 0.8, snd: "oink" },
     rex: { pack: "assets_vulkan", s: 0.68, body: "dRexSat", add: [["dRexHead", 0, 7.9, 2.9], ["dRexJaw", 0, 7.95, 3]], leg: "dRexLeg", legs: [[1.35, 4.5, -0.4], [-1.35, 4.5, -0.4]], flip: 1, tail: "dRexTail", tailAt: [0, 4.6, -3.2], seat: [0, 4.95, -0.15], gait: 0.9, snd: "roar" },

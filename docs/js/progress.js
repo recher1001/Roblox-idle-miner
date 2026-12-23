@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko"];
+  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -52,6 +52,7 @@
     Dance: { Icon: "🪩", Counter: "Dance", Seconds: 180 },
     Vein: { Icon: "🌟", Counter: "Vein", Seconds: 180 },
     Deko: { Icon: "🏠", Counter: "Deko", Seconds: 90 },
+    Ente: { Icon: "🦆", Counter: "Ente", Seconds: 120 },
     Earn: { Icon: "💵", Seconds: 60 },
     Level: { Icon: "📈", Seconds: 100 },
     Unlock: { Icon: "⛏️", Seconds: 150 },
@@ -77,6 +78,7 @@
     { Type: "Dance", Target: 1, Sh: 8, had: function (e) { return e.S.party > 0; } },
     { Type: "Vein", Target: 1, Sh: 8, had: function (e) { return e.S.vein > 0; } },
     { Type: "Deko", Target: 1, Sh: 10, had: function () { return false; } },
+    { Type: "Ente", Target: 1, Sh: 10, had: function () { return !!IM.Enten && IM.Enten.count() > 0; } },
   ];
   P.TOUR = TOUR;
   function world3d() {
@@ -165,6 +167,8 @@
         return "Zieh dir etwas Neues an";
       case "Deko":
         return "Schmücke deine Basis";
+      case "Ente":
+        return n === 1 ? "Finde 1 versteckte Goldente" : "Finde " + n + " versteckte Goldenten";
       case "Dance":
         return n === 1 ? "Spiele 1x das Tanzspiel" : "Spiele " + n + "x das Tanzspiel";
       case "Vein":
@@ -404,6 +408,8 @@
         return IM.Isles && IM.Isles.up() ? { kind: "hint", hint: "Der Kleiderschrank steht hier oben neben dem Portal!" } : { kind: "place", place: "ward", hint: "Lauf zum Kleiderschrank!" };
       case "Deko":
         return { kind: "place", place: "basis", hint: "Lauf zum Tor deiner Basis und richte sie ein!" };
+      case "Ente":
+        return { kind: "place", place: "ward", hint: "Quak! Hinter dem Kleiderschrank hat sich eine Goldente versteckt!" };
       case "Dance":
         return { kind: "place", place: "dance", hint: "Lauf zur Tanzfläche und starte das Tanzspiel!" };
       case "Vein":

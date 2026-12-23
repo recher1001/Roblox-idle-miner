@@ -544,6 +544,78 @@ def ente():
     finish("hsEnte", .8, .4)
 
 
+def goldente():
+    """Versteckte Goldente mit Grubenhelm (enten.js), Blick nach +z"""
+    ge = lambda p, n: mix(lin(0xc06a00), lin(0xffc928), .5 + .5 * n.y)
+    lathe(0, 0, 0, [(0, 0), (.85, 0), (1.25, .3), (1.4, .8), (1.25, 1.3), (.8, 1.62), (0, 1.75)], ge, 20, "metal", deg=80)
+    B.parts[-1]["bm"].transform(M(0, 0, 0, 0, 0, 0, .92, 1, 1.25))
+    n = len(B.parts)
+    lathe(0, 0, 0, [(.62, 0), (.45, .5), (.16, .95), (0, 1.02)], ge, 14, "metal", deg=80)
+    bewege(n, M(0, 1.0, -1.35, -.75, 0, 0))
+    ico(.92, 3, M(0, 2.45, .72), ge, "metal")
+    for s in (-1, 1):
+        ico(.62, 2, M(s * 1.2, 1.05, -.12, .25, 0, s * .12, .3, .72, 1.25), 0xffb81e, "metal")
+        ico(.21, 2, M(s * .42, 2.62, 1.42, 0, s * .35, 0, 1, 1.15, .6), 0xffffff, "gloss")
+        ico(.13, 2, M(s * .44, 2.62, 1.53, 0, s * .35, 0, 1, 1.15, .6), 0x18121e, "gloss")
+        ico(.045, 1, M(s * .4, 2.7, 1.63), 0xffffff, "glow")
+    ico(.5, 3, M(0, 2.24, 1.55, .12, 0, 0, 1, .3, .85), 0xff7a1a, "gloss")
+    ico(.42, 2, M(0, 2.1, 1.5, -.1, 0, 0, 1, .25, .8), 0xe85a10, "gloss")
+    # Grubenhelm mit Lampe
+    n = len(B.parts)
+    lathe(0, 0, 0, [(0, 0), (1.22, 0), (1.24, .09), (.93, .14), (.86, .5), (.55, .78), (0, .88)], 0xd8301e, 22, "gloss", deg=60)
+    lathe(0, 0, 0, [(0, .94), (.5, .86), (.9, .52), (.96, .16), (.8, .1), (0, .1)], 0xf04a30, 22, "gloss", deg=60)
+    B.parts[-1]["bm"].transform(M(0, 0, 0, 0, 0, 0, .14, 1, 1))
+    cyl(0, .42, .82, .27, .27, .2, 0x4a4650, 14, rot=(PI / 2, 0, 0))
+    ico(.23, 2, M(0, .52, 1.02, 0, 0, 0, 1, 1, .45), 0xfff2b0, "glow")
+    bewege(n, M(0, 2.86, .66, -.14, 0, 0))
+    finish("hsGoldente", .8, .4)
+
+
+def reitente():
+    """Reittier Riesen-Goldente: Koerper mit Sattel"""
+    ge = lambda p, n: mix(lin(0xc06a00), lin(0xffc928), .5 + .5 * n.y)
+    n0 = len(B.parts)
+    lathe(0, 0, 0, [(0, 0), (.7, .02), (1.2, .4), (1.38, .95), (1.25, 1.5), (.8, 1.85), (0, 1.98)], ge, 26, "metal", deg=80)
+    B.parts[-1]["bm"].transform(M(0, 0, 0, 0, 0, 0, .95, 1, 1.4))
+    n = len(B.parts)
+    lathe(0, 0, 0, [(.62, 0), (.45, .5), (.16, 1.0), (0, 1.08)], ge, 16, "metal", deg=80)
+    bewege(n, M(0, 1.25, -1.62, -.8, 0, 0))
+    lathe(0, 0, 0, [(.72, 0), (.56, .5), (.54, 1.1), (.4, 1.4)], ge, 18, "metal", deg=80)
+    B.parts[-1]["bm"].transform(M(0, 1.25, 1.18, .16, 0, 0))
+    ico(.86, 3, M(0, 3.0, 1.52), ge, "metal")
+    for s in (-1, 1):
+        for k in range(3):
+            ico(.6, 2, M(s * 1.28, 1.25 - k * .16, -.1 - k * .34, .3, 0, s * .12, .22, .62 - k * .08, 1.2), 0xffc93a if k % 2 else 0xffb01e, "metal")
+        ico(.2, 2, M(s * .4, 3.2, 2.2, 0, s * .35, 0, 1, 1.2, .6), 0xffffff, "gloss")
+        ico(.125, 2, M(s * .42, 3.2, 2.3, 0, s * .35, 0, 1, 1.2, .6), 0x18121e, "gloss")
+        ico(.045, 1, M(s * .38, 3.28, 2.4), 0xffffff, "glow")
+        stab((s * .55, 2.75, 2.0), (s * .8, 2.45, .5), .045, 0x7a2a1a, seg=5)
+    ico(.5, 3, M(0, 2.82, 2.36, .1, 0, 0, 1, .3, .95), 0xff7a1a, "gloss")
+    ico(.42, 2, M(0, 2.66, 2.3, -.1, 0, 0, 1, .25, .85), 0xe85a10, "gloss")
+    torus(0, 2.0, 1.28, .66, .1, 0xb02a3a, a=20, b=6)
+    ico(.17, 2, M(0, 1.72, 1.98), 0xfff0a0, "glow")
+    # Sattel
+    lathe(0, 0, 0, [(0, 0), (.95, 0), (1.0, .12), (.8, .26), (0, .22)], 0xb02a3a, 20, deg=70)
+    B.parts[-1]["bm"].transform(M(0, 1.86, -.2, 0, 0, 0, .9, 1, 1.05))
+    torus(0, 1.98, -.2, .88, .06, GOLD, a=20, b=6, mat="metal")
+    # Koenigskrone
+    n = len(B.parts)
+    lathe(0, 0, 0, [(.5, 0), (.54, .3), (.48, .3), (.44, .02)], GOLD, 18, "metal")
+    for k in range(5):
+        a = k / 5 * TAU
+        cyl(math.cos(a) * .5, .26, math.sin(a) * .5, .15, .0, .36, GOLD, 5, "metal")
+        ico(.075, 1, M(math.cos(a) * .52, .64, math.sin(a) * .52), [0xff4a5a, 0x4ac8ff, 0x6aff7a, 0xff8ae0, 0xffffff][k], "glow")
+    bewege(n, M(0, 3.72, 1.42, -.12, 0, 0))
+    bewege(n0, M(0, 1.0, 0))
+    finish("hsReitente", .8, .5)
+    # Bein mit Schwimmfuss, haengt an der Huefte
+    stab((0, 0, 0), (0, -1.05, 0), .17, 0xff8a1a, "gloss", 9, .14)
+    n = len(B.parts)
+    plate([(-.18, -.35), (.18, -.35), (.55, .75), (.2, .6), (0, .86), (-.2, .6), (-.55, .75)], 0, .16, 0xff7a10, "gloss", M(0, 0, 0), .05)
+    bewege(n, M(0, -1.06, .1, PI / 2, 0, 0))
+    finish("hsReitenteBein", .6, .3)
+
+
 def pokal():
     lathe(0, 0, 0, [(0, 0), (1.25, 0), (1.25, .5), (1.05, .6), (1.05, 1.1), (.85, 1.2), (0, 1.2)], 0x4a2a1a, 8)
     cube(-.5, .62, .92, .5, 1.02, 1.04, 0xffe27a, .02, "metal")
@@ -914,7 +986,7 @@ def t_zucker():
     finish("hsTorZucker", .7, .3, False)
 
 
-ALL = (kisten, t_hacke, topf, fass, kugelbaum, laternenpfahl, briefkasten, kaktus, grill, liege, brunnen, kristall, schneemann, zwerg, automat, kaugummi, teleskop, roboter, donut, hacke, pilze, ente, pokal, musikbox, palme, schatz, feuer, dinoei,
+ALL = (goldente, reitente, kisten, t_hacke, topf, fass, kugelbaum, laternenpfahl, briefkasten, kaktus, grill, liege, brunnen, kristall, schneemann, zwerg, automat, kaugummi, teleskop, roboter, donut, hacke, pilze, ente, pokal, musikbox, palme, schatz, feuer, dinoei,
        hahn, windrad, schuessel, krone, rakete, eis, ballon, t_herz, t_stern, t_schaedel, t_schwerter, t_bluete, t_licht, t_zucker)
 if __name__ == "__main__":
     want = [a for a in sys.argv[1:] if not a.startswith("-")]

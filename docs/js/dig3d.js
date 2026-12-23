@@ -353,7 +353,7 @@
     place.x = x;
     place.y = y;
     place.z = -36;
-    if (!Pl.busy() && !(IM.Cinema && IM.Cinema.active()) && !IM.Progress.inTutorial()) {
+    if (!Pl.busy() && !(IM.Cinema && IM.Cinema.active()) && !IM.Progress.inTutorial() && !(IM.Zones && IM.Zones.cur)) {
       IM.UI.news("🌟 Eine Goldader glitzert auf Ebene " + idx + "! Geh hin und hack sie auf", "gold");
       sfx("sparkle", 0.5);
     }

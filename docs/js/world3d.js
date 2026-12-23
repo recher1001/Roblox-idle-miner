@@ -4422,8 +4422,8 @@
         return IM.Play.makeMount(id).g;
       };
       view = { fit: 0.84, s: 0.75, e: 0.72 };
-    } else if (kind === "obj" && /^(sh|kr|rg)[A-Z]/.test(id) && IM.Assets && !IM.Assets.has(id)) {
-      W.late(id.charAt(0) === "s" ? "assets_shop" : "assets_kraefte");
+    } else if (kind === "obj" && /^(sh|kr|rg|hs)[A-Z]/.test(id) && IM.Assets && !IM.Assets.has(id)) {
+      W.late(id.charAt(0) === "h" ? "assets_haus" : id.charAt(0) === "s" ? "assets_shop" : "assets_kraefte");
       return null;
     } else if (kind === "obj" && IM.Assets && IM.Assets.has(id)) {
       make = function () {

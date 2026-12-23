@@ -1,7 +1,7 @@
 /*
   book.js - Das Sammelbuch
   ========================
-  Vier Seiten: Brainrots, Pets, Manager und Fische. Jeder neue Eintrag bringt
+  Fünf Seiten: Brainrots, Pets, Manager, Fische und Goldenten. Jeder neue Eintrag bringt
   für immer +1 % Geld. Bei Brainrots und Managern zählt jede Farbe (Gold,
   Diamant, Lava, Galaxie, Regenbogen) einzeln. Einmal entdeckt bleibt
   entdeckt, auch wenn man die Figur verkauft oder einen Rebirth macht.
@@ -33,6 +33,7 @@
     { Id: "pet", Name: "🐾 Pets" },
     { Id: "mgr", Name: "👔 Manager" },
     { Id: "fish", Name: "🐟 Fische" },
+    { Id: "ente", Name: "🦆 Goldenten" },
   ];
   var GOALS = [
     { P: 0.25, T: "1 🎡", spins: 1 },
@@ -90,6 +91,7 @@
     var d = data();
     var n = 0;
     if (page === "fish") return [E.fishKinds(), E.FISH.length];
+    if (page === "ente") return IM.Enten ? [IM.Enten.count(), IM.Enten.N] : [0, 40];
     if (page === "pet") return [Object.keys(d.P).length, C.Pets.List.length];
     var o = page === "br" ? d.B : d.M;
     Object.keys(o).forEach(function (k) {
@@ -106,6 +108,9 @@
       });
     }
     return total;
+  };
+  K.dirty = function () {
+    total = -1;
   };
   /** Geld-Bonus: jeder Eintrag +1 % */
   F.bookBonus = function (d) {
@@ -273,6 +278,7 @@
     });
     html += '</div></div></div><p class="note">Jeder neue Eintrag bringt <b>+1 % Geld</b>. Entdeckt bleibt entdeckt!' + (page === "br" || page === "mgr" ? " Jeder Punkt ist eine Farbe: normal " + MUTS.slice(1).map(function (m) { return m.Icon; }).join(" ") : "") + "</p>";
     if (page === "fish") return html + fishHtml;
+    if (page === "ente") return html + (IM.Enten ? IM.Enten.html() : "");
     html += '<div class="fs-grid">';
     if (page === "br")
       C.Brainrots.List.forEach(function (b) {
