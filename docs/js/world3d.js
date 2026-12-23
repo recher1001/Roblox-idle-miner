@@ -4427,6 +4427,12 @@
       };
       view = { fit: id === "shStar" ? 0.72 : 0.86, s: 0.35, e: id === "shStar" ? 1.1 : /^rg/.test(id) ? 0.62 : 0.52 };
     }
+    else if ((kind === "br" && F.brainrotDef(id)) || kind === "mg") {
+      make = function () {
+        return managerFigure(kind === "br" ? { Rarity: F.brainrotDef(id).Rarity, Brainrot: id, Look: 1 } : { Rarity: id, Name: "Otto", Look: 4711 + F.rarityIndex(id) * 97 });
+      };
+      view = kind === "br" ? { fit: 0.9, s: 0.45 } : { y: 4.35, d: 7.4, s: 0.42 };
+    }
     if (!make) return null;
     if (!portraitQueue.some(function (q) { return q.key === key; })) portraitQueue[kind === "ei" ? "unshift" : "push"]({ key: key, make: make, view: view });
     return { key: key, url: null };

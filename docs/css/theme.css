@@ -527,3 +527,32 @@ body.paneled #floaters { opacity: 0; }
 }
 .duel-head { margin-top: 2px; }
 @media (max-height: 520px) { .duel-head .dh-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+
+/* Sammelbuch */
+.bk-sub { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 10px; }
+.bk-tab { min-height: 42px; padding: 6px 13px; border: 3px solid var(--ink); border-radius: 21px; background: #fff3d2; color: #5b3312; font: 400 16px var(--disp); }
+.bk-tab b { font-weight: 400; opacity: .65; margin-left: 3px; }
+.bk-tab.on { background: linear-gradient(#ffe27a, #ffbf2e); }
+.bk-tab.on b { opacity: 1; }
+.bk-head { display: flex; gap: 14px; align-items: center; padding: 10px 14px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#fffbe9, #ffeec2); margin-bottom: 8px; }
+.bk-sum { text-align: center; min-width: 104px; line-height: 1.05; }
+.bk-sum b { display: block; font: 400 30px var(--disp); color: #2f9a2f; }
+.bk-sum span { font-size: 13px; color: var(--muted); }
+.bk-way { flex: 1; min-width: 0; }
+.bk-goals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; text-align: right; font-size: 13.5px; color: #6a4520; align-items: center; }
+.bk-goals b { font: 400 17px var(--disp); color: #4b2a10; display: block; line-height: 1; }
+.bk-goals .got { opacity: .55; }
+.bk-goals .btn { justify-self: end; }
+.fs { position: relative; }
+.bk-new { position: absolute; right: -5px; top: -7px; z-index: 2; background: #e8364a; color: #fff; border: 2px solid var(--ink); border-radius: 10px; padding: 1px 7px; font: 400 13px var(--disp); text-decoration: none; transform: rotate(6deg); }
+.bk-dots { display: flex; gap: 4px; justify-content: center; margin: 2px 0; }
+.bk-dots i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #b9a27e; background: #e9dcc0; }
+.bk-dots i.on { background: var(--dc); border-color: var(--ink); }
+@media (max-height: 520px) {
+  .bk-head { padding: 7px 10px; gap: 9px; }
+  .bk-sum { min-width: 78px; }
+  .bk-sum b { font-size: 23px; }
+  .bk-goals { font-size: 12px; }
+}
+#panel .fs em { color: #6a4520; color: color-mix(in srgb, var(--rc) 45%, #43230a); }
+#panel[data-p="extras"] .tabs { gap: 6px; } .panel[data-p="extras"] .tab { padding-left: 11px; padding-right: 11px; }

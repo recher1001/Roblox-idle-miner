@@ -103,3 +103,4 @@
 - ✅ Weltboss, Rivalen und eigene Manager im Kampf-Menü mit Bild
 - ✅ Schnellerer Start: die Modelle der Abenteuer-Gebiete kommen erst nach dem Start dazu
 - ✅ Wer neu anfängt, erlebt zuerst einen schönen Morgen
+- ✅ Sammelbuch mit vier Seiten (Brainrots, Pets, Manager, Fische): jeder Eintrag bringt für immer +1 % Geld, dazu Geschenke bei 25, 50, 75 und 100 %

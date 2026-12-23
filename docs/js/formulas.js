@@ -458,6 +458,7 @@
     mult *= F.brainrotMultiplier(data);
     mult *= F.levelBonus(data);
     mult *= F.lootBonus(data);
+    if (F.bookBonus) mult *= F.bookBonus(data);
     mult *= ctx.PartyMultiplier || 1;
     return B.mulNum(F.rebirthMultiplier(data.Rebirths), mult);
   };

@@ -166,6 +166,7 @@
   function clean(r) {
     r = isObj(r) ? r : {};
     var d = { S: {}, Fish: {}, Best: {}, Ach: {}, PassXp: int(r.PassXp, 0, 1e9), PassLv: int(r.PassLv, 0, 9999), PassGot: int(r.PassGot, 0, 9999), Spins: int(r.Spins, 0, 999), WheelDay: typeof r.WheelDay === "string" ? r.WheelDay.slice(0, 12) : "", NugDay: typeof r.NugDay === "string" ? r.NugDay.slice(0, 12) : "", Nug: [], Mount: has(MOUNTS, r.Mount) ? r.Mount : "", Trail: has(TRAILS, r.Trail) ? r.Trail : "", ObbyBest: 0, MapDay: typeof r.MapDay === "string" ? r.MapDay.slice(0, 12) : "", MapN: int(r.MapN, 0, 99), RideBest: int(r.RideBest, 0, 9999), Seen: {}, Look: IM.Look ? IM.Look.clean(r.Look) : "", Shards: int(r.Shards, 0, 1e7), Own: {}, CrT: {}, DanceBest: {} };
+    if (IM.Book) d.Book = IM.Book.clean(r.Book);
     STATS.forEach(function (k) {
       d.S[k] = int(isObj(r.S) ? r.S[k] : 0, 0, 1e9);
     });
@@ -294,12 +295,14 @@
     });
     n += Math.max(0, d.PassLv - d.PassGot);
     if (wheelFree() || d.Spins > 0) n++;
+    if (IM.Book) n += IM.Book.ready();
     return n;
   };
   function wheelFree() {
     return E.data().WheelDay !== today();
   }
   E.tick = function (dt) {
+    if (IM.Book) IM.Book.tick(dt);
     achT -= dt;
     if (achT > 0 || !G.data) return;
     achT = 1.5;
@@ -366,7 +369,7 @@
   // ------------------------------------------------------------------
   // Fenster
   // ------------------------------------------------------------------
-  var TABS = [["wheel", "🎡 Glücksrad"], ["pass", "🎫 Minenpass"], ["ach", "🏅 Erfolge"], ["fish", "🐟 Album"], ["look", "👕 Stil"], ["play", "🗺️ Orte"]];
+  var TABS = [["wheel", "🎡 Glücksrad"], ["pass", "🎫 Minenpass"], ["ach", "🏅 Erfolge"], ["fish", "📖 Sammelbuch"], ["look", "👕 Stil"], ["play", "🗺️ Orte"]];
   var tab = "wheel";
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
@@ -444,6 +447,9 @@
     });
     return html + "</div>";
   }
+  function bookHtml(d) {
+    return IM.Book.html(fishHtml(d));
+  }
   function lookHtml(d) {
     var html = '<div class="lk-ward"><div class="lk-i">👕</div><div><b>Kleiderschrank</b><small>Hüte, Flügel, Brillen, Frisuren … bezahlt mit 💠 Kristallsplittern (du hast ' + d.Shards + ")</small></div>" + btn("btn-gold", "Öffnen", "wardOpen", "") + "</div>";
     html += '<h3>🐷 Reittiere</h3><p class="note">Auf- und absteigen: ' + (IM.UI.touch ? "Knopf mit dem Tier neben dem Sprung-Knopf" : "Taste <b>Y</b>") + '.</p><div class="lk-grid">';
@@ -478,13 +484,13 @@
   }
   function panel() {
     var d = E.data();
-    var n = { wheel: wheelFree() || d.Spins > 0, pass: d.PassLv > d.PassGot, ach: ACH.some(achReady) };
+    var n = { wheel: wheelFree() || d.Spins > 0, pass: d.PassLv > d.PassGot, ach: ACH.some(achReady), fish: IM.Book && IM.Book.ready() > 0 };
     var html = '<div class="tabs">';
     TABS.forEach(function (t) {
       html += '<button class="tab' + (tab === t[0] ? " on" : "") + '" data-action="exTab" data-arg="' + t[0] + '">' + t[1] + (n[t[0]] ? ' <span class="tdot">!</span>' : "") + "</button>";
     });
     html += "</div>";
-    return html + { wheel: wheelHtml, pass: passHtml, ach: achHtml, fish: fishHtml, look: lookHtml, play: playHtml }[tab](d);
+    return html + { wheel: wheelHtml, pass: passHtml, ach: achHtml, fish: IM.Book ? bookHtml : fishHtml, look: lookHtml, play: playHtml }[tab](d);
   }
 
   function doSpin(fixed) {
@@ -554,6 +560,7 @@
     var U = IM.UI;
     U.registerPanel("extras", "🎒 Extras", panel);
     var A = U.ACTIONS;
+    if (IM.Book) IM.Book.init();
     A.exTab = function (t) {
       tab = t;
       var b = doc.getElementById("panelBody");
@@ -660,11 +667,12 @@
         d.PassLv = Math.max(d.PassLv, 30);
         d.PassGot = Math.max(d.PassGot, 30);
         if (G.data.PlayerLevel < 4) return [false, "Reittiere brauchen Level 4"];
-      } else if (what === "reset") G.data.Extra = clean({});
+      } else if (what === "buch" || what === "buchleer") IM.Book.admin(what === "buch" ? "voll" : "leer");
+      else if (what === "reset") G.data.Extra = clean({});
       else return [false, "Unbekannt"];
       void n;
       G.save();
-      return [true, { spin: "🎡 +5 Drehs", jackpot: "👑 Jackpot!", pass: "🎫 +5 Stufen", fish: "🐟 Album voll", all: "🔓 Alles freigeschaltet", reset: "♻️ Extras zurückgesetzt" }[what]];
+      return [true, { spin: "🎡 +5 Drehs", jackpot: "👑 Jackpot!", pass: "🎫 +5 Stufen", fish: "🐟 Fische voll", buch: "📖 Sammelbuch voll", buchleer: "📖 Sammelbuch leer", all: "🔓 Alles freigeschaltet", reset: "♻️ Extras zurückgesetzt" }[what]];
     },
   };
 })(typeof window !== "undefined" ? window : globalThis);
