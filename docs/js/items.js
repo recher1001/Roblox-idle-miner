@@ -242,7 +242,7 @@
     }
     return 2;
   }
-  It.offerHtml = function (o, title) {
+  It.view = function (o, lazy) {
     var ic;
     var name;
     var tag;
@@ -252,12 +252,13 @@
       var rd = F.rarityDef(o.m.Rarity);
       var mut = F.mutationDef(o.m.Mutation);
       var img = null;
+      var fc = lazy ? face(o.m) : "";
       try {
-        img = IM.World && IM.World.ok && IM.World.portrait ? IM.World.portrait(o.m) : null;
+        img = fc ? null : IM.World && IM.World.ok && IM.World.portrait ? IM.World.portrait(o.m) : null;
       } catch (e) {
         img = null;
       }
-      ic = img ? '<img alt="" src="' + img + '">' : F.managerIcon(o.m);
+      ic = fc ? fc : img ? '<img alt="" src="' + img + '">' : F.managerIcon(o.m);
       name = o.m.Name;
       tag = rd.Name;
       col = rd.Color;
@@ -278,7 +279,11 @@
       col = id.Color;
       sub = id.Desc;
     }
-    return '<div class="offer" style="--rc:' + col + '"><small>' + title + '</small><span class="of-ic">' + ic + "</span><b>" + esc(name) + '</b><span class="tag" style="--rc:' + col + '">' + esc(tag) + "</span><small>" + esc(sub) + "</small></div>";
+    return { ic: ic, name: name, tag: tag, col: col, sub: sub };
+  };
+  It.offerHtml = function (o, title) {
+    var v = It.view(o);
+    return '<div class="offer" style="--rc:' + v.col + '"><small>' + title + '</small><span class="of-ic">' + v.ic + "</span><b>" + esc(v.name) + '</b><span class="tag" style="--rc:' + v.col + '">' + esc(v.tag) + "</span><small>" + esc(v.sub) + "</small></div>";
   };
   It.dealHtml = function (mine, theirs, who) {
     var warn = value(mine) >= value(theirs) + 2 ? '<p class="deal-warn">⚠️ Dein Einsatz ist viel mehr wert als der von ' + esc(who) + "!</p>" : "";
@@ -334,6 +339,10 @@
     }
     return It.count(id) > 0 ? { t: "i", p: id, i: "" } : null;
   }
+  It.value = value;
+  It.pic = pic;
+  It.choices = choices;
+  It.fromKey = fromKey;
   function chooser() {
     var h = U().h;
     var html = '<div class="popup stake-pop"><h2>💰 Dein Einsatz</h2>';
@@ -368,24 +377,22 @@
   };
 
   // ---- Topf ----
+  /** etwas aus dem eigenen Besitz nehmen (auch für tausch.js) */
+  It.takeOut = function (o) {
+    if (o.t === "m") G.fire(o.m.Id);
+    else if (o.t === "p") {
+      G.data.Pets = G.data.Pets.filter(function (p) {
+        return p.Id !== o.i;
+      });
+    } else It.add(o.p, -1);
+  };
   /** eigenen Einsatz herausnehmen und in den Topf legen */
   It.putIn = function (o, who) {
     var d = It.data();
     if (d.Pot || !It.owns(o)) return false;
-    if (o.t === "m") {
-      var m = F.findManager(G.data, o.m.Id);
-      d.Pot = { t: "m", m: cleanManager(m), who: who };
-      G.fire(m.Id);
-      if (G.autoFill) G.autoFill();
-    } else if (o.t === "p") {
-      d.Pot = { t: "p", p: o.p, who: who };
-      G.data.Pets = G.data.Pets.filter(function (p) {
-        return p.Id !== o.i;
-      });
-    } else {
-      It.add(o.p, -1);
-      d.Pot = { t: "i", p: o.p, who: who };
-    }
+    d.Pot = o.t === "m" ? { t: "m", m: cleanManager(F.findManager(G.data, o.m.Id)), who: who } : { t: o.t, p: o.p, who: who };
+    It.takeOut(o);
+    if (o.t === "m" && G.autoFill) G.autoFill();
     G.save();
     return true;
   };
@@ -406,6 +413,7 @@
     G.addGems(5); // kein Platz mehr: Trostpreis
     return false;
   }
+  It.give = give;
   /** Ende des Duells: Gewinner bekommt beides. Gibt HTML für das Ergebnis zurück */
   It.settle = function (won, theirs, who) {
     var d = It.data();

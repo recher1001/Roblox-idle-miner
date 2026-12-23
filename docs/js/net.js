@@ -220,6 +220,9 @@
         p.hzT = t;
         N.onHeart(p);
       }
+    } else if (m.t === "tr") {
+      // Tauschen (Inhalt prüft tausch.js)
+      if (m.to === selfId && p.name && IM.Tausch) IM.Tausch.onMsg(m.id, m, p);
     } else if (m.t === "adm") {
       if (m.to === selfId && p.name && IM.Admin) IM.Admin.onMsg(m.id, m, p);
     } else if (m.t === "bye") {
@@ -356,6 +359,13 @@
   N.sendAdmin = function (to, msg) {
     if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
     msg.t = "adm";
+    msg.to = to;
+    send(msg);
+  };
+  /** Tauschen mit genau einem Spieler */
+  N.sendTrade = function (to, msg) {
+    if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
+    msg.t = "tr";
     msg.to = to;
     send(msg);
   };

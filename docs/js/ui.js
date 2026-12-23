@@ -1605,7 +1605,7 @@ var rebirthPop = function () {
     html += "<h3>🏆 Rangliste (Gesamtgeld)</h3><div class=\"lb\">";
     N.leaderboard().forEach(function (r, i) {
       var medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : "#" + (i + 1);
-      html += '<div class="lb-row' + (r.me ? " lb-me" : "") + '"><span class="lb-pos">' + medal + '</span><span class="lb-name">' + esc(r.name) + (r.me ? " (du)" : "") + '</span><span class="lb-lv">Lv ' + r.level + (r.rebirths ? " · ⭐" + r.rebirths : "") + '</span><span class="lb-cash">' + esc(money(r.cash)) + "</span></div>";
+      html += '<div class="lb-row' + (r.me ? " lb-me" : "") + '"><span class="lb-pos">' + medal + '</span><span class="lb-name">' + esc(r.name) + (r.me ? " (du)" : "") + '</span><span class="lb-lv">Lv ' + r.level + (r.rebirths ? " · ⭐" + r.rebirths : "") + '</span><span class="lb-cash">' + esc(money(r.cash)) + "</span>" + (r.me || !IM.Tausch || !world() ? "" : btn("btn-small btn-green", "🤝 Tauschen", "trAsk", r.id)) + "</div>";
     });
     html += "</div>";
     if (N.count() === 0) html += '<p class="note">Gerade ist sonst niemand online. Schick deinen Freunden den Link – dann seht ihr euch hier!</p>';
@@ -1664,6 +1664,10 @@ var rebirthPop = function () {
       if (IM.Brawl && w3m) {
         var pc = IM.Brawl.isPeace();
         html += setRow("👊 Kämpfen beim Herumlaufen", "Aus: Niemand kann dich hauen und du haust niemanden", '<button class="tab' + (pc ? "" : " on") + '"' + attr("peaceOpt", "0") + '>An</button><button class="tab' + (pc ? " on" : "") + '"' + attr("peaceOpt", "1") + ">Aus</button>");
+      }
+      if (IM.Tausch && w3m) {
+        var tp = IM.Tausch.open;
+        html += setRow("🤝 Tausch-Anfragen", "Dürfen andere dich fragen, ob du tauschen willst?", '<button class="tab' + (tp ? " on" : "") + '"' + attr("trOpt", "1") + '>An</button><button class="tab' + (tp ? "" : " on") + '"' + attr("trOpt", "0") + ">Aus</button>");
       }
       if (IM.Admin) {
         html += setRow("🎁 Admin-Geschenke", "Andere Admins dürfen dir etwas schenken oder dich verzaubern", '<button class="tab' + (IM.Admin.gifts ? " on" : "") + '"' + attr("adGifts", "1") + '>An</button><button class="tab' + (IM.Admin.gifts ? "" : " on") + '"' + attr("adGifts", "0") + ">Aus</button>");

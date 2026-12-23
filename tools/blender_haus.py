@@ -986,7 +986,153 @@ def t_zucker():
     finish("hsTorZucker", .7, .3, False)
 
 
-ALL = (goldente, reitente, kisten, t_hacke, topf, fass, kugelbaum, laternenpfahl, briefkasten, kaktus, grill, liege, brunnen, kristall, schneemann, zwerg, automat, kaugummi, teleskop, roboter, donut, hacke, pilze, ente, pokal, musikbox, palme, schatz, feuer, dinoei,
+def tauschwagen():
+    """Bunter Holzwagen von Tausch-Tina (tausch.js): offen nach +z, Boden innen y=.95"""
+    rnd = random.Random(11)
+    H, H2 = wood_col(0x8a5230, 2), wood_col(0x6a3c22, 5)
+    TK, GE, RO = 0x18a89a, 0xffc62e, 0xe8385a
+    # Raeder mit Speichen
+    for x in (-2.75, 2.75):
+        for z in (-2.35, 2.35):
+            n = len(B.parts)
+            torus(0, 0, 0, .98, .15, RO, "gloss", a=26, b=8)
+            torus(0, 0, 0, 1.12, .07, 0x4a3a34, "metal", a=26, b=6)
+            for k in range(8):
+                a = k / 8 * TAU
+                stab((math.cos(a) * .15, 0, math.sin(a) * .15), (math.cos(a) * .95, 0, math.sin(a) * .95), .07, GE, "gloss", 6)
+            ico(.26, 2, M(0, 0, 0, 0, 0, 0, 1, .8, 1), GE, "metal")
+            bewege(n, M(x, 1.15, z, PI / 2, 0, 0))
+    # Boden, Rueckwand, Seiten aus einzelnen Brettern
+    cube(-4.1, .62, -2.0, 4.1, .95, 2.0, H2, .06)
+    for i in range(14):
+        x = -3.9 + i * .557
+        cube(x, .95, -1.95, x + .53, 7.0, -1.75, wood_col(0x9a6038 if i % 2 else 0x8a5230, i), .03)
+    for s in (-1, 1):
+        for i in range(7):
+            z = -1.95 + i * .557
+            cube(s * 3.82 - .1, .95, z, s * 3.82 + .1, 7.0, z + .53, lambda p, n, k=i: mix(lin(TK), lin(0x0f6f78), .25 + .5 * nz(p, 1.4, k)), .03)
+        # rundes Fenster
+        n = len(B.parts)
+        torus(0, 0, 0, .78, .13, GE, "metal", a=24, b=8)
+        cyl(0, -.05, 0, .74, .74, .1, 0xffe7a0, 24, "glow")
+        for r in (0, PI / 2):
+            stab((math.cos(r) * .75, .08, math.sin(r) * .75), (-math.cos(r) * .75, .08, -math.sin(r) * .75), .05, GE, "metal", 6)
+        bewege(n, M(s * 3.95, 4.9, 0, 0, 0, -s * PI / 2))
+    # Theke vorn
+    for i in range(14):
+        x = -3.9 + i * .557
+        cube(x, .95, 1.75, x + .53, 3.2, 1.95, (lambda p, n, k=i: mix(lin(TK if k % 2 else 0x22c4b0), lin(0x0f6f78), .2 + .4 * nz(p, 1.4, k))), .03)
+    cube(-4.2, 3.2, 1.45, 4.2, 3.48, 2.75, wood_col(0xb87a44, 3), .07)
+    for x in (-3.4, 3.4):
+        stab((x, 2.3, 1.9), (x, 3.2, 2.6), .1, H2)
+    # goldene Zierleiste und Rauten
+    cube(-4.0, 1.05, 1.93, 4.0, 1.22, 2.02, GE, .03, "metal")
+    for i in range(7):
+        plate([(0, .42), (.3, 0), (0, -.42), (-.3, 0)], 0, .08, (GE, RO, 0xff8a2a)[i % 3], "gloss", M(-3.0 + i, 2.15, 1.95), .02)
+    # Eckpfosten
+    for x in (-3.95, 3.95):
+        for z in (-1.95, 1.9):
+            cube(x - .16, .7, z - .16, x + .16, 7.2, z + .16, H2, .05)
+            ico(.22, 2, M(x, .62, z), GE, "metal")
+    # Tonnendach mit Streifen
+    n = 18
+    R, cy = 4.75, 4.75
+    a0 = math.acos(4.35 / R)
+    cols = (0xf4efe4, RO)
+    seg = 11
+    for j in range(seg):
+        z0, z1 = -2.6 + j * 5.6 / seg, -2.6 + (j + 1) * 5.6 / seg
+        poly = []
+        for i in range(n + 1):
+            a = a0 + (PI - 2 * a0) * i / n
+            poly.append((math.cos(a) * R, cy + math.sin(a) * R))
+        for i in range(n, -1, -1):
+            a = a0 + (PI - 2 * a0) * i / n
+            poly.append((math.cos(a) * (R - .22), cy + math.sin(a) * (R - .22)))
+        # Streifen aus Teilstuecken, damit nichts ueberlappt
+        for i in range(n):
+            a, b = a0 + (PI - 2 * a0) * i / n, a0 + (PI - 2 * a0) * (i + 1) / n
+            q = [(math.cos(a) * R, cy + math.sin(a) * R), (math.cos(b) * R, cy + math.sin(b) * R), (math.cos(b) * (R - .22), cy + math.sin(b) * (R - .22)), (math.cos(a) * (R - .22), cy + math.sin(a) * (R - .22))]
+            plate(q, z0, z1, cols[j % 2], "std", None, 0, 40)
+    # Giebel (nur hinten zu, vorn Bogen mit Zier)
+    bog = [(math.cos(a0 + (PI - 2 * a0) * i / n) * 4.5, cy + math.sin(a0 + (PI - 2 * a0) * i / n) * 4.5) for i in range(n + 1)]
+    plate(bog + [(-4.0, 6.9), (4.0, 6.9)], -1.95, -1.75, 0x9a6038)
+    for k in range(n + 1):
+        a = a0 + (PI - 2 * a0) * k / n
+        if abs(math.cos(a)) < .42:
+            continue
+        ico(.2, 1, M(math.cos(a) * 4.72, cy + math.sin(a) * 4.72, 3.05), (GE, 0xfff2b0)[k % 2], ("metal", "glow")[k % 2])
+    cube(-4.1, 6.72, 1.8, 4.1, 7.05, 2.05, GE, .05, "metal")
+    # Schild: zwei Pfeile im Kreis
+    m = len(B.parts)
+    cyl(0, 0, -.14, 1.5, 1.5, .28, 0x3a2a6a, 32, rot=(PI / 2, 0, 0), bev=.05)
+    torus(0, 0, 0, 1.5, .14, GE, "metal", rot=(PI / 2, 0, 0), a=32, b=8)
+    for q, c in ((0, 0x4affa0), (PI, 0xffd23a)):
+        pts = []
+        for i in range(10):
+            a = q + .35 + i / 9 * 2.0
+            pts.append((math.cos(a) * 1.05, math.sin(a) * 1.05))
+        for i in range(9, -1, -1):
+            a = q + .35 + i / 9 * 2.0
+            pts.append((math.cos(a) * .7, math.sin(a) * .7))
+        for i in range(9):
+            a, b = q + .35 + i / 9 * 2.0, q + .35 + (i + 1) / 9 * 2.0
+            plate([(math.cos(a) * 1.05, math.sin(a) * 1.05), (math.cos(b) * 1.05, math.sin(b) * 1.05), (math.cos(b) * .7, math.sin(b) * .7), (math.cos(a) * .7, math.sin(a) * .7)], .14, .26, c, "glow")
+        a = q + 2.35
+        d = a + .62
+        plate([(math.cos(a) * 1.32, math.sin(a) * 1.32), (math.cos(d) * .92, math.sin(d) * .92), (math.cos(a) * .42, math.sin(a) * .42)], .14, .26, c, "glow")
+    bewege(m, M(0, 9.55, 3.0, 0, 0, 0, 1.12))
+    # Laternen, Wimpel
+    for x in (-3.3, 3.3):
+        stab((x, 7.0, 2.4), (x, 6.55, 2.4), .03, DUNKEL, "metal", 5)
+        cyl(x, 6.42, 2.4, .3, .12, .18, GE, 8, "metal")
+        lathe(x, 5.85, 2.4, [(0, 0), (.2, .02), (.27, .28), (.2, .56), (0, .58)], 0xffe08a, 12, "glow")
+        cyl(x, 5.74, 2.4, .22, .22, .12, GE, 8, "metal")
+    for i in range(9):
+        x = -2.7 + i * .675
+        y = 7.06 - .22 * math.sin(PI * (i + .5) / 9)
+        plate([(-.27, .0), (.27, .0), (0, -.5)], 0, .05, (RO, GE, 0x4ab8ff, 0x7ad84a, 0xb06aff)[i % 5], "std", M(x, y, 2.12), 0)
+    # Waage auf der Theke
+    m = len(B.parts)
+    cyl(0, 0, 0, .42, .3, .16, GE, 16, "metal")
+    stab((0, .1, 0), (0, 1.35, 0), .06, GE, "metal")
+    stab((-.8, 1.2, 0), (.8, 1.45, 0), .05, GE, "metal")
+    for s, y in ((-1, 1.2), (1, 1.45)):
+        for k in range(3):
+            a = k / 3 * TAU
+            stab((s * .8, y, 0), (s * .8 + math.cos(a) * .3, y - .62, math.sin(a) * .3), .015, GE, "metal", 4)
+        lathe(s * .8, y - .72, 0, [(0, 0), (.24, .03), (.36, .14), (.3, .14), (0, .07)], GE, 16, "metal")
+    ico(.17, 1, M(-.8, .68, 0, .4, .3, 0), 0x4ad8ff, "gloss")
+    ico(.17, 1, M(.8, .92, 0, .1, .8, 0), 0xff5ab8, "gloss")
+    bewege(m, M(-2.9, 3.48, 2.05, 0, .25, 0, .95))
+    # Ei, Muenzen und Buch rechts
+    ico(.4, 3, M(2.6, 3.92, 2.0, 0, 0, .1, 1, 1.25, 1), lambda p, n: lin(0x7a5aff) if nz(p, 2.6, 4) > .55 else lin(0xf0eaff), "gloss")
+    for i in range(6):
+        cyl(3.4 + rnd.uniform(-.04, .04), 3.48 + i * .09, 2.15, .24, .24, .08, GE, 14, "metal")
+    # Kisten und Koffer neben dem Wagen
+    for x, z, r, w, c in ((4.95, 1.6, .2, .8, 0xa8713e), (5.0, .1, -.1, .68, 0x8f5a2c)):
+        m = len(B.parts)
+        cube(-w, 0, -w, w, w * 1.7, w, wood_col(c, 7), .05)
+        for q in (-1, 1):
+            cube(q * w * .86 - .1, -.0, -w - .04, q * w * .86 + .1, w * 1.72, w + .04, H2, .03)
+        cube(-w - .04, w * 1.45, -w - .04, w + .04, w * 1.75, w + .04, H2, .03)
+        bewege(m, M(x, 0, z, 0, r, 0))
+    m = len(B.parts)
+    rb(0, .62, 0, 1.7, 1.15, .6, .14, 2, 0xc0392b, mat="gloss")
+    for x in (-.5, .5):
+        cube(x - .09, .03, -.33, x + .09, 1.22, .33, 0x6a3c22, .02)
+        cube(x - .12, .8, .3, x + .12, 1.0, .37, GE, .02, "metal")
+    torus(0, 1.2, 0, .24, .05, 0x6a3c22, rot=(PI / 2, 0, 0), a=16, b=6, a0=0, a1=.5)
+    bewege(m, M(4.95, 1.36, 1.55, 0, .35, 0, .72))
+    # Treppe hinten entfaellt, vorn ein kleiner Teppich
+    for k in range(8):
+        cube(-2.6 + k * .65, .02, 3.0, -1.95 + k * .65, .1, 5.3, (RO, 0xf4c84a, 0x7a2a8a, 0xf4c84a)[k % 4], 0)
+    for k in range(17):
+        cube(-2.56 + k * .32, .02, 5.3, -2.44 + k * .32, .07, 5.62, 0xf4efe4, 0)
+    finish("hsTausch", 1.6, .6)
+
+
+ALL = (tauschwagen, goldente, reitente, kisten, t_hacke, topf, fass, kugelbaum, laternenpfahl, briefkasten, kaktus, grill, liege, brunnen, kristall, schneemann, zwerg, automat, kaugummi, teleskop, roboter, donut, hacke, pilze, ente, pokal, musikbox, palme, schatz, feuer, dinoei,
        hahn, windrad, schuessel, krone, rakete, eis, ballon, t_herz, t_stern, t_schaedel, t_schwerter, t_bluete, t_licht, t_zucker)
 if __name__ == "__main__":
     want = [a for a in sys.argv[1:] if not a.startswith("-")]

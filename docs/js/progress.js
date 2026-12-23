@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente"];
+  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -53,6 +53,7 @@
     Vein: { Icon: "🌟", Counter: "Vein", Seconds: 180 },
     Deko: { Icon: "🏠", Counter: "Deko", Seconds: 90 },
     Ente: { Icon: "🦆", Counter: "Ente", Seconds: 120 },
+    Tausch: { Icon: "🔄", Counter: "Tausch", Seconds: 120 },
     Earn: { Icon: "💵", Seconds: 60 },
     Level: { Icon: "📈", Seconds: 100 },
     Unlock: { Icon: "⛏️", Seconds: 150 },
@@ -167,6 +168,8 @@
         return "Zieh dir etwas Neues an";
       case "Deko":
         return "Schmücke deine Basis";
+      case "Tausch":
+        return n === 1 ? "Tausche einmal bei Tausch-Tina" : "Tausche " + n + "-mal";
       case "Ente":
         return n === 1 ? "Finde 1 versteckte Goldente" : "Finde " + n + " versteckte Goldenten";
       case "Dance":
@@ -265,6 +268,7 @@
       list.push({ Type: "Crystal", Target: 2, W: 1 });
       list.push({ Type: "Dance", Target: 1, W: 1 });
       list.push({ Type: "Vein", Target: 1, W: 1 });
+      if (IM.Tausch && IM.Tausch.can()) list.push({ Type: "Tausch", Target: 1, W: 1 });
     }
     if (d.Shafts.length >= 2) list.push({ Type: "Egg", Target: Math.min(3, 1 + Math.floor(lv / 8)), W: 1 });
     if (F.nextShaftCost(d)) list.push({ Type: "Unlock", Target: d.Shafts.length + 1, W: 3 });
@@ -408,6 +412,8 @@
         return IM.Isles && IM.Isles.up() ? { kind: "hint", hint: "Der Kleiderschrank steht hier oben neben dem Portal!" } : { kind: "place", place: "ward", hint: "Lauf zum Kleiderschrank!" };
       case "Deko":
         return { kind: "place", place: "basis", hint: "Lauf zum Tor deiner Basis und richte sie ein!" };
+      case "Tausch":
+        return { kind: "place", place: "tina", hint: "Lauf zum bunten Wagen von Tausch-Tina!" };
       case "Ente":
         return { kind: "place", place: "ward", hint: "Quak! Hinter dem Kleiderschrank hat sich eine Goldente versteckt!" };
       case "Dance":

@@ -100,6 +100,7 @@
     { Id: "crystal", Icon: "💠", Name: "Kristallsammler", Text: "Baue % Kristalle auf den Himmelsinseln ab", T: [3, 40, 200] },
     { Id: "vein", Icon: "🌟", Name: "Goldnase", Text: "Hacke % Goldadern in der Mine auf", T: [1, 15, 80] },
     { Id: "wear", Icon: "🎩", Name: "Modestar", Text: "Besitze % besondere Kleidungsstücke", T: [1, 8, 18], val: function () { return IM.Look ? IM.Look.owned() : 0; } },
+    { Id: "tausch", Icon: "🤝", Name: "Tauschmeister", Text: "Tausche %-mal mit Tina oder Freunden", T: [1, 15, 80], val: function () { return IM.Tausch ? IM.Tausch.sum() : 0; } },
     { Id: "ente", Icon: "🦆", Name: "Entenforscher", Text: "Finde % versteckte Goldenten", T: [3, 16, 40], val: function () { return IM.Enten ? IM.Enten.count() : 0; } },
     { Id: "wheel", Icon: "🎡", Name: "Glückspilz", Text: "Drehe %-mal am Glücksrad", T: [3, 20, 100] },
     { Id: "work", Icon: "⛏️", Name: "Fleißiger Kumpel", Text: "Lass %-mal arbeiten", T: [100, 1500, 10000], val: function () { return G.data.Counters.Work || 0; } },
@@ -175,6 +176,7 @@
     var d = { S: {}, Fish: {}, Best: {}, Ach: {}, PassXp: int(r.PassXp, 0, 1e9), PassLv: int(r.PassLv, 0, 9999), PassGot: int(r.PassGot, 0, 9999), Spins: int(r.Spins, 0, 999), WheelDay: typeof r.WheelDay === "string" ? r.WheelDay.slice(0, 12) : "", NugDay: typeof r.NugDay === "string" ? r.NugDay.slice(0, 12) : "", Nug: [], Mount: has(MOUNTS, r.Mount) ? r.Mount : "", Trail: has(TRAILS, r.Trail) ? r.Trail : "", ObbyBest: 0, MapDay: typeof r.MapDay === "string" ? r.MapDay.slice(0, 12) : "", MapN: int(r.MapN, 0, 99), RideBest: int(r.RideBest, 0, 9999), Seen: {}, Look: IM.Look ? IM.Look.clean(r.Look) : "", Shards: int(r.Shards, 0, 1e7), Own: {}, CrT: {}, DanceBest: {} };
     if (IM.Book) d.Book = IM.Book.clean(r.Book);
     if (IM.Haus) d.Haus = IM.Haus.cleanData(r.Haus);
+    if (IM.Tausch) d.Tausch = IM.Tausch.clean(r.Tausch);
     if (IM.Enten) d.Enten = IM.Enten.clean(r.Enten);
     STATS.forEach(function (k) {
       d.S[k] = int(isObj(r.S) ? r.S[k] : 0, 0, 1e9);
@@ -678,6 +680,7 @@
         d.PassGot = Math.max(d.PassGot, 30);
         if (G.data.PlayerLevel < 4) return [false, "Reittiere brauchen Level 4"];
       } else if (what === "buch" || what === "buchleer") IM.Book.admin(what === "buch" ? "voll" : "leer");
+      else if (/^tausch/.test(what)) return IM.Tausch.admin(what);
       else if (/^ente/.test(what)) return IM.Enten.admin(what);
       else if (what === "reset") G.data.Extra = clean({});
       else return [false, "Unbekannt"];

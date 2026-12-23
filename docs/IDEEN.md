@@ -128,3 +128,10 @@
 - ✅ Fotomodus: neun Posen, sechs Filter, vier Rahmen, Sticker, Teilen direkt vom iPad
 - ✅ Anleitungsfilm: neue Szenen „Deine Basis“ und „Finde die Goldenten“
 - ✅ Niedrigste Grafikstufe: Pflastersteine, Wiese mit Struktur und hellere Nächte
+
+## Tauschen (neu)
+- ✅ 🤝 Mit Mitspielern tauschen: bis zu vier Manager, Pets oder Items je Seite, mit Countdown und Schutz vor Schummeln
+- ✅ Reißt die Verbindung ab oder schließt jemand das Spiel, kommen die eigenen Sachen zurück
+- ✅ 🎁 Verschenken geht auch, vorher kommt eine deutliche Warnung
+- ✅ Tausch-Tina am Marktplatz: drei gleiche Manager oder Pets gegen etwas Besseres, dazu jeden Tag ein Angebot
+- ✅ Erfolg „Tauschmeister“ und Aufgaben dazu, Anfragen lassen sich ausschalten

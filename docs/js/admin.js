@@ -344,7 +344,7 @@
       return [
         ["⚡ Admin-Kräfte", function () { return html(C.Admin.Powers, "adPower", function (p) { return F.hasPower(d, p.Id); }); }],
         ["🎟️ Gamepässe", function () { return html(C.Shop.Passes, "adPass", function (p) { return !!d.Passes[p.Id]; }); }],
-        ["🎒 Extras", function () { return row(many("pink", "extra", [["spin", "🎡 +5 Drehs"], ["jackpot", "👑 Jackpot drehen"], ["pass", "🎫 +5 Pass-Stufen"], ["fish", "🐟 Fische voll"], ["buch", "📖 Sammelbuch voll"], ["buchleer", "📖 Sammelbuch leer"], ["entezeig", "🦆 Ente zeigen"], ["entealle", "🦆 Alle Goldenten"], ["enteneu", "🦆 Enten neu verstecken"], ["all", "🔓 Alles frei"], ["reset", "♻️ Zurücksetzen"]])); }],
+        ["🎒 Extras", function () { return row(many("pink", "extra", [["spin", "🎡 +5 Drehs"], ["jackpot", "👑 Jackpot drehen"], ["pass", "🎫 +5 Pass-Stufen"], ["fish", "🐟 Fische voll"], ["buch", "📖 Sammelbuch voll"], ["buchleer", "📖 Sammelbuch leer"], ["entezeig", "🦆 Ente zeigen"], ["entealle", "🦆 Alle Goldenten"], ["tauschbot", "🤝 Test-Tausch"], ["tauschtina", "🔄 Tina öffnen"], ["tauschneu", "🔄 Tina: Tag neu"], ["enteneu", "🦆 Enten neu verstecken"], ["all", "🔓 Alles frei"], ["reset", "♻️ Zurücksetzen"]])); }],
       ];
     } },
     { id: "filme", icon: "🎬", name: "Filme", f: function () {
