@@ -11,8 +11,6 @@
 .st-go { margin-left: auto; min-height: 30px; padding: 3px 11px; border: 2px solid var(--ink, #3a1c08); border-radius: 12px; background: linear-gradient(180deg, #7be07a, #2ba548); color: #fff; font: 400 15px/1 var(--disp, inherit); text-shadow: 0 1.5px 0 rgba(10, 50, 10, 0.8); cursor: pointer; touch-action: manipulation; white-space: nowrap; pointer-events: auto; position: relative; }
 .st-go::after { content: ""; position: absolute; inset: -8px -6px; }
 .st-go kbd { font: 700 11px/1 sans-serif; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.3); text-shadow: none; }
-.st-mark { font-size: 34px; animation: stHop 0.9s ease-in-out infinite alternate; }
-@keyframes stHop { to { margin-top: -8px; } }
 
 .st-face { flex: none; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; overflow: hidden; font-size: 50px; background: radial-gradient(circle at 50% 30%, #fff, var(--wc)); border: 4px solid #fff; box-shadow: 0 0 0 3px var(--ink, #3a1c08); }
 .st-face img { width: 100%; height: 100%; object-fit: cover; display: block; }

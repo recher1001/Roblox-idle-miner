@@ -115,14 +115,16 @@
       <nav class="sidebar" id="sidebar" aria-label="Menü">
         <button class="menu-btn mb-gold" data-action="panel" data-arg="upgrades"><span class="mb-icon">⬆️</span><span class="mb-text">Upgrades</span></button>
         <button class="menu-btn mb-blue" data-action="panel" data-arg="managers"><span class="mb-icon">👔</span><span class="mb-text">Manager</span></button>
-        <button class="menu-btn mb-purple" data-action="panel" data-arg="rebirth"><span class="mb-icon">⭐</span><span class="mb-text">Rebirth</span><span class="dot" id="dotRebirth" hidden>!</span></button>
         <button class="menu-btn mb-pink" data-action="panel" data-arg="shop"><span class="mb-icon">🛒</span><span class="mb-text">Shop</span></button>
-        <button class="menu-btn mb-green" data-action="panel" data-arg="daily"><span class="mb-icon">🎁</span><span class="mb-text">Täglich</span><span class="dot" id="dotDaily" hidden>!</span></button>
-        <button class="menu-btn mb-orange" data-action="panel" data-arg="pets"><span class="mb-icon">🐾</span><span class="mb-text">Pets</span></button>
-        <button class="menu-btn mb-green" data-action="panel" data-arg="extras"><span class="mb-icon">🎒</span><span class="mb-text">Extras</span><span class="dot" id="dotExtras" hidden>!</span></button>
-        <button class="menu-btn mb-red" data-action="panel" data-arg="duel"><span class="mb-icon">⚔️</span><span class="mb-text">Kampf</span></button>
-        <button class="menu-btn mb-cyan" data-action="panel" data-arg="menu"><span class="mb-icon">⚙️</span><span class="mb-text">Menü</span></button>
-        <button class="menu-btn mb-red" data-action="panel" data-arg="admin" id="adminBtn" hidden><span class="mb-icon">🛠️</span><span class="mb-text">Admin</span></button>
+        <button class="menu-btn mb-cyan" data-action="more" id="moreBtn" aria-expanded="false"><span class="mb-icon">☰</span><span class="mb-text">Mehr</span><span class="dot" id="dotMore" hidden>!</span></button>
+        <!-- erst nach „Mehr“ zu sehen -->
+        <button class="menu-btn mb-x mb-purple" data-action="panel" data-arg="rebirth"><span class="mb-icon">⭐</span><span class="mb-text">Rebirth</span><span class="dot" id="dotRebirth" hidden>!</span></button>
+        <button class="menu-btn mb-x mb-orange" data-action="panel" data-arg="pets"><span class="mb-icon">🐾</span><span class="mb-text">Pets</span></button>
+        <button class="menu-btn mb-x mb-green" data-action="panel" data-arg="extras"><span class="mb-icon">🎒</span><span class="mb-text">Extras</span><span class="dot" id="dotExtras" hidden>!</span></button>
+        <button class="menu-btn mb-x mb-red" data-action="panel" data-arg="duel"><span class="mb-icon">⚔️</span><span class="mb-text">Kampf</span></button>
+        <button class="menu-btn mb-x mb-green" data-action="panel" data-arg="daily"><span class="mb-icon">🎁</span><span class="mb-text">Täglich</span><span class="dot" id="dotDaily" hidden>!</span></button>
+        <button class="menu-btn mb-x mb-cyan" data-action="panel" data-arg="menu"><span class="mb-icon">⚙️</span><span class="mb-text">Menü</span></button>
+        <button class="menu-btn mb-x mb-red" data-action="panel" data-arg="admin" id="adminBtn" hidden><span class="mb-icon">🛠️</span><span class="mb-text">Admin</span></button>
       </nav>
 
       <div class="actions" id="actions">
@@ -147,7 +149,6 @@
       <!-- Touch-Steuerung (Handy / iPad) -->
       <div class="touch-ui" id="touchUi" hidden>
         <div class="joy" id="joy" aria-label="Joystick"><div class="joy-knob" id="joyKnob"></div></div>
-        <button class="tbtn tbtn-slow" id="slowBtn" aria-label="Langsam gehen">🐢</button>
         <button class="tbtn tbtn-mount" id="mountBtn" aria-label="Reittier" hidden>🐷</button>
         <button class="tbtn tbtn-jump" id="jumpBtn" aria-label="Springen">⤒</button>
       </div>
@@ -207,6 +208,7 @@
     <script src="js/pets3d.js"></script>
     <script src="js/sky3d.js"></script>
     <script src="js/terrain.data.js"></script>
+    <script src="js/cull.js"></script>
     <script src="js/scenery3d.js"></script>
     <script>imLoad(47);</script>
     <script src="js/world3d.js"></script>
@@ -232,7 +234,6 @@
     <script src="js/more3d.js"></script>
     <script src="js/brawl3d.js"></script>
     <script src="js/zones.js"></script>
-    <script src="js/bases.js"></script>
     <script src="js/haus.js"></script>
     <script src="js/enten.js"></script>
     <script src="js/tausch.js"></script>
@@ -252,6 +253,7 @@
     <script src="js/fullscreen.js"></script>
     <script src="js/tips.js"></script>
     <script src="js/touch.js"></script>
+    <script src="js/schluessel.data.js"></script>
     <script src="js/owner.js"></script>
     <script src="js/admin.js"></script>
     <script>imLoad(58);</script>

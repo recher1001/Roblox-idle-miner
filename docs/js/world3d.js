@@ -475,7 +475,6 @@
     jx: 0,
     jy: 0,
     jumpHeld: false,
-    slowToggle: false,
   };
 
   var levelSig = "";
@@ -532,6 +531,8 @@
     }
   }
   function addLabel(cls, html, x, y, z, maxDist) {
+    // Schilder erst zeigen, wenn man wirklich in der Nähe ist: sonst steht überall Text
+    if (CALM.test(cls)) maxDist = Math.min(maxDist, 30 + maxDist * 0.36);
     var el = doc.createElement("div");
     el.className = "wl " + cls;
     el.innerHTML = html;
@@ -2056,7 +2057,7 @@
     return { f: f, s: s };
   }
   function walkingSlow() {
-    return !!(input.keys.ShiftLeft || input.keys.ShiftRight) !== input.slowToggle;
+    return !!(input.keys.ShiftLeft || input.keys.ShiftRight);
   }
   function wantsJump() {
     return !!(input.keys.Space || input.jumpHeld);
@@ -2385,7 +2386,7 @@
   // Prompt darf keine Knöpfe verdecken (Menü, Joystick, Sprung ...)
   var avoidRects = [];
   var avoidAt = 0;
-  var AVOID_IDS = ["hud", "sidebar", "actions", "joy", "jumpBtn", "slowBtn", "mineViewUi"];
+  var AVOID_IDS = ["hud", "sidebar", "actions", "joy", "jumpBtn", "mineViewUi"];
   function refreshAvoid() {
     avoidRects = [];
     var host = labelsLayer.getBoundingClientRect();
@@ -2906,13 +2907,6 @@
     jump.addEventListener("pointercancel", jumpEnd);
     jump.addEventListener("lostpointercapture", jumpEnd);
 
-    var slow = $("slowBtn");
-    slow.addEventListener("pointerdown", function (e) {
-      e.preventDefault();
-      input.slowToggle = !input.slowToggle;
-      slow.classList.toggle("on", input.slowToggle);
-    });
-
     promptEl.addEventListener("pointerdown", function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -2986,7 +2980,7 @@
     sizeH = host.clientHeight;
     // mehr Pixel auf starken Geräten: Obergrenze je Stufe + Pixel-Budget
     var cap = [1, 1.5, 2, 2.5][Q];
-    var budget = [1.1e6, 2.2e6, 3.6e6, 5.2e6][Q];
+    var budget = [1.1e6, 1.8e6, 2.6e6, 4.6e6][Q];
     var dpr = Math.min(root.devicePixelRatio || 1, cap, Math.max(1, Math.sqrt(budget / Math.max(1, w * h)))) * resK;
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
@@ -3385,11 +3379,13 @@
     var W2 = Math.max(4, Math.floor(w * pr));
     var H2 = Math.max(4, Math.floor(h * pr));
     post.scene.setSize(W2, H2);
-    post.a.setSize(Math.max(2, W2 >> 1), Math.max(2, H2 >> 1));
-    post.b.setSize(Math.max(2, W2 >> 1), Math.max(2, H2 >> 1));
-    post.c.setSize(Math.max(2, W2 >> 2), Math.max(2, H2 >> 2));
-    post.d.setSize(Math.max(2, W2 >> 2), Math.max(2, H2 >> 2));
-    post.g.setSize(Math.max(2, W2 >> 2), Math.max(2, H2 >> 2));
+    var k = Q >= 3 ? 1 : 2; // Leuchten ist weich: dafür reichen wenige Bildpunkte
+    [post.a, post.b].forEach(function (t) {
+      t.setSize(Math.max(2, W2 >> k), Math.max(2, H2 >> k));
+    });
+    [post.c, post.d, post.g].forEach(function (t) {
+      t.setSize(Math.max(2, W2 >> (k + 1)), Math.max(2, H2 >> (k + 1)));
+    });
   }
   function quadPass(mat, target) {
     post.quad.material = mat;
@@ -3408,9 +3404,9 @@
     var fwd = sv.z < 1 && sv.z > -1;
     var off = Math.max(Math.abs(sv.x), Math.abs(sv.y));
     var on = fwd ? clamp(1.5 - off, 0, 0.5) * 2 : 0;
-    fz.uSunOn.value = on * (1 - darkWas) * (IM.Sky ? IM.Sky.out.sunVis : 1);
+    fz.uSunOn.value = (load < 2 ? on : 0) * (1 - darkWas) * (IM.Sky ? IM.Sky.out.sunVis : 1);
     fz.uAsp.value = camera.aspect;
-    if (on > 0) {
+    if (on > 0 && load < 2) {
       fz.uSun.value.set(sv.x * 0.5 + 0.5, sv.y * 0.5 + 0.5);
       post.rays.uniforms.uSun.value.copy(fz.uSun.value);
       post.rays.uniforms.uAsp.value = camera.aspect;
@@ -3454,6 +3450,7 @@
   }
 
   var usePost = false;
+  var SHALF = [120, 120, 50, 75]; // halbe Kantenlänge des Schattenfelds
   function applyQuality() {
     if (!renderer) return;
     // Schatten
@@ -3464,7 +3461,7 @@
     renderer.shadowMap.needsUpdate = true;
     if (sunLight) {
       sunLight.castShadow = shadows;
-      var ms = Q >= 3 ? 2048 : Q === 2 ? 1536 : 2048;
+      var ms = Q === 2 ? 1024 : 2048;
       if (sunLight.shadow.mapSize.x !== ms) {
         sunLight.shadow.mapSize.set(ms, ms);
         if (sunLight.shadow.map) {
@@ -3472,7 +3469,7 @@
           sunLight.shadow.map = null;
         }
       }
-      var half = Q >= 2 ? 75 : 120;
+      var half = SHALF[Q];
       var sc = sunLight.shadow.camera;
       sc.left = -half;
       sc.right = half;
@@ -3498,13 +3495,10 @@
     // Blob-Schatten nur ohne Echtzeit-Schatten
     if (player.shadow) player.shadow.visible = Q < 2;
     if (grassMesh) {
-      grassMesh.geometry.instanceCount = Math.max(1, GRASS[Q][0]);
+      grassMesh.geometry.instanceCount = Math.max(1, Math.round(GRASS[Q][0] * LESS[load]));
       grassU.uS.value = GRASS[Q][1];
       grassMesh.visible = GRASS[Q][0] > 0;
-      fernMesh.geometry.instanceCount = Math.max(1, FERN[Q][0]);
-      fernMesh.visible = FERN[Q][0] > 0;
-      fernU.uS.value = FERN[Q][1];
-      flowerMesh.geometry.instanceCount = Math.max(1, FLOWERS[Q]);
+      flowerMesh.geometry.instanceCount = Math.max(1, Math.round(FLOWERS[Q] * LESS[load]));
       flowerMesh.visible = FLOWERS[Q] > 0;
     }
     if (W.clouds) W.clouds.visible = false;
@@ -3534,7 +3528,8 @@
         /* egal */
       }
     }
-    fpsWatch = { t: 0, frames: 0, checks: 0 };
+    fpsWatch = { t: 0, frames: 0 };
+    load = 0;
     resK = 1;
     applyQuality();
     resize();
@@ -3542,19 +3537,39 @@
     return (before === 0) !== (Q === 0);
   };
 
-  // Automatisch anpassen: erst etwas weniger Bildpunkte, dann eine Stufe runter.
-  // Läuft es lange flüssig, geht es vorsichtig wieder hoch (nie über die Start-Stufe).
-  var fpsWatch = { t: 0, frames: 0, checks: 0 };
-  var resK = 1; // Anteil der Bildpunkte je Achse
-  var shadowOdd = false;
+  // Automatisch anpassen: Ruckelt es, wird in kleinen Schritten gespart (load 0..3): erst Bildpunkte,
+  // dann Schatten, Strahlen und Gras. Das geht ohne Übersetzen, also ohne Hänger. Erst wenn alles
+  // nichts hilft, eine Stufe runter. Läuft es lange flüssig, geht es vorsichtig wieder hoch.
+  var RES = [1, 0.86, 0.74, 0.64]; // Anteil der Bildpunkte je Achse
+  var LESS = [1, 1, 0.75, 0.55]; // Anteil Gras und Blumen
+  var load = 0;
+  var resK = 1;
+  var shadowN = 0;
+  var fpsWatch = { t: 0, frames: 0 };
+  function setLoad(n) {
+    load = n;
+    resK = RES[n];
+    if (grassMesh) {
+      grassMesh.geometry.instanceCount = Math.max(1, Math.round(GRASS[Q][0] * LESS[n]));
+      flowerMesh.geometry.instanceCount = Math.max(1, Math.round(FLOWERS[Q] * LESS[n]));
+    }
+    resize();
+  }
+  W.load = function () {
+    return load;
+  };
   function watchFps(dt) {
     var f = fpsWatch;
-    if (!qualityAuto || doc.hidden || W.cine) return;
+    if (!qualityAuto || doc.hidden || W.cine || U.panel) {
+      f.t = f.frames = 0;
+      return;
+    }
     if (f.top === undefined) {
       f.top = Q;
-      f.wait = 4; // Start: Laden und Übersetzen nicht mitzählen
+      f.wait = 3; // Start: Laden und Übersetzen nicht mitzählen
       f.good = 0;
       f.lock = 0;
+      f.cap = 60;
     }
     if (f.wait > 0) {
       f.wait -= dt;
@@ -3562,35 +3577,47 @@
     }
     f.t += dt;
     f.frames++;
-    if (f.t < 3) return;
+    if (f.t < 1.6) return;
     var fps = f.frames / f.t;
     f.t = f.frames = 0;
-    if (fps < 32) {
+    // Hat der letzte Schritt nichts gebracht und das Gerät bleibt genau bei 30, ist es der
+    // Stromsparmodus: dann hilft Sparen nicht, also wieder schön machen
+    if (f.was && load === 3) {
+      if (Math.abs(f.was - 30) < 1.5 && Math.abs(fps - 30) < 1.5) {
+        f.cap = 30;
+        f.was = 0;
+        f.wait = 2;
+        setLoad(0);
+        return;
+      }
+      f.was = 0;
+    }
+    if (fps < f.cap * 0.8) {
       f.good = 0;
       if (f.up) f.lock++; // hochschalten war zu viel: seltener probieren
       f.up = false;
-      if (resK > 0.8 && fps > 18) resK = 0.8;
-      else if (Q > 0) {
+      f.wait = 0.8;
+      if (load < 3) {
+        if (!load) f.was = fps;
+        setLoad(fps < f.cap * 0.45 ? 3 : load + 1);
+      } else if (Q > 0 && fps < f.cap * 0.62) {
         Q -= 1;
-        resK = 1;
+        setLoad(1);
         applyQuality();
-      } else if (resK > 0.7) resK = 0.7;
-      else return;
-      resize();
-      f.wait = 2;
-    } else if (fps > 52) {
+        f.wait = 2.5;
+      }
+    } else if (fps > f.cap * 0.95) {
       f.good++;
-      if (f.good < 8 * (1 + f.lock * 3) || f.lock > 2) return;
+      if (f.good < 10 * (1 + f.lock * 3) || f.lock > 2) return;
       f.good = 0;
-      if (resK < 1) resK = 1;
+      if (load > 0) setLoad(load - 1);
       else if (Q < f.top) {
         Q += 1;
-        resK = 0.8;
+        setLoad(2);
         applyQuality();
       } else return;
       f.up = true;
-      resize();
-      f.wait = 2;
+      f.wait = 1.5;
     } else {
       f.good = 0;
       f.up = false;
@@ -3601,11 +3628,7 @@
   // Ein dichtes Feld läuft mit der Kamera mit: jeder Büschel hat einen festen Platz in der
   // Welt (Kachel S x S, die sich wiederholt). So ist es überall dicht, kostet aber immer gleich viel.
   var grassF = null;
-  var GRASS = [[0, 40], [3400, 46], [7200, 62], [11500, 80]]; // Büschel, Feldgröße je Stufe
-  // dahinter: ein zweites, großes Feld aus sehr einfachen Büscheln, damit die Wiese auch von weitem lebt
-  var FERN = [[0, 130], [9000, 130], [28000, 190], [70000, 240]];
-  var fernMesh = null;
-  var fernU = { uS: { value: 190 }, uC: { value: null }, uP: null, uMask: null, uN: { value: null }, uH: { value: null } };
+  var GRASS = [[0, 40], [3000, 46], [6400, 62], [11500, 80]]; // Büschel, Feldgröße je Stufe
   var grassU = { uS: { value: 60 }, uC: { value: null }, uP: { value: null }, uMask: { value: null } };
   function smooth01(a, b, v) {
     v = clamp((v - a) / (b - a), 0, 1);
@@ -3720,99 +3743,9 @@
     grassMesh = mesh;
     scene.add(mesh);
     buildFlowers();
-    buildFern();
   }
-  /** Büschel für die Ferne: 3 Halme aus je einem Dreieck, mit blume = true noch eine Blüte dazu */
-  function fernGeo(blume) {
-    var P = [], B = [], C = [], I = [];
-    var br = rng(31);
-    for (var k = 0; k < 3; k++) {
-      var a = k * 2.09 + br(-0.4, 0.4);
-      var ox = Math.cos(a + 1) * 0.34;
-      var oz = Math.sin(a + 1) * 0.34;
-      var dx = Math.cos(a) * 0.085;
-      var dz = Math.sin(a) * 0.085;
-      var hg = br(0.55, 0.88);
-      var tone = br(0.88, 1.12);
-      P.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox - Math.sin(a) * 0.2, hg, oz + Math.cos(a) * 0.2);
-      B.push(0.12, tone, 0.12, tone, 1, tone);
-      I.push(k * 3, k * 3 + 1, k * 3 + 2);
-    }
-    if (blume) {
-      // flache Raute, y-Wert 3 = Blüte (Größe 0, wenn hier keine Blume steht)
-      P.push(-0.2, 0.74, 0, 0, 0.8, 0.2, 0.2, 0.74, 0, 0, 0.8, -0.2);
-      B.push(0.8, 3, 0.8, 3, 0.8, 3, 0.8, 3);
-      I.push(9, 10, 11, 9, 11, 12);
-    }
-    var N = new Float32Array(P.length);
-    for (var u = 1; u < N.length; u += 3) N[u] = 1;
-    var geo = new THREE.InstancedBufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(P.length).fill(1), 3));
-    geo.setAttribute("aB", new THREE.Float32BufferAttribute(B, 2));
-    geo.setIndex(I);
-    return geo;
-  }
-  // Hügel rundherum: R = Bodenhöhe, G = wie dicht, B = Blumenfleck, A = Sorte (4 m je Bildpunkt)
-  function hillMap() {
-    var S = IM.Scenery;
-    var w = 171;
-    var h = 161;
-    var H = new Float32Array(w * h);
-    var d = new Uint16Array(w * h * 4);
-    var hf = THREE.DataUtils.toHalfFloat;
-    var i, j;
-    for (j = 0; j < h; j++) for (i = 0; i < w; i++) H[j * w + i] = S.height(i * 4 - 340, j * 4 - 300);
-    for (j = 0; j < h; j++)
-      for (i = 0; i < w; i++) {
-        var x = i * 4 - 340;
-        var z = j * 4 - 300;
-        var k = j * w + i;
-        var y = H[k];
-        var sx = H[j * w + Math.min(w - 1, i + 1)] - H[j * w + Math.max(0, i - 1)];
-        var sz = H[Math.min(h - 1, j + 1) * w + i] - H[Math.max(0, j - 1) * w + i];
-        var v = 1 - smooth01(0.45, 0.8, Math.hypot(sx, sz) / 8); // kein Gras an Felswänden
-        if (z > 262) v *= smooth01(1.6, 4, y); // und nicht am Strand
-        v *= 1 - smooth01(300, 336, Math.max(Math.abs(x), -z, z));
-        d[k * 4] = hf(y);
-        d[k * 4 + 1] = hf(v * (0.5 + 0.6 * S.noise(x * 0.045, z * 0.045)));
-        d[k * 4 + 2] = hf(smooth01(0.44, 0.64, S.noise(x * 0.05 + 77, z * 0.05 + 13)));
-        d[k * 4 + 3] = hf(S.noise(x * 0.024 + 9, z * 0.024 + 55));
-      }
-    var t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
-    t.magFilter = t.minFilter = THREE.LinearFilter;
-    t.needsUpdate = true;
-    return t;
-  }
-  function buildFern() {
-    fernU.uH.value = hillMap();
-    var geo = fernGeo(true);
-    var MAX = FERN[3][0];
-    var T4 = new Float32Array(MAX * 4);
-    var r = rng(717);
-    for (var q = 0; q < MAX; q++) {
-      T4[q * 4] = (q * 0.7548776662 + r(0, 0.004)) % 1;
-      T4[q * 4 + 1] = (q * 0.569840291 + r(0, 0.004)) % 1;
-      T4[q * 4 + 2] = r(0, 6.283);
-      T4[q * 4 + 3] = r(0.75, 1.3);
-    }
-    geo.setAttribute("iT", new THREE.InstancedBufferAttribute(T4, 4));
-    geo.instanceCount = Math.max(1, FERN[Q][0]);
-    fernU.uS.value = FERN[Q][1];
-    fernU.uC.value = new THREE.Vector2();
-    fernU.uN.value = new THREE.Vector3();
-    fernU.uP = grassU.uP;
-    fernU.uMask = grassU.uMask;
-    fernMesh = new THREE.Mesh(geo, fieldMaterial(false, true));
-    fernMesh.frustumCulled = false;
-    fernMesh.receiveShadow = true;
-    fernMesh.visible = FERN[Q][0] > 0;
-    scene.add(fernMesh);
-  }
-
   // Blumen im selben Feld: laufen mit der Kamera mit, stehen in Flecken zusammen
-  var FLOWERS = [0, 900, 2600, 4200];
+  var FLOWERS = [0, 700, 1500, 3000];
   var flowerMesh = null;
   function buildFlowers() {
     var P = [], B = [], I = [], U = [];
@@ -3874,35 +3807,28 @@
     flowerMesh.visible = FLOWERS[Q] > 0;
     scene.add(flowerMesh);
   }
-  function fieldMaterial(flower, fern) {
+  function fieldMaterial(flower) {
     var m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
     m.envMapIntensity = 0.6;
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = timeUniform;
       sh.uniforms.uSnow = IM.Sky.uSnow;
       sh.uniforms.uSunV = { value: sunOffset };
-      var un = fern ? fernU : grassU;
-      for (var n in un) sh.uniforms[n] = un[n];
+      for (var n in grassU) sh.uniforms[n] = grassU[n];
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;\nuniform float uS;\nuniform vec2 uC;\nuniform vec3 uP;\nuniform vec3 uSunV;\nuniform sampler2D uMask;\n" + (fern ? "uniform vec3 uN;\nuniform sampler2D uH;\n" : "") + "attribute vec2 aB;\nattribute vec4 iT;\nvarying vec3 vG;")
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSnow;\nuniform float uS;\nuniform vec2 uC;\nuniform vec3 uP;\nuniform vec3 uSunV;\nuniform sampler2D uMask;\nattribute vec2 aB;\nattribute vec4 iT;\nvarying vec3 vG;")
         .replace(
           "#include <begin_vertex>",
           "vec2 gp = iT.xy * uS; gp += uS * floor((uC - gp) / uS + 0.5);\n" +
-            (fern ? "float gy = 0.0;\n" : "const float gy = 0.0;\n") +
             "vec4 mk = texture2D(uMask, (gp + vec2(200.0, 160.0)) / vec2(400.0, 420.0));\n" +
-            "if (gp.x < -198.0 || gp.x > 198.0 || gp.y < -158.0 || gp.y > 258.0) " + (fern ? "{ vec4 hm = texture2D(uH, (gp + vec2(342.0, 302.0)) / vec2(684.0, 644.0)); gy = hm.r - 0.12; mk = vec4(hm.g, 0.3, hm.b, hm.a); }" : "mk.r = 0.0;") + "\n" +
+            "if (gp.x < -198.0 || gp.x > 198.0 || gp.y < -158.0 || gp.y > 258.0) mk.r = 0.0;\n" +
             "float gd = length(gp - uC) / (uS * 0.5);\n" +
             (flower ? "float fk = fract(iT.z * 7.31); mk.r *= step(fk * 0.9 + 0.08, mk.b);\n" : "") +
             "float gs = iT.w * smoothstep(0.12, 0.62, mk.r) * (1.0 - smoothstep(0.72, 1.0, gd)) * (0.62 + 0.6 * mk.r);\n" +
-            (fern
-              ? // nur dort, wo das feine Feld aufhört; Blüten nur in den Blumenflecken
-                "gs *= smoothstep(0.60, 0.84, length(gp - uN.xy) / uN.z);\n" +
-                "float fk = fract(iT.z * 7.31); if (aB.y > 2.0) gs *= step(fk * 0.9 + 0.08, mk.b) * step(fk, 0.42);\n"
-              : "") +
             "float cs = cos(iT.z); float sn = sin(iT.z);\n" +
             "vec3 transformed = vec3(position.x*cs - position.z*sn, position.y, position.x*sn + position.z*cs);\n" +
             // in der Ferne etwas breiter, sonst flimmert es
-            "float cd = length(gp - cameraPosition.xz); transformed.xz *= 1.0 + smoothstep(14.0, 40.0, cd)*0.35" + (fern ? " + smoothstep(35.0, 110.0, cd)*1.1" : "") + ";\n" +
+            "float cd = length(gp - cameraPosition.xz); transformed.xz *= 1.0 + smoothstep(14.0, 40.0, cd)*0.35;\n" +
             "transformed *= gs; float hh = aB.x * aB.x;\n" +
             // Böen laufen als Wellen über die Wiese
             "float gu = sin(gp.x*0.10 + gp.y*0.06 - uTime*1.7) * 0.5 + 0.5;\n" +
@@ -3911,7 +3837,7 @@
             // wo die Figur steht, legt es sich zur Seite
             "vec2 pd = gp + transformed.xz - uP.xz; float pl = length(pd); float ps = (1.0 - smoothstep(0.5, 1.9, pl)) * step(abs(uP.y), 1.2);\n" +
             "transformed.xz += pd / max(pl, 0.05) * ps * 0.55 * aB.x; transformed.y *= 1.0 - 0.55*ps;\n" +
-            "transformed += vec3(gp.x, gy, gp.y);\n" +
+            "transformed += vec3(gp.x, 0.0, gp.y);\n" +
             "vec3 gA = mix(vec3(0.045,0.170,0.022), vec3(0.085,0.200,0.028), mk.g); vec3 gB = mix(vec3(0.190,0.500,0.060), vec3(0.330,0.580,0.085), mk.g);\n" +
             "vG = mix(gA*0.62, gB, aB.x) * aB.y * (0.92 + 0.16*gu);\n" +
             // Blüten: 0 = Stiel, 1 = Blatt, 2 = Mitte. Jeder Fleck hat eine Hauptfarbe mit ein paar Gästen
@@ -3920,9 +3846,6 @@
                 "vec3 fc = fs < 0.26 ? vec3(0.95,0.95,0.92) : fs < 0.48 ? vec3(0.90,0.045,0.05) : fs < 0.68 ? vec3(0.42,0.13,0.85) : fs < 0.84 ? vec3(1.0,0.62,0.03) : vec3(1.0,0.22,0.48);\n" +
                 "vec3 fm = fs < 0.26 ? vec3(1.0,0.60,0.02) : fs < 0.48 ? vec3(0.06,0.02,0.02) : vec3(1.0,0.75,0.10);\n" +
                 "vG = aB.y < 0.5 ? gA : aB.y < 1.5 ? fc * (0.82 + 0.25*fract(position.x*31.0)) : fm;\n"
-              : fern
-              ? "if (aB.y > 2.0) { float fs = fract(floor(mk.a * 9.0) * 0.37 + step(0.72, fract(iT.z * 3.17)) * 0.41);\n" +
-                "vG = fs < 0.26 ? vec3(0.95,0.95,0.92) : fs < 0.48 ? vec3(0.90,0.045,0.05) : fs < 0.68 ? vec3(0.42,0.13,0.85) : fs < 0.84 ? vec3(1.0,0.62,0.03) : vec3(1.0,0.22,0.48); }\n"
               : "") +
             "float bk = pow(max(0.0, dot(normalize(transformed - cameraPosition), normalize(uSunV))), 3.0); vG *= 1.0 + bk*0.9*aB.x;\n" +
             "vG = mix(vG, vec3(0.40,0.48,0.60), uSnow * 0.8 * aB.x);"
@@ -3933,7 +3856,7 @@
         .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 geometryNormal = normal;");
     };
     m.customProgramCacheKey = function () {
-      return fern ? "grasFern2" : flower ? "blumenFeld2" : "grassField3";
+      return flower ? "blumenFeld3" : "grassField4";
     };
     return m;
   }
@@ -4448,11 +4371,6 @@
         return IM.Fight.ligaFigur(+id);
       };
       view = lf.Boss ? { fit: 1, s: 0.4 } : { y: 4.35, d: 7.4, s: 0.42 };
-    } else if (kind === "rival" && IM.Fight && IM.Fight.rivalFigur && IM.Raid.RIVALS[+id]) {
-      make = function () {
-        return IM.Fight.rivalFigur(+id);
-      };
-      view = { y: 4.35, d: 7.4, s: 0.42 };
     } else if (kind === "boss" && IM.Boss && IM.Boss.KINDS[+id] && IM.Assets && IM.Assets.has("golemBody")) {
       make = function () {
         return IM.Boss.model(IM.Boss.KINDS[+id]);
@@ -4648,7 +4566,12 @@
       cz = 40;
     } else {
       // auf Texel-Raster einrasten (kein Flimmern)
-      var step = (2 * 75) / sunLight.shadow.mapSize.x;
+      var step = (2 * SHALF[Q]) / sunLight.shadow.mapSize.x;
+      if (Q === 2 && !W.mineView && !(W.cine && W.cine.focus)) {
+        // kleineres Feld nach vorn schieben: dort schaut man hin
+        cx -= Math.sin(cam.yaw) * 20;
+        cz -= Math.cos(cam.yaw) * 20;
+      }
       cx = Math.round(cx / step) * step;
       cz = Math.round(cz / step) * step;
     }
@@ -4662,8 +4585,8 @@
     sunLight.target.updateMatrixWorld();
     // mittlere Stufe: Schatten nur alle paar Sekunden neu zeichnen
     if (Q === 2) {
-      shadowOdd = !shadowOdd;
-      if (shadowOdd) renderer.shadowMap.needsUpdate = true;
+      shadowN = (shadowN + 1) % (load > 1 ? 3 : 2);
+      if (!shadowN) renderer.shadowMap.needsUpdate = true;
     }
     if (Q === 1 && clock - shadowAt > 6) {
       shadowAt = clock;
@@ -4727,7 +4650,7 @@
   var selfBubble = null;
   function remoteLabelHtml(p) {
     var hp = p.hp !== undefined && p.hp < 100 && !(p.flags & 2) ? '<span class="mob-hp"><i style="width:' + p.hp + '%"></i></span>' : "";
-    return '<span class="wl-pname">' + (p.flags & 2 ? "💫 " : p.flags & 4 ? "🥷 " : "") + esc(p.name) + '</span><span class="wl-plv">Lv ' + p.level + "</span>" + hp;
+    return '<span class="wl-pname">' + (p.flags & 2 ? "💫 " : "") + esc(p.name) + '</span><span class="wl-plv">Lv ' + p.level + "</span>" + hp;
   }
   function syncRemote(dt) {
     var N = IM.Net;
@@ -4780,7 +4703,7 @@
       r.g.visible = !hidden;
       r.label.hideFight = hidden;
       if (hidden) return;
-      var sig = p.name + "|" + p.level + "|" + (p.chatUntil > t ? p.chat : "") + "|" + p.hp + "|" + (p.flags & 6);
+      var sig = p.name + "|" + p.level + "|" + (p.chatUntil > t ? p.chat : "") + "|" + p.hp + "|" + (p.flags & 2);
       if (sig !== r.sig) {
         r.sig = sig;
         var bub = p.chatUntil > t ? '<div class="wl-bubble">' + esc(p.chat) + "</div>" : "";
@@ -5010,10 +4933,8 @@
       grassU.uC.value.set(camera.position.x + (grassF.x / gl) * grassU.uS.value * 0.34, camera.position.z + (grassF.z / gl) * grassU.uS.value * 0.34);
       var gp = player.p || grassF;
       grassU.uP.value.set(gp.x, gp.y, gp.z);
-      fernU.uC.value.set(camera.position.x + (grassF.x / gl) * fernU.uS.value * 0.4, camera.position.z + (grassF.z / gl) * fernU.uS.value * 0.4);
-      fernU.uN.value.set(grassU.uC.value.x, grassU.uC.value.y, grassU.uS.value * 0.5);
       // im Duell steht man auf Sand: Wiese aus, alle Kraft für den Kampf
-      grassMesh.visible = flowerMesh.visible = fernMesh.visible = !(IM.Zones && IM.Zones.cur) && !(IM.Fight && IM.Fight.active && IM.Fight.active());
+      grassMesh.visible = flowerMesh.visible = !(IM.Zones && IM.Zones.cur) && !(IM.Fight && IM.Fight.active && IM.Fight.active());
     }
     if (nowMs - occAt > 120) {
       occAt = nowMs;
@@ -5047,7 +4968,8 @@
     if (behind && nowMs - behindAt < 160) return;
     behindAt = nowMs;
     if (!contextLost && !W.noDraw) {
-      IM.Scenery.reflect(renderer, scene, camera, dt, [grassMesh, flowerMesh, fernMesh, player.model, IM.Scenery.built && IM.Scenery.built.lake]);
+      if (!(IM.Zones && IM.Zones.cur)) IM.Cull.tick(camera, 1);
+      IM.Scenery.reflect(renderer, scene, camera, dt, [grassMesh, flowerMesh, dynGroup, IM.Scenery.built && IM.Scenery.built.lake]);
       if (usePost) renderPost();
       else renderer.render(scene, camera);
       if (W.shot) {
@@ -5096,7 +5018,6 @@
       spot: chestSpotPos,
       renderer: renderer,
       staticGroup: staticGroup,
-      fernGeo: fernGeo,
       grass: function () {
         return grassMesh;
       },

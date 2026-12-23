@@ -508,7 +508,6 @@
     X = Pl.X;
     if (!X || !gate) return [false, "Die Bühne ist noch nicht bereit"];
     if (Pl.mode() || Pl.busy() || (IM.Zones && IM.Zones.cur)) return [false, "Gerade nicht möglich"];
-    if (IM.Brawl && IM.Brawl.carrying && IM.Brawl.carrying()) return [false, "Bring zuerst den Manager weg"];
     if (IM.Progress.inTutorial()) return [false, "Mach zuerst die Anleitung fertig"];
     U.closePanel();
     flash("up");

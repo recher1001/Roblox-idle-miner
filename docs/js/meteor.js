@@ -1,7 +1,7 @@
 /*
   meteor.js - Meteoriten: fallen für alle Spieler gleichzeitig vom Himmel
   =======================================================================
-  Alle 5 Minuten (nach der Uhr) schlägt irgendwo auf der Karte ein Meteorit
+  Alle 15 Minuten (nach der Uhr) schlägt irgendwo auf der Karte ein Meteorit
   ein. Alle bauen ihn zusammen ab: Jeder Treffer aller Spieler zählt. Ab und zu
   leuchtet eine Schwachstelle auf - wer genau dann schlägt, landet einen
   Volltreffer. Selten sind goldene und Kristall-Meteoriten.
@@ -15,8 +15,8 @@
   var Me = {};
   IM.Meteor = Me;
 
-  var PERIOD = 300;
-  var OFFSET = 250; // nicht zur gleichen Zeit wie der Weltboss
+  var PERIOD = 900;
+  var OFFSET = 320; // nach dem Weltboss (C.Boss), vor dem Goldhuhn
   var OPEN = 110; // so lange kann man abbauen
   var WARN = 20;
   var FALL = 3.2;

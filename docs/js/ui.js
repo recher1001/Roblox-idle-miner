@@ -212,7 +212,7 @@
    * Neuigkeit aus der Welt (Wetter, Truhe, wer dazukommt ...). Kommt nur, wenn gerade
    * Platz ist: nie zwei kurz hintereinander, am Anfang gar nicht. big = immer wichtig.
    */
-  U.newsLevel = 2; // 2 alle, 1 nur wichtige, 0 aus
+  U.newsLevel = 1; // 2 alle, 1 nur wichtige, 0 aus
   try {
     var nl0 = parseInt(root.localStorage.getItem("IdleMiner_News"), 10);
     if (nl0 >= 0 && nl0 <= 2) U.newsLevel = nl0;
@@ -738,8 +738,8 @@ var rebirthPop = function () {
     var d = G.data;
     var tut = P.inTutorial();
     // In der Anleitung zeigt nur das Holzschild unten den nächsten Schritt.
-    // Danach: eine Aufgabe, die anderen klappen beim Antippen auf.
-    var open = !!U.ps.questsOpen;
+    // Danach: eine Aufgabe, die anderen kommen mit „Mehr“ dazu.
+    var open = doc.body.classList.contains("more");
     var ready = d.Quests.filter(function (q) {
       return q.Done;
     }).length;
@@ -756,7 +756,7 @@ var rebirthPop = function () {
         : list
       ).slice(0, 1);
     if (box.hidden !== tut) box.hidden = tut;
-    var html = '<button class="q-head" data-action="questsOpen">📋 Aufgaben' + (ready ? ' <i class="q-n">' + ready + "</i>" : "") + "<em>" + (open ? "▴" : "▾") + "</em></button>" + story;
+    var html = '<div class="q-head">📋 Aufgaben' + (ready ? ' <i class="q-n">' + ready + "</i>" : "") + "</div>" + story;
     list.forEach(function (q) {
       var pr = P.questProgress(q);
       var t = P.TYPES[q.Type] || { Icon: "📋" };
@@ -802,6 +802,13 @@ var rebirthPop = function () {
     });
     if (glow) {
       var target = glow === "boost" ? doc.querySelector('[data-action="boostAll"]') : doc.querySelector('.sidebar [data-action="panel"][data-arg="' + glow + '"]');
+      // steckt der Knopf noch hinter „Mehr“, leuchtet zuerst der
+      if (target && target.classList.contains("mb-x") && !doc.body.classList.contains("more")) target = $("moreBtn");
+      doc.querySelectorAll(".guide-glow").forEach(function (el) {
+        if (el === target) return;
+        el.classList.remove("guide-glow");
+        el.removeAttribute("data-guide");
+      });
       if (target && !target.classList.contains("guide-glow")) {
         target.classList.add("guide-glow");
         target.setAttribute("data-guide", glow);
@@ -838,6 +845,7 @@ var rebirthPop = function () {
       if (!el) return;
       el.hidden = !on;
       if (on && !first) {
+        if (el.classList.contains("mb-x")) el = $("moreBtn");
         el.classList.remove("mb-new");
         void el.offsetWidth;
         el.classList.add("mb-new");
@@ -881,7 +889,10 @@ var rebirthPop = function () {
     var xf = $("xpFill");
     if (xf) xf.style.width = Math.min(100, (d.Xp / need) * 100).toFixed(1) + "%";
     var chips = "";
-    function chip(text, color) {
+    // Ohne „Mehr“ nur, was gerade läuft und bald vorbei ist
+    var more = doc.body.classList.contains("more");
+    function chip(text, color, minor) {
+      if (minor && !more) return;
       chips += '<span class="chip" style="background:' + color + '">' + esc(text) + "</span>";
     }
     if (G.event && G.event.EndsAt > now) chip("🔥 " + G.event.Name + " " + F.formatDuration(G.event.EndsAt - now), "var(--orange)");
@@ -890,10 +901,10 @@ var rebirthPop = function () {
     var luck = G.luck();
     if (luck > 1) chip("🍀 " + luck + "x Glück " + F.formatDuration(d.Luck.Until - now), "rgb(20,170,70)");
     C.Admin.Powers.forEach(function (p) {
-      if (F.hasPower(d, p.Id)) chip(p.Icon + " " + p.Name, "var(--purple)");
+      if (F.hasPower(d, p.Id)) chip(p.Icon + " " + p.Name, "var(--purple)", true);
     });
     C.Shop.Passes.forEach(function (p) {
-      if (d.Passes[p.Id]) chip(p.Icon + " " + p.Name, "var(--pink)");
+      if (d.Passes[p.Id]) chip(p.Icon + " " + p.Name, "var(--pink)", true);
     });
     if (G.chest && !world()) {
       var ck = IM.Progress.chestKind(G.chest.Kind);
@@ -901,12 +912,10 @@ var rebirthPop = function () {
     }
     if (IM.Raid && IM.Raid.partyMult) {
       var pm = IM.Raid.partyMult();
-      if (pm > 1) chip("🤝 Freunde-Bonus +" + Math.round((pm - 1) * 100) + " %", "rgb(20,150,120)");
-      var shl = IM.Raid.shieldLeft();
-      if (shl > 0) chip("🛡️ Schutz " + F.formatDuration(Math.ceil(shl)), "var(--blue)");
+      if (pm > 1) chip("🤝 Freunde-Bonus +" + Math.round((pm - 1) * 100) + " %", "rgb(20,150,120)", true);
     }
     var wc = world() && IM.Sky ? IM.Sky.chip() : null;
-    if (wc) chip(wc, "rgb(70,96,190)");
+    if (wc) chip(wc, "rgb(70,96,190)", true);
     // Ereignisse bei der Mine stören in den Abenteuer-Gebieten nur
     var away = !!(IM.Zones && IM.Zones.cur);
     if (!away && IM.Boss && IM.Boss.chip && !(IM.Fight && IM.Fight.active())) chips = IM.Boss.chip() + chips;
@@ -919,6 +928,12 @@ var rebirthPop = function () {
     if (!away && IM.Silvester) chips = IM.Silvester.chip() + chips;
     if (!away && IM.Winter) chips = IM.Winter.chip() + chips;
     if (IM.Show && !(IM.Fight && IM.Fight.active())) chips = IM.Show.chip() + chips;
+    if (!more) {
+      var one = chips.split(/(?=<(?:span|button) class="chip)/).filter(function (c) {
+        return c && !/ soon"|chip-fever" /.test(c);
+      });
+      chips = one.slice(0, 2).join("");
+    }
     if (chips !== chipCache) {
       chipCache = chips;
       $("hudChips").innerHTML = chips;
@@ -927,6 +942,9 @@ var rebirthPop = function () {
     $("dotRebirth").hidden = F.rebirthPointsAvailable(d) <= 0;
     $("dotDaily").hidden = !F.dailyAvailable(d, now);
     $("adminBtn").hidden = !U.adminUnlocked;
+    $("dotMore").hidden = more || ["dotRebirth", "dotDaily", "dotExtras"].every(function (id) {
+      return $(id).hidden || $(id).parentNode.hidden;
+    });
   }
 
   // ------------------------------------------------------------------
@@ -1236,8 +1254,21 @@ var rebirthPop = function () {
   };
   var panelHtmlCache = "";
 
+  /** Die übrigen Knöpfe und alle Aufgaben zeigen oder wegräumen */
+  U.more = function (on) {
+    if (doc.body.classList.contains("more") === on) return;
+    doc.body.classList.toggle("more", on);
+    var b = $("moreBtn");
+    if (b) b.setAttribute("aria-expanded", String(on));
+    if (!G.data) return;
+    updateHud();
+    renderQuests();
+    if (world()) U.layout3d();
+  };
+
   U.openPanel = function (name) {
     if (!PANEL_TITLES[name]) return;
+    U.more(false);
     if (name === "admin" && !U.adminUnlocked) return;
     U.panel = name;
     doc.body.classList.add("paneled");
@@ -1411,7 +1442,6 @@ var rebirthPop = function () {
     html += "</div></div>";
     html += '<div class="sub">' + areaName(m.Area) + " · " + (m.AssignedTo ? "📍 " + stationShort(m.AssignedTo) : "📦 Reserve") + " · 🏃 x" + F.passiveSpeed(m).toFixed(2).replace(/\.?0+$/, "") + "</div>";
     html += '<div class="sub">' + (ab ? ab.Icon + " " + ab.Name + ": " + esc(F.abilityDescription(m)) : "") + "</div>";
-    if (m.Stolen) html += '<div class="sub mgr-from">🥷 gestohlen von ' + esc(m.Stolen) + " · +" + Math.round(C.Raid.LootBonus * 100) + " % Beute-Bonus</div>";
     if (br) html += '<div class="sub">🧠 +' + Math.round(br.Income * F.mutationMult(m.Mutation) * 100) + "% Einkommen" + (m.AssignedTo ? "" : " (nur in der Basis!)") + "</div>";
     html += '<div class="row-btns">';
     if (m.AssignedTo) {
@@ -1507,7 +1537,6 @@ var rebirthPop = function () {
   PANELS.shop = function () {
     var d = G.data;
     var now = G.now();
-    var raid = (d.PlayerLevel || 1) >= C.Raid.MinLevel;
     var card = function (item) {
       var left = item.Boost && F.isBoostActive(d, item.Boost, now) ? d.Boosts[item.Boost] : item.Luck && d.Luck && d.Luck.Until > now ? d.Luck.Until : 0;
       var have = item.Item ? IM.Items.count(item.Item) : item.Spins ? IM.Extra.data().Spins : 0;
@@ -1516,8 +1545,7 @@ var rebirthPop = function () {
       return h + btn("btn-pink", "💎 " + item.Cost, "shopItem", item.Id, null, null, d.Gems < item.Cost) + "</div>";
     };
     var html = '<div class="shop-top"><span class="shop-gems">💎 <b>' + d.Gems + "</b></span><p>" + (d.Gems < 15 ? "<b>So bekommst du Gems:</b> " : "Mehr Gems: ") + "🎁 jeden Tag abholen · ⭐ Rebirth · ⏱️ 10 Minuten spielen</p></div>";
-    html += '<h3 class="shop-h">⚡ Boosts</h3><div class="cards shop-cards">' + C.Shop.GemItems.filter(function (i) { return !i.Raid; }).map(card).join("") + "</div>";
-    if (raid) html += '<h3 class="shop-h">🥷 Für Überfälle</h3><div class="cards shop-cards">' + C.Shop.GemItems.filter(function (i) { return i.Raid; }).map(card).join("") + "</div>";
+    html += '<h3 class="shop-h">⚡ Boosts</h3><div class="cards shop-cards">' + C.Shop.GemItems.map(card).join("") + "</div>";
     return html;
   };
 
@@ -1723,21 +1751,21 @@ var rebirthPop = function () {
       var rows = [["Insgesamt verdient", esc(money(d.TotalCash))], ["Seit letztem Rebirth", esc(money(d.RunCash))], ["Spielzeit", F.formatDuration(d.PlaytimeSeconds)], ["Rebirths", d.Rebirths], ["Ebenen", d.Shafts.length + " / " + C.ShaftCount], ["Manager gekauft", d.Stats.ManagersBought], ["Brainrots gekauft", d.Stats.BrainrotsBought], ["Eier geöffnet", d.EggsOpened]];
       if (cd) rows.push(["Kämpfe gewonnen", cd.Wins], ["Duelle gegen Spieler", cd.PvpWins + " : " + cd.PvpLosses]);
       if (IM.Items && IM.Items.data()) rows.push(["Einsatz-Duelle gewonnen", IM.Items.data().Won + " : " + IM.Items.data().Lost]);
-      if (rd) rows.push(["Manager gestohlen", rd.Stolen], ["Überfälle abgewehrt", rd.Defended], ["Weltbosse besiegt", rd.BossWins]);
+      if (rd) rows.push(["Weltbosse besiegt", rd.BossWins]);
       html += kvHtml(rows);
     } else if (t === "help") {
-      if (w3m) html += kvHtml([["WASD / Pfeile", "Laufen"], ["Leertaste", "Springen"], ["Shift", "Langsam gehen"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["Klick", "Ebene / Aufzug / Händler arbeiten lassen"], ["E", "Kaufen am Laufband, Stände, Leiter"], ["1 – 0", "Ebene 1–10 abbauen"], ["Q · H", "Aufzug · Händler"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["Leertaste in der Luft", "Noch mal drücken = Salto, halten = gleiten"], ["Y", "Auf dein Reittier steigen"], ["C", "🗺️ 2D-Ansicht an/aus"], ["U · M · R · G · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"], ["⚔️ Im Kampf", "Klick / F schlagen · Z X C V Kräfte · Q ausweichen · R blocken"], ["📱 Touch", "Joystick links, wischen = Kamera, ⤒ = springen, 🐢 = langsam gehen, Knopf antippen = kaufen"], ["📱 In der Luft", "⤒ noch mal = Salto, ⤒ halten = gleiten, 🐷 = reiten"], ["🎣 Angeln", "Tippen, wenn der Schwimmer untergeht, dann halten und loslassen"]]);
+      if (w3m) html += kvHtml([["WASD / Pfeile", "Laufen"], ["Leertaste", "Springen"], ["Shift", "Langsam gehen (Joystick: nur leicht schieben)"], ["Maus ziehen", "Kamera drehen"], ["Mausrad", "Zoom"], ["Klick", "Ebene / Aufzug / Händler arbeiten lassen"], ["E", "Kaufen am Laufband, Stände, Leiter"], ["1 – 0", "Ebene 1–10 abbauen"], ["Q · H", "Aufzug · Händler"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["Leertaste in der Luft", "Noch mal drücken = Salto, halten = gleiten"], ["Y", "Auf dein Reittier steigen"], ["C", "🗺️ 2D-Ansicht an/aus"], ["U · M · R · G · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Esc", "Fenster schließen"], ["⚔️ Im Kampf", "Klick / F schlagen · Z X C V Kräfte · Q ausweichen · R blocken"], ["📱 Touch", "Joystick links, wischen = Kamera, ⤒ = springen, 🐢 = langsam gehen, Knopf antippen = kaufen"], ["📱 In der Luft", "⤒ noch mal = Salto, ⤒ halten = gleiten, 🐷 = reiten"], ["🎣 Angeln", "Tippen, wenn der Schwimmer untergeht, dann halten und loslassen"]]);
       else html += kvHtml([["1 – 0", "Ebene 1–10 im Bild abbauen"], ["Leertaste", "Alles im Bild arbeiten lassen"], ["E", "Aufzug fahren"], ["H", "Beim Händler verkaufen"], ["F", "Neue Ebene freischalten"], ["B", "Alle Fähigkeiten boosten"], ["◀ ▶", "Abschnitt wechseln"], ["U · M · R · S · T · P · O", "Upgrades · Manager · Rebirth · Shop · Täglich · Pets · Menü"], ["X", "Admin-Menü (wenn freigeschaltet)"], ["Tab + Enter", "Alles auswählen und antippen"], ["Esc", "Fenster schließen"]]);
     } else {
       html += "<h3>🛠️ Admin</h3>";
       if (U.adminUnlocked) {
         html += '<p class="note">✅ Admin-Befehle sind freigeschaltet.</p><div class="grid-actions">' + btn("btn-red", "🛠️ Admin-Menü öffnen", "panel", "admin") + btn("btn-blue", "🔒 Admin sperren", "adminLock") + "</div>";
       } else {
-        html += '<div class="field"><input id="adminCode" type="password" autocomplete="off" autocapitalize="characters" placeholder="Code oder Schlüssel" />' + btn("btn-red", "Freischalten", "adminUnlock") + "</div>";
+        html += '<div class="field"><input id="adminCode" class="keyin" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="XXXX-XXXX-XXXX-XXXX" />' + btn("btn-red", "Freischalten", "adminUnlock") + "</div>";
       }
       html += "<h3>♻️ Neu anfangen</h3>" + btn("btn-red", "♻️ Spielstand löschen", "resetSave");
       html += "<h3>ℹ️ Über das Spiel</h3>";
-      html += '<p class="note">Alle Spieler sind in derselben Welt: Ihr seht euch, könnt euch schreiben, zusammen den Weltboss besiegen, Duelle kämpfen und euch gegenseitig Manager stehlen. Jeder hat seine eigene Mine.</p>';
+      html += '<p class="note">Alle Spieler sind in derselben Welt: Ihr seht euch, könnt euch schreiben, zusammen den Weltboss besiegen und Duelle kämpfen. Jeder hat seine eigene Mine.</p>';
     }
     return html;
   };
@@ -1788,9 +1816,9 @@ var rebirthPop = function () {
       var ck = IM.Progress.chestKind(id.slice(6));
       ok = Cn.chest(ck.Id || id.slice(6), ck.Color, money(B.new(1234567)), ck.Name, null);
     } else if (id === "back") ok = Cn.back(money(B.new(1234567)), F.formatDuration(28800), null);
-    else if (id === "hire" || id === "robbed" || id === "heist") {
+    else if (id === "hire") {
       var tm = G.data.Managers[0] || { Id: "m0", Name: "Test-Manager", Rarity: "Epic", Area: "Shaft", Look: Math.floor(Math.random() * 1e6) };
-      ok = id === "hire" ? Cn.hire(tm, null) : id === "robbed" ? Cn.robbed("Diebes-Dora", tm, null) : Cn.heist(tm, false, null);
+      ok = Cn.hire(tm, null);
     } else if (id === "jackpot") ok = Cn.jackpot("1 Stunde Geld + 5 💎", null);
     else if (id.indexOf("power:") === 0) ok = Cn.power(id.slice(6), null);
     return ok === false ? [false, "Die Szene kann gerade nicht laufen"] : [true, null];
@@ -1892,13 +1920,6 @@ var rebirthPop = function () {
         U.closePanel();
         r = IM.Items.admin.test();
         break;
-      case "rdpicks": r = IM.Raid.admin.picks(); break;
-      case "rdnew": r = IM.Raid.admin.refresh(); break;
-      case "rdshield": r = IM.Raid.admin.shield(parseInt(arg, 10) || 0); break;
-      case "rdtest":
-        U.closePanel();
-        r = IM.Raid.admin.test();
-        break;
       case "bossnow":
         r = IM.Boss.admin.call(arg);
         if (r[0]) {
@@ -1975,16 +1996,18 @@ var rebirthPop = function () {
   // ------------------------------------------------------------------
   // Aktionen
   // ------------------------------------------------------------------
-  function setAdmin(on) {
-    U.adminUnlocked = on;
-    try {
-      if (on) root.localStorage.setItem(C.Data.AdminKey, "1");
-      else root.localStorage.removeItem(C.Data.AdminKey);
-    } catch (e) {
-      /* egal */
+  /** Admin ist, wer gerade einen gültigen Schlüssel hat (owner.js) */
+  function checkAdmin() {
+    var on = IM.Owner.ok();
+    if (U.adminUnlocked && !on) {
+      U.adminUnlocked = false;
+      if (U.panel === "admin") U.closePanel();
+      U.toast("🔑 Der Schlüssel ist abgelaufen – heute gilt ein neuer", "info");
     }
+    U.adminUnlocked = on;
   }
 
+  var keyBusy = false;
   // Schnell-Chat (nur vorgegebene Sätze – kindersicher)
   function chatPop() {
     var el = $("chatPop");
@@ -2339,24 +2362,26 @@ var rebirthPop = function () {
     },
     adminUnlock: function () {
       var code = val("adminCode").trim();
-      if (code === C.Admin.Code) {
-        setAdmin(true);
-        U.toast("🛠️ Admin-Befehle freigeschaltet!", "gold");
+      if (!IM.Owner.looksLike(code)) return U.toast("Ein Schlüssel hat 16 Zeichen: XXXX-XXXX-XXXX-XXXX", "warn");
+      if (keyBusy) return;
+      keyBusy = true;
+      U.toast("⏳ Prüfe …", "info");
+      IM.Admin.enterKey(code).then(function (ok) {
+        keyBusy = false;
+        if (!ok) return;
+        U.adminUnlocked = true;
         U.openPanel("admin");
-      } else if (IM.Owner.looksLike(code)) {
-        IM.Admin.enterKey(code).then(function (ok) {
-          if (!ok) return;
-          setAdmin(true);
-          U.openPanel("admin");
-        });
-      } else {
-        U.toast("Falscher Code", "warn");
-      }
+      });
     },
     adminLock: function () {
-      setAdmin(false);
-      IM.Owner.forget();
-      U.toast("🔒 Admin gesperrt", "info");
+      function lock() {
+        IM.Owner.forget();
+        U.adminUnlocked = false;
+        if (U.panel === "admin") U.closePanel();
+        U.toast("🔒 Admin gesperrt", "info");
+      }
+      if (IM.Owner.main()) U.confirm("Danach brauchst du hier wieder deinen Haupt-Schlüssel. Hast du ihn aufgeschrieben?", lock, "Sperren");
+      else lock();
     },
     ad: function (cmd, arg) {
       if (!U.adminUnlocked) return;
@@ -2370,11 +2395,8 @@ var rebirthPop = function () {
       U.closePopup();
       if (fn) fn();
     },
-    questsOpen: function () {
-      U.ps.questsOpen = !U.ps.questsOpen;
-      questSig = "";
-      renderQuests();
-      layoutQuests();
+    more: function () {
+      U.more(!doc.body.classList.contains("more"));
     },
     guideTap: function () {
       var q = G.data.Quests[0];
@@ -2491,7 +2513,7 @@ var rebirthPop = function () {
     var act = doc.querySelector(".actions");
     if (!hud || !sb || !act) return;
     var vh = root.innerHeight;
-    var sig = [Math.round(hud.left), Math.round(hud.right), Math.round(hud.bottom), root.innerWidth, vh, U.touch ? 1 : 0, sb.querySelectorAll(".menu-btn:not([hidden])").length].join(",");
+    var sig = [Math.round(hud.left), Math.round(hud.right), Math.round(hud.bottom), root.innerWidth, vh, U.touch ? 1 : 0, sb.querySelectorAll(".menu-btn:not([hidden])").length, doc.body.classList.contains("more")].join(",");
     if (sig === layoutSig) return;
     layoutSig = sig;
     root.setTimeout(hudBottom, 60);
@@ -2538,9 +2560,7 @@ var rebirthPop = function () {
     var tt = Math.round((qr ? qr.bottom : ra.bottom) + 8) + "px";
     if (tt !== toastTop) doc.body.style.setProperty("--toast-top", (toastTop = tt));
     var jump = visibleRect($("jumpBtn"));
-    var slow = visibleRect($("slowBtn"));
     if (jump) limit = Math.min(limit, jump.top - 8);
-    if (slow) limit = Math.min(limit, slow.top - 8);
     // Platz für den Aktions-Knopf über dem Sprung-Knopf lassen
     if (jump && root.innerHeight >= 600) limit -= 74;
     var items = box.querySelectorAll(".q");
@@ -2570,11 +2590,12 @@ var rebirthPop = function () {
   var lastPanel = 0;
 
   U.init = function () {
-    try {
-      U.adminUnlocked = root.localStorage.getItem(C.Data.AdminKey) === "1";
-    } catch (e) {
-      U.adminUnlocked = false;
-    }
+    U.adminUnlocked = IM.Owner.ok();
+    root.setInterval(checkAdmin, 5000);
+    // daneben tippen: „Mehr“ wieder zuklappen
+    doc.addEventListener("pointerdown", function (e) {
+      if (doc.body.classList.contains("more") && !(e.target.closest && e.target.closest(".sidebar, .actions, .quests, #chatPop, #hudChips"))) U.more(false);
+    });
     doc.addEventListener("pointerdown", function (e) {
       U.pointerDown = true;
       var a = ensureAudio();
@@ -2745,19 +2766,15 @@ var rebirthPop = function () {
   }
 
   U.welcome = function () {
-    var tap = U.touch ? "Tippe" : "Klicke";
     var ctrl = world()
       ? U.touch
-        ? "🕹️ <b>Joystick</b> links = laufen · rechts <b>wischen</b> = Kamera · <b>⤒</b> = springen"
-        : "⌨️ <b>WASD</b> = laufen · <b>Leertaste</b> = springen · <b>Maus ziehen</b> = Kamera"
+        ? "🕹️ Links <b>laufen</b> · rechts <b>wischen</b> zum Umschauen"
+        : "⌨️ <b>WASD</b> laufen · <b>Maus ziehen</b> zum Umschauen"
       : "";
     U.popup(
-      '<div class="popup welcome" style="--rc:var(--gold)"><h2>⛏️ Willkommen, Minenboss!</h2><div class="face">👷</div>' +
-        "<p>Grabe Erz, verkaufe es und werde der <b>reichste Minenboss</b>!</p>" +
-        (IM.Net ? '<p class="note">👥 Alle Spieler sind in <b>derselben Welt</b> – du heißt <b>' + esc(IM.Net.myName()) + "</b> (ändern unter ⚙️ Menü).</p>" : "") +
-        '<p class="note">📖 Folge einfach der <b>Anleitung</b> – ' + tap + " auf das, was der <b>Pfeil</b> zeigt. Für jede Aufgabe gibt es Belohnungen!" +
-        (ctrl ? "<br>" + ctrl : "") +
-        "</p>" +
+      '<div class="popup welcome" style="--rc:var(--gold)"><h2>⛏️ Willkommen!</h2><div class="face">👷</div>' +
+        "<p>Folge einfach den <b>gelben Pfeilen</b>.</p>" +
+        (ctrl ? '<p class="note">' + ctrl + "</p>" : "") +
         '<div class="btns">' + btn("btn-green btn-big", "Los geht's!", "popupClose") + "</div></div>"
     );
   };

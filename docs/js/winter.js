@@ -2,7 +2,7 @@
   winter.js - Winterzauber (1. Dezember bis 6. Januar)
   ====================================================
   Auf der Wiese steht ein großer Weihnachtsbaum: jeden Tag ein Geschenk. Alle
-  10 Minuten fliegt der Rentier-Schlitten über die Straße und wirft Geschenke
+  30 Minuten fliegt der Rentier-Schlitten über die Straße und wirft Geschenke
   an Fallschirmen ab (nach der Uhr, also bei allen Spielern gleichzeitig; jeder
   sammelt seine eigenen). Neben dem Baum liegen Schneebälle: Schlagen heißt
   dann werfen - auf Schneemänner, Raufbolde und Mitspieler (nur Spaß).
@@ -23,8 +23,8 @@
   var AT = [-76, 113];
   var PILE = [-66, 102.5];
   var MEN = [[-93, 103, 0.35], [-61, 118, -0.5], [-91, 124, 0.6]];
-  var PERIOD = 600;
-  var OFFSET = 130;
+  var PERIOD = 1800;
+  var OFFSET = 720;
   var N = 8; // Geschenke je Flug
   var FLY = 25; // Sekunden für den Flug
   var DROP = 5; // so lange sinkt ein Geschenk
@@ -71,10 +71,6 @@
       onVal = season(new Date(n));
     }
     return onVal;
-  };
-  /** so viel Schnee bleibt mindestens liegen */
-  Wi.snow = function () {
-    return Wi.on() ? 0.5 : 0;
   };
   function dayKey() {
     var d = new Date();

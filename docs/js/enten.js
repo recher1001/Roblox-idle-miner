@@ -276,7 +276,8 @@
           d.q = d.n % 6 === 0 ? 14 : 2.9 - near * 1.9;
           d.hop = 1;
           sfx("quak", 0.12 + near * 0.6);
-          if (!told && En.count() < 3 && dist > 5) {
+          if (!told && !En.count() && dist > 5) {
+            // höchstens einmal je Spiel - und nur, bis man die erste gefunden hat
             told = true;
             IM.UI.toast("🦆 Quak! Hier ist irgendwo eine Goldente versteckt. Hör genau hin!", "gold");
           }
@@ -331,8 +332,7 @@
   if (IM.Zones && IM.Zones.guide) {
     var guide0 = IM.Zones.guide;
     IM.Zones.guide = function () {
-      var home = (IM.Street && IM.Street.goal()) || (IM.Bases && IM.Bases.goal && IM.Bases.goal());
-      return (!home && X && !Pl.mode() && tipGoal()) || guide0();
+      return (X && !Pl.mode() && tipGoal()) || guide0();
     };
   }
   En.tip = function (id, free) {

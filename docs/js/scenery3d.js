@@ -695,6 +695,7 @@
     var mesh = new THREE.Mesh(geo, terrainMaterial(tex));
     mesh.receiveShadow = Q >= 1;
     mesh.name = "terrain";
+    if (Q >= 1) IM.Cull.split(mesh, 4);
     return mesh;
   }
 
@@ -1502,7 +1503,7 @@
       refl.cam.position.set(P[0], 2.2, P[1]);
       refl.cam.updateMatrixWorld(true);
     }
-    refl.t = refl.done < 5 ? 0.12 : refl.face === 5 ? 14 : 0.3;
+    refl.t = refl.done < 5 ? 0.12 : refl.face === 5 ? 75 : 0.5;
     var old = ren.getRenderTarget();
     var au = ren.shadowMap.autoUpdate;
     var vis = hide.map(function (o) {
@@ -1511,6 +1512,7 @@
       return v;
     });
     ren.shadowMap.autoUpdate = false;
+    IM.Cull.tick(cam, 1, null, true); // der Würfel schaut in alle Richtungen
     // andere Teiche dürfen den Würfel nicht lesen, während er gemalt wird
     refl.tex.value = null;
     ren.setRenderTarget(refl.rt, refl.face);
@@ -1518,6 +1520,7 @@
     ren.setRenderTarget(old);
     refl.tex.value = refl.rt.texture;
     ren.shadowMap.autoUpdate = au;
+    IM.Cull.tick(cam, 1, null);
     hide.forEach(function (o, i) {
       if (o) o.visible = vis[i];
     });
@@ -2175,13 +2178,12 @@
       g.boundingSphere = ball;
       m.frustumCulled = true;
     });
-    // Deko: nur zeichnen, was in der Nähe der Kamera steht (siehe nah())
+    // Deko: nur zeichnen, was in der Nähe der Kamera steht
     Object.keys(sc.life).forEach(function (n) {
       var from = parts.length;
       asset(n, sc.life[n], n !== "kiesel");
       parts.slice(from).forEach(function (m) {
-        nahL.push({ m: m, all: m.instanceMatrix.array.slice(), at: sc.life[n], r: n === "kiesel" ? [40, 60, 85, 120][Q] : [90, 130, 190, 260][Q] });
-        m.count = 0;
+        if (m) m.userData.max = n === "kiesel" ? [40, 60, 85, 120][Q] : [90, 130, 170, 260][Q];
       });
     });
     // Beschriftung der Schilder (Bogen, Wegweiser, Händlerhaus)
@@ -2215,7 +2217,10 @@
       parts.push(cr);
     }
     parts.forEach(function (p) {
-      if (p) a.group.add(p);
+      if (!p) return;
+      a.group.add(p);
+      // was fest steht und oft vorkommt, wird nur gezeichnet, wenn es im Bild ist (cull.js)
+      if (p.isInstancedMesh && !p.frustumCulled && p.count) IM.Cull.add(p, p.userData.max);
     });
     out.lamps = sc.lamp;
     out.counts = { wood: sc.wood.length, far: sc.oakFar.length + sc.pineFar.length, oak: sc.oak.length, blossom: sc.blossom.length, pine: sc.pine.length, bush: sc.bush.length, rock: sc.rock.length, flower: sc.flower.length, crystal: sc.crystal.length, mushroom: sc.mushroom.length, log: sc.log.length, lamp: sc.lamp.length, statue: sc.statue.length };
@@ -2235,31 +2240,7 @@
   S.cheer = function (v) {
     cheer = Math.max(0, Math.min(1, v));
   };
-  var nahL = [];
-  var nahX = 1e9;
-  var nahZ = 1e9;
-  /** Deko-Instanzen nach Entfernung zur Kamera einsortieren */
-  function nah(x, z) {
-    if (Math.abs(x - nahX) + Math.abs(z - nahZ) < 9) return;
-    nahX = x;
-    nahZ = z;
-    nahL.forEach(function (o) {
-      var a = o.m.instanceMatrix.array;
-      var n = 0;
-      for (var i = 0; i < o.at.length; i++) {
-        var dx = o.at[i].x - x;
-        var dz = o.at[i].z - z;
-        if (dx * dx + dz * dz > o.r * o.r) continue;
-        for (var k = 0; k < 16; k++) a[n * 16 + k] = o.all[i * 16 + k];
-        n++;
-      }
-      o.m.count = n;
-      o.m.visible = n > 0;
-      o.m.instanceMatrix.needsUpdate = true;
-    });
-  }
   S.update = function (t, cam) {
-    if (cam) nah(cam.position.x, cam.position.z);
     if (cam && S.built && S.built.crowd) {
       var cd = Math.hypot(cam.position.x - ARENA.x, cam.position.z - ARENA.z);
       var part = cd < 75 ? 1 : cd < 120 ? 0.6 : cd < 190 ? 0.35 : 0.2;

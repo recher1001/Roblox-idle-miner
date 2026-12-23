@@ -619,19 +619,18 @@
       w[n] += (tgt[n] - w[n]) * (hold ? 1 : Math.min(1, k * 0.8));
       if (w[n] < 0.004 && !tgt[n]) w[n] = 0;
     });
-    // Schnee bleibt liegen und taut langsam, Boden trocknet langsam
+    // Schnee bleibt nur liegen, wenn der Admin ihn ruft: sonst bleibt die Wiese grün.
+    // Er taut langsam, Boden trocknet langsam
     var us = Sk.uSnow;
     var uw = Sk.uWet;
     var fast = snap || Sk.weather ? 0.35 : 1;
-    us.value = Math.max(0, Math.min(1, us.value + (tgt.snow ? dt / (45 * fast) : -dt / (70 * fast))));
+    us.value = Math.max(0, Math.min(1, us.value + (tgt.snow && Sk.weather ? dt / (45 * fast) : -dt / (70 * fast))));
     var hot = warm() && !Sk.weather;
-    var lie = IM.Winter && !hot ? IM.Winter.snow() : 0;
     if (hot !== wasWarm) {
       wasWarm = hot;
-      us.value = lie;
+      us.value = 0;
       w.snow = 0;
     }
-    if (us.value < lie) us.value = snap ? lie : Math.min(lie, us.value + dt / 6);
     uw.value = Math.max(0, Math.min(1, uw.value + (tgt.rain ? dt / (14 * fast) : -dt / (50 * fast))));
     o.gray += (Math.max(tgt.storm * 1, tgt.rain * 0.8, tgt.snow * 0.85, tgt.fog * 0.95) - o.gray) * (hold ? 1 : Math.min(1, k * 0.8));
     // unter der Erde ist es immer gleich hell

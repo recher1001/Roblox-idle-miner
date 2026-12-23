@@ -1,7 +1,7 @@
 /*
   boss.js - Weltboss: alle Spieler kämpfen gemeinsam gegen einen Steinriesen
   ==========================================================================
-  Alle 10 Minuten (nach der Uhr, also für alle gleichzeitig) erwacht der Riese
+  Alle 15 Minuten (nach der Uhr, also für alle gleichzeitig) erwacht der Riese
   in der Arena. Jedes Spiel rechnet seinen eigenen Kampf; der Schaden aller
   Spieler wird zusammengezählt. Je mehr mitmachen, desto mehr Leben hat er -
   aber gemeinsam geht es trotzdem schneller.
@@ -443,7 +443,7 @@
       html += h.btn("btn-red btn-big", "⚔️ Mitkämpfen!", "bossJoin");
     } else html += "<p>" + (done && b.open ? "Besiegt! 🎉 " : "") + "Der nächste erwacht in <b>" + F.formatDuration(Math.ceil(b.next)) + "</b></p>";
     html += "</div></div>";
-    html += '<div class="raid-top"><div class="rt-box"><span class="rt-k">Sieg bringt</span><span class="rt-v">💎 2–3</span><span class="rt-s">Pokale, Geld, viel XP</span></div><div class="rt-box"><span class="rt-k">Boss-Truhe</span><span class="rt-v">🎁 Gold</span><span class="rt-s">Platz 1: Diamant-Truhe</span></div><div class="rt-box"><span class="rt-k">Schon besiegt</span><span class="rt-v">🐲 ' + (r ? r.BossWins : 0) + '×</span><span class="rt-s">alle 10 Minuten</span></div></div>';
+    html += '<div class="raid-top"><div class="rt-box"><span class="rt-k">Sieg bringt</span><span class="rt-v">💎 2–3</span><span class="rt-s">Pokale, Geld, viel XP</span></div><div class="rt-box"><span class="rt-k">Boss-Truhe</span><span class="rt-v">🎁 Gold</span><span class="rt-s">Platz 1: Diamant-Truhe</span></div><div class="rt-box"><span class="rt-k">Schon besiegt</span><span class="rt-v">🐲 ' + (r ? r.BossWins : 0) + '×</span><span class="rt-s">alle 15 Minuten</span></div></div>';
     html += '<p class="note">Der Weltboss kommt für <b>alle Spieler gleichzeitig</b>. Euer Schaden zählt zusammen! Gehst du K.O., bist du nach ' + BC.ReviveSeconds + " Sekunden wieder da. Weiche den roten Kreisen am Boden aus.</p>";
     return html;
   };

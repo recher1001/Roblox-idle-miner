@@ -55,7 +55,6 @@
     L.slice(0, MAX).forEach(function (o) {
       var c = It.cleanOffer(o);
       if (!c) return;
-      if (c.t === "m") c.m.Stolen = "";
       var k = c.t === "m" ? "m" + c.m.Id : c.t === "p" ? "p" + c.i : "";
       if (k && seen[k]) return;
       if (k) seen[k] = 1;
@@ -547,7 +546,7 @@
     var give;
     if (r() < 0.5) {
       var nm = C.Managers.Names[Math.floor(r() * C.Managers.Names.length)];
-      give = { t: "m", m: { Id: "M0", Name: nm, Area: ["Shaft", "Elevator", "Warehouse"][Math.floor(r() * 3)], Rarity: r() < 0.3 ? "Legendary" : "Epic", Brainrot: null, Mutation: r() < 0.5 ? C.Mutations[0].Id : null, Ability: "", Look: 1 + Math.floor(r() * 999999), Stolen: "" } };
+      give = { t: "m", m: { Id: "M0", Name: nm, Area: ["Shaft", "Elevator", "Warehouse"][Math.floor(r() * 3)], Rarity: r() < 0.3 ? "Legendary" : "Epic", Brainrot: null, Mutation: r() < 0.5 ? C.Mutations[0].Id : null, Ability: "", Look: 1 + Math.floor(r() * 999999) } };
     } else {
       var Q = C.Pets.List.filter(function (p) { return ["Rare", "Epic", "Legendary"].indexOf(p.Rarity) >= 0; });
       give = { t: "p", p: Q[Math.floor(r() * Q.length)].Id, i: "" };
@@ -634,7 +633,7 @@
       var nx = MR[MR.indexOf(r) + 1];
       var area = T3.L[0].m.Area;
       var B = nx ? null : rnd(C.Brainrots.List.filter(function (b) { return b.Rarity === "BrainrotGod"; }));
-      o = { t: "m", m: { Id: "M0", Name: B ? B.Name : rnd(C.Managers.Names), Area: area, Rarity: B ? B.Rarity : nx, Brainrot: B ? B.Id : null, Mutation: null, Ability: "", Look: 1 + Math.floor(Math.random() * 999999), Stolen: "" } };
+      o = { t: "m", m: { Id: "M0", Name: B ? B.Name : rnd(C.Managers.Names), Area: area, Rarity: B ? B.Rarity : nx, Brainrot: B ? B.Id : null, Mutation: null, Ability: "", Look: 1 + Math.floor(Math.random() * 999999) } };
     }
     T3.L.forEach(It.takeOut);
     d.N++;

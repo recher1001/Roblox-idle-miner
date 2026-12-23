@@ -291,7 +291,6 @@ body.fpon .sidebar, body.fpon .actions, body.fpon #quests, body.fpon .guide, bod
   .fp-btns { bottom: calc(env(safe-area-inset-bottom) + 12px); }
   .fp-btns .btn { min-height: 44px; padding: 4px 16px; font-size: 16px; }
 }
-body.fpon .tbtn-slow { opacity: 0 !important; pointer-events: none !important; }
 body.fpon .ach-pop { top: calc(env(safe-area-inset-top) + 200px); }
 @media (max-height: 480px) { body.fpon .ach-pop { top: calc(env(safe-area-inset-top) + 132px); } }
 

@@ -93,7 +93,7 @@
     { Id: "kinds", Icon: "📖", Name: "Fischforscher", Text: "Entdecke % Fischarten", T: [5, 12, 20], val: function () { return E.fishKinds(); } },
     { Id: "obby", Icon: "🧗", Name: "Kletterkönig", Text: "Schaffe den Parkour %-mal", T: [1, 10, 50] },
     { Id: "nugget", Icon: "✨", Name: "Spürnase", Text: "Finde % Goldnuggets", T: [5, 40, 200] },
-    { Id: "chicken", Icon: "🐔", Name: "Hühnerdieb", Text: "Fange % Goldhühner", T: [1, 10, 50] },
+    { Id: "chicken", Icon: "🐔", Name: "Hühnerfänger", Text: "Fange % Goldhühner", T: [1, 10, 50] },
     { Id: "ghost", Icon: "👻", Name: "Geisterjäger", Text: "Fange % Nachtgeister", T: [5, 50, 250] },
     { Id: "fever", Icon: "🔥", Name: "Fieberkopf", Text: "Starte %-mal den Fieber-Modus", T: [3, 30, 150] },
     { Id: "dance", Icon: "🕺", Name: "Partymaus", Text: "Tanze %-mal", T: [3, 30, 150] },

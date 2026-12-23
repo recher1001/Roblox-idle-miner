@@ -354,7 +354,7 @@
   var musT = 0;
   function quiet() {
     var U = IM.UI;
-    return IM.World.ok && !IM.World.mineView && !U.panel && !U.popupIsOpen() && !IM.Fight.active() && !IM.Cinema.active() && !IM.Play.mode() && !(IM.Raid && IM.Raid.busy && IM.Raid.busy()) && !doc.getElementById("accGate");
+    return IM.World.ok && !IM.World.mineView && !U.panel && !U.popupIsOpen() && !IM.Fight.active() && !IM.Cinema.active() && !IM.Play.mode() && !doc.getElementById("accGate");
   }
   Sh.tick = function (dt) {
     if (!G.data) return;

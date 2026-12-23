@@ -66,8 +66,7 @@
 
 ## Abenteuer (neu)
 - ✅ Kämpfen beim Herumlaufen: normale Schläge gegen Raufbolde und andere Spieler (abschaltbar in den Einstellungen)
-- ✅ Rivalental hinter dem Reise-Tor: Manager aus den Basen der stärksten Rivalen heraustragen
-- ✅ Basen-Straße: alle Spieler wohnen in der Hauptwelt nebeneinander, freie Basen gehören Nachbarn; klauen, zurückholen, abschließen
+- ✅ Basen-Straße: alle Spieler wohnen in der Hauptwelt nebeneinander, freie Basen gehören Nachbarn (Stehlen gibt es nicht mehr)
 - ✅ Ein gemeinsames, längeres Laufband für alle Spieler
 - ✅ Flüsterwald: Waldlager, Pilzhain, Ruine, Rehe und der Waldkönig
 - ✅ Nebelküste: Strand, Hafen, Schiffswrack, Leuchtturm und die Königskrabbe
@@ -100,7 +99,7 @@
 - ✅ Fisch-Album: jeder der 20 Fische ist ein eigenes Modell (im Album erst nur als Schatten, beim Fang in echt)
 - ✅ Reittiere als Bilder und echte Fotos von allen Orten unter 🎒 Extras
 - ✅ Kräfte-Karten mit eigenen 3D-Symbolen und acht Rang-Abzeichen von Holz bis Legende
-- ✅ Weltboss, Rivalen und eigene Manager im Kampf-Menü mit Bild
+- ✅ Weltboss, Liga und eigene Manager im Kampf-Menü mit Bild
 - ✅ Schnellerer Start: die Modelle der Abenteuer-Gebiete kommen erst nach dem Start dazu
 - ✅ Wer neu anfängt, erlebt zuerst einen schönen Morgen
 - ✅ Sammelbuch mit vier Seiten (Brainrots, Pets, Manager, Fische): jeder Eintrag bringt für immer +1 % Geld, dazu Geschenke bei 25, 50, 75 und 100 %

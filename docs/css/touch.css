@@ -45,13 +45,6 @@ body.touch .tbtn-jump {
   height: calc(var(--u) * 104);
   font-size: calc(var(--u) * 46);
 }
-body.touch .tbtn-slow {
-  right: calc(var(--u) * 146 + var(--r));
-  bottom: calc(var(--u) * 26 + var(--b));
-  width: calc(var(--u) * 60);
-  height: calc(var(--u) * 60);
-  font-size: calc(var(--u) * 27);
-}
 
 body.touch .tbtn-mount {
   right: calc(var(--u) * 148 + var(--r));
@@ -61,7 +54,7 @@ body.touch .tbtn-mount {
   font-size: calc(var(--u) * 32);
 }
 body.touch .tbtn-mount.on { background: linear-gradient(180deg, #ffe27a, #f2a41c); }
-body.touch.infight .tbtn-mount, body.riding .tbtn-mount, body.riding .tbtn-slow { display: none; }
+body.touch.infight .tbtn-mount, body.riding .tbtn-mount { display: none; }
 /* Achterbahn & Co.: nur das Wichtigste bleibt stehen */
 body.riding .sidebar, body.riding .actions, body.riding #quests, body.riding .guide { opacity: 0; pointer-events: none; transition: opacity 0.25s; }
 

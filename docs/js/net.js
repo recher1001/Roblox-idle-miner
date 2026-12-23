@@ -156,7 +156,6 @@
       p.up = fnum(m.up, 0, 1e8, 0); // so lange ist er schon da
       p.upAt = t;
       p.luck = fnum(m.lu, 1, 1e6, 1);
-      p.cr = m.cr && IM.Raid ? IM.Raid.cleanMgr(m.cr) : null;
       if (m.t === "hello") sendState(true);
       if (wasNew) {
         N.changed = true;
@@ -186,16 +185,6 @@
           N.onDuel(m.id, dm, p);
         } catch (err) {
           if (root.console) root.console.error(err);
-        }
-      }
-    } else if (m.t === "raid") {
-      if (m.to !== selfId || !p.name) return;
-      var rm = cleanRaid(m);
-      if (rm && N.onRaid) {
-        try {
-          N.onRaid(m.id, rm, p);
-        } catch (err2) {
-          if (root.console) root.console.error(err2);
         }
       }
     } else if (m.t === "boss") {
@@ -319,35 +308,6 @@
     }
     return o;
   }
-  // Überfall-Nachrichten prüfen
-  function cleanRaid(m) {
-    var k = str(m.k, 6);
-    var n = str(m.n, 12);
-    if (!/^[a-z0-9]{4,12}$/.test(n)) return null;
-    var o = { k: k, n: n };
-    if (k === "rq" || k === "acc") {
-      o.pw = POWER_IDS.indexOf(m.pw) >= 0 ? m.pw : "pick";
-      o.hp = fnum(m.hp, 50, 400, 100);
-      o.rt = fnum(m.rt, 100, 4000, 1000) | 0;
-      if (k === "rq") o.mid = str(m.mid, 12);
-    } else if (k === "gb") {
-      o.mid = str(m.mid, 12);
-    } else if (k === "dec") {
-      o.w = fnum(m.w, 1, 4, 1) | 0;
-    } else if (k === "rk") {
-      o.m = IM.Raid ? IM.Raid.cleanMgr(m.m) : null;
-      if (!o.m) return null;
-      o.m.Ability = str(m.m.ab, 12);
-    } else if (["rg", "win", "lost", "ra", "no", "hm", "dp"].indexOf(k) < 0) return null;
-    return o;
-  }
-  N.sendRaid = function (to, msg) {
-    if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
-    msg.t = "raid";
-    msg.to = to;
-    send(msg);
-  };
-  N._cleanRaid = cleanRaid;
   /** Weltboss: mein Schaden insgesamt */
   N.sendBoss = function (msg) {
     if (!started) return;
@@ -460,7 +420,7 @@
   function sendState(force) {
     var d = G.data;
     if (!d) return;
-    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash), rd: IM.Raid ? IM.Raid.publicInfo() : null, lk: IM.Look ? IM.Look.code() : "", bd: IM.Haus ? IM.Haus.code() : "", hz: IM.Haus ? IM.Haus.hearts() : 0, sz: IM.World && IM.World.tune ? IM.World.tune.size : 1, sl: IM.Street ? IM.Street.slot : -1, up: Math.round(IM.Street ? IM.Street.age() : 0), lu: G.luck ? G.luck() : 1, cr: IM.Street ? IM.Street.netCarry() : null });
+    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash), rd: IM.Raid ? IM.Raid.publicInfo() : null, lk: IM.Look ? IM.Look.code() : "", bd: IM.Haus ? IM.Haus.code() : "", hz: IM.Haus ? IM.Haus.hearts() : 0, sz: IM.World && IM.World.tune ? IM.World.tune.size : 1, sl: IM.Street ? IM.Street.slot : -1, up: Math.round(IM.Street ? IM.Street.age() : 0), lu: G.luck ? G.luck() : 1 });
   }
   N.juke = function (i) {
     send({ t: "juke", i: i });

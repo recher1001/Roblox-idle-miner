@@ -1,7 +1,7 @@
 /*
-  items.js - Items (Dietriche, Rauchbomben ...) und Duelle mit Einsatz
-  ====================================================================
-  Items gewinnt man in Kämpfen. Sie helfen beim Stehlen.
+  items.js - Items (Krafttrank) und Duelle mit Einsatz
+  ===================================================
+  Items gewinnt man in Kämpfen.
   Einsatz-Duell: Beide legen einen Manager, ein Pet oder ein Item hinein und
   bestätigen. Beim Start nimmt jedes Spiel den eigenen Einsatz heraus und legt
   ihn in den „Topf“ (Escrow). Wer gewinnt, bekommt beides. Wer das Spiel
@@ -18,12 +18,10 @@
   IM.Items = It;
 
   It.LIST = [
-    { Id: "pick", Pic: "shPick", Icon: "🗝️", Name: "Dietrich", Color: "#ffc21a", W: 44, Desc: "Ein zusätzlicher Versuch beim Stehlen" },
-    { Id: "smoke", Pic: "shSmoke", Icon: "💨", Name: "Rauchbombe", Color: "#7fd0ff", W: 25, Arm: true, Desc: "Die Wache hat 30 % weniger Leben" },
     { Id: "potion", Pic: "shPotion", Icon: "🧪", Name: "Krafttrank", Color: "#5de07a", W: 17, Arm: true, Desc: "+30 % Leben im nächsten Kampf gegen Bots" },
-    { Id: "seal", Pic: "shSeal", Icon: "🛡️", Name: "Schutzsiegel", Color: "#6aa8ff", W: 9, Desc: "Sofort 15 Minuten Schutzschild" },
-    { Id: "gold", Pic: "shGold", Icon: "🌟", Name: "Goldener Handschuh", Color: "#ffd94a", W: 5, Arm: true, Desc: "Der nächste gestohlene Manager wird zu Gold" },
   ];
+  // Items von früher: jedes wird beim Laden zu einem Krafttrank
+  var OLD = ["pick", "smoke", "seal", "gold"];
   var BY = {};
   It.LIST.forEach(function (i) {
     BY[i.Id] = i;
@@ -58,7 +56,6 @@
       Brainrot: br ? br.Id : null,
       Mutation: F.mutationDef(m.Mutation) ? m.Mutation : null,
       Look: Math.max(1, Math.floor(+m.Look || 1)),
-      Stolen: typeof m.Stolen === "string" ? m.Stolen.slice(0, 24) : "",
     };
   }
   function sanitize(raw, d) {
@@ -69,6 +66,10 @@
       out.N[i.Id] = n > 0 ? Math.min(MAX, n) : 0;
       if (i.Arm && r.Arm && r.Arm[i.Id] === true) out.Arm[i.Id] = true;
     });
+    OLD.forEach(function (id) {
+      var n = r.N ? Math.floor(+r.N[id]) : 0;
+      if (n > 0) out.N.potion = Math.min(MAX, out.N.potion + n);
+    });
     out.Won = Math.max(0, Math.min(1e9, Math.floor(+r.Won) || 0));
     out.Lost = Math.max(0, Math.min(1e9, Math.floor(+r.Lost) || 0));
     if (r.Pot && typeof r.Pot === "object") {
@@ -78,7 +79,7 @@
         var m = cleanManager(r.Pot.m);
         if (m) p = { t: "m", m: m };
       } else if (t === "p" && F.petDef(r.Pot.p)) p = { t: "p", p: r.Pot.p };
-      else if (t === "i" && It.def(r.Pot.p)) p = { t: "i", p: r.Pot.p };
+      else if (t === "i" && (It.def(r.Pot.p) || OLD.indexOf(r.Pot.p) >= 0)) p = { t: "i", p: It.def(r.Pot.p) ? r.Pot.p : "potion" };
       if (p) {
         p.who = P.cleanName(r.Pot.who) || "";
         out.Pot = p;
@@ -124,15 +125,7 @@
       else d.Arm[id] = true;
       return [true, d.Arm[id] ? def.Icon + " " + def.Name + " ist bereit" : null];
     }
-    if (id === "seal") {
-      if (!IM.Raid) return [false, "Geht gerade nicht."];
-      It.add(id, -1);
-      var r = IM.Raid.data();
-      r.Shield = Math.max(r.Shield, now()) + 900;
-      G.save();
-      return [true, "🛡️ 15 Minuten Schutz!"];
-    }
-    return [true, "🗝️ Wird beim Stehlen von selbst benutzt"];
+    return [false, "Das geht gerade nicht."];
   };
 
   // ------------------------------------------------------------------
@@ -148,16 +141,16 @@
       x -= It.LIST[j].W + (lucky && It.LIST[j].W < 20 ? 8 : 0);
       if (x <= 0) return It.LIST[j].Id;
     }
-    return "pick";
+    return It.LIST[0].Id;
   }
   It.roll = roll;
-  var CHANCE = { ladder: 0.35, quick: 0.35, manager: 0.2, raid: 0.3, pvp: 0.5 };
+  var CHANCE = { ladder: 0.35, quick: 0.35, manager: 0.2, pvp: 0.5 };
   /** Items nach einem Sieg; gibt die Liste der Ids zurück */
   It.drop = function (kind, stage, first) {
     var out = [];
     if (kind === "boss") out.push(roll(true), roll(true));
     else if (kind === "ladder" && first) out.push(roll(stage >= 5));
-    else if (CHANCE[kind] && Math.random() < CHANCE[kind]) out.push(roll(kind === "raid" && stage >= 4));
+    else if (CHANCE[kind] && Math.random() < CHANCE[kind]) out.push(roll());
     out.forEach(function (id) {
       It.add(id, 1);
     });
@@ -180,10 +173,14 @@
     );
   };
 
-  /** Item-Leiste (im Überfall-Menü) */
+  /** Item-Leiste (im Kampf-Menü) */
   It.barHtml = function () {
     var d = It.data();
     var h = U().h;
+    var any = It.LIST.some(function (x) {
+      return d.N[x.Id] > 0;
+    });
+    if (!any) return "";
     var html = '<h3 class="raid-h">🎒 Deine Items <span class="sub">gewinnst du in Kämpfen – tippe zum Benutzen</span></h3><div class="items">';
     It.LIST.forEach(function (i) {
       var n = d.N[i.Id] || 0;
@@ -200,7 +197,7 @@
     if (!o) return null;
     if (o.t === "m") {
       var m = o.m;
-      return { t: "m", m: { i: m.Id, n: m.Name, r: m.Rarity, b: m.Brainrot || "", u: m.Mutation || "", a: m.Area, k: m.Look || 0, o: m.Stolen || "", ab: m.Ability || "" } };
+      return { t: "m", m: { i: m.Id, n: m.Name, r: m.Rarity, b: m.Brainrot || "", u: m.Mutation || "", a: m.Area, k: m.Look || 0, ab: m.Ability || "" } };
     }
     return { t: o.t, p: o.p, i: o.i || "" };
   }
@@ -399,7 +396,7 @@
   function give(o) {
     if (o.t === "m") {
       var m = o.m;
-      var r = G.hire(m.Area, { Rarity: m.Rarity, Brainrot: m.Brainrot, Mutation: m.Mutation, Look: m.Look, Name: m.Name, Ability: m.Ability, Stolen: m.Stolen || "", Free: true, Silent: true });
+      var r = G.hire(m.Area, { Rarity: m.Rarity, Brainrot: m.Brainrot, Mutation: m.Mutation, Look: m.Look, Name: m.Name, Ability: m.Ability, Free: true, Silent: true });
       if (r[0]) {
         G.placeInBase(r[2]);
         return true;
@@ -424,7 +421,6 @@
     if (won) {
       give(pot);
       var loot = theirs;
-      if (loot.t === "m") loot = { t: "m", m: Object.assign({}, loot.m, { Stolen: "" }) };
       give(loot);
       d.Won++;
       html = '<p class="dr-new big">💰 Du bekommst alles!</p><div class="deal">' + It.offerHtml(loot, "Gewonnen von " + esc(who)) + It.offerHtml(pot, "Zurück zu dir") + "</div>";
@@ -472,7 +468,7 @@
     test: function () {
       var bl = C.Brainrots.List;
       var br = bl[Math.floor(Math.random() * Math.min(5, bl.length))];
-      var theirs = { t: "m", m: { Id: "M0", Name: br.Name, Area: "Shaft", Rarity: br.Rarity, Brainrot: br.Id, Mutation: null, Ability: "", Look: 1, Stolen: "" } };
+      var theirs = { t: "m", m: { Id: "M0", Name: br.Name, Area: "Shaft", Rarity: br.Rarity, Brainrot: br.Id, Mutation: null, Ability: "", Look: 1 } };
       It.choose("Test-Bot", theirs, function (mine) {
         if (!mine) return;
         var cfg = IM.Fight._quickBot();

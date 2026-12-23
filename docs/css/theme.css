@@ -55,43 +55,39 @@ body { background: radial-gradient(circle at 50% -20%, #7ec4f2 0%, #4c8f4a 60%, 
 }
 .panel-body::-webkit-scrollbar-thumb { background: #b5793f; border-color: #f6e6c3; }
 .panel-body h3, .popup h3 { color: #6a3510; text-shadow: 0 1.5px 0 rgba(255, 255, 255, 0.8); }
-.note, .panel-body .sub, .card .sub, .popup .sub, .popup .note, .dh-sub, .raid-h .sub, .rt-k, .rt-s, .mc-head .sub, .item small, .set-row > span small, .upg-row .lbl { color: var(--muted); }
+.note, .panel-body .sub, .card .sub, .popup .sub, .popup .note, .dh-sub, .raid-h .sub, .rt-k, .rt-s, .item small, .set-row > span small, .upg-row .lbl { color: var(--muted); }
 .note b { color: #8a3d00; }
 .panel-body > p, .popup p { color: var(--txt); }
 .close { width: 50px; height: 50px; border-radius: 50%; }
 
 /* ---- Karten auf Papier ---- */
-.card, .pet, .daily-day, .admin-sec, .dh-box, .lb-row, .rt-box, .mine-card, .item, .stake-it, .offer, .loot-card, .it-pill, .rank-card, .power-card, .acc-pcard {
+.card, .pet, .daily-day, .admin-sec, .dh-box, .lb-row, .rt-box, .item, .stake-it, .offer, .it-pill, .rank-card, .power-card, .acc-pcard {
   border: 3px solid var(--ink);
   background: linear-gradient(180deg, color-mix(in srgb, var(--rc, #e8b45c) 34%, var(--cream)), var(--cream) 78%);
   box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.75), 0 4px 0 rgba(58, 29, 11, 0.85);
   color: var(--txt);
   text-shadow: none;
 }
-.card h3, .mine-card h3, .admin-sec h3 { color: #4b2a10; }
+.card h3, .admin-sec h3 { color: #4b2a10; }
 .card { border-top-width: 3px; }
 .card::before { background: none; }
 .card.cur, .duel-card.cur { box-shadow: inset 0 0 0 3px #ffc21a, 0 4px 0 rgba(58, 29, 11, 0.85), 0 0 18px rgba(255, 180, 0, 0.6); }
-.card.locked, .mine-card.locked { filter: saturate(0.35); opacity: 0.7; }
-.mine-card { --rc: #d6a35a; }
-.mine-card.pl { --rc: #58b2ff; background: linear-gradient(180deg, color-mix(in srgb, #58b2ff 38%, var(--cream)), var(--cream) 80%); }
+.card.locked{ filter: saturate(0.35); opacity: 0.7; }
+
 .lb-row { background: var(--cream); }
 .lb-me, .boss-rank .me { background: linear-gradient(180deg, #ffe37a, #ffc02a); }
 .pet.eq { background: linear-gradient(180deg, #c9ff9e, #7ddc5a); }
 .daily-day.next { background: linear-gradient(180deg, #ffe98a, #ffbb1f); color: #4b2a10; text-shadow: none; }
-.daily-day b, .lb-cash, .dh-big, .rt-v, .loot-name, .offer > b, .upg-row .field b { text-shadow: none; }
+.daily-day b, .lb-cash, .dh-big, .rt-v, .offer > b, .upg-row .field b { text-shadow: none; }
 .lb-cash { color: #1c8a35; }
-.card-icon.has-portrait, .loot-face, .of-ic, .mc-ic, .rt-picks i, .boss-ic { background: linear-gradient(180deg, #bfe8ff, #8bcc6e); }
-.rt-picks i { background: #dcc49a; }
-.tgt { background: rgba(196, 146, 80, 0.22); }
-.tgt-tx span { filter: brightness(0.62) saturate(1.3); }
-.mc-tag { background: rgba(120, 75, 30, 0.2); color: #6a3510; }
+.card-icon.has-portrait, .of-ic, .boss-ic { background: linear-gradient(180deg, #bfe8ff, #8bcc6e); }
+
 .tag { background: color-mix(in srgb, var(--rc, #b98242) 80%, #3a1d0b); color: #fff !important; }
 .bar, .q-bar { background: #6b4020; }
 .kv { color: var(--txt); }
 .kv span:nth-child(odd) { color: var(--muted); }
 .chances span, .pw-sk { background: rgba(196, 146, 80, 0.24); color: var(--txt); }
-.mgr-from { color: #a4570a !important; }
+
 .lb-bty { color: #b8560a; }
 .field input, .field select, textarea {
   border: 3px solid var(--ink);
@@ -519,7 +515,7 @@ body.paneled #floaters { opacity: 0; }
 .dr-tier .bild3 { width: 74px; height: 74px; font-size: 48px; line-height: 74px; }
 .boss-ic .bild3 { width: 100%; height: 100%; font-size: 62px; line-height: 98px; }
 .boss-ic { width: 128px; height: 128px; } @media (max-height: 520px) { .boss-ic { width: 84px; height: 84px; } .boss-ic .bild3 { line-height: 78px; font-size: 44px; } }
-.mc-pic .bild3 { width: 100%; height: 100%; border-radius: inherit; } .mc-pic { overflow: hidden; }
+ 
 #panel .item.none { opacity: 1; filter: none; } #panel .item.none .it-ic, #panel .item.none .bild3 { filter: saturate(0.55) brightness(0.92); opacity: 0.8; }
 @media (max-height: 520px) {
   .pw-cards { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); } .pw-top { grid-template-columns: 72px 1fr; } .pw-pic { width: 72px; height: 72px; } .pw-pic .bild3 { width: 66px; height: 66px; font-size: 42px; line-height: 66px; }
@@ -556,3 +552,13 @@ body.paneled #floaters { opacity: 0; }
 }
 #panel .fs em { color: #6a4520; color: color-mix(in srgb, var(--rc) 45%, #43230a); }
 #panel[data-p="extras"] .tabs { gap: 6px; } .panel[data-p="extras"] .tab { padding-left: 11px; padding-right: 11px; }
+
+/* ---- Ruhige Ansicht: immer nur das Wichtigste, der Rest steckt hinter „Mehr“ ---- */
+body:not(.more) .sidebar .mb-x, body:not(.more) .actions .btn-mv:not(.on), body:not(.more) .actions .btn-online, body:not(.more) .actions .btn-chat { display: none !important; }
+#moreBtn .mb-icon { color: #fff; }
+body.more #moreBtn { background: linear-gradient(180deg, #ffe45c, #ffa200); }
+body.more .sidebar .mb-x { animation: mbIn 0.22s both; }
+@keyframes mbIn { from { opacity: 0; transform: translateY(-10px) scale(0.9); } }
+.q-head { pointer-events: none; }
+body:not(.more) .q-head { display: none; }
+@media (max-height: 420px) { body.more #joy { display: none; } }

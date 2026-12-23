@@ -181,15 +181,15 @@
     },
   });
   T.add({
-    id: "view2d",
-    icon: "🗺️",
-    title: "2D-Ansicht",
-    text: "Tippe hier: Du siehst deine ganze Mine von der Seite und kannst alles antippen!",
+    id: "mehr",
+    icon: "☰",
+    title: "Mehr",
+    text: "Hier findest du alles andere: Pets, Rebirth, Kampf, 2D-Ansicht und mehr.",
     when: function () {
-      return !(IM.Zones && IM.Zones.cur); // in den Abenteuer-Gebieten gibt es keine Mine
+      return !doc.body.classList.contains("more");
     },
     target: function () {
-      return doc.getElementById("mineViewBtn");
+      return doc.getElementById("moreBtn");
     },
   });
 })(typeof window !== "undefined" ? window : globalThis);

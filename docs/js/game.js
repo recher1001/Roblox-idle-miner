@@ -220,7 +220,6 @@
           CooldownUntil: num(m.CooldownUntil, 0, 0),
           Look: int(m.Look, 0, 0),
         };
-        if (typeof m.Stolen === "string" && m.Stolen) mgr.Stolen = m.Stolen.slice(0, 24);
         var idNum = parseInt(String(m.Id).replace(/^M/, ""), 10);
         if (!isNaN(idNum)) maxId = Math.max(maxId, idNum);
         d.Managers.push(mgr);
@@ -585,7 +584,6 @@
       CooldownUntil: 0,
       Look: typeof opts.Look === "number" && opts.Look > 0 ? Math.floor(opts.Look) : randInt(1, 999999999),
     };
-    if (opts.Stolen) manager.Stolen = String(opts.Stolen).slice(0, 24);
     d.NextManagerId += 1;
     d.ManagersHired[area] = (d.ManagersHired[area] || 0) + 1;
     d.Managers.push(manager);

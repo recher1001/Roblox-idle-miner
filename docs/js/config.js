@@ -209,8 +209,8 @@
 
   C.Events = {
     Enabled: true,
-    MinInterval: 600,
-    MaxInterval: 1200,
+    MinInterval: 900,
+    MaxInterval: 1800,
     List: [
       { Id: "GoldRush", Name: "GOLDRAUSCH!", Description: "2x Einkommen für alle", Duration: 90, CashMultiplier: 2, SpeedMultiplier: 1 },
       { Id: "Frenzy", Name: "ARBEITSFIEBER!", Description: "Alle Arbeiter 2x schneller", Duration: 90, CashMultiplier: 1, SpeedMultiplier: 2 },
@@ -228,9 +228,6 @@
       { Id: "CashCase", Pic: "shKoffer", Name: "Geldkoffer", Description: "Geld für 30 Min sofort", Icon: "💼", Cost: 30, InstantIncomeSeconds: 1800 },
       { Id: "Luck2x", Pic: "shGlueck", Name: "2x Glück", Description: "Bessere Manager, 15 Min", Icon: "🍀", Cost: 35, Luck: 2, Duration: 900 },
       { Id: "Spin", Pic: "shRad", Name: "Extra-Dreh", Description: "Einmal am Glücksrad", Icon: "🎡", Cost: 15, Spins: 1 },
-      { Id: "Pick3", Pic: "shPick", Name: "3 Dietriche", Description: "3 Extra-Versuche beim Klauen", Icon: "🗝️", Cost: 20, Item: "pick", Count: 3, Raid: true },
-      { Id: "Smoke2", Pic: "shSmoke", Name: "2 Rauchbomben", Description: "Wache hat weniger Leben", Icon: "💨", Cost: 20, Item: "smoke", Count: 2, Raid: true },
-      { Id: "Seal", Pic: "shSeal", Name: "Schutzsiegel", Description: "15 Min Schutz vor Dieben", Icon: "🛡️", Cost: 25, Item: "seal", Count: 1, Raid: true },
     ],
     // Gamepässe: im Browser nur über das Admin-Menü vergebbar
     Passes: [
@@ -329,15 +326,12 @@
   ];
 
   // ------------------------------------------------------------------
-  // Admin (im Browser: Einzelspieler, Freischalten per Code)
+  // Admin (im Browser: Freischalten mit Schlüssel, siehe owner.js)
   // ------------------------------------------------------------------
   C.Admin = {
     OwnerName: "recher1001",
-    // Code zum Freischalten des Admin-Menüs (Einstellungen -> Admin).
-    // Achtung: Auf einer statischen Webseite kann jeder den Quelltext lesen.
-    Code: "314159",
-    // Öffentlicher Teil des Chef-Schlüssels (owner.js): nur damit unterschriebene Befehle
-    // wirken bei anderen Spielern. Der geheime Teil steht nirgends im Quelltext.
+    // Öffentlicher Teil des Chef-Schlüssels (owner.js): er prüft Schlüssel und Befehle.
+    // Der geheime Teil steht nirgends im Quelltext.
     OwnerKey: "a13ebb5529413056d499f602cc6c80fd1c514e5688a50cc02d13a9e401fc8109",
     Powers: [
       { Id: "MineTurbo", Name: "Turbo-Mine", Icon: "🚀", Description: "Alle Arbeiter 3x schneller" },
@@ -365,8 +359,8 @@
     GemDropChance: 1 / 1500, // seltener Gem-Fund pro Abbau
     Chest: {
       FirstDelay: 35,
-      MinInterval: 110,
-      MaxInterval: 190,
+      MinInterval: 200,
+      MaxInterval: 320,
       Lifetime: 120,
       Spots: 8,
       Kinds: [
@@ -379,29 +373,19 @@
 
   C.Data = {
     StorageKey: "IdleMiner_Web_v1",
-    AdminKey: "IdleMiner_Web_Admin",
     AutosaveInterval: 10,
   };
   C.World = { TickInterval: 0.1 };
 
-  // Überfälle (Manager stehlen), Freunde-Bonus und Weltboss
+  // Nachbarn, Freunde-Bonus und Weltboss
   C.Raid = {
-    MinLevel: 3, // ab diesem Spieler-Level darf man überfallen
-    SafeLevel: 5, // darunter kann man nicht bestohlen werden
-    SafeManagers: 5, // mit weniger Managern auch nicht
-    Protected: 3, // die besten Manager sind immer sicher
-    MaxPicks: 3, // Dietriche
-    PickSeconds: 5 * 60,
-    ShieldSeconds: 15 * 60, // Schutz nach einem Diebstahl
-    WinShieldSeconds: 5 * 60, // Schutz nach erfolgreicher Verteidigung
-    RefreshSeconds: 20 * 60, // neue Manager bei den Rivalen
-    LootBonus: 0.03,
-    LootBonusMax: 0.45,
+    RefreshSeconds: 20 * 60, // andere Manager bei den Nachbarn
     PartyBonus: 0.1, // je Mitspieler online
     PartyBonusMax: 0.5,
   };
   C.Boss = {
-    Period: 600, // alle 10 Minuten
+    // Boss, Meteorit (meteor.js) und Goldhuhn (fun3d.js) wechseln sich ab: alle 5 Minuten eins
+    Period: 900,
     Open: 240, // so lange bleibt er
     BaseHp: 1500,
     HpPerPlayer: 900,

@@ -374,12 +374,6 @@
       r.Xp = won ? 80 : 15;
       r.Cxp = won ? 80 : 25;
       r.Seconds = won ? 90 : 0;
-    } else if (kind === "raid") {
-      // Überfall auf eine Rivalen-Mine (stage = Seltenheit 1..8)
-      r.Trophies = won ? 4 + stage * 2 : 0;
-      r.Xp = won ? 30 + stage * 10 : 8;
-      r.Cxp = won ? 45 + stage * 8 : 15;
-      r.Seconds = won ? 30 + stage * 10 : 0;
     } else if (kind === "boss") {
       // Weltboss: stage = Platz (0 = meister Schaden)
       r.Trophies = won ? Math.max(8, 20 - stage * 3) : 3;

@@ -19,7 +19,6 @@
   var defs = {};
   var order = [];
   var CELL = 4; // Raster des Geländes
-  var CH = 80; // Kantenlänge eines Pflanzen-Blocks
   var RAD = 1.0;
 
   function clamp(v, a, b) {
@@ -145,22 +144,20 @@
   // ------------------------------------------------------------------
   // Gras: folgt dem Spieler, Höhe kommt aus einer Karte
   // ------------------------------------------------------------------
-  /** fern = zweites, großes Feld aus einfachen Büscheln: die Wiese lebt auch von weitem */
-  function buildGrass(Z, fern) {
-    var n = (fern ? [0, 8000, 24000, 56000] : [0, 3200, 9000, 14000])[Q];
+  function buildGrass(Z) {
+    var n = [0, 3000, 7000, 13000][Q];
     if (!n || !X.renderer.capabilities.isWebGL2) return null;
     var src = X.grass();
     if (!src) return null;
     var g = new T.InstancedBufferGeometry();
-    var from = fern ? X.fernGeo(false) : src.geometry;
+    var from = src.geometry;
     g.index = from.index;
     ["position", "color", "normal"].forEach(function (k) {
       g.setAttribute(k, from.attributes[k]);
     });
-    var near = Q === 1 ? 56 : 80;
-    var span = fern ? [0, 130, 180, 220][Q] : near;
+    var span = [0, 56, 70, 80][Q];
     var a = new Float32Array(n * 4);
-    var r = rng(fern ? 516 : 515);
+    var r = rng(515);
     for (var i = 0; i < n; i++) {
       a[i * 4] = r(0, span);
       a[i * 4 + 1] = r(0, span);
@@ -185,8 +182,8 @@
           "vec2 gp = uP.xy + mod(aG.xy - uP.xy + uP.z*0.5, uP.z) - uP.z*0.5;\n" +
             "vec2 gf = (gp - uO.xy)*uO.z; ivec2 gi = ivec2(floor(gf)); gf = fract(gf);\n" +
             "vec4 gm = mix(mix(zm(gi), zm(gi+ivec2(1,0)), gf.x), mix(zm(gi+ivec2(0,1)), zm(gi+ivec2(1,1)), gf.x), gf.y);\n" +
-            "float gd = length(gp - uP.xy)/(uP.z*0.5); float den = floor(gm.g); float gs = aG.w * smoothstep(1.0, 0.72, gd) * smoothstep(0.25, 0.6, fract(aG.z*7.31)*0.35 + den/100.0*0.9 - 0.12)" + (fern ? " * smoothstep(0.60, 0.86, length(gp - uP.xy) / " + (near / 2).toFixed(1) + ")" : "") + ";\n" +
-            "float cs = cos(aG.z); float sn = sin(aG.z); vec3 pp = position * vec3(gs, gs*1.15, gs);" + (fern ? " pp.xz *= 1.0 + smoothstep(35.0, 110.0, length(gp - cameraPosition.xz))*1.1;" : "") + " vec3 transformed = vec3(pp.x*cs - pp.z*sn, pp.y, pp.x*sn + pp.z*cs);\n" +
+            "float gd = length(gp - uP.xy)/(uP.z*0.5); float den = floor(gm.g); float gs = aG.w * smoothstep(1.0, 0.72, gd) * smoothstep(0.25, 0.6, fract(aG.z*7.31)*0.35 + den/100.0*0.9 - 0.12)" + ";\n" +
+            "float cs = cos(aG.z); float sn = sin(aG.z); vec3 pp = position * vec3(gs, gs*1.15, gs);" + " vec3 transformed = vec3(pp.x*cs - pp.z*sn, pp.y, pp.x*sn + pp.z*cs);\n" +
             "float hh = position.y*position.y*gs; transformed.x += (sin(uTime*1.9 + gp.x*0.11 + gp.y*0.07)*0.16 + sin(uTime*0.6+gp.x*0.02)*0.12)*hh; transformed.z += cos(uTime*1.5 + gp.y*0.09)*0.12*hh;\n" +
             "transformed += vec3(gp.x, gm.r - 0.05, gp.y); vColor.rgb = vec3(fract(gm.b), fract(gm.a), floor(gm.b)/100.0) * mix(0.5, 1.45, clamp(position.y*1.2, 0.0, 1.0)) * (0.85 + 0.3*fract(aG.z*3.7)); vColor.rgb = mix(vColor.rgb, vec3(0.56,0.63,0.74), uSnow*0.7);"
         );
@@ -194,7 +191,7 @@
       sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 geometryNormal = normal;");
     };
     m.customProgramCacheKey = function () {
-      return fern ? "zoneFern" + near : "zoneGrass2";
+      return "zoneGrass2";
     };
     var mesh = new T.Mesh(g, m);
     mesh.frustumCulled = false;
@@ -243,8 +240,6 @@
     }
     this.grass = buildGrass(this);
     if (this.grass) this.group.add(this.grass);
-    this.fern = buildGrass(this, true);
-    if (this.fern) this.group.add(this.fern);
     this.plants = [];
     this.mg = new IM.Models.Merger();
     d.build(this);
@@ -391,14 +386,14 @@
     return this.floor(x + this.ox, z + this.oz);
   };
 
-  // ---- Pflanzen in Blöcken: nah genau, fern einfach ----
+  // ---- Pflanzen: nah genau, fern einfach, außer Sicht gar nicht ----
   /** o: { near:[[geo,mat]..], far:[[geo,mat]..] oder null, list:[{x,z,s,ry,...}], dist, shadow, solid(r,h) } */
   Zone.prototype.scatter = function (o) {
     this.plants.push(o);
   };
   Zone.prototype.flushPlants = function () {
     var Z = this;
-    this.blocks = [];
+    this.sets = [];
     var m4 = new T.Matrix4();
     var q = new T.Quaternion();
     var e = new T.Euler();
@@ -406,96 +401,53 @@
     var s = new T.Vector3();
     var c = new T.Color();
     this.plants.forEach(function (o) {
-      var by = {};
-      o.list.forEach(function (it) {
-        var k = Math.floor(it.x / CH) + "," + Math.floor(it.z / CH);
-        (by[k] || (by[k] = [])).push(it);
+      var L = o.list;
+      if (!L.length) return;
+      var mat = new Float32Array(L.length * 16);
+      var col = new Float32Array(L.length * 3);
+      L.forEach(function (it, i) {
         if (o.solid) {
           var r = o.solid[0] * it.s;
-          var y = Z.h(it.x, it.z);
-          Z.solid(it.x - r, y - 2, it.z - r, it.x + r, y + o.solid[1] * it.s, it.z + r, { noRay: true });
+          var g = Z.h(it.x, it.z);
+          Z.solid(it.x - r, g - 2, it.z - r, it.x + r, g + o.solid[1] * it.s, it.z + r, { noRay: true });
         }
+        e.set(it.rx || 0, it.ry || 0, it.rz || 0);
+        q.setFromEuler(e);
+        p.set(it.x + Z.ox, it.y === undefined ? Z.h(it.x, it.z) - (o.sink || 0) * it.s : it.y, it.z + Z.oz);
+        s.set(it.s, it.sy || it.s, it.s);
+        m4.compose(p, q, s);
+        m4.toArray(mat, i * 16);
+        c.setHex(it.c === undefined ? 0xffffff : it.c);
+        if (it.k) c.multiplyScalar(it.k);
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
       });
-      Object.keys(by).forEach(function (k) {
-        var L = by[k];
-        var mat = new Float32Array(L.length * 16);
-        var col = new Float32Array(L.length * 3);
-        var y0 = 1e9;
-        var y1 = -1e9;
-        L.forEach(function (it, i) {
-          e.set(it.rx || 0, it.ry || 0, it.rz || 0);
-          q.setFromEuler(e);
-          var y = it.y === undefined ? Z.h(it.x, it.z) - (o.sink || 0) * it.s : it.y;
-          y0 = Math.min(y0, y);
-          y1 = Math.max(y1, y);
-          p.set(it.x + Z.ox, y, it.z + Z.oz);
-          s.set(it.s, it.sy || it.s, it.s);
-          m4.compose(p, q, s);
-          m4.toArray(mat, i * 16);
-          c.setHex(it.c === undefined ? 0xffffff : it.c);
-          if (it.k) c.multiplyScalar(it.k);
-          col[i * 3] = c.r;
-          col[i * 3 + 1] = c.g;
-          col[i * 3 + 2] = c.b;
-        });
-        var im = new T.InstancedBufferAttribute(mat, 16);
-        var ic = new T.InstancedBufferAttribute(col, 3);
-        var ij = k.split(",");
-        var B = { x: (+ij[0] + 0.5) * CH + Z.ox, z: (+ij[1] + 0.5) * CH + Z.oz, y: (y0 + y1) / 2 + 6, r: CH * 0.75 + (o.tall || 14), dist: o.dist || 120, max: o.max || 900, near: [], far: [] };
-        function mk(arr, out, shadow) {
-          (arr || []).forEach(function (gm) {
-            if (!gm[0]) return;
+      function mk(arr, shadow) {
+        return (arr || [])
+          .filter(function (gm) {
+            return !!gm[0];
+          })
+          .map(function (gm) {
             var me = new T.InstancedMesh(gm[0], gm[1], 1);
-            me.instanceMatrix = im;
-            me.instanceColor = ic;
-            me.count = L.length;
-            me.frustumCulled = false;
             me.visible = false;
             me.castShadow = !!shadow && Q >= 1;
             me.receiveShadow = Q >= 1;
             if (gm[2]) me.customDepthMaterial = gm[2];
             Z.group.add(me);
-            out.push(me);
+            return me;
           });
-        }
-        mk(o.near, B.near, o.shadow !== false);
-        if (o.far) mk(o.far, B.far, false);
-        else B.max = Math.min(B.max, B.dist);
-        Z.blocks.push(B);
-      });
+      }
+      var near = mk(o.near, o.shadow !== false);
+      var far = mk(o.far, false);
+      if (!near.length) return;
+      var dist = o.dist || 120;
+      Z.sets.push(IM.Cull.make({ src: mat, col: col, near: near, far: far, dist: dist, max: far.length ? o.max || 900 : Math.min(o.max || 900, dist) }));
     });
     this.plants = [];
   };
-  var fr = null;
-  var pm = null;
-  var sph = null;
   Zone.prototype.cull = function () {
-    var cam = X.camera;
-    if (!fr) {
-      fr = new T.Frustum();
-      pm = new T.Matrix4();
-      sph = new T.Sphere();
-    }
-    cam.updateMatrixWorld();
-    pm.multiplyMatrices(cam.projectionMatrix, pm.copy(cam.matrixWorld).invert());
-    fr.setFromProjectionMatrix(pm);
-    var cx = cam.position.x;
-    var cz = cam.position.z;
-    var qk = [0.45, 0.75, 1, 1.35][Q];
-    for (var i = 0; i < this.blocks.length; i++) {
-      var B = this.blocks[i];
-      var d = Math.hypot(B.x - cx, B.z - cz) - CH * 0.7;
-      sph.center.set(B.x, B.y, B.z);
-      sph.radius = B.r;
-      var vis = d < B.max * qk && (d < 30 || fr.intersectsSphere(sph));
-      var near = d < B.dist * qk || !B.far.length;
-      var st = !vis ? 0 : near ? 1 : 2;
-      if (st === B.st) continue;
-      B.st = st;
-      var k;
-      for (k = 0; k < B.near.length; k++) B.near[k].visible = st === 1;
-      for (k = 0; k < B.far.length; k++) B.far[k].visible = st === 2;
-    }
+    IM.Cull.tick(X.camera, [0.45, 0.75, 1, 1.35][Q], this.sets);
   };
 
   // ---- Bewegung (aus world3d.stepPlayer) ----
@@ -874,7 +826,6 @@
       IM.UI.toast("🔒 " + d.icon + " " + d.name + " öffnet sich " + shut + ".", "warn");
       return false;
     }
-    if (IM.Brawl) IM.Brawl.dropCarry("leave");
     IM.Play.dismount(true);
     if (IM.Audio) IM.Audio.sfx("bigwhoosh", 0.5);
     curtain("<b>" + d.icon + " " + d.name + "</b><span>" + d.text + "</span>", function () {
@@ -903,7 +854,6 @@
     function go() {
       show(null);
       Zs.held = null;
-      if (IM.Brawl) IM.Brawl.dropCarry("leave");
       if (Math.hypot(X.player.p.x, X.player.p.z) > 900) {
         X.player.p.set(GATE[0] - 9, 0.1, GATE[1]);
         X.player.v.set(0, 0, 0);
@@ -947,7 +897,7 @@
     if (!Z) {
       // aus Versehen draußen gelandet
       if (!other && !going && Math.abs(P.x) + Math.abs(P.z) > 1400) {
-        // z. B. zu einem Spieler im Rivalental teleportiert
+        // z. B. zu einem Spieler im Wald teleportiert
         var to = order.filter(function (id) {
           return Math.hypot(P.x - defs[id].ox, P.z - defs[id].oz) < defs[id].R + 40;
         })[0];
@@ -978,8 +928,6 @@
     if (Z.grass) {
       Z.grass.userData.uni.uP.value.x = P.x;
       Z.grass.userData.uni.uP.value.y = P.z;
-      Z.fern.userData.uni.uP.value.x = P.x;
-      Z.fern.userData.uni.uP.value.y = P.z;
     }
     if (Z.def.tick) Z.def.tick(Z, dt, clock);
   };
@@ -1068,9 +1016,6 @@
   });
 
   Zs.guide = function () {
-    // Mit einem geklauten Manager zählt nur der Weg nach Hause
-    var home = (IM.Street && IM.Street.goal()) || (IM.Bases && IM.Bases.goal && IM.Bases.goal());
-    if (home) return home;
     // eigene Ziele setzt story.js
     return Zs.target ? Zs.target() : null;
   };

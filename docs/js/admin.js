@@ -30,14 +30,13 @@
     adCash: "1M", adGems: "100", adXp: "1000", adTro: "1000", adRat: "1500", adStr: "5", adLv: "10", adReb: "5",
     adMgrArea: "Shaft", adMgrRarity: "Mythic", adMgrMut: "None",
     adPet: "DivineChicken", adLuck: "2", adLuckDur: "900",
-    adBr: "StrawberryElephant", adBrMut: "", adBrArea: "Shaft", adFoe: "0", adOwn: "", adKey: "",
+    adBr: "StrawberryElephant", adBrMut: "", adBrArea: "Shaft", adFoe: "0", adOwn: "",
   };
   var V = Ad.vals;
   var who = "me"; // "me" | "all" | Spieler-ID
   var cat = "geld";
   var query = "";
   var keyOpen = false;
-  var keyBusy = false;
   var picking = null; // offene Auswahl: { id, title }
   var pickQ = "";
 
@@ -304,11 +303,9 @@
         ["🔥 Siegesserie (Kopfgeld)", function () { return num("adStr", ["0", "5", "20"]) + row(b("purple", "Serie setzen", "pvpstreak")); }],
       ];
     } },
-    { id: "beute", icon: "🥷", name: "Überfall & Items", f: function () {
+    { id: "beute", icon: "🎒", name: "Items", f: function () {
       if (!IM.Raid || !world()) return [];
       return [
-        ["🥷 Überfälle", function () { return row(b("gold", "🗝️ Dietriche voll", "rdpicks") + b("blue", "Neue Beute bei Rivalen", "rdnew") + b("orange", "🚨 Test-Überfall", "rdtest")); }],
-        ["🛡️ Schutzschild", function () { return row(b("green", "1 Stunde", "rdshield", "3600") + b("red", "Aus", "rdshield", "0")); }],
         ["🎒 Items", function () { return row(b("gold", "Je 5 Items", "items") + b("red", "Items löschen", "itemsclear")); }],
       ];
     } },
@@ -321,7 +318,7 @@
         ["☄️ Meteorit (nur für einen selbst)", function () { return world() ? row(IM.Meteor.KINDS.map(function (k, i) { return b("orange", k.Icon + " " + k.Name, "meteor", String(i)); }).join("")) : ""; }],
         ["🕐 Tageszeit (nur auf dem einen Gerät)", function () { return world() ? row(many("blue", "skytime", [["0.02", "🌅 Morgen"], ["0.25", "☀️ Mittag"], ["0.595", "🌇 Abend"], ["0.8", "🌙 Nacht"], ["echt", "🔁 Wie bei allen"]])) : ""; }],
         ["🌦️ Wetter (nur auf dem einen Gerät)", function () { return world() ? row(S.KINDS.map(function (k) { return b("cyan", k.Icon + " " + k.Name, "skyweather", k.Id); }).join("") + b("cyan", "🔁 Wie bei allen", "skyweather", "echt")) : ""; }],
-        ["🔊 Klang anhören (nur bei dir)", function () { return world() ? row(many("blue", "klang", [["wald", "🌲 Wald"], ["kueste", "🌊 Küste"], ["frost", "❄️ Frost"], ["vulkan", "🌋 Vulkan"], ["tal", "🏜️ Tal"], ["mine", "⛏️ Mine"], ["brawl", "🥊 Kampf-Musik"], ["boss", "🐲 Boss-Musik"], ["echt", "🔁 Wieder echt"]])) : ""; }],
+        ["🔊 Klang anhören (nur bei dir)", function () { return world() ? row(many("blue", "klang", [["wald", "🌲 Wald"], ["kueste", "🌊 Küste"], ["frost", "❄️ Frost"], ["vulkan", "🌋 Vulkan"], ["mine", "⛏️ Mine"], ["brawl", "🥊 Kampf-Musik"], ["boss", "🐲 Boss-Musik"], ["echt", "🔁 Wieder echt"]])) : ""; }],
         ["✨ Überraschungen", function () { return world() ? row(many("cyan", "fun", [["fever", "🔥 Fieber"], ["chicken", "🐔 Goldhuhn"], ["ghost", "👻 Geisterstunde"], ["nugget", "✨ Nuggets neu"], ["vein", "🌟 Goldader"], ["crystals", "💠 Kristalle neu"], ["fireworks", "🎆 Feuerwerk"], ["map", "🗺️ Schatzsuche"], ["weekend", "🎉 Wochenende an/aus"]])) : ""; }],
         ["🎣 Nächster Fisch", function () { return world() ? row(many("blue", "fun", [["hai", "🦈 Hai"], ["mond", "🐳 Mondwal"]])) : ""; }],
       ];
@@ -386,7 +383,7 @@
       if (!world() || !IM.Cinema) return [];
       return [
         ["🎬 Videos", function () { return row(many("gold", "scene", [["intro", "Anleitung"], ["title", "Startbildschirm"]]) + many("cyan", "fun", [["filmneu", "Nur das Neue"], ["filmking", "👑 Drei Riesen"], ["filmbrawl", "👊 Freier Kampf"], ["filmbase", "🏘️ Basen-Straße"], ["park", "Mega-Park"], ["night", "Erste Nacht"], ["filmisles", "Himmelsinseln"]])); }],
-        ["🎞️ Kleine Szenen", function () { return row(many("purple", "scene", [["rebirth", "⭐ Rebirth"], ["hatch", "🥚 Ei"], ["manager", "👔 Legendärer"], ["brainrot", "🧠 Brainrot"], ["level", "⛏️ Neue Ebene"], ["chest:Gold", "🎁 Goldtruhe"], ["chest:Diamond", "💎 Diamanttruhe"], ["back", "⏰ Zurück"], ["hire", "🤝 Erster Manager"], ["robbed", "🚨 Bestohlen"], ["heist", "🥷 Beute"], ["jackpot", "👑 Jackpot"]])); }],
+        ["🎞️ Kleine Szenen", function () { return row(many("purple", "scene", [["rebirth", "⭐ Rebirth"], ["hatch", "🥚 Ei"], ["manager", "👔 Legendärer"], ["brainrot", "🧠 Brainrot"], ["level", "⛏️ Neue Ebene"], ["chest:Gold", "🎁 Goldtruhe"], ["chest:Diamond", "💎 Diamanttruhe"], ["back", "⏰ Zurück"], ["hire", "🤝 Erster Manager"], ["jackpot", "👑 Jackpot"]])); }],
         ["💥 Kräfte", function () { return row(IM.Combat.POWERS.map(function (p) { return b("red", p.Icon + " " + p.Name, "scene", "power:" + p.Id); }).join("")); }],
       ];
     } },
@@ -427,15 +424,18 @@
     return html + "</div></div>";
   }
 
+  /** Nur auf dem Gerät mit dem Haupt-Schlüssel: der Schlüssel von heute */
   function keyHtml() {
-    return '<div class="ad-sheet"><div class="ad-shead"><button class="btn btn-blue btn-small"' + attr("adKey", "0") + '>◀ Zurück</button><b>🔑 Dein geheimer Schlüssel</b></div>' +
-      '<div class="ad-key"><p class="note">Nur wer ihn hat, kann bei anderen Spielern etwas ändern. Gib ihn auf jedem Gerät einmal ein und zeig ihn niemandem.</p>' +
-      '<div class="ad-num"><input id="adKey" data-adv="1" placeholder="XXXX-XXXX-XXXX-XXXX" value="' + esc(V.adKey) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" />' +
-      '<button class="btn btn-green btn-small"' + attr("adKey", "go") + ">" + (keyBusy ? "⏳ Prüfe …" : "Freischalten") + "</button></div></div></div>";
+    var m = Math.max(1, Math.ceil(IM.Owner.left() / 60));
+    return '<div class="ad-sheet"><div class="ad-shead"><button class="btn btn-blue btn-small"' + attr("adKey", "0") + '>◀ Zurück</button><b>🔑 Schlüssel für heute</b></div>' +
+      '<div class="ad-key"><div class="ad-code">' + IM.Owner.today() + "</div>" +
+      '<p class="note">Damit öffnest du das Admin-Menü auf einem anderen Gerät. Er gilt noch ' + (m >= 60 ? Math.floor(m / 60) + " Std " : "") + (m % 60) + " Min, danach gibt es hier einen neuen.</p>" +
+      '<p class="note">⚠️ Wer ihn hat, ist heute auch Admin!</p>' +
+      '<button class="btn btn-green"' + attr("adKey", "copy") + ">📋 Kopieren</button></div></div>";
   }
   U.registerPanel("admin", "🛠️ Admin", function () {
     var ps = boss() ? peers() : [];
-    if (keyOpen) return keyHtml();
+    if (keyOpen && IM.Owner.main()) return keyHtml();
     if (who !== "me" && who !== "all" && whoName() === "?") who = "me";
     if (who === "all" && !ps.length) who = "me";
     if (picking) return pickerHtml();
@@ -443,9 +443,8 @@
     [{ id: "me", name: "🙋 Mich" }].concat(ps.length ? [{ id: "all", name: "🌍 Alle (" + ps.length + ")" }] : [], ps).forEach(function (p) {
       html += '<button class="ad-chip' + (who === p.id ? " on" : "") + '"' + attr("adWho", p.id) + ">" + esc(p.name) + "</button>";
     });
-    if (!boss()) html += '<button class="ad-chip"' + attr("adKey", "1") + ">🔑 Auch andere: Schlüssel eingeben</button>";
-    else if (!ps.length) html += '<span class="ad-none">Andere Spieler erscheinen hier, sobald sie online sind.</span>';
-    html += '</div><input id="adQ" data-adv="1" placeholder="🔍 Suchen" value="' + esc(query) + '" autocomplete="off" /></div>';
+    if (!ps.length) html += '<span class="ad-none">Andere Spieler erscheinen hier, sobald sie online sind.</span>';
+    html += "</div>" + (IM.Owner.main() ? '<button class="ad-chip ad-kbtn"' + attr("adKey", "1") + ">🔑 Heute</button>" : "") + '<input id="adQ" data-adv="1" placeholder="🔍 Suchen" value="' + esc(query) + '" autocomplete="off" /></div>';
     var all = CATS.map(function (c) {
       return { c: c, s: query || c.id === cat || who !== "me" ? sections(c) : null };
     }).filter(function (x) {
@@ -493,24 +492,23 @@
     top0();
   };
   ACT.adKey = function (what) {
-    if (what !== "go") {
-      keyOpen = what === "1";
-      V.adKey = "";
+    if (what !== "copy") {
+      keyOpen = what === "1" && IM.Owner.main();
       return;
     }
-    if (keyBusy) return;
-    keyBusy = true;
-    Ad.enterKey(V.adKey).then(function (ok) {
-      keyBusy = false;
-      if (ok) keyOpen = false;
-      V.adKey = "";
-      U.refreshPanel(true);
-    });
+    var clip = root.navigator && root.navigator.clipboard;
+    var no = function () {
+      U.toast("Bitte abschreiben, Kopieren geht hier nicht", "warn");
+    };
+    if (!clip || !clip.writeText) return no();
+    clip.writeText(IM.Owner.today()).then(function () {
+      U.toast("📋 Schlüssel kopiert", "success");
+    }, no);
   };
-  /** Schlüssel prüfen; auch vom Code-Feld in den Einstellungen */
+  /** Schlüssel prüfen (Feld in den Einstellungen) */
   Ad.enterKey = function (text) {
     return IM.Owner.unlock(text).then(function (ok) {
-      U.toast(ok ? "👑 Hallo Chef! Du kannst jetzt auch bei anderen alles ändern" : "Der Schlüssel stimmt nicht", ok ? "success" : "warn");
+      U.toast(ok ? "👑 Hallo Chef!" : "Der Schlüssel stimmt nicht oder ist abgelaufen", ok ? "success" : "warn");
       return ok;
     });
   };
@@ -548,7 +546,7 @@
     Object.keys(sent).forEach(function (n) {
       if (x.t - sent[n].at > 60000) delete sent[n];
     });
-    IM.Net.sendAdmin(id, { b: body, s: sig });
+    IM.Net.sendAdmin(id, { b: body, s: sig.s, k: sig.k });
   }
   function ask(id) {
     if (boss()) post(id, { c: "info", a: "", v: {} });
@@ -848,7 +846,7 @@
       q.t = t;
       q.n = 0;
     }
-    if (++q.n > 12 || !IM.Owner || !IM.Owner.verify(from, IM.Net.selfId, m.b, m.s)) return;
+    if (++q.n > 12 || !IM.Owner || !IM.Owner.verify(from, IM.Net.selfId, m.b, m.s, m.k)) return;
     var x;
     try {
       x = JSON.parse(m.b);

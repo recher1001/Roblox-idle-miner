@@ -524,11 +524,6 @@
   }
 
   /** Figur eines Liga-Gegners (fürs Bild im Menü) */
-  /** Figur für Bilder in Menüs: Rivale nach Nummer */
-  Ft.rivalFigur = function (i) {
-    var rv = IM.Raid.RIVALS[i];
-    return rv ? enemyModel({ name: rv.Name, rarity: ["Uncommon", "Rare", "Epic", "Legendary", "Mythic"][Math.min(4, i)] }) : null;
-  };
   Ft.ligaFigur = function (i) {
     var b = Cb.LADDER[i];
     return enemyModel({ name: b.Name, rarity: b.Rarity, boss: b.Boss || null });
@@ -1076,7 +1071,7 @@
       list.push({
         dur: 1.7,
         enter: function () {
-          fcSlam(cfg.kind === "boss" ? "🐲 WELTBOSS" : cfg.kind === "raid" ? "🥷 ÜBERFALL" : cfg.stake ? "💰 EINSATZ-DUELL" : cfg.raid === "def" ? "🚨 VERTEIDIGE DEINE MINE" : cfg.raid ? "🥷 ÜBERFALL" : cfg.boss && cfg.kind === "ladder" ? "👑 BOSS-KAMPF" : cfg.pvp ? "⚔️ SPIELER-DUELL" : cfg.kind === "ladder" ? "🏟️ LIGA-KAMPF" : cfg.kind === "quick" ? "⚡ SCHNELLES DUELL" : cfg.kind === "training" ? "🥊 TRAINING" : "⚔️ ARENA-DUELL", "arena", 1250);
+          fcSlam(cfg.kind === "boss" ? "🐲 WELTBOSS" : cfg.stake ? "💰 EINSATZ-DUELL" : cfg.boss && cfg.kind === "ladder" ? "👑 BOSS-KAMPF" : cfg.pvp ? "⚔️ SPIELER-DUELL" : cfg.kind === "ladder" ? "🏟️ LIGA-KAMPF" : cfg.kind === "quick" ? "⚡ SCHNELLES DUELL" : cfg.kind === "training" ? "🥊 TRAINING" : "⚔️ ARENA-DUELL", "arena", 1250);
           sfx("bigwhoosh");
           sfx("crowd", 0.8);
         },
@@ -1908,7 +1903,7 @@
       phase: "intro",
       round: 1,
       wins: [0, 0],
-      need: (cfg.pvp && !cfg.raid) || cfg.kind === "quick" ? 2 : 1,
+      need: cfg.pvp || cfg.kind === "quick" ? 2 : 1,
       draw: false,
       spots: { me: { x: me.x, z: me.z, face: me.face }, en: { x: en.x, z: en.z, face: en.face } },
       cut: null,
@@ -2095,7 +2090,7 @@
     var html = '<div class="popup duel-res ' + (won ? "win" : "lose") + '">';
     var world = cfg.kind === "boss";
     html += "<h2>" + (won ? (world ? "🐲 BOSS BESIEGT!" : "🏆 SIEG!") : world ? "⏱️ ENTKOMMEN" : "💥 NIEDERLAGE") + "</h2>";
-    html += '<div class="face">' + (won ? (world ? "🐲" : cfg.kind === "raid" ? "🥷" : cfg.boss ? "👑" : "🥇") : world ? "😤" : "😵") + "</div>";
+    html += '<div class="face">' + (won ? (world ? "🐲" : cfg.boss ? "👑" : "🥇") : world ? "😤" : "😵") + "</div>";
     html += '<p class="dr-vs">gegen <b>' + esc(cfg.name) + "</b>" + (why === "time" ? " · ⏱️ Zeit abgelaufen" : why === "left" ? " · Gegner hat das Spiel verlassen" : why === "quit" && won ? " · Gegner hat aufgegeben" : "") + (stats.need > 1 ? " · " + stats.wins[0] + ":" + stats.wins[1] + " Runden" : "") + "</p>";
     if (extra) html += extra;
     if (r) {
@@ -2128,8 +2123,8 @@
     html += '<div class="dr-stats"><span>👊 ' + stats.hits + " Treffer</span><span>💥 " + stats.dmg + " Schaden</span><span>🔗 beste Kombo " + stats.best + "</span>" + (stats.parries ? "<span>✨ " + stats.parries + "× perfekt geblockt</span>" : "") + "</div>";
     html += '<div class="btns">';
     if (cfg.kind === "ladder" && won && cfg.stage + 1 < Cb.LADDER.length) html += U.h.btn("btn-gold btn-big", "➡️ Nächster Gegner", "duelNext");
-    var special = cfg.raid || cfg.kind === "raid" || world;
-    if (special) html += U.h.btn("btn-gold btn-big", world ? "🐲 Zum Weltboss" : "🥷 Überfälle", "duelMenu", world ? "boss" : "raid");
+    var special = world;
+    if (special) html += U.h.btn("btn-gold btn-big", "🐲 Zum Weltboss", "duelMenu", "boss");
     if (cfg.kind === "pvp" && !special) html += U.h.btn("btn-green btn-big", "🔁 Revanche", "duelRematch", cfg.pvp.id);
     if ((cfg.kind === "pvp" && !special) || cfg.kind === "quick") html += U.h.btn("btn-gold btn-big", "⚡ Nächster Gegner", "duelQuick");
     if (cfg.kind !== "pvp" && !special) html += U.h.btn(won ? "btn-blue btn-big" : "btn-green btn-big", "🔁 " + (won ? "Nochmal" : "Revanche"), "duelAgain");
@@ -3609,15 +3604,15 @@
     var cl = Cb.clevel(c);
     var pw = Cb.power(c.Power);
     var ml = Cb.mastery(pw.Id, c);
-    if (!tab) tab = (G.data.PlayerLevel || 1) >= IM.Config.Raid.MinLevel ? "raid" : "ladder";
+    if (!tab) tab = "ladder";
     var bn = IM.Boss.now();
-    var tabs = [["raid", "🥷 Überfall"], ["boss", "🐲 Weltboss" + (bn.open && !IM.Boss.done(bn.id) ? " ❗" : "")], ["pvp", "🌍 PvP"], ["ladder", "🏟️ Liga"], ["powers", "✨ Kräfte"], ["train", "🥊 Training"]];
+    var tabs = [["ladder", "🏟️ Liga"], ["boss", "🐲 Weltboss" + (bn.open && !IM.Boss.done(bn.id) ? " ❗" : "")], ["pvp", "🌍 PvP"], ["powers", "✨ Kräfte"], ["train", "🥊 Training"]];
     html += '<div class="tabs">';
     tabs.forEach(function (t) {
       html += '<button class="tab' + (tab === t[0] ? " on" : "") + '"' + h.attr("duelTab", t[0]) + ">" + t[1] + "</button>";
     });
     html += "</div>";
-    if (tab !== "raid" && tab !== "boss" && tab !== "pvp") {
+    if (tab !== "boss" && tab !== "pvp") {
       html += '<div class="duel-head">';
       html += '<div class="dh-box"><span class="dh-big">🏆 ' + c.Trophies + '</span><span class="dh-sub">Pokale (Rekord ' + c.Best + ")</span></div>";
       html += '<div class="dh-box"><span class="dh-big">' + c.Wins + " : " + c.Losses + '</span><span class="dh-sub">Siege : Niederlagen' + (c.Streak >= 2 ? " · 🔥" + c.Streak : "") + "</span></div>";
@@ -3625,10 +3620,10 @@
       html += '<div class="dh-box"><span class="dh-big">' + pw.Icon + " " + esc(pw.Name) + '</span><span class="dh-sub">Meisterschaft ' + ml.level + '</span><div class="bar"><i style="width:' + Math.round(ml.frac * 100) + '%"></i></div></div>';
       html += "</div>";
     }
-    if (tab === "raid") html += IM.Raid.panelHtml();
-    else if (tab === "boss") html += IM.Boss.panelHtml();
+    if (tab === "boss") html += IM.Boss.panelHtml();
     else if (tab === "ladder") {
       html += '<p class="note">Besiege alle der Reihe nach! Der erste Sieg gibt <b>doppelte Pokale</b>. Am Ende wartet der Boss.</p>';
+      html += IM.Items.barHtml();
       html += '<div class="cards duel-cards">';
       Cb.LADDER.forEach(function (b, i) {
         var done = i < c.Stage;
@@ -3726,7 +3721,6 @@
     libs();
     if (!U || !U.registerPanel || !U.ACTIONS) return;
     U.registerPanel("duel", "⚔️ Kampf", panelHtml);
-    IM.Raid.init();
     IM.Items.init();
     IM.Boss.init();
     if (IM.Meteor) IM.Meteor.init();

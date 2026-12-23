@@ -567,7 +567,6 @@
   };
   H.open = function (tab) {
     if (st || !IM.World.ok || !Pl.ready() || Pl.mode() || Pl.busy() || !IM.Street) return false;
-    if (IM.Brawl && IM.Brawl.carrying()) return false;
     if (IM.Zones && (IM.Zones.cur || IM.Zones.going())) {
       IM.Zones.leave(true);
       root.setTimeout(function () {

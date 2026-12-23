@@ -685,120 +685,6 @@
       },
     });
 
-    // Diebe: nachts schleicht einer davon, du holst ihn dir zurück
-    shots.push({
-      dur: BAR * 3.1,
-      flash: "#140a30",
-      flashMs: 500,
-      cam: function (k, t, o, p, l) {
-        var T1 = BAR * 1.35;
-        var x = this.tx === undefined ? 0 : this.tx;
-        if (t < T1) {
-          p.set(x + lerp(7, 9, k), 3.4, 72);
-          l.set(x + 1, 4.2, 60);
-          o.fov = 48;
-          o.roll = -0.05;
-        } else {
-          var e = clamp((t - T1) / (BAR * 1.75), 0, 1);
-          p.set(x + lerp(-9, -3, e), lerp(2.4, 4, e), lerp(70, 73, e));
-          l.set(x + 1.5, 4.2, 60);
-          o.fov = lerp(60, 50, e);
-          o.roll = 0.05 * (1 - e);
-        }
-      },
-      cap: { t: "🥷 Achtung, Diebe!", s: "Andere können deine Manager klauen – <b>hol sie dir zurück!</b>" },
-      say: "Aber pass auf! Diebe wollen deine Manager klauen.",
-      sayO: BRUNO,
-      enter: function (c, s) {
-        s.tx = -14;
-        Vx.dark(0.5, 0.3);
-        var L = Mdl.lookFor(99, "Common", {});
-        L.shirt = 0x1a1a24;
-        L.pants = 0x14141c;
-        L.shoes = 0x0a0a10;
-        L.outfit = "hoodie";
-        L.sleeves = "long";
-        L.hat = "beanie";
-        L.hatColor = 0x14141c;
-        L.beard = 0;
-        L.face.glasses = "sun";
-        L.face.mouth = "smirk";
-        var th = c.actor(Mdl.human(L), -14, 0.05, 60, HP / 2);
-        th.mode = "sneak";
-        c.th = th;
-        // der Geklaute liegt oben auf den Händen
-        var v = c.human(Mdl.hash("film1"), "Rare", {}, -14, 6.6, 60, 0);
-        v.mode = "float";
-        Mdl.mood(v.g, "big", "open", "sad");
-        c.v = v;
-        sfx("dark", 0.6);
-        c.say(v, "Hilfe!", 0.6, 1.3, false);
-        c.at(BAR * 1.3, function () {
-          c.h = c.hero(s.tx - 14, 0.05, 60, HP / 2);
-          c.h.mode = "run";
-          c.h.speed = 1.5;
-          Mdl.mood(c.h.g, null, "open", "angry");
-          c.say(c.h, "Halt, stehen bleiben!", 0.05 + BAR * 1.3, 1.1, false);
-          th.mode = "carry";
-          th.speed = 1.4;
-          sfx("riser", 0.6);
-          A.level(3);
-        });
-        c.at(BAR * 2.15, function () {
-          // Sprungtritt in Zeitlupe
-          c.hit = 0.0001;
-          Cn.slow(0.22, 0.75);
-          c.h.play("slam", 0.7);
-          Vx.flare(c.th.g.position.x, 4, 60.6, 15, { color: 0xffc83a, life: 0.35 });
-          Vx.sparks(c.th.g.position.x, 4, 60.6, 40, [0xffffff, 0xffc83a], { speed: 16, up: 8 });
-          Vx.shake(0.8);
-          sfx("mega");
-          sfx("punch");
-          Cn.slam("POW!", "gold big", 620);
-        });
-      },
-      upd: function (c, t, k, dt) {
-        var P = c.th.g.position;
-        var fast = t > BAR * 1.3;
-        if (!c.hit) {
-          P.x += dt * (fast ? 11 : 4.4);
-          c.v.g.position.set(P.x, 6.7 + Math.abs(Math.sin(t * (fast ? 12 : 5))) * 0.25, 60);
-          c.v.g.rotation.set(0, 0, HP / 2 - 0.1);
-          c.v.g.position.x += 2.6;
-          if (c.h) c.h.g.position.x += dt * 21.5;
-          if (c.h && c.h.g.position.x > P.x - 2.4) c.h.g.position.x = P.x - 2.4;
-        } else {
-          c.hit += dt;
-          var f = c.hit;
-          P.x += dt * 13;
-          P.y = 0.05 + Math.max(0, f * 14 - f * f * 15);
-          c.th.g.rotation.x = -Math.min(1.5, f * 7);
-          c.th.mode = "tumble";
-          // Manager landet auf den Füßen
-          var q = clamp(f / 0.75, 0, 1);
-          var x0 = c.h.g.position.x;
-          c.v.g.rotation.set(0, lerp(0, 0.4, q), (HP / 2 - 0.1) * (1 - q));
-          c.v.g.position.set(lerp(c.v.g.position.x, x0 + 3.6, Math.min(1, dt * 6)), lerp(6.7, 0.05, EASE.in(q)), 60.4);
-          if (q >= 1 && !c.done) {
-            c.done = 1;
-            c.v.mode = "victory";
-            Mdl.mood(c.v.g, "happy", "grin");
-            c.h.mode = "cheer";
-            c.h.g.rotation.y = 0.35;
-            Mdl.mood(c.h.g, "happy", "grin");
-            Vx.dark(0, 0.6);
-            Vx.sparks(x0 + 2, 6, 60.5, 40, [0xffd34a, 0x7aff7a, 0xffffff], { speed: 9, up: 12, life: 1.2 });
-            sfx("fanfare", 0.8);
-          }
-        }
-        var want = c.hit ? c.h.g.position.x + 1.6 : P.x;
-        this.tx += (want - this.tx) * Math.min(1, dt * 10);
-      },
-      exit: function () {
-        Vx.dark(0, 0);
-      },
-    });
-
     // ==================================================================
     // SAMMELN
     // ==================================================================
@@ -1242,7 +1128,7 @@
       });
     })();
 
-    // Basen-Straße: Manager klauen und nach Hause rennen
+    // Basen-Straße: alle Spieler wohnen nebeneinander
     if (IM.Street && S.BASES && S.BASES.length > 3) {
       shots.push({
         dur: BAR * 2.4,
@@ -1262,31 +1148,24 @@
             o.roll = Math.sin(t * 9) * 0.012;
           }
         },
-        cap: { t: "🏘️ Die Basen-Straße", s: "Klau <b>Manager</b> aus fremden Basen und renn nach Hause!" },
-        say: "Hier wohnen alle Spieler. Aber pass auf deine Manager auf!",
+        cap: { t: "🏘️ Die Basen-Straße", s: "Hier wohnen <b>alle Spieler</b> nebeneinander. Besuch deine Nachbarn!" },
+        say: "Hier wohnen alle Spieler. Besuch doch mal deine Nachbarn!",
         sayO: BRUNO,
         lines: "rgba(255,255,255,.35)",
         enter: function (c) {
           var sh = this;
           sh.x = 122;
           var h = c.hero(122, 0.05, 62, -HP / 2);
-          h.mode = "carry";
+          h.mode = "run";
           Mdl.mood(h.g, "big", "grin");
-          var m = c.human(Mdl.hash("film4"), "Legendary", {}, 0, 0, 0, 0);
-          h.g.add(m.g);
-          m.g.position.set(2.6, 7.7, 0);
-          m.g.rotation.set(0, 0, HP / 2);
-          m.g.scale.setScalar(0.85);
-          Mdl.mood(m.g, "big", "open");
           var d = c.actor(Mdl.human(IM.Brawl.rivalLook(1)), 134, 0.05, 62.6, -HP / 2);
           d.mode = "run";
-          Mdl.mood(d.g, null, "open", "angry");
+          Mdl.mood(d.g, "happy", "grin");
           c.h = h;
           c.d = d;
           sfx("whoosh", 0.6);
           c.at(BAR * 0.8, function () {
-            sfx("gong", 0.6);
-            c.say(d, "Halt! Dieb!", 0, 1.6);
+            c.say(d, "Hallo, Nachbar!", 0, 1.6);
           });
         },
         upd: function (c, t) {
@@ -1679,14 +1558,13 @@
       return Lk.of(name, Lk.clean(code));
     }
     // ==================================================================
-    // ABENTEUER - das Reise-Tor und die drei Gebiete.
+    // ABENTEUER - das Reise-Tor und die vier Gebiete.
     // Die Gebiete sind fertige Bilder aus dem Spiel mit langsamer Fahrt:
     // so muss der Film sie nicht erst bauen und ruckelt nirgends.
     // ==================================================================
     if (IM.Zones && IM.Zones.GATE) {
       var ZG = IM.Zones.GATE;
       var LAND = [
-        { id: "tal", t: "🥷 Das Rivalental", s: "Hier wohnen die <b>stärksten Rivalen</b> mit den besten Managern.", say: "Im Rivalental wohnen die stärksten Rivalen!", a: [1.2, -3, 1], b: [1.08, 3, -1] },
         { id: "wald", t: "🌲 Der Flüsterwald", s: "Glühpilze, Rehe – und der <b>Waldkönig</b>!", say: "Im Flüsterwald wartet der Waldkönig!", a: [1.24, 3, 1], b: [1.08, -3, -1] },
         { id: "kueste", t: "🏖️ Die Nebelküste", s: "Such <b>Schätze</b> im Wrack und kämpfe gegen die <b>Königskrabbe</b>!", say: "An der Nebelküste gibt es Schätze!", a: [1.08, -3, 0], b: [1.22, 3, 1] },
         { id: "frost", t: "🏔️ Der Frostgipfel", s: "Kletter hoch, rodel runter – und besiege den <b>Eisriesen</b>!", say: "Ganz oben im Schnee wohnt der Eisriese!", a: [1.26, 0, -3], b: [1.06, 0, 1] },
@@ -2666,12 +2544,12 @@
         l.set(DP[0], 4.6, DP[1] - 3);
         o.fov = lerp(66, 60, EASE.out(k));
       },
-      cap: { t: "🎒 Alles findest du unter „Extras“", s: "Pfeile zu jedem Ort, Glücksrad, Reittiere, Tänze und Erfolge.", mid: true },
-      say: "Alle Orte findest du unter Extras. Der Pfeil zeigt dir den Weg.",
+      cap: { t: "☰ Alles andere steckt hinter „Mehr“", s: "Zum Beispiel <b>🎒 Extras</b>: Pfeile zu jedem Ort, Glücksrad, Reittiere und Tänze.", mid: true },
+      say: "Alles andere findest du unter Mehr. Bei Extras zeigt dir ein Pfeil jeden Ort.",
       sayO: BRUNO,
       enter: function (c) {
         party(c, -1);
-        c.tap(c.hud('#sidebar [data-arg="extras"]'), 1.2, null);
+        c.tap(c.hud("#moreBtn"), 1.2, null);
         sfx("fanfare", 0.6);
       },
       upd: function (c, t) {

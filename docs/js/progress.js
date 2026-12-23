@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch", "Farben", "Fuse", "Rennen"];
+  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch", "Farben", "Fuse", "Rennen"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -45,7 +45,6 @@
     Egg: { Icon: "🥚", Counter: "Egg", Seconds: 120 },
     Lucky: { Icon: "🍀", Counter: "Lucky", Seconds: 120 },
     Duel: { Icon: "⚔️", Counter: "Duel", Seconds: 150 },
-    Raid: { Icon: "🥷", Counter: "Raid", Seconds: 180 },
     Boss: { Icon: "🐲", Counter: "Boss", Seconds: 240 },
     Crystal: { Icon: "🏝️", Counter: "Crystal", Seconds: 180 },
     Dress: { Icon: "👕", Counter: "Dress", Seconds: 90 },
@@ -163,8 +162,6 @@
         return "Finde " + n + " Glücksfunde";
       case "Duel":
         return n === 1 ? "Gewinne 1 Duell in der Arena" : "Gewinne " + n + " Duelle in der Arena";
-      case "Raid":
-        return n === 1 ? "Stiehl 1 Manager" : "Stiehl " + n + " Manager";
       case "Boss":
         return "Kämpfe gegen den Weltboss";
       case "Crystal":
@@ -273,7 +270,6 @@
     list.push({ Type: "Lucky", Target: Math.min(4, 1 + Math.floor(lv / 8)), W: 1 });
     if (assigned) list.push({ Type: "Ability", Target: Math.min(5, 2 + Math.floor(lv / 5)), W: 1 });
     if (lv >= 3) list.push({ Type: "Duel", Target: Math.min(3, 1 + Math.floor(lv / 12)), W: 2 });
-    if (lv >= 4 && d.Managers.length >= 2) list.push({ Type: "Raid", Target: lv >= 15 ? 2 : 1, W: 2 });
     if (lv >= 5) list.push({ Type: "Boss", Target: 1, W: 1 });
     if (world3d() && (d.TourStep || 0) >= TOUR.length) {
       list.push({ Type: "Crystal", Target: 2, W: 1 });

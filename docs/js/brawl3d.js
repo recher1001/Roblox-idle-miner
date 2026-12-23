@@ -29,7 +29,6 @@
   Br.me = me;
   var mobs = [];
   var clock = 0;
-  var carry = null; // { m, name, drop(why) , g }
   var fightT = -99; // zuletzt im Kampf (für Lebensbalken und Knöpfe)
 
   function clamp(v, a, b) {
@@ -104,25 +103,22 @@
   /** Mitspieler können mir gerade nichts tun */
   function shielded() {
     if (me.ko > 0 || me.inv > 0 || (doc && doc.hidden)) return true;
-    // Wer einen geklauten Manager trägt, kann sich nicht hinter einem Menü verstecken
-    if (carry && !IM.World.cine) return false;
     if (blocked() || Br.isPeace()) return true;
     if ((G.data.PlayerLevel || 1) < SAFE_LV) return true;
     if (IM.UI.panel || IM.UI.popupIsOpen()) return true;
     var p = X.player.p;
-    return !zoneId() && Math.hypot(p.x - 14, p.z - 24) < 11 && !carry; // Startplatz
+    return !zoneId() && Math.hypot(p.x - 14, p.z - 24) < 11; // Startplatz
   }
   Br.shielded = shielded;
-  /** für die Mitspieler: Leben in Prozent und Zeichen (1 geschützt, 2 K.O., 4 trägt etwas) */
+  /** für die Mitspieler: Leben in Prozent und Zeichen (1 geschützt, 2 K.O.) */
   Br.net = function () {
     if (!X || !G.data) return null;
-    return { h: Math.max(0, Math.round((me.hp / me.max) * 100)), g: (shielded() && me.ko <= 0 ? 1 : 0) | (me.ko > 0 ? 2 : 0) | (carry ? 4 : 0) };
+    return { h: Math.max(0, Math.round((me.hp / me.max) * 100)), g: (shielded() && me.ko <= 0 ? 1 : 0) | (me.ko > 0 ? 2 : 0) };
   };
   Br.speed = function () {
     if (me.ko > 0) return 0;
     var k = me.atk ? 0.3 : 1;
     if (me.slow > 0) k *= 0.6;
-    if (carry) k *= carry.speed || 0.82;
     return k;
   };
   Br.locked = function () {
@@ -400,7 +396,7 @@
       } else if (m.st === "stun") mode = "idle";
       else if (m.o.pose && !m.mv) mode = m.o.pose;
       else if (m.mv > 0) {
-        mode = m.o.carries ? "carry" : "walk";
+        mode = "walk";
         t = m.ph;
       }
       Mdl.animHuman(g, t, mode, m.mv > 0 ? Math.min(1, m.mv / 9) : 1);
@@ -548,11 +544,6 @@
     spark(p.p.x + dx * -1, p.p.y + 3.4, p.p.z + dz * -1, o.heavy, [1, 0.35, 0.3]);
     sfx(o.heavy ? "heavy" : "punch", 0.7);
     X.cam.shake = Math.max(X.cam.shake || 0, o.heavy ? 0.8 : 0.4);
-    if (carry) {
-      carry.grip = (carry.grip || 1) - (o.heavy ? 2 : 1);
-      if (carry.grip <= 0) dropCarry("hit");
-      else IM.UI.toast("😬 Halt ihn fest! Noch " + carry.grip + "x getroffen, dann fällt er runter.", "warn");
-    }
     if (me.hp <= 0) knockOut(o);
     return true;
   };
@@ -562,7 +553,6 @@
     me.atk = null;
     me.queue = false;
     Br.data().Down++;
-    dropCarry("ko");
     X.clearInput();
     sfx("sad", 0.5);
     IM.UI.toast(o.name ? "💫 " + esc(o.name) + " hat dich umgehauen! Gleich stehst du wieder." : "💫 Umgehauen! Gleich stehst du wieder.", "warn");
@@ -588,30 +578,6 @@
   };
 
   // ------------------------------------------------------------------
-  // Tragen (geklaute Manager)
-  // ------------------------------------------------------------------
-  /** c: { g: Object3D, speed, drop(why) } */
-  Br.setCarry = function (c) {
-    if (carry && carry.g && carry.g.parent) carry.g.parent.remove(carry.g);
-    carry = c;
-    if (c && c.g) {
-      X.dynGroup.add(c.g);
-      Pl.dismount(true);
-    }
-    if (IM.Net && IM.Net.sendNow) IM.Net.sendNow();
-  };
-  Br.carrying = function () {
-    return carry;
-  };
-  function dropCarry(why) {
-    if (!carry) return;
-    var c = carry;
-    Br.setCarry(null);
-    if (c.drop) c.drop(why);
-  }
-  Br.dropCarry = dropCarry;
-
-  // ------------------------------------------------------------------
   // Zuschlagen
   // ------------------------------------------------------------------
   var CLIPS = ["punchL", "punchR", "hook"];
@@ -625,12 +591,12 @@
       var d = Math.hypot(m.x - p.x, m.z - p.z) - m.r * 0.7;
       if (d < maxD && Math.abs(m.y - p.y) < 7) out.push({ d: d, x: m.x, y: m.y, z: m.z, mob: m, calm: !m.mad && !m.o.hostile });
     });
-    // Friedliche Spieler dürfen nur Diebe hauen, die gerade etwas tragen
+    // Friedliche Spieler hauen keine anderen Spieler
     var calm = Br.isPeace() || (G.data.PlayerLevel || 1) < SAFE_LV;
     var ps = IM.Net && IM.Net.peers ? IM.Net.peers() : {};
     Object.keys(ps).forEach(function (id) {
       var q = ps[id];
-      if (!q.name || (calm && !(q.flags & 4))) return;
+      if (!q.name || calm) return;
       var d = Math.hypot(q.x - p.x, q.z - p.z);
       if (d < maxD && Math.abs(q.y - p.y) < 6) out.push({ d: d, x: q.x, y: q.y, z: q.z, peer: q, id: id });
     });
@@ -651,10 +617,6 @@
   Br.punch = function () {
     if (!X || blocked() || me.ko > 0) return false;
     Pl.dismount(true);
-    if (carry) {
-      dropCarry("throw");
-      return true;
-    }
     if (IM.Winter && IM.Winter.throwBall()) return true;
     if (me.atk) {
       me.queue = me.atk.t > 0.1;
@@ -710,7 +672,7 @@
   }
   /** Rundumschlag mit Schockwelle (alle 7 s) - nur in den Abenteuer-Gebieten, in der normalen Welt gibt es nur Schläge */
   Br.power = function () {
-    if (!X || !zoneId() || blocked() || me.ko > 0 || me.pow > 0 || carry) return false;
+    if (!X || !zoneId() || blocked() || me.ko > 0 || me.pow > 0) return false;
     me.pow = 7;
     me.atk = { t: 0, dur: 0.62, step: 3, clip: "slam", done: false, big: true };
     X.player.v.y = 24;
@@ -766,25 +728,18 @@
     if (!X) return null;
     if (me.ko > 0) return me.ko < 0.6 ? { mode: "getup", t: 1 - me.ko / 0.6 } : { mode: "fall", t: Math.min(1, (me.koDur - me.ko) / 0.7) };
     if (me.atk) return { mode: me.atk.clip, t: Math.min(1, me.atk.t / me.atk.dur) };
-    if (carry && !Pl.mode()) return { mode: "carry", t: X.player.phase, amt: X.player.speed > 0.05 ? 1 : 0 };
     return null;
   };
   /** Zahl für die Mitspieler */
   Br.code = function () {
     if (me.ko > 0) return me.ko < 0.6 ? 46 : 43;
     if (me.atk) return me.atk.big ? 47 : 40 + me.atk.step;
-    if (carry) return X.player.speed > 0.05 ? 44 : 45;
     return -1;
   };
   var NETPOSE = { 40: ["punchL", 0.34], 41: ["punchR", 0.34], 42: ["hook", 0.5], 43: ["fall", 0.7], 46: ["getup", 0.6], 47: ["slam", 0.62] };
   /** andere Spieler zeichnen; true = erledigt */
   Br.remote = function (r, p, dt, a) {
     var M = r.g;
-    if (a === 44 || a === 45) {
-      r.cph = (r.cph || 0) + dt * 12;
-      Mdl.animHuman(M, r.cph, "carry", a === 44 ? 1 : 0);
-      return true;
-    }
     var q = NETPOSE[a];
     if (!q) return false;
     Mdl.animHuman(M, Math.min(1, r.t / q[1]), q[0], 1);
@@ -929,7 +884,7 @@
     var fightNow = clock - fightT < 6 || me.hp < me.max;
     var show = fightNow && !blocked();
     var wb = IM.Winter ? IM.Winter.balls() : 0;
-    var ico = carry ? "🫳" : wb ? "❄️" : Br.BLADES[Br.data().Blade].Icon;
+    var ico = wb ? "❄️" : Br.BLADES[Br.data().Blade].Icon;
     if (btn.dataset.n !== String(wb || "")) btn.dataset.n = String(wb || "");
     var sig = (show ? Math.round((me.hp / me.max) * 100) : -1) + "|" + ico + "|" + Math.ceil(me.pow) + "|" + me.max;
     if (sig !== uiSig) {
@@ -1007,17 +962,6 @@
       if (m.mad && d < 30) fightT = Math.max(fightT, clock - 4);
     }
     tickPops(dt);
-    if (carry && carry.g) {
-      var g = carry.g;
-      g.position.set(P3.x + Math.sin(X.player.face) * 0.2, P3.y + 6.3, P3.z + Math.cos(X.player.face) * 0.2);
-      g.rotation.set(-Math.PI / 2 + 0.05, 0, X.player.face + Math.PI / 2 + Math.sin(clock * 9) * 0.05, "YXZ");
-      g.rotation.set(0, X.player.face + Math.PI / 2, Math.PI / 2 + Math.sin(clock * 10) * 0.06, "YXZ");
-      if (g.userData.limbs) {
-        Mdl.animHuman(g, clock * 2, "dive", 1);
-        Mdl.blendHuman(g, dt, 12);
-      }
-      if (carry.tick) carry.tick(dt);
-    }
     if (!z && !hidden) {
       chatT -= dt;
       if (chatT < 0) {

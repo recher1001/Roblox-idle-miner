@@ -1274,7 +1274,6 @@
     kueste: [["moewe", 6, 0.55, 16, 65], ["blubb", 9, 0.3, 6, 20]],
     kuestenacht: [["moewe", 45, 0.3, 40, 65], ["grille", 3, 0.3, 12, 40]],
     frost: [["glitzer", 7, 0.6, 6, 30, 1], ["eis", 15, 0.55, 20, 60, 1]],
-    tal: [["falke", 24, 0.5, 30, 65], ["spatz", 13, 0.45, 12, 45], ["grille", 4, 0.22, 10, 40], ["stein", 28, 0.3, 20, 50]],
     talnacht: [["grille", 1.7, 0.4, 8, 40], ["eule", 60, 0.35, 35, 60]],
     vulkan: [["lava", 3.2, 0.5, 6, 26], ["dino", 21, 0.5, 45, 65, 1], ["grille", 6, 0.25, 10, 40], ["taube", 24, 0.35, 20, 55, 1], ["stein", 17, 0.35, 20, 50]],
     vulkannacht: [["lava", 3.2, 0.5, 6, 26], ["dino", 34, 0.4, 50, 65, 1], ["grille", 1.8, 0.4, 8, 40]],
@@ -1294,7 +1293,7 @@
     for (var i = 0; i < 4; i++) l.push([i * rnd(0.12, 0.2), 0.12, rnd(0.1, 0.25), 0.04]);
     return bursts(b, t, "bandpass", 3000, 0.6, l);
   };
-  var SCENE = { "": 1, wald: 1, kueste: 1, frost: 1, vulkan: 1, tal: 1, mine: 1 };
+  var SCENE = { "": 1, wald: 1, kueste: 1, frost: 1, vulkan: 1, mine: 1 };
   function ambTick(dt) {
     if (!ctx || ctx.state !== "running") return;
     if (!ambReady()) {
@@ -1321,11 +1320,11 @@
     var gust = clamp01(smooth(t * 0.13) * 0.65 + smooth(t * 0.41 + 50) * 0.45 - 0.1);
     gust *= gust;
     var high = S.Z ? 0 : clamp01((S.y - 14) / 40); // auf den Himmelsinseln weht es stärker
-    var base = { "": 0.3, wald: 0.22, kueste: 0.42, frost: 0.6, vulkan: 0.24, tal: 0.42, mine: 0 }[z];
+    var base = { "": 0.3, wald: 0.22, kueste: 0.42, frost: 0.6, vulkan: 0.24, mine: 0 }[z];
     var wind = Math.min(1, (base + high * 0.4 + sky.wind * 0.6) * (0.3 + 1.1 * gust));
     bed("wind", wind * out, Math.sin(t * 0.21) * 0.35, 0.7 + gust * 1.3);
     bed("pfeif", (z === "frost" ? 0.16 + 0.5 * gust : (sky.wind + high) * 0.25 * gust) * out, Math.sin(t * 0.17) * 0.5, 0.8 + gust * 0.8);
-    bed("laub", ({ "": 0.16, wald: 0.42, kueste: 0.1, frost: 0, vulkan: 0.24, tal: 0.2, mine: 0 }[z] * (0.35 + 1.3 * gust) + sky.wind * 0.12) * out, -Math.sin(t * 0.21) * 0.3, 1);
+    bed("laub", ({ "": 0.16, wald: 0.42, kueste: 0.1, frost: 0, vulkan: 0.24, mine: 0 }[z] * (0.35 + 1.3 * gust) + sky.wind * 0.12) * out, -Math.sin(t * 0.21) * 0.3, 1);
     bed("regen", sky.rain * (S.on && !S.fight ? 1 : 0), 0, un > 0.5 ? 0.35 : 1);
     bed("tief", un * (S.on ? 0.5 + 0.25 * smooth(t * 0.3) : 0), 0);
     bed("menge", S.fight ? 0.3 + 0.25 * smooth(t * 0.7) : 0, 0, 0.85 + 0.4 * smooth(t * 0.9));
@@ -1354,7 +1353,7 @@
         });
         if (S.Z.def.water && S.Z.wet) {
           var w = zoneWater(S.Z);
-          var kk = z === "kueste" ? "meer" : z === "wald" || z === "tal" ? "bach" : "see";
+          var kk = z === "kueste" ? "meer" : z === "wald" ? "bach" : "see";
           if (w[0] * 0.85 > L[kk][0]) L[kk] = [w[0] * 0.85, w[1], w[2]];
         }
       }

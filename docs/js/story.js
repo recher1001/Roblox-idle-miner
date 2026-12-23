@@ -75,7 +75,7 @@
           ["knolle", "Da bist du ja! Ich bin’s, Opa Bruno. Früher war das hier meine Mine."],
           ["knolle", "Tief unten hat der Sonnenstein geleuchtet. Alle hatten gute Laune."],
           ["knolle", "Dann ist er zersprungen. In vier Stücke! Seitdem haben alle den Grummel."],
-          ["knolle", "Wer den Grummel hat, haut und klaut. Dabei sind sie eigentlich nett!"],
+          ["knolle", "Wer den Grummel hat, sucht Streit. Dabei sind sie eigentlich nett!"],
           ["knolle", "Hilf mir, die vier Splitter zu finden. Und mein Käsebrot. Das ist auch weg."],
         ] },
         { t: "cnt", id: "Upgrade", c: 5, i: "⬆️", s: "Kauf 5 Upgrades", w: "Die Mine bezahlt unsere Reise.", go: "upgrades", say: ["knolle", "Erst machen wir die Mine stark. Sie bezahlt unsere Reise!"], end: ["knolle", "Hörst du das? Die Mine schnurrt wie eine Katze!"] },
@@ -863,7 +863,6 @@
   var spl = null;
   var gems = [];
   var sun = null;
-  var mark = null;
   function crystal(T, col, s) {
     var g = new T.OctahedronGeometry(1, 0);
     var m = new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0, flatShading: true });
@@ -915,7 +914,6 @@
     spl.position.set(SPL[0], SPL[1] + 3, SPL[2]);
     spl.visible = false;
     X.scene.add(spl);
-    mark = X.addLabel("wl-npc st-mark", "❗", KN[0], 11.2, KN[1], 90);
     refreshStone();
   }
   var t0 = 0;
@@ -943,11 +941,6 @@
         t0 = 0.5;
         IM.Play.sparkle(2, STONE[0], 5, STONE[1], [1, 0.85, 0.4], 3, 1);
       }
-    }
-    var on = !!(m && m.t === "talk" && m.id === "knolle");
-    if (mark && mark.on !== on) {
-      mark.on = on;
-      mark.el.style.visibility = on ? "" : "hidden";
     }
     spl.visible = !!(m && m.id === "splitter");
     if (spl.visible) {

@@ -781,10 +781,10 @@
   });
 
   // ==================================================================
-  // 3. Goldhuhn: alle 7 Minuten, für alle gleichzeitig
+  // 3. Goldhuhn: alle 15 Minuten, für alle gleichzeitig
   // ==================================================================
-  var CH_PERIOD = 420;
-  var CH_OFF = 95;
+  var CH_PERIOD = 900;
+  var CH_OFF = 600;
   var CH_OPEN = 75;
   var chForce = 0;
   var ch = null;

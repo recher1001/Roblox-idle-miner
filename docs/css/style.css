@@ -1985,17 +1985,7 @@ body.mineview .touch-ui {
   font-size: 42px;
 }
 
-.tbtn-slow {
-  right: calc(130px + env(safe-area-inset-right));
-  bottom: calc(30px + env(safe-area-inset-bottom));
-  width: 62px;
-  height: 62px;
-  font-size: 28px;
-}
 
-.tbtn-slow.on {
-  background: var(--green);
-}
 
 /* Handy hochkant */
 @media (max-width: 760px) {
@@ -2087,12 +2077,6 @@ body.mineview .touch-ui {
     font-size: 36px;
   }
 
-  .tbtn-slow {
-    right: calc(114px + env(safe-area-inset-right));
-    width: 54px;
-    height: 54px;
-    font-size: 24px;
-  }
 }
 
 /* Zu wenig Platz nach unten: Menü zweispaltig (wird per JS gesetzt) */
@@ -3164,9 +3148,6 @@ body.infight .quests,
 body.infight .guide,
 body.infight .pp,
 body.infight .mv-ui,
-body.infight .tbtn-slow {
-  display: none !important;
-}
 
 .fight-hud {
   position: fixed;
