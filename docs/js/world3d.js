@@ -4049,6 +4049,9 @@
     }
   }
   W.emit = emitParticles;
+  W.solidAt = function (x, y, z) {
+    return !!hitAny(x, y, z);
+  };
   W.addSolid = function (x0, y0, z0, x1, y1, z1, o) {
     return solid(solidsStatic, x0, y0, z0, x1, y1, z1, o);
   };

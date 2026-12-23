@@ -324,3 +324,13 @@ body.fpon .ach-pop { top: calc(env(safe-area-inset-top) + 200px); }
   .fu-pet { width: 50px; height: 50px; } .fu-pet .bild3 { width: 46px; height: 46px; } .fu-row { padding: 4px 8px; } .fu-nm { font-size: 14px; } .fu-n { font-size: 15px; }
   .fu-list { max-height: 42vh; } .fu-big { width: 120px; height: 120px; margin: 2px auto 4px; } .fu-big .bild3 { width: 110px; height: 110px; }
 }
+
+/* Winterzauber */
+.popup.wz-win { width: min(430px, 92vw); box-sizing: border-box; background-image: radial-gradient(circle at 50% 0, #fff 0, #ffe9e6 70%); }
+.wz-win h2 { color: #c01626; }
+.wz-box { font-size: 92px; line-height: 1.1; height: 118px; display: flex; align-items: center; justify-content: center; animation: fpPop .5s ease-out; }
+.wz-box .bild3 { width: 118px; height: 118px; object-fit: contain; }
+.wz-got { font-weight: 800; }
+
+#punchBtn[data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; right: -4px; top: -6px; min-width: 24px; height: 24px; padding: 0 5px; box-sizing: border-box; border-radius: 12px; background: #d8202e; border: 2px solid var(--ink); color: #fff; font: 800 14px/20px var(--disp); }
+@media (max-height: 480px) { .wz-box { height: 84px; font-size: 64px; } .wz-box .bild3 { width: 84px; height: 84px; } }

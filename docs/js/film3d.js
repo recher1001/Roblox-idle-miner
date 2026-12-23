@@ -2461,6 +2461,57 @@
     }
 
     // ==================================================================
+    // WINTERZAUBER - nur in der Weihnachtszeit
+    // ==================================================================
+    if (IM.Winter) {
+      shots.push({
+        ch: "Winter",
+        when: function () {
+          return IM.Winter.on() && !!IM.Winter._().tree;
+        },
+        dur: BAR * 3,
+        tr: "wipe",
+        level: 2,
+        cam: function (k, t, o, p, l) {
+          var x = -94 + t * 15;
+          var e = EASE.io(Math.max(0, Math.min(1, (k - 0.45) / 0.4)));
+          p.set(x + lerp(19, 6, e), lerp(18, 7, e), lerp(103, 78, e));
+          l.set(lerp(x + 6, -77, e), lerp(22, 11, e), lerp(82, 112, e));
+          o.fov = 54;
+        },
+        cap: { t: "🎄 Winterzauber", s: "Der Schlitten wirft <b>Geschenke</b> ab. Unterm Baum liegt <b>jeden Tag</b> eins für dich!" },
+        say: "Ho, ho, ho! Festhalten!",
+        enter: function (c) {
+          daytime(0.35);
+          IM.Winter.film = true;
+          c.s = IM.Winter.makeSled();
+          sfx("schellen", 0.8);
+          c.at(0.95, function () {
+            sfx("schellen", 0.7);
+          });
+          c.at(1.9, function () {
+            sfx("schellen", 0.6);
+          });
+          c.at(BAR * 1.9, function () {
+            sfx("glocken", 1);
+            Vx.sparks(-76, 20, 112, 60, [0xffd23a, 0xffffff, 0xff5a5a], { speed: 12, up: 9, life: 1.4 });
+          });
+        },
+        upd: function (c, t, k, dt) {
+          var x = -94 + t * 15;
+          c.s.g.position.set(x, 21 + Math.sin(t * 1.4) * 1.2, 82);
+          c.s.g.rotation.set(-Math.cos(t * 1.4) * 0.07, HP / 2, 0, "YXZ");
+          IM.Winter.liven(c.s, dt, t);
+          if (Math.random() < dt * 30) Vx.sparks(x - 5, 21, 82, 1, [0xffe9a0, 0xffffff], { speed: 2, up: 1, life: 0.9 });
+        },
+        exit: function (c) {
+          IM.Winter.film = false;
+          if (c.s) c.s.g.parent.remove(c.s.g);
+        },
+      });
+    }
+
+    // ==================================================================
     // TANZEN - Abendparty auf der Tanzfläche, Noten im Takt
     // ==================================================================
     var DP = S.SPOTS.dance;

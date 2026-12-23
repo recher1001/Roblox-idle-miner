@@ -916,6 +916,7 @@ var rebirthPop = function () {
       if (mc) chips = mc + chips.replace(/<(button|span) class="chip chip-boss.*?<\/\1>/, "");
     }
     if (!away && IM.Fun && IM.Fun.chip && !(IM.Fight && IM.Fight.active()) && chips.indexOf("chip-boss") < 0) chips = IM.Fun.chip() + chips;
+    if (!away && IM.Winter) chips = IM.Winter.chip() + chips;
     if (IM.Show && !(IM.Fight && IM.Fight.active())) chips = IM.Show.chip() + chips;
     if (chips !== chipCache) {
       chipCache = chips;

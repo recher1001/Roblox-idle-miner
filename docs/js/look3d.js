@@ -40,6 +40,7 @@
     { Id: "crown", Name: "Goldkrone", Need: "Mache 5 Rebirths", has: reb(5) },
     { Id: "ice", Name: "Kristallkrone", Cost: 120 },
     { Id: "dino", Name: "Dino-Kapuze", Cost: 90, tint: 1 },
+    { Id: "santa", Name: "Weihnachtsmütze", Need: "Fang 3 Geschenke (🎄 im Winter)", has: stat("gift", 3), tint: 1 },
   ];
   var BACKS = [
     { Id: "none", Name: "Nichts" },
@@ -199,7 +200,7 @@
     } else if (fit === "overalls") L.sleeves = "short";
     if ((v = val(code, "hat")) !== null) {
       L.hat = v;
-      L.hatColor = v === "frog" ? 0x5ac84a : v === "dino" ? 0x2fa46a : v === "helmet" ? 0xffc21a : v === "tophat" ? 0x1c1c26 : v === "wizard" ? 0x5a3ad8 : v === "cat" ? 0x3a3440 : v === "crown" ? 0xffd34a : IM.Models.lerpHex(top, 0x000000, 0.2);
+      L.hatColor = v === "frog" ? 0x5ac84a : v === "dino" ? 0x2fa46a : v === "helmet" ? 0xffc21a : v === "tophat" ? 0x1c1c26 : v === "wizard" ? 0x5a3ad8 : v === "cat" ? 0x3a3440 : v === "santa" ? 0xd8202e : v === "crown" ? 0xffd34a : IM.Models.lerpHex(top, 0x000000, 0.2);
     }
     if ((v = val(code, "hatC")) !== null) L.hatColor = v;
     if ((v = val(code, "back")) !== null && v !== "none") {

@@ -241,6 +241,24 @@
     coins: function (b, t) {
       for (var i = 0; i < 7; i++) tone(b, t + i * 0.055, "triangle", 1500 + Math.random() * 1700, 0, 0.12, 0.07);
     },
+    // Schlittenglocken, Glockenschlag, Schnee, Plopp
+    schellen: function (b, t) {
+      for (var i = 0; i < 4; i++)
+        [4200, 5300, 6700].forEach(function (f) {
+          tone(b, t + i * 0.22, "sine", f + Math.random() * 120, 0, 0.13, i % 2 ? 0.028 : 0.05);
+        });
+      for (var k = 0; k < 4; k++) noise(b, t + k * 0.22, "highpass", 7000, 6000, 0.07, 0.07);
+    },
+    glocken: function (b, t) {
+      [[0, 1319], [0.16, 1047], [0.32, 1175], [0.5, 784], [0.86, 1047]].forEach(function (q) {
+        tone(b, t + q[0], "sine", q[1], 0, 1.1, 0.12);
+        tone(b, t + q[0], "sine", q[1] * 2.76, 0, 0.5, 0.035);
+      });
+    },
+    schnee: function (b, t) {
+      noise(b, t, "lowpass", 2400, 500, 0.16, 0.5, 0.002);
+      noise(b, t + 0.03, "bandpass", 3600, 1800, 0.1, 0.16);
+    },
     sparkle: function (b, t) {
       [1047, 1319, 1568, 2093, 2637, 3136].forEach(function (f, i) {
         tone(b, t + i * 0.05, "sine", f, f, 0.3, 0.07);
@@ -463,7 +481,9 @@
   TRACKS.party3 = song({ Name: "Goldrausch-Hopser", Icon: "🤠", bpm: 116, root: 123.5, chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], kick: "x.......x.......", clap: "....x.......x...", hat: "x.xxx.xxx.xxx.xx", bass: "x.......o.......", stab: "....x.......x...", wave: "triangle", pluck: 1, lead: "c.e.g...j.g.e... h.h.l...j...h... g.g.j...l.j.g... e...g...e.b.c..." });
   TRACKS.party4 = song({ Name: "Neon-Nacht", Icon: "🌃", bpm: 104, root: 110, chords: [[-4, 0, 3, 7], [-2, 2, 5, 9], [0, 3, 7, 10], [0, 3, 7, 10]], kick: "x.......x..x....", clap: "....x.......x...", hat: "x.x.x.x.x.x.x.x.", bass: "x.x.x.x.x.x.x.x.", stab: "x...............", wave: "sawtooth", arp: 1, lead: "j.....h...f..... h...f...e....... c.....f...j..... m...j...h......." });
   TRACKS.party5 = song({ Name: "Tropen-Tunnel", Icon: "🌴", bpm: 100, root: 116.5, chords: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], kick: "x...x...x...x...", clap: "...x..x....x..x.", hat: "..x...x...x...x.", bass: "x..x..x.x..x..x.", stab: "...x..x....x..x.", wave: "sine", pluck: 1, lead: "g..g..j...g.e... g..g..l...j.g... h..h..l...o.l... j..i..j...n....." });
-  A.PARTY = ["party0", "party1", "party2", "party3", "party4", "party5"].map(function (id) {
+  // Melodie: James Lord Pierpont, 1857 (gemeinfrei)
+  TRACKS.party6 = song({ Name: "Jingle Bells", Icon: "🔔", bpm: 104, root: 130.8, chords: [[0, 4, 7], [0, 4, 7], [5, 9, 12], [7, 11, 14]], kick: "x.......x.......", clap: "....x.......x...", hat: "x.x.x.x.x.x.x.x.", bass: "x...o...x...o...", stab: "..x...x...x...x.", wave: "triangle", pluck: 1, lead: "g.g.g...g.g.g... g.j.c..eg....... h.h.h..hh.g.g.gg g.e.e.g.e...j..." });
+  A.PARTY = ["party0", "party1", "party2", "party3", "party4", "party5", "party6"].map(function (id) {
     return { Id: id, T: TRACKS[id] };
   });
   function partyStep(m, t) {

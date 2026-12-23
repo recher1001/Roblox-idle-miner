@@ -207,7 +207,7 @@
       // jemand hat an der Jukebox ein Lied gewählt
       if (p.name && N.onJuke && t - (p.jukeT || 0) > 8) {
         p.jukeT = t;
-        N.onJuke(fnum(m.i, 0, 5, 0) | 0, p);
+        N.onJuke(fnum(m.i, 0, IM.Audio.PARTY.length - 1, 0) | 0, p);
       }
     } else if (m.t === "mt") {
       if (p.name && N.onMeteor) N.onMeteor(m.id, { s: fnum(m.s, 0, 1e12, 0), d: fnum(m.d, 0, 1e5, 0), k: m.k ? 1 : 0 }, p);
@@ -220,6 +220,9 @@
         p.hzT = t;
         N.onHeart(p);
       }
+    } else if (m.t === "sw") {
+      // Schneeball eines Mitspielers (nur zum Anschauen)
+      if (p.name && IM.Winter) IM.Winter.onMsg(m.id, { x: fnum(m.x, -400, 400, 0), y: fnum(m.y, -5, 80, 0), z: fnum(m.z, -400, 400, 0), a: fnum(m.a, -7, 7, 0), v: fnum(m.v, -40, 60, 0), n: fnum(m.n, 0, 1e9, 0) }, p);
     } else if (m.t === "fp") {
       // Farben-Party: Startzeit eines Mitspielers (Inhalt prüft party.js)
       if (p.name && IM.Party) IM.Party.onMsg(m.id, m);
@@ -369,6 +372,11 @@
   N.sendParty = function (msg) {
     if (!started) return;
     msg.t = "fp";
+    send(msg);
+  };
+  N.sendSnow = function (msg) {
+    if (!started) return;
+    msg.t = "sw";
     send(msg);
   };
   /** Tauschen mit genau einem Spieler */

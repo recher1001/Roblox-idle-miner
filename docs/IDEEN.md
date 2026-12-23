@@ -150,3 +150,11 @@
 - ✅ Geht auch im Pets-Menü, mit Knopf „Alle verschmelzen“
 - ✅ Tausch-Tina und „Freilassen“ rühren verschmolzene Pets nie an
 - ✅ Erfolg „Verschmelzer“, Aufgabe, Admin-Befehle und neue Filmszene
+
+## Winterzauber (1. Dezember bis 6. Januar)
+- ✅ Schnee liegt auf der ganzen Karte, es schneit statt zu regnen
+- ✅ Großer Weihnachtsbaum mit Musik: jeden Tag ein Geschenk, vom 24. bis 26. Dezember ein besonders großes mit goldenem Pinguin
+- ✅ Opa Bruno fliegt alle 10 Minuten mit dem Rentier-Schlitten über die Straße und wirft 8 Geschenke an Fallschirmen ab (für alle gleichzeitig)
+- ✅ Schneebälle werfen: auf Schneemänner und Mitspieler
+- ✅ Neu zu holen: Reittier „Rentier“, Weihnachtsmütze, zwei Erfolge, ein Lied für die Jukebox
+- ✅ Admin: Winter an/aus/nach Kalender, Schlitten rufen, Geschenk erneuern, Schneebälle

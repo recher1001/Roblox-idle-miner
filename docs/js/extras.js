@@ -65,6 +65,7 @@
     { Id: "tri", Name: "Triceratops", Icon: "🦏", Speed: 1.6, Need: "Bring 3 Dino-Eier ins Nest (🌋 Dino-Vulkan)", has: function () { return vulkan("Eggs") >= 3; } },
     { Id: "rex", Name: "T-Rex", Icon: "🦖", Speed: 2, Need: "Besiege den Magma-Rex (🌋 Dino-Vulkan)", has: function () { return vulkan("Boss") >= 1; } },
     { Id: "duck", Name: "Riesen-Goldente", Icon: "🦆", Speed: 2, Need: "Finde alle 40 Goldenten", has: function () { return !!IM.Enten && IM.Enten.all(); } },
+    { Id: "ren", Name: "Rentier", Icon: "🦌", Speed: 1.7, Need: "Fang 12 Geschenke vom Schlitten (🎄 im Winter)", has: function (d) { return d.S.gift >= 12; } },
   ];
   function vulkan(k) {
     return (G.data && G.data.Vulkan && G.data.Vulkan[k]) || 0;
@@ -101,6 +102,8 @@
     { Id: "vein", Icon: "🌟", Name: "Goldnase", Text: "Hacke % Goldadern in der Mine auf", T: [1, 15, 80] },
     { Id: "wear", Icon: "🎩", Name: "Modestar", Text: "Besitze % besondere Kleidungsstücke", T: [1, 8, 18], val: function () { return IM.Look ? IM.Look.owned() : 0; } },
     { Id: "fuse", Icon: "✨", Name: "Verschmelzer", Text: "Verschmelze %-mal drei gleiche Pets", T: [1, 10, 60] },
+    { Id: "gift", Icon: "🎁", Name: "Geschenkejäger", Text: "Fang % Winter-Geschenke", T: [5, 40, 150] },
+    { Id: "snow", Icon: "⛄", Name: "Schneeballprofi", Text: "Triff % Schneemänner um", T: [3, 25, 120] },
     { Id: "farben", Icon: "🎨", Name: "Farbenkönig", Text: "Gewinne die Farben-Party %-mal", T: [1, 10, 50], val: function () { return IM.Party ? IM.Party.wins() : 0; } },
     { Id: "tausch", Icon: "🤝", Name: "Tauschmeister", Text: "Tausche %-mal mit Tina oder Freunden", T: [1, 15, 80], val: function () { return IM.Tausch ? IM.Tausch.sum() : 0; } },
     { Id: "ente", Icon: "🦆", Name: "Entenforscher", Text: "Finde % versteckte Goldenten", T: [3, 16, 40], val: function () { return IM.Enten ? IM.Enten.count() : 0; } },
@@ -161,7 +164,7 @@
   // ------------------------------------------------------------------
   // Spielstand
   // ------------------------------------------------------------------
-  var STATS = ["fuse", "flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel", "vein", "crystal", "party", "wear"];
+  var STATS = ["gift", "snow", "fuse", "flip", "glide", "boing", "cannon", "ride", "coin", "fish", "obby", "nugget", "chicken", "ghost", "fever", "dance", "wheel", "vein", "crystal", "party", "wear"];
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
   }
@@ -179,6 +182,7 @@
     if (IM.Book) d.Book = IM.Book.clean(r.Book);
     if (IM.Haus) d.Haus = IM.Haus.cleanData(r.Haus);
     if (IM.Tausch) d.Tausch = IM.Tausch.clean(r.Tausch);
+    if (IM.Winter) d.Winter = IM.Winter.clean(r.Winter);
     if (IM.Party) d.Farben = IM.Party.clean(r.Farben);
     if (IM.Enten) d.Enten = IM.Enten.clean(r.Enten);
     STATS.forEach(function (k) {
@@ -485,6 +489,7 @@
     var P = (IM.Play && IM.Play.places()) || [];
     var html = '<p class="note">Tippe auf einen Ort, dann zeigt dir der gelbe Pfeil den Weg.</p><div class="lk-grid">';
     P.forEach(function (p) {
+      if (p.hide && p.hide()) return;
       html += '<div class="lk ort"><img alt="" loading="lazy" src="img/orte/' + p.id + '.webp"><b>' + p.icon + " " + esc(p.name) + "</b><small>" + esc(p.text) + "</small>" + btn("btn-blue btn-small", "👉 Zeig mir", "exGo", p.id) + "</div>";
     });
     if (IM.More) {
@@ -685,6 +690,7 @@
       } else if (what === "buch" || what === "buchleer") IM.Book.admin(what === "buch" ? "voll" : "leer");
       else if (/^tausch/.test(what)) return IM.Tausch.admin(what);
       else if (/^fuse/.test(what)) return IM.Fusion.admin(what);
+      else if (/^winter/.test(what)) return IM.Winter.admin(what);
       else if (/^farben/.test(what)) return IM.Party.admin(what);
       else if (/^ente/.test(what)) return IM.Enten.admin(what);
       else if (what === "reset") G.data.Extra = clean({});

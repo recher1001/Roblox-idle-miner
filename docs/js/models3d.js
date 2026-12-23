@@ -821,10 +821,26 @@
 
   // Hüte, unter denen man die Frisur noch sieht
   var OPEN_HATS = { phones: 1, halo: 1, cat: 1 };
+  // Weihnachtsmütze: Plüschrand, Zipfel hängt zur Seite, Bommel
+  function santaHat(mg, c) {
+    var i;
+    for (i = 0; i < 16; i++) {
+      var a = (i / 16) * Math.PI * 2;
+      mg.add("ball", Math.sin(a) * 0.76, 1.34, Math.cos(a) * 0.76, 0.46, 0.42, 0.46, i % 2 ? 0xffffff : 0xf0f4fb);
+    }
+    var z = [[0, 1.5, 1.52, 0.8], [0.03, 1.78, 1.36, 0.72], [0.12, 2.04, 1.14, 0.64], [0.28, 2.25, 0.92, 0.56], [0.5, 2.38, 0.72, 0.48], [0.73, 2.38, 0.56, 0.42], [0.93, 2.27, 0.44, 0.38], [1.07, 2.1, 0.34, 0.34]];
+    for (i = 0; i < z.length * 2 - 1; i++) {
+      var p = z[i >> 1];
+      var q = z[Math.min(z.length - 1, (i + 1) >> 1)];
+      mg.add("ball2", (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -i * 0.01, (p[2] + q[2]) / 2, (p[3] + q[3]) / 2, (p[2] + q[2]) / 2, c);
+    }
+    mg.add("ball", 1.13, 1.86, -0.14, 0.42, 0.42, 0.42, 0xffffff);
+  }
   function hatA(mg, L) {
     var c = L.hatColor;
     var m = { helmet: "h_helmet", cap: "h_cap", beanie: "h_beanie", tophat: "h_tophat", cowboy: "h_cowboy", crown: "h_crown" }[L.hat];
     if (m) mg.asset(hn(m), 0, 0, 0, c);
+    else if (L.hat === "santa") santaHat(mg, c);
     else if (L.hat !== "none" && L.hat !== "halo" && IM.Assets.has("w_" + L.hat)) mg.asset("w_" + L.hat, 0, 0, 0, c);
   }
   // Rückenteile und bewegliche Hüte (Kleiderschrank, look3d.js)
@@ -993,6 +1009,9 @@
         mg.add("ball2", 0, 1.44, 0, 1.7, 1.0, 1.7, c);
         mg.box(-0.72, 1.36, 0.55, 0.72, 1.46, 1.35, c);
         mg.add("ball", 0, 1.94, 0, 0.2, 0.12, 0.2, 0xffffff);
+        break;
+      case "santa":
+        santaHat(mg, c);
         break;
       case "beanie":
         mg.add("ball2", 0, 1.5, 0, 1.72, 1.35, 1.72, c);

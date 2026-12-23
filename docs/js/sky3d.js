@@ -119,6 +119,8 @@
     var into = t - slot * SLOT;
     var before = slotKind(slot - 1);
     if ((before === "rain" || before === "storm") && id !== "rain" && id !== "storm" && into < 75 && nightOf(phase()) < 0.2) return "bow";
+    // im Winterzauber schneit es, statt zu regnen
+    if (IM.Winter && IM.Winter.on() && (id === "rain" || id === "petals")) return "snow";
     if (id === "clear" && nightOf(phase()) > 0.6 && rnd(slot, 2) < 0.7) return "aurora";
     return id;
   }
@@ -614,6 +616,8 @@
     var uw = Sk.uWet;
     var fast = snap || Sk.weather ? 0.35 : 1;
     us.value = Math.max(0, Math.min(1, us.value + (tgt.snow ? dt / (45 * fast) : -dt / (70 * fast))));
+    var lie = IM.Winter ? IM.Winter.snow() : 0;
+    if (us.value < lie) us.value = snap ? lie : Math.min(lie, us.value + dt / 6);
     uw.value = Math.max(0, Math.min(1, uw.value + (tgt.rain ? dt / (14 * fast) : -dt / (50 * fast))));
     o.gray += (Math.max(tgt.storm * 1, tgt.rain * 0.8, tgt.snow * 0.85, tgt.fog * 0.95) - o.gray) * (hold ? 1 : Math.min(1, k * 0.8));
     // unter der Erde ist es immer gleich hell

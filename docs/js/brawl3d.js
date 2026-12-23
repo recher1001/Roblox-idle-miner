@@ -655,6 +655,7 @@
       dropCarry("throw");
       return true;
     }
+    if (IM.Winter && IM.Winter.throwBall()) return true;
     if (me.atk) {
       me.queue = me.atk.t > 0.1;
       return true;
@@ -679,6 +680,10 @@
     }
     sfx(blade ? "slash" : "whoosh", 0.35);
     return true;
+  };
+  /** nur die Bewegung (Schneeball werfen) */
+  Br.swing = function () {
+    me.atk = { t: 0, dur: 0.27, step: 0, clip: CLIPS[0], done: true };
   };
   function strike(a) {
     var p = X.player;
@@ -923,7 +928,9 @@
   function tickUi() {
     var fightNow = clock - fightT < 6 || me.hp < me.max;
     var show = fightNow && !blocked();
-    var ico = carry ? "🫳" : Br.BLADES[Br.data().Blade].Icon;
+    var wb = IM.Winter ? IM.Winter.balls() : 0;
+    var ico = carry ? "🫳" : wb ? "❄️" : Br.BLADES[Br.data().Blade].Icon;
+    if (btn.dataset.n !== String(wb || "")) btn.dataset.n = String(wb || "");
     var sig = (show ? Math.round((me.hp / me.max) * 100) : -1) + "|" + ico + "|" + Math.ceil(me.pow) + "|" + me.max;
     if (sig !== uiSig) {
       uiSig = sig;
