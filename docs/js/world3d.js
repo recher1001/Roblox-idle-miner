@@ -4246,6 +4246,7 @@
   var guide = null;
   var guideObj = null;
   var guideGround = null;
+  var guideM = null;
   var guideY = 0;
   W.setGuide = function (g) {
     guide = g;
@@ -4286,19 +4287,29 @@
     });
     var gg = new THREE.ShapeGeometry(sh);
     gg.rotateX(Math.PI / 2);
-    var back = new THREE.MeshBasicMaterial({ color: 0x5a2600, side: THREE.DoubleSide });
-    var front = new THREE.MeshBasicMaterial({ color: 0xffd62a, side: THREE.DoubleSide });
-    front.color.setRGB(2.1, 1.55, 0.12); // hell genug, auch im Schnee und bei Nacht
-    guideGround = new THREE.Group();
-    for (var gi = 0; gi < 7; gi++) {
-      var one = new THREE.Group();
-      var a = new THREE.Mesh(gg, back);
-      a.scale.setScalar(1.24);
-      a.position.set(0, -0.06, -0.02);
-      one.add(a);
-      one.add(new THREE.Mesh(gg, front));
-      guideGround.add(one);
+    // Rand und Pfeil in einem Netz, alle sieben mit einem Zeichenaufruf
+    var gp = gg.attributes.position;
+    var gi0 = gg.index.array;
+    var vp = [];
+    var vc = [];
+    var ix = [];
+    for (var side = 0; side < 2; side++) {
+      for (var gv = 0; gv < gp.count; gv++) {
+        var gk = side ? 1 : 1.24;
+        vp.push(gp.getX(gv) * gk, side ? 0 : -0.06, gp.getZ(gv) * gk - (side ? 0 : 0.02));
+        // hell genug, auch im Schnee und bei Nacht
+        if (side) vc.push(2.1, 1.55, 0.12);
+        else vc.push(0.102, 0.019, 0);
+      }
+      for (gv = 0; gv < gi0.length; gv++) ix.push(gi0[gv] + side * gp.count);
     }
+    var gm = new THREE.BufferGeometry();
+    gm.setAttribute("position", new THREE.Float32BufferAttribute(vp, 3));
+    gm.setAttribute("color", new THREE.Float32BufferAttribute(vc, 3));
+    gm.setIndex(ix);
+    guideM = new THREE.Matrix4();
+    guideGround = new THREE.InstancedMesh(gm, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 7);
+    guideGround.frustumCulled = false;
     guideGround.visible = false;
     guideGround.userData.keep = true;
     scene.add(guideGround);
@@ -4328,14 +4339,16 @@
       var ph = (clock * 1.5) % 1;
       var Zn = IM.Zones && IM.Zones.cur;
       var dl = Math.max(0.1, Math.sqrt(dx * dx + dz * dz));
-      guideGround.children.forEach(function (c, i) {
+      for (var i = 0; i < 7; i++) {
         var z = 3 + (i + ph) * 4;
-        c.position.z = z;
-        // in den Gebieten geht es bergauf und bergab
-        c.position.y = Zn ? clamp(Zn.floor(player.p.x + dx * z / dl, player.p.z + dz * z / dl) - guideY, -6, 9) : 0;
         // vorn und hinten sanft ein- und ausblenden (über die Größe)
-        c.scale.setScalar(Math.max(0.001, 1.6 * Math.min(1, (z - 3) / 2.4, (len - z) / 5)));
-      });
+        var gs = Math.max(0.001, 1.6 * Math.min(1, (z - 3) / 2.4, (len - z) / 5));
+        // in den Gebieten geht es bergauf und bergab
+        var gy = Zn ? clamp(Zn.floor(player.p.x + (dx * z) / dl, player.p.z + (dz * z) / dl) - guideY, -6, 9) : 0;
+        guideM.makeScale(gs, gs, gs).setPosition(0, gy, z);
+        guideGround.setMatrixAt(i, guideM);
+      }
+      guideGround.instanceMatrix.needsUpdate = true;
     }
   }
 
