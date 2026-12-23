@@ -2414,9 +2414,9 @@
         level: 2,
         cam: function (k, t, o, p, l) {
           var D = IM.Party.D;
-          var a = lerp(-2.3, -0.75, EASE.io(k));
-          var r = lerp(40, 29, EASE.io(k));
-          p.set(D[0] + Math.cos(a) * r, D[1] + lerp(17, 9.5, EASE.io(k)), D[2] + Math.sin(a) * r);
+          var a = lerp(-1.98, -1.16, EASE.io(k)); // zwischen den Lautsprecher-Türmen bleiben
+          var r = lerp(40, 31, EASE.io(k));
+          p.set(D[0] + Math.cos(a) * r, D[1] + lerp(17, 15.5, EASE.io(k)), D[2] + Math.sin(a) * r);
           l.set(D[0], D[1] + lerp(3, 1.6, k), D[2]);
           o.fov = 54;
         },
