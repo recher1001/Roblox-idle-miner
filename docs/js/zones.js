@@ -800,7 +800,7 @@
   }
   var fade = null;
   var going = 0;
-  function curtain(text, fn) {
+  function curtain(text, fn, id) {
     if (!fade) {
       fade = doc.createElement("div");
       fade.className = "zone-fade";
@@ -809,18 +809,49 @@
     going = 1;
     fade.innerHTML = text;
     fade.classList.add("on");
-    root.setTimeout(function () {
-      // erst jetzt bauen: so sieht man den Titel statt eines Ruckelns
-      try {
-        fn();
-      } catch (e) {
-        if (root.console) root.console.error(e);
-      }
+    function open() {
       root.setTimeout(function () {
         going = 0;
         fade.classList.remove("on");
       }, 420);
+    }
+    root.setTimeout(function () {
+      // erst jetzt bauen: so sieht man den Titel statt eines Ruckelns
+      need(id, function (ok) {
+        if (!ok) {
+          IM.UI.toast("📡 Das Gebiet konnte nicht geladen werden. Prüfe dein Internet und versuch es nochmal.", "warn");
+          return open();
+        }
+        try {
+          fn();
+        } catch (e) {
+          if (root.console) root.console.error(e);
+        }
+        open();
+      });
     }, 340);
+  }
+  // Die Modelle der Gebiete kommen erst nach dem Start: so ist das Spiel schneller da
+  var PACK = { wald: "assets_wald", kueste: "assets_kueste", frost: "assets_frost" };
+  function need(id, cb) {
+    if (!id || !PACK[id]) return cb(true);
+    IM.World.late(PACK[id], cb);
+  }
+  var ahead = 0;
+  function loadAhead(dt) {
+    if (ahead < 0) return;
+    ahead += dt;
+    if (ahead < 12) return;
+    ahead = -1;
+    // nacheinander, damit nichts ruckelt
+    var l = ["assets_shop", "assets_kraefte", PACK.wald, PACK.kueste, PACK.frost, "assets_fische"];
+    (function next() {
+      if (!l.length) return;
+      IM.World.late(l.shift(), function (ok) {
+        if (ok) root.setTimeout(next, 4000);
+        else ahead = 0;
+      });
+    })();
   }
   Zs.going = function () {
     return !!going;
@@ -861,7 +892,7 @@
       }
       if (d.enter) d.enter(d.zone);
       if (Zs.onEnter) Zs.onEnter(id);
-    });
+    }, id);
     return true;
   };
   Zs.leave = function (fast) {
@@ -893,6 +924,7 @@
   };
   Zs.tick = function (dt, clock) {
     if (!X) return;
+    loadAhead(dt);
     var P = X.player.p;
     var other = IM.Play.busy() || IM.World.mineView;
     if (Zs.cur && other) {
@@ -917,6 +949,10 @@
         var to = order.filter(function (id) {
           return Math.hypot(P.x - defs[id].ox, P.z - defs[id].oz) < defs[id].R + 40;
         })[0];
+        if (to && PACK[to] && !defs[to].zone && !IM.World.lateOk(PACK[to])) {
+          need(to, function () {});
+          return;
+        }
         if (to) {
           var d = defs[to];
           if (!d.zone) d.zone = new Zone(d);

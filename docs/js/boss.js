@@ -437,7 +437,7 @@
     var done = Bo.done(b.id);
     var kind = b.open && !done ? b.kind : KINDS[(Math.floor(now() / BC.Period) + 1) % KINDS.length];
     var o = others(b.id);
-    var html = '<div class="boss-card" style="--bc:' + kind.Color + '"><div class="boss-ic">' + kind.Icon + '</div><div class="boss-tx"><h3>' + esc(kind.Name) + "</h3>";
+    var html = '<div class="boss-card" style="--bc:' + kind.Color + '"><div class="boss-ic">' + IM.UI.bild("boss:" + KINDS.indexOf(kind), kind.Icon) + '</div><div class="boss-tx"><h3>' + esc(kind.Name) + "</h3>";
     if (b.open && !done) {
       html += '<p>Er ist wach! Noch <b>' + F.formatDuration(b.left) + "</b>" + (o.n ? " · " + o.n + " kämpfen schon" : "") + "</p>";
       html += h.btn("btn-red btn-big", "⚔️ Mitkämpfen!", "bossJoin");

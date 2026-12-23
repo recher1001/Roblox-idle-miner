@@ -524,6 +524,11 @@
   }
 
   /** Figur eines Liga-Gegners (fürs Bild im Menü) */
+  /** Figur für Bilder in Menüs: Rivale nach Nummer */
+  Ft.rivalFigur = function (i) {
+    var rv = IM.Raid.RIVALS[i];
+    return rv ? enemyModel({ name: rv.Name, rarity: ["Uncommon", "Rare", "Epic", "Legendary", "Mythic"][Math.min(4, i)] }) : null;
+  };
   Ft.ligaFigur = function (i) {
     var b = Cb.LADDER[i];
     return enemyModel({ name: b.Name, rarity: b.Rarity, boss: b.Boss || null });
@@ -2106,7 +2111,7 @@
       if (r.Items) html += IM.Items.dropHtml(r.Items);
       if (r.RatingNow) {
         var ti = Cb.tier(r.RatingNow);
-        html += '<div class="dr-tier" style="--tc:' + ti.Color + '"><span>' + ti.Icon + "</span><div><b>" + ti.Name + " · " + r.RatingNow + '</b><div class="bar"><i style="width:' + Math.round(ti.frac * 100) + '%"></i></div></div></div>';
+        html += '<div class="dr-tier" style="--tc:' + ti.Color + '"><span>' + U.bild("obj:rg" + ti.Name, ti.Icon) + "</span><div><b>" + ti.Name + " · " + r.RatingNow + '</b><div class="bar"><i style="width:' + Math.round(ti.frac * 100) + '%"></i></div></div></div>';
         if (r.TierUp) html += '<p class="dr-new big">🎉 Aufstieg: ' + r.TierUp.Icon + " " + r.TierUp.Name + "!</p>";
       }
       if (r.First && cfg.kind === "ladder") html += '<p class="dr-new">🎉 Erster Sieg gegen ' + esc(cfg.name) + "! Doppelte Pokale" + (r.Gems ? " und Gems" : "") + ".</p>";
@@ -3575,6 +3580,21 @@
     if (U.touch) return '<p class="note">🎮 <b>👊</b> Schlag-Kombo (4 Schläge) · <b>Kraft-Knöpfe</b> · <b>💨</b> Ausweichen · <b>🛡️</b> halten: Blocken · <b>⤒</b> Springen</p>';
     return '<p class="note">🎮 <b>Klick / F</b>: Schlag-Kombo (4 Schläge, halten = weiter) · <b>Z X C V</b> (oder 1–4): Kräfte · <b>Q</b>: Ausweichen · <b>R</b> halten: Blocken · <b>Leertaste</b>: Springen</p>';
   }
+  function mgrBild(m, icon) {
+    var img = W && W.ok && W.portrait ? W.portrait(m) : null;
+    return img ? '<img class="bild3" alt="" src="' + img + '">' : icon;
+  }
+  /** kurze Zeichen für eine Fähigkeit: Schaden und was sie Besonderes macht */
+  function skillTags(s) {
+    var o = [];
+    if (s.Dmg) o.push("💥 " + Math.round(s.Dmg * (s.Hits || s.Count || 1) + (s.Final ? s.Final.Dmg : 0)));
+    if (s.Shield) o.push("🛡️ " + s.Shield);
+    if (s.Freeze) o.push("friert ein");
+    else if (s.Slow) o.push("bremst");
+    if (s.Pull) o.push("zieht ran");
+    if (s.Up) o.push("wirft hoch");
+    return o.join(" · ");
+  }
   function rarColor(r) {
     var d = F.rarityDef(r);
     return d ? d.Color : "#fff";
@@ -3590,6 +3610,13 @@
     var pw = Cb.power(c.Power);
     var ml = Cb.mastery(pw.Id, c);
     if (!tab) tab = (G.data.PlayerLevel || 1) >= IM.Config.Raid.MinLevel ? "raid" : "ladder";
+    var bn = IM.Boss.now();
+    var tabs = [["raid", "🥷 Überfall"], ["boss", "🐲 Weltboss" + (bn.open && !IM.Boss.done(bn.id) ? " ❗" : "")], ["pvp", "🌍 PvP"], ["ladder", "🏟️ Liga"], ["powers", "✨ Kräfte"], ["train", "🥊 Training"]];
+    html += '<div class="tabs">';
+    tabs.forEach(function (t) {
+      html += '<button class="tab' + (tab === t[0] ? " on" : "") + '"' + h.attr("duelTab", t[0]) + ">" + t[1] + "</button>";
+    });
+    html += "</div>";
     if (tab !== "raid" && tab !== "boss" && tab !== "pvp") {
       html += '<div class="duel-head">';
       html += '<div class="dh-box"><span class="dh-big">🏆 ' + c.Trophies + '</span><span class="dh-sub">Pokale (Rekord ' + c.Best + ")</span></div>";
@@ -3598,13 +3625,6 @@
       html += '<div class="dh-box"><span class="dh-big">' + pw.Icon + " " + esc(pw.Name) + '</span><span class="dh-sub">Meisterschaft ' + ml.level + '</span><div class="bar"><i style="width:' + Math.round(ml.frac * 100) + '%"></i></div></div>';
       html += "</div>";
     }
-    var bn = IM.Boss.now();
-    var tabs = [["raid", "🥷 Überfall"], ["boss", "🐲 Weltboss" + (bn.open && !IM.Boss.done(bn.id) ? " ❗" : "")], ["pvp", "🌍 PvP"], ["ladder", "🏟️ Liga"], ["powers", "✨ Kräfte"], ["train", "🥊 Training"]];
-    html += '<div class="tabs">';
-    tabs.forEach(function (t) {
-      html += '<button class="tab' + (tab === t[0] ? " on" : "") + '"' + h.attr("duelTab", t[0]) + ">" + t[1] + "</button>";
-    });
-    html += "</div>";
     if (tab === "raid") html += IM.Raid.panelHtml();
     else if (tab === "boss") html += IM.Boss.panelHtml();
     else if (tab === "ladder") {
@@ -3646,7 +3666,7 @@
         var p = Cb.power(bot.Power);
         var br = F.brainrotDef(m.Brainrot);
         html += '<div class="card duel-card' + (br ? " boss" : "") + '" style="--rc:' + rarColor(m.Rarity) + '">';
-        html += '<div class="card-head"><span class="card-icon">' + (br ? br.Icon : "👔") + "</span><div><h3>" + esc(br ? br.Name : m.Name) + '</h3><div class="sub">' + esc(F.rarityDef(m.Rarity).Name) + " · " + p.Icon + " " + esc(p.Name) + " · ❤️ " + bot.Hp + "</div></div></div>";
+        html += '<div class="card-head"><span class="card-icon lg-pic">' + mgrBild(m, br ? br.Icon : "👔") + "</span><div><h3>" + esc(br ? br.Name : m.Name) + '</h3><div class="sub">' + esc(F.rarityDef(m.Rarity).Name) + " · " + p.Icon + " " + esc(p.Name) + " · ❤️ " + bot.Hp + "</div></div></div>";
         html += h.btn("btn-blue", "⚔️ Duell", "duelMgr", String(m.Id), null, null, !W || !W.ok);
         html += "</div>";
       });
@@ -3654,7 +3674,7 @@
     } else if (tab === "pvp") {
       var N = IM.Net;
       var ti = Cb.tier(c.Rating);
-      html += '<div class="rank-card" style="--tc:' + ti.Color + '"><span class="rk-ic">' + ti.Icon + '</span><div class="rk-tx"><b>' + ti.Name + '</b><span>Rating ' + c.Rating + " · Rekord " + c.BestRating + '</span><div class="bar"><i style="width:' + Math.round(ti.frac * 100) + '%"></i></div><span>' + (ti.next ? "noch " + (ti.next.Min - c.Rating) + " bis " + ti.next.Icon + " " + ti.next.Name : "Höchster Rang!") + "</span></div>" + h.btn("btn-gold btn-big", "⚡ Schnelles Duell", "duelQuick", null, null, null, !W || !W.ok) + "</div>";
+      html += '<div class="rank-card" style="--tc:' + ti.Color + '"><span class="rk-ic">' + U.bild("obj:rg" + ti.Name, ti.Icon) + '</span><div class="rk-tx"><b>' + ti.Name + '</b><span>Rating ' + c.Rating + " · Rekord " + c.BestRating + '</span><div class="bar"><i style="width:' + Math.round(ti.frac * 100) + '%"></i></div><span>' + (ti.next ? "noch " + (ti.next.Min - c.Rating) + " bis " + ti.next.Icon + " " + ti.next.Name : "Höchster Rang!") + "</span></div>" + h.btn("btn-gold btn-big", "⚡ Schnelles Duell", "duelQuick", null, null, null, !W || !W.ok) + "</div>";
       html += '<p class="note">Wer zuerst <b>2 Runden</b> gewinnt, siegt. Sieg: 🏆 +12 und Rating · Niederlage: 🏆 −4. Findet sich niemand, übst du gegen einen 🤖 Bot (ohne Rating).' + (c.PvpStreak >= 2 ? " <b>🎯 Auf dich sind " + Cb.bounty(c.PvpStreak) + " Pokale Kopfgeld ausgesetzt!</b>" : " 🎯 Wer jemanden mit Siegesserie besiegt, bekommt Kopfgeld.") + "</p>";
       var peers = N && N.peers ? N.peers() : {};
       var ids = Object.keys(peers).filter(function (id) {
@@ -3671,22 +3691,24 @@
       html += '<div class="stake-info"><span>💰</span><p><b>Einsatz-Duell:</b> Ihr legt beide etwas hinein – einen Manager, ein Pet oder ein Item. Beide müssen zustimmen. Der Gewinner bekommt <b>beides</b>!</p></div>';
       html += '<p class="note">PvP-Bilanz: ' + c.PvpWins + " Siege · " + c.PvpLosses + " Niederlagen</p>";
     } else if (tab === "powers") {
-      html += '<p class="note">Kräfte kaufst du mit 🏆 Pokalen. Jede Kraft hat 4 Fähigkeiten (Z, X, C, V). C und V werden mit mehr <b>Meisterschaft</b> frei – kämpfe mit der Kraft, um sie zu steigern.</p>';
-      html += '<div class="cards duel-cards">';
+      html += '<p class="note">Kauf dir Kräfte mit 🏆 Pokalen aus gewonnenen Kämpfen. Je öfter du mit einer Kraft kämpfst, desto höher steigt ihre <b>Meisterschaft</b> – so werden alle vier Angriffe frei.</p>';
+      html += '<div class="cards pw-cards">';
       Cb.POWERS.forEach(function (p) {
         var owned = !!c.Owned[p.Id];
         var eq = c.Power === p.Id;
         var m = Cb.mastery(p.Id, c);
         html += '<div class="card power-card' + (eq ? " eq" : "") + '" style="--rc:' + hexCss(p.Color) + '">';
-        html += '<div class="card-head"><span class="card-icon">' + p.Icon + "</span><div><h3>" + esc(p.Name) + '</h3><div class="sub">' + esc(p.Desc) + "</div></div></div>";
-        if (owned) html += '<div class="sub">Meisterschaft ' + m.level + '</div><div class="bar"><i style="width:' + Math.round(m.frac * 100) + '%"></i></div>';
+        html += '<div class="pw-top"><span class="pw-pic">' + U.bild("obj:kr" + p.Id.charAt(0).toUpperCase() + p.Id.slice(1), p.Icon) + "</span><div><h3>" + esc(p.Name) + '</h3><div class="sub">' + esc(p.Desc) + "</div>";
+        if (owned) html += '<div class="pw-m"><span>Meisterschaft <b>' + m.level + '</b></span><div class="bar"><i style="width:' + Math.round(m.frac * 100) + '%"></i></div></div>';
+        html += "</div></div>";
         html += '<div class="pw-skills">';
         p.Skills.forEach(function (s) {
           var ok = owned && m.level >= Cb.SKILL_UNLOCK[s.Key];
-          html += '<div class="pw-sk' + (ok ? "" : " off") + '"><b>' + s.Key + "</b> " + s.Icon + " " + esc(s.Name) + '<span class="sub"> · ' + esc(Cb.describeSkill(s)) + (Cb.SKILL_UNLOCK[s.Key] > 1 ? " · ab M" + Cb.SKILL_UNLOCK[s.Key] : "") + "</span></div>";
+          var need = Cb.SKILL_UNLOCK[s.Key];
+          html += '<div class="pw-sk' + (ok ? "" : " off") + '"><i>' + s.Icon + "</i><div><b>" + esc(s.Name) + "</b><small>" + (owned && !ok ? "🔒 ab Meisterschaft " + need : skillTags(s)) + "</small></div>" + (U.touch ? "" : "<kbd>" + s.Key + "</kbd>") + "</div>";
         });
         html += "</div>";
-        if (eq) html += '<div class="tag" style="--rc:var(--gold)">✅ Ausgerüstet</div>';
+        if (eq) html += '<div class="pw-on">✅ Ausgerüstet</div>';
         else if (owned) html += h.btn("btn-green", "Ausrüsten", "powerEquip", p.Id);
         else html += h.btn("btn-gold", "Kaufen · 🏆 " + p.Price, "powerBuy", p.Id, null, null, c.Trophies < p.Price);
         html += "</div>";

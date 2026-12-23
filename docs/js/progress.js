@@ -376,11 +376,11 @@
     if (!q || q.Done) return null;
     switch (q.Type) {
       case "Work":
-        return { kind: "station", key: "Shaft:1", hint: "Tippe auf die Ebene, damit der Kumpel Erz abbaut!" };
+        return { kind: "station", key: "Shaft:1", hint: (IM.World && IM.World.ok ? "Lauf dem gelben Pfeil nach zur Mine und lass den Kumpel graben!" : "Tippe auf die Ebene, damit der Kumpel Erz abbaut!") };
       case "Sell":
         if (!B.isZero(d.Elevator.Stock)) return { kind: "station", key: "Warehouse", hint: "Tippe auf den Händler – er verkauft das Erz!" };
         if (!B.isZero(G.totalShaftStock())) return { kind: "station", key: "Elevator", hint: "Tippe auf den Aufzug – er holt das Erz nach oben!" };
-        return { kind: "station", key: "Shaft:1", hint: "Erst Erz abbauen: Tippe auf die Ebene!" };
+        return { kind: "station", key: "Shaft:1", hint: "Erst Erz abbauen: Geh zur Mine und lass den Kumpel graben!" };
       case "Upgrade":
       case "Level":
         return { kind: "button", button: "upgrades", key: q.Key || "Shaft:1", hint: "Öffne ⬆️ Upgrades und kaufe Stufen!" };

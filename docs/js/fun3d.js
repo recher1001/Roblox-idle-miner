@@ -208,6 +208,7 @@
   function startFish() {
     if (Pl.mode() || Pl.busy()) return;
     held = {};
+    if (IM.World.late) IM.World.late("assets_fische");
     fs = { st: "cast", t: 0, tap: false, bobY: 0, dip: 0 };
     pond.g.visible = true;
     X.player.p.set(SPOT[0], SPOT[1], SPOT[2]);
@@ -466,9 +467,12 @@
     var cash = E.pay(r.Sec * 0.6 * (neu ? 3 : 1) * (0.7 + q * 0.8));
     if (f.R === 4) G.addGems(3);
     setSt("show");
-    var m = f.Id === "stiefel" || f.Id === "kiste" ? null : Pl.model("fish");
+    var own = E.fishModel(f.Id);
+    var fine = IM.Assets.has(own);
+    var m = fine ? Pl.model(own) : f.Id === "stiefel" ? null : Pl.model("fish");
     var g = new T.Group();
-    if (m) {
+    if (fine) g.add(m);
+    else if (m) {
       m.traverse(function (n) {
         if (n.isMesh) {
           n.material = n.material.clone();
@@ -480,8 +484,7 @@
         }
       });
       g.add(m);
-    } else if (f.Id === "kiste") g.add(Pl.model("chestWood"));
-    else {
+    } else {
       var b = new T.Mesh(new T.BoxGeometry(0.8, 1.5, 0.8), std({ color: 0x5a3a1e }));
       var s = new T.Mesh(new T.BoxGeometry(0.8, 0.6, 1.6), std({ color: 0x4a2e18 }));
       s.position.set(0, -0.6, 0.45);

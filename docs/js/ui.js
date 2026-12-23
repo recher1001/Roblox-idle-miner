@@ -1404,8 +1404,8 @@ var rebirthPop = function () {
     html += '<span class="tag" style="--rc:' + r.Color + ";color:" + r.Color + '">' + esc(r.Name) + "</span> ";
     if (mut) html += '<span class="tag" style="--rc:' + mut.Color + '">' + mut.Icon + " " + esc(mut.Name) + " x" + mut.Mult + "</span>";
     html += "</div></div>";
-    html += '<div class="sub">' + areaName(m.Area) + " · " + (m.AssignedTo ? "📍 " + stationShort(m.AssignedTo) : "📦 Reserve") + "</div>";
-    html += '<div class="sub">' + (ab ? ab.Icon + " " + ab.Name + ": " + esc(F.abilityDescription(m)) : "") + " · ⚡ Tempo x" + F.passiveSpeed(m).toFixed(2).replace(/\.?0+$/, "") + "</div>";
+    html += '<div class="sub">' + areaName(m.Area) + " · " + (m.AssignedTo ? "📍 " + stationShort(m.AssignedTo) : "📦 Reserve") + " · 🏃 x" + F.passiveSpeed(m).toFixed(2).replace(/\.?0+$/, "") + "</div>";
+    html += '<div class="sub">' + (ab ? ab.Icon + " " + ab.Name + ": " + esc(F.abilityDescription(m)) : "") + "</div>";
     if (m.Stolen) html += '<div class="sub mgr-from">🥷 gestohlen von ' + esc(m.Stolen) + " · +" + Math.round(C.Raid.LootBonus * 100) + " % Beute-Bonus</div>";
     if (br) html += '<div class="sub">🧠 +' + Math.round(br.Income * F.mutationMult(m.Mutation) * 100) + "% Einkommen" + (m.AssignedTo ? "" : " (nur in der Basis!)") + "</div>";
     html += '<div class="row-btns">';

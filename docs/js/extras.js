@@ -49,6 +49,9 @@
     { Name: "Legendär", Color: "#ff9a1a", W: 0.8, Sec: 1200, Xp: 100 },
   ];
   E.FISH = FISH;
+  E.fishModel = function (id) {
+    return id === "kiste" ? "chestWood" : id === "eisfisch" ? "fiEis" : "fi" + id.charAt(0).toUpperCase() + id.slice(1);
+  };
   E.FISH_R = FR;
 
   // Reittiere: Speed = Tempo beim Laufen
@@ -437,7 +440,7 @@
     FISH.forEach(function (f) {
       var n = d.Fish[f.Id];
       var r = FR[f.R];
-      html += '<div class="fs' + (n ? "" : " no") + '" style="--rc:' + r.Color + '"><div class="fs-i">' + (n ? f.Icon : "❔") + "</div><b>" + (n ? f.Name : "???") + "</b><small>" + (n ? n + "x · größter " + d.Best[f.Id] + " cm" : when(f)) + "</small><em>" + r.Name + "</em></div>";
+      html += '<div class="fs' + (n ? "" : " no") + '" style="--rc:' + r.Color + '"><div class="fs-i">' + (n || (IM.World && IM.World.ok) ? IM.UI.bild("fi:" + f.Id, n ? f.Icon : "❔") : "❔") + "</div><b>" + (n ? f.Name : "???") + "</b><small>" + (n ? n + "x · größter " + d.Best[f.Id] + " cm" : when(f)) + "</small><em>" + r.Name + "</em></div>";
     });
     return html + "</div>";
   }
@@ -447,7 +450,7 @@
     MOUNTS.forEach(function (m) {
       var ok = m.has(d);
       var on = d.Mount === m.Id;
-      html += '<div class="lk' + (on ? " on" : ok ? "" : " no") + '"><div class="lk-i">' + m.Icon + "</div><b>" + m.Name + "</b><small>" + (ok ? "Tempo +" + Math.round((m.Speed - 1) * 100) + " %" : "🔒 " + m.Need) + "</small>" + (ok ? btn(on ? "btn-gold btn-small" : "btn-green btn-small", on ? "✅ Dabei" : "Nehmen", "exMount", m.Id) : "") + "</div>";
+      html += '<div class="lk' + (on ? " on" : ok ? "" : " no") + '"><div class="lk-i">' + IM.UI.bild("mnt:" + m.Id, m.Icon) + "</div><b>" + m.Name + "</b><small>" + (ok ? "Tempo +" + Math.round((m.Speed - 1) * 100) + " %" : "🔒 " + m.Need) + "</small>" + (ok ? btn(on ? "btn-gold btn-small" : "btn-green btn-small", on ? "✅ Dabei" : "Nehmen", "exMount", m.Id) : "") + "</div>";
     });
     html += '</div><h3>✨ Laufspuren</h3><div class="lk-grid">';
     TRAILS.forEach(function (m) {
@@ -461,12 +464,12 @@
     var P = (IM.Play && IM.Play.places()) || [];
     var html = '<p class="note">Tippe auf einen Ort, dann zeigt dir der gelbe Pfeil den Weg.</p><div class="lk-grid">';
     P.forEach(function (p) {
-      html += '<div class="lk"><div class="lk-i">' + p.icon + "</div><b>" + esc(p.name) + "</b><small>" + esc(p.text) + "</small>" + btn("btn-blue btn-small", "👉 Zeig mir", "exGo", p.id) + "</div>";
+      html += '<div class="lk ort"><img alt="" loading="lazy" src="img/orte/' + p.id + '.webp"><b>' + p.icon + " " + esc(p.name) + "</b><small>" + esc(p.text) + "</small>" + btn("btn-blue btn-small", "👉 Zeig mir", "exGo", p.id) + "</div>";
     });
     if (IM.More) {
       var n = IM.More.mapsLeft();
-      html += '<div class="lk"><div class="lk-i">🗺️</div><b>Schatzkarte</b><small>Such mit „heiß und kalt“ und grab den Schatz aus. Heute noch ' + n + "</small>" + (IM.More.hunting() ? btn("btn-red btn-small", "✖ Abbrechen", "huntStop", "") : btn("btn-gold btn-small", "🔍 Suchen", "huntStart", "")) + "</div>";
-      html += '<div class="lk"><div class="lk-i">📷</div><b>Fotomodus</b><small>Pose aussuchen und ein Bild von dir machen</small>' + btn("btn-pink btn-small", "📸 Los", "photoStart", "") + "</div>";
+      html += '<div class="lk ort"><img alt="" loading="lazy" src="img/orte/karte.webp"><b>🗺️ Schatzkarte</b><small>Such mit „heiß und kalt“ und grab den Schatz aus. Heute noch ' + n + "</small>" + (IM.More.hunting() ? btn("btn-red btn-small", "✖ Abbrechen", "huntStop", "") : btn("btn-gold btn-small", "🔍 Suchen", "huntStart", "")) + "</div>";
+      html += '<div class="lk ort"><img alt="" loading="lazy" src="img/orte/foto.webp"><b>📷 Fotomodus</b><small>Pose aussuchen und ein Bild von dir machen</small>' + btn("btn-pink btn-small", "📸 Los", "photoStart", "") + "</div>";
     }
     html += "</div>";
     if (d.ObbyBest) html += '<p class="note">🧗 Deine beste Parkour-Zeit: <b>' + d.ObbyBest.toFixed(1) + " s</b></p>";

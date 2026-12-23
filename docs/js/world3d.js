@@ -4330,6 +4330,43 @@
       els[i].removeAttribute("data-pk");
     }
   }
+  /** Modelle nachladen, die am Anfang niemand braucht (hält den Start schnell) */
+  var lateFiles = {};
+  /** cb(ok) kommt, sobald die Datei da ist (oder nicht geladen werden konnte) */
+  W.late = function (file, cb) {
+    var L = lateFiles[file];
+    if (L && L.ok) {
+      if (cb) cb(true);
+      return;
+    }
+    if (L) {
+      if (cb) L.cbs.push(cb);
+      return;
+    }
+    L = lateFiles[file] = { ok: false, cbs: cb ? [cb] : [] };
+    var s = doc.createElement("script");
+    s.async = true;
+    s.src = "js/" + file + ".js";
+    function done(ok) {
+      L.ok = ok;
+      if (!ok) delete lateFiles[file];
+      L.cbs.forEach(function (f) {
+        f(ok);
+      });
+      L.cbs = [];
+    }
+    s.onload = function () {
+      done(true);
+      if (IM.UI.refreshPanel) IM.UI.refreshPanel();
+    };
+    s.onerror = function () {
+      done(false);
+    };
+    doc.body.appendChild(s);
+  };
+  W.lateOk = function (file) {
+    return !!(lateFiles[file] && lateFiles[file].ok);
+  };
   /** Bild eines Eis oder Pets: { key, url }; fehlt es noch, wird es in Ruhe gemalt */
   var thingCache = {};
   W.thing = function (key) {
@@ -4356,11 +4393,39 @@
         return IM.Fight.ligaFigur(+id);
       };
       view = lf.Boss ? { fit: 1, s: 0.4 } : { y: 4.35, d: 7.4, s: 0.42 };
+    } else if (kind === "rival" && IM.Fight && IM.Fight.rivalFigur && IM.Raid.RIVALS[+id]) {
+      make = function () {
+        return IM.Fight.rivalFigur(+id);
+      };
+      view = { y: 4.35, d: 7.4, s: 0.42 };
+    } else if (kind === "boss" && IM.Boss && IM.Boss.KINDS[+id] && IM.Assets && IM.Assets.has("golemBody")) {
+      make = function () {
+        return IM.Boss.model(IM.Boss.KINDS[+id]);
+      };
+      view = { fit: 0.8, s: 0.45, e: 0.8 };
+    } else if (kind === "fi" && IM.Assets) {
+      var fm = IM.Extra.fishModel(id);
+      if (!IM.Assets.has(fm)) {
+        W.late("assets_fische");
+        return null;
+      }
+      make = function () {
+        return IM.Assets.model(THREE, fm, 2);
+      };
+      view = { fit: 0.84, s: id === "kiste" ? 0.4 : 1.05, e: 0.6, p: id === "krebs" || id === "nebel" ? 0.75 : 0 };
+    } else if (kind === "mnt" && IM.Play && IM.Play.RIG && IM.Play.RIG[id]) {
+      make = function () {
+        return IM.Play.makeMount(id).g;
+      };
+      view = { fit: 0.84, s: 0.75, e: 0.72 };
+    } else if (kind === "obj" && /^(sh|kr|rg)[A-Z]/.test(id) && IM.Assets && !IM.Assets.has(id)) {
+      W.late(id.charAt(0) === "s" ? "assets_shop" : "assets_kraefte");
+      return null;
     } else if (kind === "obj" && IM.Assets && IM.Assets.has(id)) {
       make = function () {
         return IM.Assets.model(THREE, id, 2);
       };
-      view = { fit: id === "shStar" ? 0.72 : 0.86, s: 0.35, e: id === "shStar" ? 1.1 : 0.52 };
+      view = { fit: id === "shStar" ? 0.72 : 0.86, s: 0.35, e: id === "shStar" ? 1.1 : /^rg/.test(id) ? 0.62 : 0.52 };
     }
     if (!make) return null;
     if (!portraitQueue.some(function (q) { return q.key === key; })) portraitQueue[kind === "ei" ? "unshift" : "push"]({ key: key, make: make, view: view });
@@ -4397,8 +4462,8 @@
       if (fig.userData.kind === "brainrot") Mdl.animBrainrot(fig, 0.3, false);
       else Mdl.animHuman(fig, 0.6, "idle", 0);
       var isBr = fig.userData.kind === "brainrot";
-      var dist = isBr ? h * 2.0 + 2.5 : h * 1.45 + 1.5;
-      var look = isBr ? h * 0.5 : h * 0.66;
+      var dist = isBr ? h * 2.0 + 2.5 : h * 1.18 + 1.5;
+      var look = isBr ? h * 0.5 : h * 0.72;
       var side = 0;
       if (isBr) {
         // ganze Figur ins Bild: manche fliegen, manche sind sehr breit
@@ -4416,7 +4481,7 @@
         }
       }
       if (view) {
-        fig.rotation.y = view.s === undefined ? 0.45 : view.s;
+        fig.rotation.set(view.p || 0, view.s === undefined ? 0.45 : view.s, 0);
         look = view.y;
         dist = view.d;
         h = 0;

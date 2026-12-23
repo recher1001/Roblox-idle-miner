@@ -854,7 +854,7 @@
     var off = R.offers();
     R.RIVALS.forEach(function (rv, i2) {
       var lock = lv < rv.Lv;
-      html += '<div class="mine-card' + (lock ? " locked" : "") + '"><div class="mc-head"><span class="mc-ic">' + rv.Icon + "</span><div><h3>" + esc(rv.Name) + '</h3><span class="sub">' + esc(rv.Mine) + "</span></div>" + (lock ? '<span class="mc-tag">🔒 ab Level ' + rv.Lv + "</span>" : "") + "</div>";
+      html += '<div class="mine-card' + (lock ? " locked" : "") + '"><div class="mc-head"><span class="mc-ic mc-pic">' + IM.UI.bild("rival:" + i2, rv.Icon) + "</span><div><h3>" + esc(rv.Name) + '</h3><span class="sub">' + esc(rv.Mine) + "</span></div>" + (lock ? '<span class="mc-tag">🔒 ab Level ' + rv.Lv + "</span>" : "") + "</div>";
       if (!lock)
         off[i2].forEach(function (m) {
           var gone = !!r.Taken[m.key];

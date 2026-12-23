@@ -96,3 +96,10 @@
 - ✅ Goldnuggets, geschliffene Edelsteine und leuchtende Funken statt eckiger Klötzchen
 - ✅ Film-Bühne mit eigenem Studiolicht und weicheren Explosionen
 - ✅ Startplatte aus Stein mit Kompass-Stern
+- ✅ Shop, Rebirth, Täglich, Upgrades und Kampf-Liga mit echten 3D-Bildern; neue Artikel: 2x Glück, Extra-Dreh, Dietriche, Rauchbomben, Schutzsiegel
+- ✅ Fisch-Album: jeder der 20 Fische ist ein eigenes Modell (im Album erst nur als Schatten, beim Fang in echt)
+- ✅ Reittiere als Bilder und echte Fotos von allen Orten unter 🎒 Extras
+- ✅ Kräfte-Karten mit eigenen 3D-Symbolen und acht Rang-Abzeichen von Holz bis Legende
+- ✅ Weltboss, Rivalen und eigene Manager im Kampf-Menü mit Bild
+- ✅ Schnellerer Start: die Modelle der Abenteuer-Gebiete kommen erst nach dem Start dazu
+- ✅ Wer neu anfängt, erlebt zuerst einen schönen Morgen

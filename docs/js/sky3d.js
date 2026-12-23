@@ -51,9 +51,46 @@
   // ------------------------------------------------------------------
   // Uhrzeit und Wetter (gleich für alle)
   // ------------------------------------------------------------------
+  // Wer ganz neu ist, startet an einem schönen Morgen. Nach zehn Minuten läuft
+  // die Uhr im Zeitraffer weiter, bis sie wieder zu der von allen anderen passt.
+  var NEW = 600;
+  var fresh = null; // { t0, p, at }
+  var freshDone = false;
+  function freshPhase() {
+    if (freshDone) return null;
+    var d = IM.Game && IM.Game.data;
+    if (!d) return null;
+    var lv = d.PlayerLevel || 1;
+    if (!fresh) {
+      if (d.Rebirths > 0 || lv > 2) {
+        freshDone = !!(IM.UI && IM.UI.started); // erst nach der Anmeldung steht fest, wer spielt
+        return null;
+      }
+      fresh = { t0: now(), p: 0.1, at: now() };
+    }
+    if (d.Rebirths > 0 || lv > 20) {
+      freshDone = !!(IM.UI && IM.UI.started);
+      return null;
+    }
+    var t = now();
+    var dt = Math.max(0, Math.min(1, t - fresh.at));
+    fresh.at = t;
+    var real = (t % DAY) / DAY;
+    if (t - fresh.t0 < NEW) fresh.p = Math.min(0.55, fresh.p + (dt / DAY) * 0.55);
+    else {
+      var gap = (real - fresh.p + 1) % 1;
+      if (gap < 0.02 || gap > 0.98) {
+        freshDone = true;
+        return null;
+      }
+      fresh.p = (fresh.p + (dt / DAY) * 7) % 1;
+    }
+    return fresh.p;
+  }
   function phase() {
     if (Sk.time !== null) return Sk.time;
-    return (now() % DAY) / DAY;
+    var f = freshPhase();
+    return f !== null ? f : (now() % DAY) / DAY;
   }
   function nightOf(p) {
     return smooth(0.6, 0.68, p) * (1 - smooth(0.95, 1.0, p));
@@ -87,7 +124,9 @@
   }
   /** Id des Wetters, das gerade gilt */
   Sk.current = function () {
-    return Sk.weather || natural();
+    if (Sk.weather) return Sk.weather;
+    if (fresh && !freshDone && now() - fresh.t0 < NEW) return "clear";
+    return natural();
   };
   Sk.isNight = function () {
     return nightOf(phase()) > 0.5;
