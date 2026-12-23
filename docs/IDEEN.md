@@ -164,6 +164,7 @@
 - ✅ Zwei Runden auf dem eigenen Reittier gegen fünf Bots; das Tier rennt von allein, man lenkt und springt
 - ✅ Wunderkisten: Turbo, Kokosnuss zum Werfen, Schutzblase
 - ✅ Mitspieler bekommen eine Einladung und fahren im selben Rennen mit
+- ✅ 👻 Geist: die eigene Bestzeit fährt halb durchsichtig mit
 - ✅ Bestzeit, erster Sieg am Tag = 1 Dreh, alle drei Siege 1 Gem, Erfolg „Rennfahrer“
 - ✅ Admin: hinbringen, Dauer-Turbo, Turbo, Bestzeit löschen
 

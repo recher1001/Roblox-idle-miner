@@ -432,6 +432,91 @@
       b.lab.hideFight = i >= n || Rc.film;
     });
   }
+
+  // ------------------------------------------------------------------
+  // Geist: die eigene Bestzeit fährt halb durchsichtig mit
+  // ------------------------------------------------------------------
+  var GKEY = "IdleMiner_RennenGeist";
+  var GSTEP = 0.2;
+  function ghostLoad() {
+    try {
+      var g = JSON.parse(root.localStorage.getItem(GKEY) || "null");
+      // nur, wenn er zur gespeicherten Bestzeit gehört (anderes Konto, anderes Gerät)
+      if (!g || !Array.isArray(g.p) || g.p.length < 30 || g.p.length > 9000 || Math.abs(g.b - data().Best) > 0.02) return null;
+      for (var i = 0; i < g.p.length; i++) if (typeof g.p[i] !== "number" || !isFinite(g.p[i])) return null;
+      return g;
+    } catch (e) {
+      return null;
+    }
+  }
+  function ghostSave() {
+    try {
+      root.localStorage.setItem(GKEY, JSON.stringify({ b: data().Best, m: race.def.Id, p: race.rec_ }));
+    } catch (e) {
+      /* voll oder gesperrt: dann eben ohne Geist */
+    }
+  }
+  function mkGhost() {
+    var g = ghostLoad();
+    if (!g) return null;
+    var def = E.MOUNTS.filter(function (m) {
+      return m.Id === g.m;
+    })[0] || E.MOUNTS[0];
+    var o = st.ghost;
+    if (!o || o.id !== def.Id) {
+      if (o) {
+        st.g.remove(o.g);
+        st.g.remove(o.m.g);
+      }
+      var mat = (o && o.mat) || new T.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.3, depthWrite: false });
+      o = st.ghost = { id: def.Id, mat: mat, m: Pl.makeMount(def.Id), g: IM.Models.human(IM.Models.lookFor(700, null, { player: true })), lab: (o && o.lab) || X.addLabel("wl-player", '<span class="wl-pname">👻 Bestzeit</span>', 0, 0, 0, 70) };
+      [o.g, o.m.g].forEach(function (q) {
+        q.traverse(function (c) {
+          if (c.isMesh) {
+            c.material = mat;
+            c.castShadow = false;
+          }
+        });
+        st.g.add(q);
+      });
+    }
+    o.data = g;
+    o.kind = def.Id;
+    o.r = racer({ bot: true });
+    ghostShow(false);
+    return o;
+  }
+  function ghostShow(on) {
+    var o = st && st.ghost;
+    if (!o) return;
+    o.g.visible = o.m.g.visible = !!on;
+    o.lab.hideFight = !on;
+  }
+  function tickGhost(dt, clock) {
+    var o = race.ghost;
+    if (!o) return;
+    var p = o.data.p;
+    var n = p.length / 3;
+    var k = Math.max(0, race.t) / GSTEP;
+    var i = Math.floor(k);
+    if (race.state === "end" || i >= n - 1) return ghostShow(false);
+    k -= i;
+    var r = o.r;
+    var j = i * 3;
+    var x = (p[j + 1] + (p[j + 4] - p[j + 1]) * k) / 10;
+    r.v = (p[j + 3] - p[j]) / 10 / GSTEP;
+    r.vx += ((dt > 0 ? (x - r.x) / dt : 0) - r.vx) * Math.min(1, dt * 6);
+    r.x = x;
+    r.d = (p[j] + (p[j + 3] - p[j]) * k) / 10;
+    r.h = (p[j + 2] + (p[j + 5] - p[j + 2]) * k) / 10;
+    pose(r, o.m, o.g, dt, clock);
+    anim(o.g, o.kind, o.m);
+    spot(r, 9, o.lab.pos);
+    // ganz nah verblasst er, damit er nie im Weg ist
+    var near = Math.min(X.camera.position.distanceTo(o.g.position) - 7, Math.hypot(r.d - race.me.d, r.x - race.me.x) - 1);
+    ghostShow(near > 0);
+    o.mat.opacity = 0.34 * clamp(near / 5, 0, 1);
+  }
   var qT = null;
   /** Tier und Reiter an ihre Stelle setzen */
   function pose(r, m, M, dt, clock) {
@@ -711,6 +796,8 @@
       race.all.push(b);
     });
     showBots(nb);
+    race.rec_ = [];
+    race.ghost = mkGhost();
     st.coin.forEach(function (c) {
       c.got = -1;
     });
@@ -868,6 +955,8 @@
       });
       apart(dt);
       tickBalls(dt);
+      // eigene Fahrt aufzeichnen (Stelle, Seite, Höhe)
+      while (!me.fin && o.rec_.length / 3 <= o.t / GSTEP && o.rec_.length < 9000) o.rec_.push(Math.round(me.d * 10), Math.round(me.x * 10), Math.round(Math.max(-9, me.h) * 10));
       o.lap = Math.max(0, Math.floor(me.d / L));
       o.all.forEach(function (r) {
         if (!r.net && !r.fin && r.d >= LAPS * L) {
@@ -911,7 +1000,10 @@
     d.Plays++;
     o.pos = pos;
     var rec = !d.Best || me.fin < d.Best;
-    if (rec) d.Best = +me.fin.toFixed(2);
+    if (rec) {
+      d.Best = +me.fin.toFixed(2);
+      if (!o.auto) ghostSave();
+    }
     IM.Progress.addCounter("Rennen");
     var fair = Pl.fair("race", 40);
     var r = { sec: Math.round([0, 150, 100, 70, 45, 35, 30][Math.min(6, pos)] * fair) + me.coins, xp: 6 };
@@ -946,6 +1038,7 @@
     });
     st.g.remove(o.m.g);
     st.bub.visible = false;
+    ghostShow(false);
     showBots(0);
     doc.body.classList.remove("rnon");
     if (hud) {
@@ -1259,6 +1352,7 @@
       setAt(st.mCoin, i, c.s, c.x, 1.7, clock * 3 + i * 0.4, c.got === lap ? 0.001 : 1);
     });
     if (!race) return;
+    tickGhost(dt, clock);
     race.bots.forEach(function (b) {
       var o = b.bot;
       pose(b, o.m, o.g, dt, clock);
