@@ -2506,15 +2506,19 @@
       camTarget.y += (Math.random() - 0.5) * sh;
       camTarget.z += (Math.random() - 0.5) * sh;
     }
-    var cp = Math.cos(cam.pitch);
-    camDir.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
+    // cam.up 0..1: Blick in den Himmel (Feuerwerk), ohne die eigene Einstellung zu ändern
+    var up = cam.up || 0;
+    var pitch = cam.pitch + (Math.min(cam.pitch, 0.1) - cam.pitch) * up;
+    var cp = Math.cos(pitch);
+    camDir.set(Math.sin(cam.yaw) * cp, Math.sin(pitch), Math.cos(cam.yaw) * cp);
     var hit = rayBlock(camTarget, camDir, cam.dist + 1);
-    var want = Math.max(2, Math.min(cam.dist, hit - 0.8));
+    var want = Math.max(2, Math.min(cam.dist + (Math.min(cam.dist, 11) - cam.dist) * up, hit - 0.8));
     if (want < cam.d) cam.d = want;
     else cam.d += (want - cam.d) * Math.min(1, dt * 4);
     camera.position.copy(camTarget).addScaledVector(camDir, cam.d);
     if (W.camLimit) W.camLimit(camera.position, camTarget);
     if (IM.Zones && IM.Zones.cur) IM.Zones.cur.camera(camera.position);
+    camTarget.y += up * cam.d * 0.52;
     camera.lookAt(camTarget);
     if (IM.Trees && IM.Trees.uSee) IM.Trees.uSee.value = camera.position.distanceTo(camTarget);
   }

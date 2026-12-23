@@ -682,3 +682,6 @@ body.fcine .tbtn-jump { opacity: 0 !important; }
 .sl.loot small.lo { margin: 0.2em 0 0; }
 .sl.loot.wht { color: #fff; font-size: clamp(30px, 6.6vw, 88px); }
 .sl.loot.wht small { color: #ffd84a; }
+
+/* nur Riesentext, ohne Film (Rennen, Silvester) */
+.cine.solo > :not(.cn-slam) { display: none; }

@@ -824,6 +824,7 @@
     var P = pl.p;
     IM.Extra.tick(dt);
     if (IM.Show) IM.Show.tick(dt);
+    if (IM.Silvester) IM.Silvester.tick(dt);
     S.airT = pl.onGround ? 0 : (S.airT || 0) + dt;
     S.ground = pl.onGround ? P.y : IM.World.groundBelow();
     if (S.flip >= 0) {

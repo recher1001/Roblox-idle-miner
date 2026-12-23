@@ -185,6 +185,18 @@
     buildUi();
     ui.slam.innerHTML = html ? '<div class="sl ' + (cls || "") + '">' + html + "</div>" : "";
     clearTimeout(ui.slamT);
+    // außerhalb eines Films (Rennen, Silvester): nur den Text zeigen
+    if (html && !cur && (ui.root.hidden || ui.root.classList.contains("solo"))) {
+      ui.root.hidden = false;
+      ui.root.className = "cine solo";
+      clearTimeout(ui.soloT);
+      ui.soloT = setTimeout(function () {
+        if (cur || !ui.root.classList.contains("solo")) return;
+        ui.root.hidden = true;
+        ui.root.className = "cine";
+        ui.slam.innerHTML = "";
+      }, (ms || 1500) + 320);
+    }
     if (html && ms)
       ui.slamT = setTimeout(function () {
         if (ui.slam.firstChild) ui.slam.firstChild.classList.add("out");

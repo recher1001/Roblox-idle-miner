@@ -166,3 +166,10 @@
 - ✅ Mitspieler bekommen eine Einladung und fahren im selben Rennen mit
 - ✅ Bestzeit, erster Sieg am Tag = 1 Dreh, alle drei Siege 1 Gem, Erfolg „Rennfahrer“
 - ✅ Admin: hinbringen, Dauer-Turbo, Turbo, Bestzeit löschen
+
+## Silvester (31. Dezember ab 18 Uhr bis 1. Januar)
+- ✅ Abends steigen Raketen auf, in der letzten Stunde läuft oben ein Countdown bis Mitternacht
+- ✅ Die letzten zehn Sekunden groß auf dem Bildschirm, es wird Nacht und die Kamera schaut in den Himmel
+- ✅ Großes Feuerwerk (Kugeln, Ringe, Herzen, Goldregen) und die neue Jahreszahl aus Funken
+- ✅ Am 1. Januar einmal ein Neujahrs-Geschenk
+- ✅ Admin: Mitternacht proben, 5 Raketen, Neujahrs-Geschenk

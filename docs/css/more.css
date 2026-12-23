@@ -377,3 +377,5 @@ body.touch .rn-item { right: calc(var(--u, 1px) * 150 + var(--r, 0px)); bottom: 
 body.rnon #hud, body.rnon .hud, body.rnon #hudChips, body.rnon #toasts, body.rnon #banner, body.rnon .ach-pop, body.rnon #prompt { opacity: 0 !important; pointer-events: none !important; }
 /* Handy: in der Minenansicht verdecken die Ereignis-Schildchen sonst die Ebenen */
 @media (max-height: 520px) { body.mineview #hudChips { display: none; } }
+/* Mitternacht: der Himmel ist frei */
+body.feier .wl:not(.wl-player), body.feier .tip-bub, body.feier #quests, body.feier #hudChips { opacity: 0 !important; pointer-events: none !important; }

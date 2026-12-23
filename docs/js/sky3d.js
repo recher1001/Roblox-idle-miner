@@ -90,7 +90,8 @@
   function phase() {
     if (Sk.time !== null) return Sk.time;
     var f = freshPhase();
-    return f !== null ? f : (now() % DAY) / DAY;
+    if (f === null) f = (now() % DAY) / DAY;
+    return IM.Silvester ? IM.Silvester.phase(f) : f;
   }
   function nightOf(p) {
     return smooth(0.6, 0.68, p) * (1 - smooth(0.95, 1.0, p));

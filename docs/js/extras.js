@@ -184,6 +184,7 @@
     if (IM.Haus) d.Haus = IM.Haus.cleanData(r.Haus);
     if (IM.Tausch) d.Tausch = IM.Tausch.clean(r.Tausch);
     if (IM.Winter) d.Winter = IM.Winter.clean(r.Winter);
+    if (IM.Silvester) d.Silvester = IM.Silvester.clean(r.Silvester);
     if (IM.Race) d.Rennen = IM.Race.clean(r.Rennen);
     if (IM.Party) d.Farben = IM.Party.clean(r.Farben);
     if (IM.Enten) d.Enten = IM.Enten.clean(r.Enten);
@@ -693,6 +694,7 @@
       else if (/^tausch/.test(what)) return IM.Tausch.admin(what);
       else if (/^fuse/.test(what)) return IM.Fusion.admin(what);
       else if (/^winter/.test(what)) return IM.Winter.admin(what);
+      else if (/^silvester/.test(what)) return IM.Silvester.admin(what);
       else if (/^rennen/.test(what)) return IM.Race.admin(what);
       else if (/^farben/.test(what)) return IM.Party.admin(what);
       else if (/^ente/.test(what)) return IM.Enten.admin(what);

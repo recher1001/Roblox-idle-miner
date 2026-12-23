@@ -1265,7 +1265,19 @@
       anim(o.g, b.kind, o.m);
       spot(b, 9, o.lab.pos);
       // nicht direkt vor der Kamera im Weg stehen
-      o.g.visible = o.m.g.visible = X.camera.position.distanceTo(o.g.position) > (race.state === "run" ? 7.5 : 4.5);
+      var c = X.camera.position;
+      var q = o.g.position;
+      var near = c.distanceTo(q) < (race.state === "run" ? 7.5 : 4.5);
+      if (!near && X.player.model) {
+        // auch nicht zwischen Kamera und eigener Figur
+        var h = X.player.model.position;
+        var dx = h.x - c.x;
+        var dy = h.y - c.y;
+        var dz = h.z - c.z;
+        var k = clamp(((q.x - c.x) * dx + (q.y - c.y) * dy + (q.z - c.z) * dz) / (dx * dx + dy * dy + dz * dz + 0.01), 0, 1);
+        near = k > 0.02 && k < 0.82 && Math.hypot(c.x + dx * k - q.x, c.y + dy * k - q.y, c.z + dz * k - q.z) < 3.4;
+      }
+      o.g.visible = o.m.g.visible = !near;
     });
   }
   function prompt(P) {
