@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein"];
+  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -51,6 +51,7 @@
     Dress: { Icon: "👕", Counter: "Dress", Seconds: 90 },
     Dance: { Icon: "🪩", Counter: "Dance", Seconds: 180 },
     Vein: { Icon: "🌟", Counter: "Vein", Seconds: 180 },
+    Deko: { Icon: "🏠", Counter: "Deko", Seconds: 90 },
     Earn: { Icon: "💵", Seconds: 60 },
     Level: { Icon: "📈", Seconds: 100 },
     Unlock: { Icon: "⛏️", Seconds: 150 },
@@ -75,6 +76,7 @@
     { Type: "Dress", Target: 1, Sh: 5, had: function (e) { return !!e.Look; } },
     { Type: "Dance", Target: 1, Sh: 8, had: function (e) { return e.S.party > 0; } },
     { Type: "Vein", Target: 1, Sh: 8, had: function (e) { return e.S.vein > 0; } },
+    { Type: "Deko", Target: 1, Sh: 10, had: function () { return false; } },
   ];
   P.TOUR = TOUR;
   function world3d() {
@@ -161,6 +163,8 @@
         return n === 1 ? "Hacke 1 Himmelskristall auf" : "Hacke " + n + " Himmelskristalle auf";
       case "Dress":
         return "Zieh dir etwas Neues an";
+      case "Deko":
+        return "Schmücke deine Basis";
       case "Dance":
         return n === 1 ? "Spiele 1x das Tanzspiel" : "Spiele " + n + "x das Tanzspiel";
       case "Vein":
@@ -398,6 +402,8 @@
         return IM.Isles && IM.Isles.up() ? { kind: "hint", hint: "Geh zu einem glitzernden Kristall und hacke ihn auf!" } : { kind: "place", place: "isles", hint: "Lauf durchs Portal hoch zu den Himmelsinseln!" };
       case "Dress":
         return IM.Isles && IM.Isles.up() ? { kind: "hint", hint: "Der Kleiderschrank steht hier oben neben dem Portal!" } : { kind: "place", place: "ward", hint: "Lauf zum Kleiderschrank!" };
+      case "Deko":
+        return { kind: "place", place: "basis", hint: "Lauf zum Tor deiner Basis und richte sie ein!" };
       case "Dance":
         return { kind: "place", place: "dance", hint: "Lauf zur Tanzfläche und starte das Tanzspiel!" };
       case "Vein":

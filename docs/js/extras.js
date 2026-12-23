@@ -172,6 +172,7 @@
     r = isObj(r) ? r : {};
     var d = { S: {}, Fish: {}, Best: {}, Ach: {}, PassXp: int(r.PassXp, 0, 1e9), PassLv: int(r.PassLv, 0, 9999), PassGot: int(r.PassGot, 0, 9999), Spins: int(r.Spins, 0, 999), WheelDay: typeof r.WheelDay === "string" ? r.WheelDay.slice(0, 12) : "", NugDay: typeof r.NugDay === "string" ? r.NugDay.slice(0, 12) : "", Nug: [], Mount: has(MOUNTS, r.Mount) ? r.Mount : "", Trail: has(TRAILS, r.Trail) ? r.Trail : "", ObbyBest: 0, MapDay: typeof r.MapDay === "string" ? r.MapDay.slice(0, 12) : "", MapN: int(r.MapN, 0, 99), RideBest: int(r.RideBest, 0, 9999), Seen: {}, Look: IM.Look ? IM.Look.clean(r.Look) : "", Shards: int(r.Shards, 0, 1e7), Own: {}, CrT: {}, DanceBest: {} };
     if (IM.Book) d.Book = IM.Book.clean(r.Book);
+    if (IM.Haus) d.Haus = IM.Haus.cleanData(r.Haus);
     STATS.forEach(function (k) {
       d.S[k] = int(isObj(r.S) ? r.S[k] : 0, 0, 1e9);
     });
@@ -189,7 +190,7 @@
     if (Array.isArray(r.Nug)) d.Nug = r.Nug.filter(function (n) { return typeof n === "number" && n >= 0 && n < 50; }).slice(0, 50);
     if (typeof r.ObbyBest === "number" && r.ObbyBest > 5 && r.ObbyBest < 3600) d.ObbyBest = Math.round(r.ObbyBest * 100) / 100;
     // Kleiderschrank, Kristalle, Tanz-Rekorde
-    if (isObj(r.Own)) Object.keys(r.Own).slice(0, 120).forEach(function (k) { if (IM.Look && IM.Look.known(k)) d.Own[k] = 1; });
+    if (isObj(r.Own)) Object.keys(r.Own).slice(0, 220).forEach(function (k) { if ((IM.Look && IM.Look.known(k)) || (IM.Haus && IM.Haus.known(k))) d.Own[k] = 1; });
     if (isObj(r.CrT)) for (var ci = 0; ci < 12; ci++) if (r.CrT[ci]) d.CrT[ci] = int(r.CrT[ci], 0, 4e9);
     if (isObj(r.DanceBest)) for (var di = 0; di < 8; di++) if (r.DanceBest[di]) d.DanceBest[di] = int(r.DanceBest[di], 0, 999999);
     if (isObj(r.Seen)) Object.keys(r.Seen).slice(0, 80).forEach(function (k) { d.Seen[k.slice(0, 16)] = 1; });
@@ -457,6 +458,7 @@
   }
   function lookHtml(d) {
     var html = '<div class="lk-ward"><div class="lk-i">👕</div><div><b>Kleiderschrank</b><small>Hüte, Flügel, Brillen, Frisuren … bezahlt mit 💠 Kristallsplittern (du hast ' + d.Shards + ")</small></div>" + btn("btn-gold", "Öffnen", "wardOpen", "") + "</div>";
+    if (IM.Haus && IM.World && IM.World.ok) html += '<div class="lk-ward hs"><div class="lk-i">🏠</div><div><b>Meine Basis</b><small>Dach, Tor und Hof schmücken. Jedes Stück bringt <b>+1 % Geld</b> (jetzt +' + IM.Haus.cosy() + " %) · ❤️ " + IM.Haus.hearts() + " von Besuchern</small></div>" + btn("btn-gold", "Einrichten", "hsOpen", "") + "</div>";
     html += '<h3>🐷 Reittiere</h3><p class="note">Auf- und absteigen: ' + (IM.UI.touch ? "Knopf mit dem Tier neben dem Sprung-Knopf" : "Taste <b>Y</b>") + '.</p><div class="lk-grid">';
     MOUNTS.forEach(function (m) {
       var ok = m.has(d);

@@ -128,6 +128,21 @@
   // Aufbau
   // ------------------------------------------------------------------
   var sides = [];
+  var tuch = []; // je Basis: eingefärbte Teile (Dach, Fahnen, Teppich)
+  /** Basis i umfärben; null = Farbe des Platzes */
+  St.paint = function (i, c) {
+    var t = tuch[i];
+    c = c === null || c === undefined ? COL[i] : c;
+    if (!t || t.c === c) return;
+    t.c = c;
+    t.l.forEach(function (e) {
+      e[0].setColorAt(e[1], new X.THREE.Color(c));
+      e[0].instanceColor.needsUpdate = true;
+    });
+  };
+  St.mine = function () {
+    return mine();
+  };
   function build() {
     var T = X.THREE;
     var As = IM.Assets;
@@ -153,6 +168,7 @@
             m.setMatrixAt(n, M);
             c.setHex(tint ? tint(a) : 0xffffff);
             m.setColorAt(n, c);
+            if (tint) (tuch[a.i] = tuch[a.i] || { c: COL[a.i], l: [] }).l.push([m, n]);
           });
           m.frustumCulled = false;
           m.castShadow = X.Q >= 1 && part !== "glow";
@@ -198,6 +214,8 @@
     pad.position.y = 0.46;
     X.scene.add(pad);
     for (var i = 0; i < SLOTS.length; i++) neighbour(i);
+    if (IM.Haus) IM.Haus.init(X);
+    buildSigns();
   }
 
   // ------------------------------------------------------------------
@@ -283,9 +301,9 @@
       var s = safeOf(o);
       var html =
         o.k === "me"
-          ? "<b>🏠 Deine Basis</b><span>" + (s === 2 ? "🌱 neu – geschützt" : s ? "🛡️ abgeschlossen" : "Hierher tragen!") + "</span>"
+          ? "<b>🏠 Deine Basis</b><span>" + herz(IM.Haus ? IM.Haus.hearts() : 0) + (s === 2 ? "🌱 neu – geschützt" : s ? "🛡️ abgeschlossen" : "Hierher tragen!") + "</span>"
           : o.k === "peer"
-            ? "<b>👤 " + esc(o.p.name) + "</b><span>" + (s === 2 ? "🌱 neu – geschützt" : s ? "🛡️ abgeschlossen" : "Level " + o.p.level + " · Mitspieler") + "</span>"
+            ? "<b>👤 " + esc(o.p.name) + "</b><span>" + herz(o.p.herz) + (s === 2 ? "🌱 neu – geschützt" : s ? "🛡️ abgeschlossen" : "Level " + o.p.level + " · Mitspieler") + "</span>"
             : "<b>" + bot(i).Icon + " " + esc(bot(i).Name) + "</b><span>Nachbar" + ((G.data.PlayerLevel || 1) < bot(i).Lv ? " · ab Level " + bot(i).Lv : "") + "</span>";
       var L = labs[i];
       if (L.sig !== html) {
@@ -295,11 +313,80 @@
         L.h = 0;
       }
       dome(i, s === 1);
+      signText(i, o.k === "me" ? (IM.Net && IM.Net.myName ? IM.Net.myName() : "") || "Meine Basis" : o.k === "peer" ? o.p.name : bot(i).Name);
+      if (IM.Haus && !(IM.Haus.isOpen() && o.k === "me")) {
+        var hc = o.k === "me" ? IM.Haus.code() : o.k === "peer" ? o.p.haus : IM.Haus.bot(i);
+        St.paint(i, IM.Haus.colorOf(hc, i, null));
+        IM.Haus.apply(i, hc, inMain() ? Math.hypot(P.x - b.x, P.z - b.z) : 999);
+      }
     });
     var me = SLOTS[mine()];
     pad.position.x = me.x;
     pad.position.z = me.z + PAD_Z;
     if (Pl.places) placeMe.x = me.x;
+  }
+
+  // Holzschild am Tor mit dem Namen des Bewohners (alle acht auf einem Bild)
+  var sign = null;
+  function buildSigns() {
+    var T = X.THREE;
+    var cv = root.document.createElement("canvas");
+    cv.width = 1024;
+    cv.height = 1600;
+    var tex = new T.CanvasTexture(cv);
+    tex.encoding = T.sRGBEncoding;
+    tex.anisotropy = 4;
+    var P = [];
+    var U = [];
+    var I = [];
+    SLOTS.forEach(function (b, i) {
+      var y1 = 1 - i / 8;
+      var y0 = 1 - (i + 1) / 8;
+      P.push(b.x - 4, 7.72, b.z + 13.31, b.x + 4, 7.72, b.z + 13.31, b.x + 4, 9.24, b.z + 13.31, b.x - 4, 9.24, b.z + 13.31);
+      U.push(0, y0, 1, y0, 1, y1, 0, y1);
+      var k = i * 4;
+      I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    });
+    var g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(P, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(U, 2));
+    g.setIndex(I);
+    var m = new T.Mesh(g, new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.renderOrder = 1;
+    X.scene.add(m);
+    sign = { cv: cv, tex: tex, m: m, t: [] };
+    var fs = root.document.fonts;
+    if (fs && fs.load)
+      fs.load("100px 'Lilita One'", "Basis").then(function () {
+        sign.t = [];
+      }, function () {});
+  }
+  function signText(i, name) {
+    if (!sign || sign.t[i] === name) return;
+    sign.t[i] = name;
+    var c = sign.cv.getContext("2d");
+    var y = i * 200;
+    c.clearRect(0, y, 1024, 200);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    var px = 132;
+    do {
+      px -= 6;
+      c.font = "400 " + px + "px 'Lilita One', 'Fredoka', sans-serif";
+    } while (px > 50 && c.measureText(name).width > 930);
+    c.lineJoin = "round";
+    c.lineWidth = 16;
+    c.strokeStyle = "#3a1c08";
+    c.strokeText(name, 512, y + 106);
+    var gr = c.createLinearGradient(0, y + 50, 0, y + 160);
+    gr.addColorStop(0, "#fff0a8");
+    gr.addColorStop(1, "#ffb52e");
+    c.fillStyle = gr;
+    c.fillText(name, 512, y + 102);
+    sign.tex.needsUpdate = true;
+  }
+  function herz(n) {
+    return n ? "❤️ " + n + " · " : "";
   }
 
   // Schutzkuppel über abgeschlossenen Basen
@@ -376,6 +463,16 @@
         };
       });
     if (best) return best;
+    if (!Br.carrying() && P.y < 4 && IM.Haus) {
+      // am Tor: eigene Basis einrichten, fremden ein Herz geben
+      for (var i = 0; i < SLOTS.length; i++) {
+        var o = occ[i];
+        var dg = Math.hypot(P.x - SLOTS[i].x, P.z - SLOTS[i].z - 12.5);
+        if (dg > 4.4 || !o) continue;
+        if (o.k === "me") return { id: "haus", action: "Einrichten", object: "🔨 Deine Basis", hold: 0, x: SLOTS[i].x, y: 5.4, z: SLOTS[i].z + 12.5, d: dg, run: function () { IM.Haus.open("hof"); } };
+        return liked(i, o, dg);
+      }
+    }
     var b = SLOTS[mine()];
     var dm = Math.hypot(P.x - b.x, P.z - b.z - PAD_Z);
     if (dm < 4.6 && P.y < 4 && !Br.carrying()) {
@@ -396,6 +493,24 @@
       };
     }
     return null;
+  }
+  function liked(i, o, d) {
+    var who = o.k === "peer" ? o.p.name : bot(i).Name;
+    var key = o.k === "peer" ? "@" + o.p.name : "bot" + i;
+    if (!IM.Haus.canLike(key)) return null;
+    return {
+      id: "herz" + i,
+      action: "Gefällt mir",
+      object: "❤️ Basis von " + who,
+      hold: 0,
+      x: SLOTS[i].x,
+      y: 5.4,
+      z: SLOTS[i].z + 12.5,
+      d: d,
+      run: function () {
+        IM.Haus.like(i, key, who, o.k === "peer" ? o.id : "");
+      },
+    };
   }
   function lock() {
     if (now() < lockAt + LOCK_CD) return;
@@ -591,7 +706,8 @@
         m.visible = v;
       });
     });
-    pad.visible = on;
+    if (IM.Haus) IM.Haus.tick(dt, clock, on);
+    pad.visible = sign.m.visible = on;
     if (!on) return;
     var P = X.player.p;
     peds.forEach(function (pd) {
@@ -736,7 +852,7 @@
   St.admin = {
     /** Zeilen fürs Menü: [Befehl, Text, Farbe, an?] */
     rows: function () {
-      return [["home", "🏠 Meine Basis", "green"], ["lock", "🔒 Abschließen (sofort)", "blue"], ["open", "🔓 Aufschließen", "blue"], ["new", "🔁 Nachbarn: neue Manager", "gold"], ["free", "🥷 Klauen ohne Level", "purple", St.free], ["move", "🚚 Basis umziehen", "cyan"], ["win", "🎁 Klau-Lauf gewinnen", "gold"]].concat(
+      return [["home", "🏠 Meine Basis", "green"], ["lock", "🔒 Abschließen (sofort)", "blue"], ["open", "🔓 Aufschließen", "blue"], ["new", "🔁 Nachbarn: neue Manager", "gold"], ["free", "🥷 Klauen ohne Level", "purple", St.free], ["move", "🚚 Basis umziehen", "cyan"], ["win", "🎁 Klau-Lauf gewinnen", "gold"], ["d:auf", "🔨 Einrichten", "green"], ["d:alles", "🔨 Alle Deko freischalten", "gold"], ["d:zufall", "🎲 Zufällig einrichten", "purple"], ["d:herz", "❤️ +10 Herzen", "pink"], ["d:herzneu", "❤️ Wieder Herzen geben", "pink"], ["d:leer", "🧹 Deko zurücksetzen", "red"]].concat(
         occ
           .filter(function (o) {
             return o.k !== "me";
@@ -750,6 +866,7 @@
       if (!X) return [false, "Das geht nur in der 3D-Welt"];
       a = String(a);
       if (a === "home") return St.home();
+      if (a.indexOf("d:") === 0 && IM.Haus) return IM.Haus.admin(a.slice(2));
       if (a === "lock") {
         lockAt = 0;
         lock();

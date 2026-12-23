@@ -3456,16 +3456,6 @@ def m_basis():
     cube(-5.6, 7.1, 12.45, 5.6, 7.55, 13.35, bc, .08)
     cube(-4.3, 7.45, 12.6, 4.3, 9.5, 13.2, wood_col(0xc48a4c, 5), .12)
     cube(-4.0, 7.7, 13.15, 4.0, 9.25, 13.28, 0x3a2414, .04)
-    cube(-.16, 7.7, 13.25, .16, 10.9, 13.55, wood_col(0xa8703c), .05, rot=(0, 0, .0))
-    for s in (-1, 1):
-        cube(s * .95 - .95, 10.35, 13.2, s * .95 + .95, 10.85, 13.6, 0xaeb6c8, .08, "metal", rot=(0, 0, s * -.32))
-    # Kram: Kisten, Fass mit Gold, Goldhaufen
-    crate(-9.0, -3.6, 1.8, .3, .3)
-    crate(-9.2, -5.4, 1.5, -.2, .3)
-    barrel(9.3, -4.6, 1.0, .3, 0xffc21a)
-    for i in range(16):
-        a, r = i * 2.4, math.sqrt((i + .5) / 16) * 1.25
-        cyl(7.3 + math.cos(a) * r, .3 + max(0, .75 - r * .55), -4.7 + math.sin(a) * r * .8, .36, .36, .14, 0xffc21a, 9, "metal", rot=(rnd.uniform(-.4, .4), 0, rnd.uniform(-.4, .4)))
     finish("basis", 3.2, .8)
 
 

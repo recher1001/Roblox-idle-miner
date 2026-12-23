@@ -150,6 +150,8 @@
       p.raid = IM.Raid ? IM.Raid.cleanInfo(m.rd) : null;
       p.size = fnum(m.sz, 0.35, 3, 1);
       p.look = IM.Look ? IM.Look.clean(m.lk) : "";
+      p.haus = IM.Haus ? IM.Haus.clean(m.bd) : ""; // so ist seine Basis eingerichtet
+      p.herz = fnum(m.hz, 0, 1e6, 0) | 0;
       p.slot = fnum(m.sl, -1, 15, -1) | 0; // Basis an der Straße
       p.up = fnum(m.up, 0, 1e8, 0); // so lange ist er schon da
       p.upAt = t;
@@ -212,6 +214,12 @@
     } else if (m.t === "br") {
       // Schlag beim Herumlaufen (Regeln prüft brawl3d.js beim Getroffenen)
       if (m.to === selfId && p.name && IM.Brawl && (m.k === "hit" || m.k === "ko")) IM.Brawl.onMsg(m.id, { k: m.k, s: fnum(m.s, 0, 3, 0) | 0 }, p);
+    } else if (m.t === "hz") {
+      // ein Herz für meine Basis (jeder höchstens alle 5 Minuten)
+      if (m.to === selfId && p.name && N.onHeart && t - (p.hzT || -999) > 300) {
+        p.hzT = t;
+        N.onHeart(p);
+      }
     } else if (m.t === "adm") {
       if (m.to === selfId && p.name && IM.Admin) IM.Admin.onMsg(m.id, m, p);
     } else if (m.t === "bye") {
@@ -351,6 +359,10 @@
     msg.to = to;
     send(msg);
   };
+  /** Herz für die Basis eines Spielers */
+  N.sendHeart = function (to) {
+    if (started && /^[a-z0-9]{12}$/.test(to)) send({ t: "hz", to: to });
+  };
   /** Schlag oder K.O. an genau einen Spieler */
   N.sendBrawl = function (to, msg) {
     if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
@@ -404,7 +416,7 @@
   function sendState(force) {
     var d = G.data;
     if (!d) return;
-    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash), rd: IM.Raid ? IM.Raid.publicInfo() : null, lk: IM.Look ? IM.Look.code() : "", sz: IM.World && IM.World.tune ? IM.World.tune.size : 1, sl: IM.Street ? IM.Street.slot : -1, up: Math.round(IM.Street ? IM.Street.age() : 0), lu: G.luck ? G.luck() : 1, cr: IM.Street ? IM.Street.netCarry() : null });
+    send({ t: force === "hello" ? "hello" : "state", name: N.myName(), lv: d.PlayerLevel || 1, rb: d.Rebirths || 0, cash: B.serialize(d.TotalCash), rd: IM.Raid ? IM.Raid.publicInfo() : null, lk: IM.Look ? IM.Look.code() : "", bd: IM.Haus ? IM.Haus.code() : "", hz: IM.Haus ? IM.Haus.hearts() : 0, sz: IM.World && IM.World.tune ? IM.World.tune.size : 1, sl: IM.Street ? IM.Street.slot : -1, up: Math.round(IM.Street ? IM.Street.age() : 0), lu: G.luck ? G.luck() : 1, cr: IM.Street ? IM.Street.netCarry() : null });
   }
   N.juke = function (i) {
     send({ t: "juke", i: i });

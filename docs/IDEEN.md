@@ -114,3 +114,9 @@
 - ✅ Boss Magma-Rex im Krater: Biss, Stampfer, Feuerstrahl, Feuerregen und Ansturm
 - ✅ Neue Reittiere: Triceratops und T-Rex, neue Dino-Kapuze und Vulkanklinge
 - ✅ Kapitel 5 der Geschichte: „Der Vulkan hat Bauchweh“
+
+## Eigene Basis einrichten (neu)
+- ✅ Dachfarbe, 8 Dach-Figuren (Riesen-Ente, Rakete, Krone …), 8 Tor-Schmuckstücke und 27 Deko-Stücke für sechs Plätze im Hof
+- ✅ Jedes Stück bringt +1 % Geld, alle Mitspieler sehen deine Basis genau so
+- ✅ Namensschild am Tor jeder Basis
+- ✅ ❤️ Gefällt mir: Besucher geben Herzen, beide bekommen Kristallsplitter
