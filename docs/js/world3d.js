@@ -4242,6 +4242,7 @@
   var guide = null;
   var guideObj = null;
   var guideGround = null;
+  var guideY = 0;
   W.setGuide = function (g) {
     guide = g;
   };
@@ -4273,10 +4274,27 @@
     guideObj.visible = false;
     guideObj.userData.keep = true;
     scene.add(guideObj);
-    var gm = new Mdl.Merger();
-    gm.add("cone", 0, 0.15, 3.6, 1.6, 1.6, 0.25, 0xffd23a, Math.PI / 2, 0, 0, "glow");
-    gm.add("box", 0, 0.15, 2.0, 0.6, 0.12, 2.2, 0xffd23a, 0, 0, 0, "glow");
-    guideGround = gm.build(false);
+    // Leuchtspur: kleine Pfeile laufen vor der Figur her zum Ziel
+    var sh = new THREE.Shape();
+    [[0, 1.05], [1.15, -0.15], [1.15, -0.95], [0, 0.25], [-1.15, -0.95], [-1.15, -0.15]].forEach(function (q, i) {
+      if (i) sh.lineTo(q[0], q[1]);
+      else sh.moveTo(q[0], q[1]);
+    });
+    var gg = new THREE.ShapeGeometry(sh);
+    gg.rotateX(Math.PI / 2);
+    var back = new THREE.MeshBasicMaterial({ color: 0x5a2600, side: THREE.DoubleSide });
+    var front = new THREE.MeshBasicMaterial({ color: 0xffd62a, side: THREE.DoubleSide });
+    front.color.setRGB(2.1, 1.55, 0.12); // hell genug, auch im Schnee und bei Nacht
+    guideGround = new THREE.Group();
+    for (var gi = 0; gi < 7; gi++) {
+      var one = new THREE.Group();
+      var a = new THREE.Mesh(gg, back);
+      a.scale.setScalar(1.24);
+      a.position.set(0, -0.06, -0.02);
+      one.add(a);
+      one.add(new THREE.Mesh(gg, front));
+      guideGround.add(one);
+    }
     guideGround.visible = false;
     guideGround.userData.keep = true;
     scene.add(guideGround);
@@ -4294,13 +4312,22 @@
     guideObj.rotation.y = clock * 2;
     var dx = t.x - player.p.x;
     var dz = t.z - player.p.z;
+    // von weitem größer, damit man das Ziel sieht
+    guideObj.scale.setScalar(clamp(Math.sqrt(dx * dx + dz * dz) / 26, 1, 2.6));
     var far = Math.sqrt(dx * dx + dz * dz) > 14 || Math.abs(t.y - player.p.y) > 10;
     guideGround.visible = far && !player.climbing;
     if (guideGround.visible) {
-      guideGround.position.set(player.p.x, player.p.y + 0.1, player.p.z);
+      if (player.onGround || Math.abs(player.p.y - guideY) > 14) guideY = player.p.y;
+      guideGround.position.set(player.p.x, guideY + 0.75, player.p.z);
       guideGround.rotation.y = Math.atan2(dx, dz);
-      var s = 1 + Math.sin(clock * 6) * 0.08;
-      guideGround.scale.set(s, 1, s);
+      var len = Math.min(30, Math.sqrt(dx * dx + dz * dz) - 5);
+      var ph = (clock * 1.5) % 1;
+      guideGround.children.forEach(function (c, i) {
+        var z = 3 + (i + ph) * 4;
+        c.position.z = z;
+        // vorn und hinten sanft ein- und ausblenden (über die Größe)
+        c.scale.setScalar(Math.max(0.001, 1.6 * Math.min(1, (z - 3) / 2.4, (len - z) / 5)));
+      });
     }
   }
 

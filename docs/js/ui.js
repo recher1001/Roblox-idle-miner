@@ -1650,7 +1650,7 @@ var rebirthPop = function () {
     if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
     if (t === "set") {
       if (w3m && IM.Cinema) {
-        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in dreieinhalb Minuten, wie alles geht. <b class="fc-new">NEU:</b> Pets verschmelzen, Farben-Party, tauschen, Basis einrichten, Goldenten und vier riesige Gebiete!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Abenteuer") + "</div></div>";
+        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in dreieinhalb Minuten, wie alles geht. <b class="fc-new">NEU:</b> Himmelsrennen, Pets verschmelzen, Farben-Party, tauschen, Basis einrichten, Goldenten und vier riesige Gebiete!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Abenteuer") + "</div></div>";
       }
       html += '<div class="set-list">';
       html += setRow("🔊 Ton", "Alle Geräusche und die Musik", '<button class="tab' + (d.Settings.Sound ? " on" : "") + '"' + attr("soundOpt", "1") + '>An</button><button class="tab' + (d.Settings.Sound ? "" : " on") + '"' + attr("soundOpt", "0") + ">Aus</button>");

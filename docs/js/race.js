@@ -849,7 +849,6 @@
         o.bots.forEach(function (b) {
           b.boost = 0.4 + Math.random() * 0.8;
         });
-        data().Plays++;
       }
     } else {
       var mv = IM.World.readMove();
@@ -909,9 +908,11 @@
     var me = o.me;
     var d = data();
     var pos = place(me);
+    d.Plays++;
     o.pos = pos;
     var rec = !d.Best || me.fin < d.Best;
     if (rec) d.Best = +me.fin.toFixed(2);
+    IM.Progress.addCounter("Rennen");
     var fair = Pl.fair("race", 40);
     var r = { sec: Math.round([0, 150, 100, 70, 45, 35, 30][Math.min(6, pos)] * fair) + me.coins, xp: 6 };
     if (pos === 1) {
@@ -960,6 +961,9 @@
     X.cam.yaw = Math.PI;
     X.camera.up.set(0, 1, 0);
     if (!quiet) flash();
+  };
+  Rc.plays = function () {
+    return data().Plays;
   };
   Rc.again = function () {
     Rc.leave(true);

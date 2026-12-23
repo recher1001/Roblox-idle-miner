@@ -375,3 +375,5 @@ body.touch .rn-item { right: calc(var(--u, 1px) * 150 + var(--r, 0px)); bottom: 
   .rn-end { padding: 6px 14px 9px; bottom: calc(env(safe-area-inset-bottom) + 6px); } .rn-end b { font-size: 21px; } .rn-end ol { font-size: 13px; margin: 2px 0; } .rn-end li { padding: 1px 8px; } .rn-end p { font-size: 12.5px; margin: 2px 0 5px; } .rn-btns .btn { min-height: 46px; font-size: 16px; }
 }
 body.rnon #hud, body.rnon .hud, body.rnon #hudChips, body.rnon #toasts, body.rnon #banner, body.rnon .ach-pop, body.rnon #prompt { opacity: 0 !important; pointer-events: none !important; }
+/* Handy: in der Minenansicht verdecken die Ereignis-Schildchen sonst die Ebenen */
+@media (max-height: 520px) { body.mineview #hudChips { display: none; } }

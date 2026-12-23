@@ -14,7 +14,7 @@
   var P = {};
   var PC = C.Progress;
 
-  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch", "Farben", "Fuse"];
+  var COUNTERS = ["Work", "Upgrade", "Sell", "Manager", "Chest", "Ability", "Egg", "Lucky", "Duel", "Raid", "Boss", "Crystal", "Dress", "Dance", "Vein", "Deko", "Ente", "Tausch", "Farben", "Fuse", "Rennen"];
 
   function isObj(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -55,6 +55,7 @@
     Ente: { Icon: "🦆", Counter: "Ente", Seconds: 120 },
     Fuse: { Icon: "✨", Counter: "Fuse", Seconds: 120 },
     Farben: { Icon: "🎨", Counter: "Farben", Seconds: 120 },
+    Rennen: { Icon: "🏁", Counter: "Rennen", Seconds: 120 },
     Tausch: { Icon: "🔄", Counter: "Tausch", Seconds: 120 },
     Earn: { Icon: "💵", Seconds: 60 },
     Level: { Icon: "📈", Seconds: 100 },
@@ -83,6 +84,7 @@
     { Type: "Deko", Target: 1, Sh: 10, had: function () { return false; } },
     { Type: "Ente", Target: 1, Sh: 10, had: function () { return !!IM.Enten && IM.Enten.count() > 0; } },
     { Type: "Farben", Target: 1, Sh: 10, had: function () { return !!IM.Party && IM.Party.plays() > 0; } },
+    { Type: "Rennen", Target: 1, Sh: 12, had: function () { return !!IM.Race && IM.Race.plays() > 0; } },
   ];
   P.TOUR = TOUR;
   function world3d() {
@@ -173,6 +175,8 @@
         return "Schmücke deine Basis";
       case "Fuse":
         return n === 1 ? "Verschmelze drei gleiche Pets" : "Verschmelze " + n + "-mal drei gleiche Pets";
+      case "Rennen":
+        return n === 1 ? "Fahr ein Himmelsrennen bis ins Ziel" : "Fahr " + n + " Himmelsrennen bis ins Ziel";
       case "Farben":
         return n === 1 ? "Spiel einmal bei der Farben-Party mit" : "Spiel " + n + "-mal bei der Farben-Party mit";
       case "Tausch":
@@ -276,6 +280,7 @@
       list.push({ Type: "Dance", Target: 1, W: 1 });
       list.push({ Type: "Vein", Target: 1, W: 1 });
       if (IM.Fusion && IM.Fusion.ready()) list.push({ Type: "Fuse", Target: 1, W: 3 });
+      if (IM.Race) list.push({ Type: "Rennen", Target: 1, W: 2 });
       if (IM.Party) list.push({ Type: "Farben", Target: 2, W: 2 });
       if (IM.Tausch && IM.Tausch.can()) list.push({ Type: "Tausch", Target: 1, W: 1 });
     }
@@ -397,7 +402,7 @@
     if (!q || q.Done) return null;
     switch (q.Type) {
       case "Work":
-        return { kind: "station", key: "Shaft:1", hint: (IM.World && IM.World.ok ? "Lauf dem gelben Pfeil nach zur Mine und lass den Kumpel graben!" : "Tippe auf die Ebene, damit der Kumpel Erz abbaut!") };
+        return { kind: "station", key: "Shaft:1", hint: (IM.World && IM.World.ok ? "Lauf den gelben Pfeilen nach zur Mine und lass den Kumpel graben!" : "Tippe auf die Ebene, damit der Kumpel Erz abbaut!") };
       case "Sell":
         if (!B.isZero(d.Elevator.Stock)) return { kind: "station", key: "Warehouse", hint: "Tippe auf den Händler – er verkauft das Erz!" };
         if (!B.isZero(G.totalShaftStock())) return { kind: "station", key: "Elevator", hint: "Tippe auf den Aufzug – er holt das Erz nach oben!" };
@@ -423,6 +428,8 @@
         return { kind: "place", place: "basis", hint: "Lauf zum Tor deiner Basis und richte sie ein!" };
       case "Fuse":
         return { kind: "place", place: "fusion", hint: "Lauf zur Zaubermaschine neben dem Eierstand!" };
+      case "Rennen":
+        return { kind: "place", place: "rennen", hint: "Lauf zum Start mit dem goldenen Pokal!" };
       case "Farben":
         return { kind: "place", place: "farben", hint: "Lauf durch das Regenbogen-Tor am Marktplatz!" };
       case "Tausch":
