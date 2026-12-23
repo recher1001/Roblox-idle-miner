@@ -55,3 +55,10 @@ body.touch .tbtn-mount { right: calc(var(--u) * 218 + var(--r)); bottom: calc(va
 .z-wald { background: linear-gradient(160deg, #3fa052, #1d5a3a); }
 .z-kueste { background: linear-gradient(160deg, #2aa8c8, #1d5a80); }
 .z-frost { background: linear-gradient(160deg, #7ab8e8, #3a6aa8); }
+.z-vulkan { background: linear-gradient(160deg, #ff8a3a, #7a2418); }
+/* Dino-Vulkan: Stoppuhr am Lavasee und Lebensbalken vom Magma-Rex */
+.vu-timer { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 6; pointer-events: none; padding: 5px 18px; border-radius: 16px; font-size: 21px; font-weight: 800; color: #fff; background: rgba(60, 18, 10, 0.78); box-shadow: inset 0 0 0 3px #ff8a3a; font-variant-numeric: tabular-nums; }
+.vu-timer[hidden], .vu-boss[hidden] { display: none; }
+.vu-boss { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: min(340px, 42vw); z-index: 6; pointer-events: none; text-align: center; font-weight: 800; color: #fff; text-shadow: 0 1px 3px #000; }
+.vu-boss div { height: 14px; border-radius: 9px; background: rgba(20, 10, 10, 0.6); border: 2px solid #fff; overflow: hidden; }
+.vu-boss i { display: block; height: 100%; background: linear-gradient(#ffc04a, #f0501a); }

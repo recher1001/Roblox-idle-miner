@@ -62,7 +62,12 @@
     { Id: "cloud", Name: "Gewitterwolke", Icon: "☁️", Speed: 1.65, Need: "Minenpass Stufe 12", has: function (d) { return d.PassGot >= 12; } },
     { Id: "shark", Name: "Land-Hai", Icon: "🦈", Speed: 1.75, Need: "Entdecke 12 Fischarten", has: function () { return E.fishKinds() >= 12; } },
     { Id: "dragon", Name: "Grubendrache", Icon: "🐲", Speed: 1.9, Need: "Minenpass Stufe 25", has: function (d) { return d.PassGot >= 25; } },
+    { Id: "tri", Name: "Triceratops", Icon: "🦏", Speed: 1.6, Need: "Bring 3 Dino-Eier ins Nest (🌋 Dino-Vulkan)", has: function () { return vulkan("Eggs") >= 3; } },
+    { Id: "rex", Name: "T-Rex", Icon: "🦖", Speed: 2, Need: "Besiege den Magma-Rex (🌋 Dino-Vulkan)", has: function () { return vulkan("Boss") >= 1; } },
   ];
+  function vulkan(k) {
+    return (G.data && G.data.Vulkan && G.data.Vulkan[k]) || 0;
+  }
   E.MOUNTS = MOUNTS;
   var TRAILS = [
     { Id: "", Name: "Keine", Icon: "🚫", Need: "", has: function () { return true; } },

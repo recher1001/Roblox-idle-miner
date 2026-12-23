@@ -906,13 +906,15 @@ var rebirthPop = function () {
     }
     var wc = world() && IM.Sky ? IM.Sky.chip() : null;
     if (wc) chip(wc, "rgb(70,96,190)");
-    if (IM.Boss && IM.Boss.chip && !(IM.Fight && IM.Fight.active())) chips = IM.Boss.chip() + chips;
-    if (IM.Meteor && !(IM.Fight && IM.Fight.active())) {
+    // Ereignisse bei der Mine stören in den Abenteuer-Gebieten nur
+    var away = !!(IM.Zones && IM.Zones.cur);
+    if (!away && IM.Boss && IM.Boss.chip && !(IM.Fight && IM.Fight.active())) chips = IM.Boss.chip() + chips;
+    if (!away && IM.Meteor && !(IM.Fight && IM.Fight.active())) {
       // immer nur ein großes Ereignis auf einmal anzeigen
       var mc = IM.Meteor.chip();
       if (mc) chips = mc + chips.replace(/<(button|span) class="chip chip-boss.*?<\/\1>/, "");
     }
-    if (IM.Fun && IM.Fun.chip && !(IM.Fight && IM.Fight.active()) && chips.indexOf("chip-boss") < 0) chips = IM.Fun.chip() + chips;
+    if (!away && IM.Fun && IM.Fun.chip && !(IM.Fight && IM.Fight.active()) && chips.indexOf("chip-boss") < 0) chips = IM.Fun.chip() + chips;
     if (IM.Show && !(IM.Fight && IM.Fight.active())) chips = IM.Show.chip() + chips;
     if (chips !== chipCache) {
       chipCache = chips;

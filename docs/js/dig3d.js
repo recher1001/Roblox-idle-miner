@@ -424,7 +424,7 @@
     vein.ask = (vein.ask || 0) - dt;
     if (!vein.told && vein.ask <= 0) {
       vein.ask = 0.5;
-      if (!near && !Pl.busy() && !Pl.guide() && IM.Progress.wants("Vein")) {
+      if (!near && !(IM.Zones && IM.Zones.cur) && !Pl.busy() && !Pl.guide() && IM.Progress.wants("Vein")) {
         vein.told = true;
         Pl.guideTo("vein");
       }

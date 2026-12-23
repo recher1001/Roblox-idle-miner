@@ -502,6 +502,12 @@
     if (!arr2) return out.set(arr[0], arr[1], arr[2]);
     return out.set(lerp(arr[0], arr2[0], k), lerp(arr[1], arr2[1], k), lerp(arr[2], arr2[2], k));
   }
+  /** Szenen mit when() fallen aus, wenn ihre Figuren noch nicht geladen sind */
+  function usable(i) {
+    var L = cur.film.shots;
+    while (i < L.length - 1 && L[i].when && !L[i].when()) i++;
+    return i;
+  }
   function startShot(i) {
     var s = cur.film.shots[i];
     cur.i = i;
@@ -620,7 +626,9 @@
         finish(false);
         return false;
       }
-      startShot(cur.i + 1);
+      var ni = usable(cur.i + 1);
+      for (var sk = cur.i + 1; sk < ni; sk++) cur.t += cur.film.shots[sk].dur;
+      startShot(ni);
       s = cur.film.shots[cur.i];
       cur.st = Math.min(left, 0.1);
     }
@@ -666,6 +674,8 @@
       cur.chaps.forEach(function (q) {
         var w = clamp((cur.t - q.t0) / (q.t1 - q.t0), 0, 1);
         if (w !== q.w) q.e.style.transform = "scaleX(" + (q.w = w).toFixed(3) + ")";
+        var on = w > 0 && w < 1;
+        if (on !== q.on) q.d.classList.toggle("on", (q.on = on));
       });
     else ui.prog.style.width = ((cur.t / cur.total) * 100).toFixed(1) + "%";
     transStep();
@@ -706,6 +716,11 @@
         d.innerHTML = "<i></i><em>" + q.name + "</em>";
         ui.bar.appendChild(d);
         q.e = d.firstChild;
+        q.d = d;
+      });
+      // zu lange Namen verstecken sich, bis ihr Kapitel läuft
+      cur.chaps.forEach(function (q) {
+        if (q.d.lastChild.offsetWidth + 4 > q.d.clientWidth) q.d.classList.add("tight");
       });
       voiceBtn();
     }
@@ -762,6 +777,7 @@
   Cn.seek = function (shot) {
     if (!cur) return;
     endShot();
+    shot = usable(shot);
     startShot(shot);
     cur.t = 0;
     for (var i = 0; i < shot; i++) cur.t += cur.film.shots[i].dur;

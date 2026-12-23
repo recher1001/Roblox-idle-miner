@@ -2847,6 +2847,25 @@ def m_palisade():
     finish("palisade", 1.6, .8)
 
 
+def m_wdino():
+    """Dino-Kapuze: Gesicht frei, Augen oben, Zacken bis in den Nacken, Zähne am Rand"""
+    dome(0, .62, 0, 1.04, 1.2, 1.04, 22, 0, "std", 6)
+    bm = parts[0]["bm"]
+    bmesh.ops.delete(bm, geom=[f_ for f_ in bm.faces if f_.calc_center_median().z > .35 and f_.calc_center_median().y < 1.4], context="FACES")
+    ico(.62, 3, M(0, 1.62, .72, 0, 0, 0, 1.15, .5, 1.05), WH_, "std")  # Schnauze
+    for s in (-1, 1):
+        ico(.27, 2, M(s * .5, 1.98, .42), WH_, "std")
+        ico(.2, 2, M(s * .53, 2.02, .55), 0xffffff, "fix")
+        ico(.11, 2, M(s * .55, 2.04, .7), 0x14141c, "fix")
+        ico(.06, 1, M(s * .2, 1.78, 1.33), 0x14141c, "fix")
+        for i in range(3):
+            cyl(s * (.18 + i * .2), 1.42, 1.22 - i * .16, .085, 0, .2, 0xffffff, 6, "fix", rot=(math.pi, 0, 0), deg=60)
+    for i in range(6):
+        a = .15 + i * .36
+        cyl(0, .62 + math.cos(a) * 1.14, -math.sin(a) * 1.0, .2, 0, .5 - i * .04, 0xffb02a, 4, "fix", rot=(-a, 0, 0), deg=20)
+    wfin("w_dino")
+
+
 def m_pedestal():
     """Podest mit Goldrand für einen Manager"""
     st = lambda p, n: lin(0x8d8794) * (.7 + .5 * nz(p, 1.9, 2))

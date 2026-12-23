@@ -832,7 +832,7 @@
     }, 340);
   }
   // Die Modelle der Gebiete kommen erst nach dem Start: so ist das Spiel schneller da
-  var PACK = { wald: "assets_wald", kueste: "assets_kueste", frost: "assets_frost" };
+  var PACK = { wald: "assets_wald", kueste: "assets_kueste", frost: "assets_frost", vulkan: "assets_vulkan" };
   function need(id, cb) {
     if (!id || !PACK[id]) return cb(true);
     IM.World.late(PACK[id], cb);
@@ -844,7 +844,7 @@
     if (ahead < 12) return;
     ahead = -1;
     // nacheinander, damit nichts ruckelt
-    var l = ["assets_shop", "assets_kraefte", PACK.wald, PACK.kueste, PACK.frost, "assets_fische"];
+    var l = ["assets_shop", "assets_kraefte", PACK.wald, PACK.kueste, PACK.frost, "assets_fische", PACK.vulkan];
     (function next() {
       if (!l.length) return;
       IM.World.late(l.shift(), function (ok) {
@@ -856,7 +856,7 @@
   Zs.going = function () {
     return !!going;
   };
-  /** warum ein Gebiet noch zu ist ("" = offen); Wald, Küste und Frost regelt story.js */
+  /** warum ein Gebiet noch zu ist ("" = offen); Wald, Küste, Frost und Vulkan regelt story.js */
   function lockText(d) {
     if (Zs.free) return "";
     var s = IM.Story ? IM.Story.lock(d.id) : null;

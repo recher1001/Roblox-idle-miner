@@ -104,3 +104,13 @@
 - ✅ Schnellerer Start: die Modelle der Abenteuer-Gebiete kommen erst nach dem Start dazu
 - ✅ Wer neu anfängt, erlebt zuerst einen schönen Morgen
 - ✅ Sammelbuch mit vier Seiten (Brainrots, Pets, Manager, Fische): jeder Eintrag bringt für immer +1 % Geld, dazu Geschenke bei 25, 50, 75 und 100 %
+
+## Dino-Vulkan (neu)
+- ✅ Viertes Abenteuer-Gebiet: Dschungel mit Dinos, Lavasee und rauchendem Vulkan
+- ✅ „Der Boden ist Lava!“: Steine versinken unter den Füßen, mit Stoppuhr und Rekord
+- ✅ Geysire schießen dich hoch, oben wartet Flugsaurier Fluffi für einen Rundflug durch 12 Feuerringe
+- ✅ Dino-Eier auf dem Kopf stapeln und ins Nest bringen, kleine Raptoren laufen dir hinterher
+- ✅ Dinos streicheln: Lange Lore, Hubert, Horni, Rexi
+- ✅ Boss Magma-Rex im Krater: Biss, Stampfer, Feuerstrahl, Feuerregen und Ansturm
+- ✅ Neue Reittiere: Triceratops und T-Rex, neue Dino-Kapuze und Vulkanklinge
+- ✅ Kapitel 5 der Geschichte: „Der Vulkan hat Bauchweh“

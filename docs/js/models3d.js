@@ -810,7 +810,7 @@
     if (st === "bald") return;
     var hat = L.hat !== "none" && !OPEN_HATS[L.hat];
     var h = L.hair;
-    if (L.hat === "frog") return;
+    if (L.hat === "frog" || L.hat === "dino") return;
     mg.asset(hn(hat ? "h_hairBase" : HAIR_TOP[st] || "h_hairShort"), 0, 0, 0, h);
     if (st === "bob") mg.asset(hn("h_tailBob"), 0, 0, 0, h);
     else if (st === "long") mg.asset(hn("h_tailLong"), 0, 0, 0, h);
@@ -1427,7 +1427,7 @@
       });
       tails.push({ g: cape, x0: 0, min: -0.02, max: 1.35, k: 1, w: 3.1, b: 0.035, u: 0 });
     }
-    if (hasH() && L.hairStyle === "ponytail" && L.hat !== "frog") {
+    if (hasH() && L.hairStyle === "ponytail" && L.hat !== "frog" && L.hat !== "dino") {
       var tail = hang(part, head, 0, 1.12, -0.86, function (mg) {
         mg.asset(hn("h_tailPony"), 0, 0, 0, L.hair);
       });

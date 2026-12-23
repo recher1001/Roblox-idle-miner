@@ -285,6 +285,9 @@
     cloud: { body: "cloudBody", seat: [0, 2.35, -0.1], gait: 0, hover: 1, snd: "whoosh" },
     dragon: { body: "dragonBody", leg: "dragonLeg", legs: [[-0.85, 1.8, 0.9], [0.85, 1.8, 0.9], [-0.8, 1.8, -1.3], [0.8, 1.8, -1.3]], wing: "dragonWing", seat: [0, 3.75, 0], gait: 1, snd: "roar" },
     cart: { body: "coasterCar", seat: [0, 2.35, -0.75], gait: 0, snd: "whoosh" },
+    // Dinos: Teile aus assets_vulkan.js (kommt nach dem Start), s = Größe
+    tri: { pack: "assets_vulkan", s: 0.82, body: "dTriBody", add: [["dTriHead", 0, 3.7, 2.3], ["dTriSat", 0, 0, 0]], leg: "dTriLeg", legs: [[1.05, 2.3, 1.4], [-1.05, 2.3, 1.4], [1.05, 2.3, -1.6], [-1.05, 2.3, -1.6]], flip: 1, seat: [0, 4.35, 0.1], gait: 0.8, snd: "oink" },
+    rex: { pack: "assets_vulkan", s: 0.68, body: "dRexSat", add: [["dRexHead", 0, 7.9, 2.9], ["dRexJaw", 0, 7.95, 3]], leg: "dRexLeg", legs: [[1.35, 4.5, -0.4], [-1.35, 4.5, -0.4]], flip: 1, tail: "dRexTail", tailAt: [0, 4.6, -3.2], seat: [0, 4.95, -0.15], gait: 0.9, snd: "roar" },
   };
   Pl.RIG = RIG;
   function model(name) {
@@ -296,11 +299,34 @@
     var g = new T.Group();
     var o = { g: g, r: r, id: id, legs: [], wings: [], ph: 0, tail: null, def: null };
     o.body = new T.Group();
+    if (r.pack && !IM.Assets.has(r.body)) {
+      // Teile noch nicht geladen: Figur einsetzen, sobald sie da sind
+      g.add(o.body);
+      IM.World.late(r.pack, function (ok) {
+        if (!ok || !IM.Assets.has(r.body)) return;
+        g.remove(o.body);
+        var n = makeMount(id);
+        while (n.g.children.length) g.add(n.g.children[0]);
+        g.scale.copy(n.g.scale);
+        o.body = n.body;
+        o.legs = n.legs;
+        o.tail = n.tail;
+      });
+      return o;
+    }
     o.body.add(model(r.body));
+    (r.add || []).forEach(function (l) {
+      var m = model(l[0]);
+      m.position.set(l[1], l[2], l[3]);
+      if (l[0] === "dRexJaw") m.rotation.x = 0.16;
+      o.body.add(m);
+    });
+    if (r.s) g.scale.setScalar(r.s);
     g.add(o.body);
     (r.legs || []).forEach(function (l) {
       var m = model(r.leg);
       m.position.set(l[0], l[1], l[2]);
+      if (r.flip && l[0] < 0) m.scale.x = -1;
       g.add(m);
       o.legs.push(m);
     });

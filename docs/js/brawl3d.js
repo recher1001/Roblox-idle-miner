@@ -64,7 +64,7 @@
     function n(v, hi) {
       return typeof v === "number" && isFinite(v) ? clamp(Math.floor(v), 0, hi) : 0;
     }
-    d.Brawl = { Peace: r.Peace === true, Mobs: n(r.Mobs, 1e9), Kos: n(r.Kos, 1e9), Down: n(r.Down, 1e9), Blade: n(r.Blade, 6), Hearts: n(r.Hearts, 20) };
+    d.Brawl = { Peace: r.Peace === true, Mobs: n(r.Mobs, 1e9), Kos: n(r.Kos, 1e9), Down: n(r.Down, 1e9), Blade: n(r.Blade, 7), Hearts: n(r.Hearts, 20) };
   };
   Br.data = function () {
     if (!G.data) return { Peace: true, Mobs: 0, Kos: 0, Down: 0, Blade: 0, Hearts: 0 };
@@ -79,6 +79,7 @@
     { Name: "Piratensäbel", Icon: "🏴‍☠️", Dmg: 40 },
     { Name: "Kristallschwert", Icon: "💠", Dmg: 54 },
     { Name: "Sonnenklinge", Icon: "☀️", Dmg: 72 },
+    { Name: "Vulkanklinge", Icon: "🌋", Dmg: 94 },
   ];
   Br.maxHp = function () {
     return 100 + Br.data().Hearts * 10;
@@ -1025,7 +1026,7 @@
 
   Br.admin = {
     blade: function (n) {
-      Br.data().Blade = clamp(Math.floor(+n || 0), 0, 6);
+      Br.data().Blade = clamp(Math.floor(+n || 0), 0, Br.BLADES.length - 1);
       return [true, "Waffe: " + Br.BLADES[Br.data().Blade].Name];
     },
     hearts: function (n) {

@@ -4,7 +4,8 @@
   Der Sonnenstein unter der Mine ist in vier Splitter zersprungen. Ohne sein
   Licht bekommen alle den „Grummel“. Ein Klaps vertreibt ihn, danach sind alle
   wieder nett. Kapitel 0 spielt bei der Mine, 1 im Wald, 2 an der Küste, 3 im
-  Frost. Danach (oder wenn ein Gebiet noch fehlt) gibt es freie Aufträge.
+  Frost. Damit ist der Sonnenstein heil. Kapitel 4 spielt beim Dino-Vulkan.
+  Danach (oder wenn ein Gebiet noch fehlt) gibt es freie Aufträge.
 
   Immer genau EIN Ziel, nie Zeitdruck, alles überspringbar und abschaltbar.
   Gespeichert wird in G.data.Story (geht mit dem Konto mit).
@@ -42,6 +43,9 @@
     fischer: { n: "Ole", e: "🎣", p: 0.7, c: "#2f9a9a", z: "kueste" },
     bergfuehrer: { n: "Senta", e: "🧗", p: 1.25, c: "#4a8ae0", z: "frost" },
     schmied: { n: "Knut", e: "⚒️", p: 0.65, c: "#b0603a", z: "frost" },
+    professor: { n: "Professor Knöchel", e: "🦴", p: 0.8, c: "#b07a3a", z: "vulkan" },
+    mila: { n: "Mila", e: "🦕", p: 1.45, c: "#2fa46a", z: "vulkan" },
+    magmarex: { n: "Magma-Rex", e: "🌋", p: 0.5, c: "#e0501a" },
     waldkoenig: { n: "Waldkönig", e: "🌳", p: 0.55, c: "#2f7a3a" },
     koenigskrabbe: { n: "Königskrabbe", e: "🦀", p: 1.5, c: "#d8452f" },
     eisriese: { n: "Eisriese", e: "🥶", p: 0.5, c: "#5a9ad8" },
@@ -53,6 +57,8 @@
     kapitaen: ["Ahoi! Auf dem Land wird mir nie schlecht.", "Mein Schiff heißt ‚Hoppla‘. Frag nicht, warum.", "Bei Nebel hilft nur eins: laut singen!"],
     fischer: ["Jo.", "Fisch.", "Ruhig heute. Gut."],
     bergfuehrer: ["Das war Schritt 4812! Oh, hallo.", "Kalte Füße? Hüpfen! Eins, zwei, drei!", "Von hier oben sieht man deine Mine. Fast."],
+    professor: ["Ich suche seit 40 Jahren Knochen. Und die laufen hier einfach herum!", "Das große Gerippe heißt Gerd. Er sagt nicht viel.", "Vorsicht, heiß! Das gilt hier eigentlich für alles."],
+    mila: ["Rexi kann schon Sitz! Also … fast. Er kann Hinfallen.", "Lange Lore hört dich. Aber erst morgen. Der Hals ist so lang.", "Dino-Eier trägt man auf dem Kopf. Das weiß doch jeder!"],
     schmied: ["Hmpf. Schal gefällig?", "Eisen ist wie Wolle. Nur lauter.", "Zwei links, zwei rechts, einmal Hammer."],
   };
 
@@ -177,7 +183,37 @@
       ],
       end: { blade: 6, own: "hat:ice", ownN: "👑 Kristallkrone", sum: "Der Sonnenstein leuchtet wieder. Das warst du!", gems: 5 },
     },
+    {
+      n: "Der Vulkan hat Bauchweh", icon: "🌋", zone: "vulkan", col: 0xff5a2a,
+      m: [
+        { t: "enter", i: "🗺️", s: "Reise zum Dino-Vulkan", w: "Der Sonnenstein zeigt auf eine Insel. Mit Dinos!", say: ["knolle", "Du, der Sonnenstein zeigt auf eine Insel. Da brummt was. Laut!"] },
+        { t: "talk", id: "professor", spot: "lager", i: "🦴", s: "Sprich mit Professor Knöchel", w: "Er sitzt im Lager und zählt Knochen.", dlg: [
+          ["professor", "Pst! Beweg dich nicht! … Ach so, du bist kein Dino. Schade. Hallo!"],
+          ["professor", "Ich habe 40 Jahre lang Dinos ausgegraben. Und hier LEBEN sie noch!"],
+          ["professor", "Aber der Vulkan rumpelt. Davon haben die Raptorlinge den Grummel."],
+          ["professor", "Klopfst du 4 davon wach? Ich zeichne solange. Mit den Augen zu."],
+        ] },
+        { t: "kill", id: "raptorling", c: 4, i: "🦖", s: "Klopf 4 Raptorlinge wach", w: "Sie sagen ‚Raaawr‘ und meinen ‚Hilfe‘.", end: ["professor", "Einer hat mir die Hand geleckt! Sie ist noch dran!"] },
+        { t: "use", id: "dinoei", c: 3, i: "🥚", s: "Bring 3 Dino-Eier ins Nest", w: "Du kannst sie auf dem Kopf stapeln. Nicht in die Lava fallen!", say: ["mila", "Hallo, ich bin Mila! Drei Eier sind weggerollt. Hilfst du mir?"], dlg: [
+          ["mila", "Sie schlüpfen! Schau, die Kleinen denken, du bist ihre Mama!"],
+          ["mila", "Hubert mag dich auch. Du darfst jetzt auf einem Triceratops reiten!"],
+          ["mila", "Du findest ihn bei deinen Reittieren. Er mag Gras und Komplimente."],
+        ] },
+        { t: "use", id: "lavalauf", c: 1, spot: "lavasee", i: "🔥", s: "Schaff den Lauf über den Lavasee", w: "Der Boden ist Lava! Spring weiter, bevor der Stein versinkt.", say: ["professor", "Drüben am Lavasee liegt mein Notizbuch. Ich trau mich nicht. Du?"], end: ["professor", "Mein Notizbuch! Es ist nur ein kleines bisschen Asche."] },
+        { t: "collect", id: "feueropal", c: 6, i: "🔶", s: "Sammle 6 Feueropale", w: "Sie halten die Hitze ab. Ganz bestimmt. Vielleicht.", end: ["professor", "Damit wirst du nicht gegrillt. Höchstens warm."] },
+        { t: "use", id: "geysir", c: 1, spot: "geysire", i: "💨", s: "Lass dich vom Geysir hochschießen", w: "Stell dich drauf und halte dich an nichts fest.", say: ["mila", "Willst du mal fliegen? Stell dich auf einen Geysir!"], end: ["mila", "Huiii! Und Fluffi ganz oben kann noch viel höher!"] },
+        { t: "use", id: "rundflug", c: 1, spot: "plateau", i: "🪽", s: "Flieg mit Fluffi um den Vulkan", w: "Der Riesen-Geysir bringt dich aufs Plateau.", end: ["mila", "Hast du gesehen? Im Krater sitzt einer und hält sich den Bauch!"] },
+        { t: "boss", id: "magmarex", spot: "krater", i: "🌋", s: "Klopf dem Magma-Rex den Grummel raus", w: "Weich dem Feuer aus. Wenn er hustet, bist du dran!", dlg: [
+          ["magmarex", "BUUUÄÄÄRPS! … Oh. Oh, ist das schön. Ich hatte nur Sodbrennen."],
+          ["magmarex", "Ich hab aus Versehen einen halben Berg gegessen. Mach ich nie wieder."],
+          ["mila", "Der ist ja lieb! Sein Bruder ist grün, und auf dem darfst du reiten!"],
+          ["professor", "Und diese Klinge steckte ihm im Zahn. Jetzt gehört sie dir!"],
+        ] },
+      ],
+      end: { blade: 7, own: "hat:dino", ownN: "🦖 Dino-Kapuze", sum: "Der Vulkan schnurrt wieder. Es war nur ein Rülpser.", gems: 5 },
+    },
   ];
+  var STONE = 4; // so viele Splitter hat der Sonnenstein (Kapitel danach sind neue Abenteuer)
   // freie Aufträge: [t, zone, id, Anzahl, Bild, Text, Warum]
   var FREE = [
     ["kill", "", "rowdy", 1, "👊", "Klopf einem Raufbold den Grummel raus", "Er grummelt schon wieder. Warum? Montag."],
@@ -199,6 +235,12 @@
     ["collect", "frost", "eiskristall", 5, "💠", "Sammle 5 Eiskristalle", "Knut strickt jetzt mit Kristall-Knöpfen."],
     ["reach", "frost", "eishoehle", 1, "🧊", "Schau in die Eishöhle", "Senta fehlt noch ein Echo. Zum Zählen."],
     ["boss", "frost", "eisriese", 1, "🥶", "Übe mit dem Eisriesen", "Er will seinen Schal zeigen."],
+    ["kill", "vulkan", "raptorling", 4, "🦖", "Klopf 4 Raptorlinge wach", "Sie haben Professor Knöchels Hut gefressen."],
+    ["collect", "vulkan", "feueropal", 6, "🔶", "Sammle 6 Feueropale", "Mila baut daraus eine Nachtlampe für die Dinos."],
+    ["use", "vulkan", "dinoei", 3, "🥚", "Bring 3 Dino-Eier ins Nest", "Sie rollen immer wieder weg. Kinder!"],
+    ["use", "vulkan", "lavalauf", 1, "🔥", "Lauf noch mal über den Lavasee", "Der Professor hat seinen Stift vergessen."],
+    ["use", "vulkan", "rundflug", 1, "🪽", "Mach einen Rundflug mit Fluffi", "Fluffi braucht Bewegung."],
+    ["boss", "vulkan", "magmarex", 1, "🌋", "Übe mit dem Magma-Rex", "Er will wissen, ob das Sodbrennen weg ist."],
   ];
   var RANK = { Crystal: "isles", Dance: "dance" };
 
@@ -244,6 +286,7 @@
     if (id === "wald") return "";
     if (id === "kueste") return s.Ch >= 2 || lv >= 6 ? "" : "nach Kapitel 2 oder ab Level 6";
     if (id === "frost") return s.Ch >= 3 || lv >= 12 ? "" : "nach Kapitel 3 oder ab Level 12";
+    if (id === "vulkan") return s.Ch >= 4 || lv >= 16 ? "" : "nach Kapitel 4 oder ab Level 16";
     return null;
   };
   St.open = function (id) {
@@ -386,7 +429,7 @@
       else if (m.end) bubble(m.end[0], m.end[1], 1);
     }
     if (last) queue.push({ card: function () {
-      if (ch === CH.length - 1 && IM.Show && IM.Show.fireworks) IM.Show.fireworks(14);
+      if (ch >= STONE - 1 && IM.Show && IM.Show.fireworks) IM.Show.fireworks(14);
       return chapterCard(ch, end);
     }, at: Date.now() + 700 });
     refreshStone();
@@ -496,7 +539,7 @@
     var c = CH[ch];
     var n = CH[ch + 1];
     var next = n ? (has(n.zone) ? "Weiter geht es mit: <b>" + n.icon + " " + n.n + "</b>" : "Das nächste Kapitel kommt bald. Bis dahin gibt es <b>freie Aufträge</b>.") : "Ab jetzt gibt es <b>freie Aufträge</b>, so viele du willst.";
-    return card(c.icon, ch === CH.length - 1 ? "☀️ Ende gut, alles gut!" : "Kapitel " + (ch + 1) + " geschafft!", "<b>" + c.end.sum + "</b><br>" + next, rw, "var(--gold)", shards(ch + 1));
+    return card(c.icon, ch === STONE - 1 ? "☀️ Der Sonnenstein ist heil!" : ch === CH.length - 1 ? "🌋 Ende gut, alles gut!" : "Kapitel " + (ch + 1) + " geschafft!", "<b>" + c.end.sum + "</b><br>" + next, rw, "var(--gold)", shards(ch + 1));
   }
   function dots(n, of) {
     var h = "";
@@ -781,7 +824,9 @@
     root.clearTimeout(bubT);
     bubT = root.setTimeout(function () {
       if (!ready() || data().Off) return;
-      if (!calm()) return bubble(who, text, 1.2);
+      // wer ruft, muss auch in der Nähe sein: Opa Bruno bei der Mine, Mila beim Vulkan
+      var here = (IM.Zones && IM.Zones.cur && IM.Zones.cur.id) || "";
+      if (!calm() || (WHO[who].z || "") !== here) return bubble(who, text, 1.2);
       hideBubble();
       bub = doc.createElement("button");
       bub.className = "st-bub";
@@ -831,7 +876,7 @@
     var s = data();
     if (!sun) return;
     shownCh = s ? s.Ch : 0;
-    var all = shownCh >= CH.length;
+    var all = shownCh >= STONE;
     sun.visible = all;
     gems.forEach(function (g, i) {
       var on = shownCh > i;
@@ -1055,7 +1100,7 @@
     }, 300);
   }
 
-  /** Admin: next | skip | off | on | free | c0..c4 */
+  /** Admin: next | skip | off | on | free | c0..c5 */
   St.admin = function (what) {
     if (!ready()) return [false, "Erst die Anleitung fertig machen"];
     var s = data();
@@ -1071,7 +1116,7 @@
       complete(m);
       return [true, "✅ Geschafft: " + m.s];
     }
-    var c = /^c([0-4])$/.exec(what);
+    var c = /^c([0-5])$/.exec(what);
     if (!c) return [false, "Unbekannt"];
     s.Ch = +c[1];
     s.M = 0;
@@ -1081,7 +1126,7 @@
     queue = [];
     refreshStone();
     G.save();
-    return [true, s.Ch < 4 ? "📖 Kapitel " + (s.Ch + 1) + " beginnt" : "📋 Freie Aufträge"];
+    return [true, s.Ch < CH.length ? "📖 Kapitel " + (s.Ch + 1) + " beginnt" : "📋 Freie Aufträge"];
   };
   St.CH = CH;
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init);

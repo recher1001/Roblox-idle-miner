@@ -1689,7 +1689,8 @@
         { id: "tal", t: "🥷 Das Rivalental", s: "Hier wohnen die <b>stärksten Rivalen</b> mit den besten Managern.", say: "Im Rivalental wohnen die stärksten Rivalen!", a: [1.2, -3, 1], b: [1.08, 3, -1] },
         { id: "wald", t: "🌲 Der Flüsterwald", s: "Glühpilze, Rehe – und der <b>Waldkönig</b>!", say: "Im Flüsterwald wartet der Waldkönig!", a: [1.24, 3, 1], b: [1.08, -3, -1] },
         { id: "kueste", t: "🏖️ Die Nebelküste", s: "Such <b>Schätze</b> im Wrack und kämpfe gegen die <b>Königskrabbe</b>!", say: "An der Nebelküste gibt es Schätze!", a: [1.08, -3, 0], b: [1.22, 3, 1] },
-        { id: "frost", t: "🏔️ Der Frostgipfel", s: "Kletter hoch, rodel runter – und besiege den <b>Eisriesen</b>!", say: "Und ganz oben im Schnee wohnt der Eisriese!", a: [1.26, 0, -3], b: [1.06, 0, 1] },
+        { id: "frost", t: "🏔️ Der Frostgipfel", s: "Kletter hoch, rodel runter – und besiege den <b>Eisriesen</b>!", say: "Ganz oben im Schnee wohnt der Eisriese!", a: [1.26, 0, -3], b: [1.06, 0, 1] },
+        { id: "vulkan", t: "🌋 Der Dino-Vulkan", s: "Flieg auf einem <b>Flugsaurier</b>, spring über Lava – und reite auf einem <b>T-Rex</b>!", say: "Und auf der Vulkaninsel leben echte Dinos!", a: [1.08, 2, 0], b: [1.26, -3, 1] },
       ];
       var pics = LAND.map(function (q) {
         var im = new root.Image();
@@ -1712,7 +1713,7 @@
             l.set(SX, lerp(5.4, 5.9, e), SZ);
             o.fov = lerp(62, 54, e);
           },
-          cap: { no: 14, t: "Finde den Sonnenstein!", s: "Vier Splitter, vier Kapitel – immer nur <b>ein Ziel</b> und nie Zeitdruck." },
+          cap: { no: 14, t: "Finde den Sonnenstein!", s: "Jedes Kapitel bringt dir einen Splitter – immer nur <b>ein Ziel</b> und nie Zeitdruck." },
           say: "Mein Sonnenstein ist zersprungen! Hilfst du mir, ihn zu finden?",
           sayO: BRUNO,
           enter: function (c) {
@@ -1819,7 +1820,7 @@
           enter: function (c) {
             var im = pics[i];
             c.pic = c.el("cn-post", im.complete && im.naturalWidth ? '<img alt="" src="' + im.src + '">' : "").firstChild;
-            sfx(["whoosh", "sparkle", "splash", "whoosh"][i], 0.6);
+            sfx(["whoosh", "sparkle", "splash", "whoosh", "roar"][i], 0.6);
           },
           upd: function (c, t) {
             if (!c.pic) return;
@@ -1830,8 +1831,14 @@
       });
     }
 
-    // ---- die drei Riesen: einmal alle zusammen, dann kracht es ----
-    function giants(c) {
+    // ---- die Riesen: einmal alle zusammen, dann kracht es ----
+    function there() {
+      return IM.World.lateOk("assets_wald") && IM.World.lateOk("assets_kueste") && IM.World.lateOk("assets_frost");
+    }
+    function four() {
+      return !!IM.Vulkan && IM.World.lateOk("assets_vulkan");
+    }
+    function giants(c, solo) {
       var L = [];
       function put(ns, x, z, ry, scale) {
         var g = null;
@@ -1851,9 +1858,11 @@
         L.push(g);
         return g;
       }
-      c.wald = put("Wald", 0, -13, 0, 1.12);
-      c.krabbe = put("Kueste", 13.5, -7, -0.5, 1.05);
-      c.eis = put("Frost", -13.5, -8, 0.5, 0.95);
+      var all = !solo && four();
+      c.wald = put("Wald", all ? -4.6 : 0, -13, 0, 1.12);
+      c.rex = all ? put("Vulkan", 5, -13.5, -0.12, 1.12) : null;
+      c.krabbe = put("Kueste", all ? 16.5 : 13.5, -7, -0.5, 1.05);
+      c.eis = put("Frost", all ? -16 : -13.5, -8, 0.5, 0.95);
       return L;
     }
     /** up: Arme hoch (0..1), t: Zeit für kleines Wippen */
@@ -1868,6 +1877,12 @@
         c.krabbe.userData.K.c.forEach(function (q, i) {
           q.rotation.x = -1.35 * up + (i ? s : -s) * 2;
         });
+      if (c.rex) {
+        var K2 = c.rex.userData.K;
+        K2.head.rotation.x = -0.5 * up;
+        K2.jaw.rotation.x = 0.12 + 0.7 * up + s;
+        K2.tail.rotation.y = Math.sin(t * 3) * 0.3;
+      }
       if (c.eis) {
         var p = c.eis.userData.p;
         p.l.rotation.x = 0.1 - 2.6 * up + s;
@@ -1877,6 +1892,7 @@
     }
     if (IM.Wald && IM.Wald.figure) {
       shots.push({
+        when: there,
         dur: BAR * 2.1,
         flash: "rgba(255,255,255,.95)",
         flashMs: 300,
@@ -1888,8 +1904,8 @@
           o.fov = lerp(62, 70, e);
           o.roll = lerp(-0.06, 0.04, k);
         },
-        cap: { t: "👑 Drei riesige Bosse", s: "Waldkönig, Königskrabbe und Eisriese – <b>traust du dich</b>?" },
-        say: "Und dann sind da noch … die drei Riesen!",
+        cap: { t: "👑 Riesige Bosse", s: "Waldkönig, Königskrabbe, Eisriese, Magma-Rex – <b>traust du dich</b>?" },
+        say: "Und dann sind da noch … die Riesen!",
         sayO: BRUNO,
         enter: function (c) {
           giants(c);
@@ -1922,6 +1938,7 @@
         },
       });
       shots.push({
+        when: there,
         dur: BAR * 2,
         level: 3,
         cam: function (k, t, o, p, l) {
@@ -1942,7 +1959,7 @@
         enter: function (c) {
           c.wald = null;
           c.eis = null;
-          giants(c);
+          giants(c, true);
           [c.eis, c.krabbe].forEach(function (g) {
             if (g) g.visible = false;
           });

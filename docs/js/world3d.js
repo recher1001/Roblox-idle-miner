@@ -4414,6 +4414,10 @@
       };
       view = { fit: 0.84, s: id === "kiste" ? 0.4 : 1.05, e: 0.6, p: id === "krebs" || id === "nebel" ? 0.75 : 0 };
     } else if (kind === "mnt" && IM.Play && IM.Play.RIG && IM.Play.RIG[id]) {
+      if (IM.Play.RIG[id].pack && !IM.Assets.has(IM.Play.RIG[id].body)) {
+        W.late(IM.Play.RIG[id].pack);
+        return null;
+      }
       make = function () {
         return IM.Play.makeMount(id).g;
       };

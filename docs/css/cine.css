@@ -250,6 +250,9 @@ body.incine #app .cn-ui.cn-press { transform: translateY(5px) scale(0.93) !impor
   color: rgba(255, 255, 255, 0.72);
   white-space: nowrap;
 }
+.cn-prog .tight em { visibility: hidden; }
+.cn-prog .on em { visibility: visible; color: #ffd23a; }
+.cn-prog .on.tight + span em { visibility: hidden; }
 .cn-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd23a, #ff7a1a); }
 .cn-top {
   position: absolute;

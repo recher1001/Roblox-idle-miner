@@ -387,6 +387,11 @@
     [[M1, M7, M6, M5, M3, M7, M6, [-5, -1, 2, 7]], "7.7.a.c. e...a... c.a.8.7. 7...2... 3.5.7... a...5... 8...c... b...7..."],
   ]);
   TRACKS.tal.trommel = 1;
+  TRACKS.vulkan = calm(104, 110, "marimba", [
+    [[M1, M1, M7, M7, M6, M6, M5, M5], "c.cf.c.a c..7.... a.af.a.7 a..5.... 8.8c.8.7 c..a.... 7.7a.7.5 7......."],
+    [[M1, M3, M4, M5, M1, M3, M4, M5], "0.3.7.a. c...7... 5.8.c.f. e...b... 0.3.7.c. f...c... 8.c.a.8. 7......."],
+  ]);
+  TRACKS.vulkan.trommel = 1;
   TRACKS.mine = calm(58, 98, "glocke", [[[M1, M1, M6, M6, M4, M4, M1, M1], "c....... ......a. 7....... ........ f....... ....c... 7....... ........"]]);
 
   function voice(b, t, v, f, dur, vol) {
@@ -1244,14 +1249,25 @@
     frost: [["glitzer", 7, 0.6, 6, 30, 1], ["eis", 15, 0.55, 20, 60, 1]],
     tal: [["falke", 24, 0.5, 30, 65], ["spatz", 13, 0.45, 12, 45], ["grille", 4, 0.22, 10, 40], ["stein", 28, 0.3, 20, 50]],
     talnacht: [["grille", 1.7, 0.4, 8, 40], ["eule", 60, 0.35, 35, 60]],
+    vulkan: [["lava", 3.2, 0.5, 6, 26], ["dino", 21, 0.5, 45, 65, 1], ["grille", 6, 0.25, 10, 40], ["taube", 24, 0.35, 20, 55, 1], ["stein", 17, 0.35, 20, 50]],
+    vulkannacht: [["lava", 3.2, 0.5, 6, 26], ["dino", 34, 0.4, 50, 65, 1], ["grille", 1.8, 0.4, 8, 40]],
     mine: [["tropfen", 2.1, 0.55, 5, 35, 1], ["stein", 14, 0.5, 14, 45, 1]],
+  };
+  // Lava blubbert tief, weit weg ruft ein Dino
+  AMB.lava = function (b, t) {
+    var f = rnd(70, 130);
+    return whistle(b, t, [[0, f, f * 1.9, 0.11, 0.4], [rnd(0.16, 0.3), f * 1.3, f * 2.3, 0.09, 0.28]]);
+  };
+  AMB.dino = function (b, t) {
+    var f = rnd(95, 150);
+    return whistle(b, t, [[0, f, f * 1.7, 0.35, 0.13], [0.33, f * 1.7, f * 0.8, 0.9, 0.13]], "sawtooth", 620);
   };
   AMB.laubtier = function (b, t) {
     var l = [];
     for (var i = 0; i < 4; i++) l.push([i * rnd(0.12, 0.2), 0.12, rnd(0.1, 0.25), 0.04]);
     return bursts(b, t, "bandpass", 3000, 0.6, l);
   };
-  var SCENE = { "": 1, wald: 1, kueste: 1, frost: 1, tal: 1, mine: 1 };
+  var SCENE = { "": 1, wald: 1, kueste: 1, frost: 1, vulkan: 1, tal: 1, mine: 1 };
   function ambTick(dt) {
     if (!ctx || ctx.state !== "running") return;
     if (!ambReady()) {
@@ -1278,11 +1294,11 @@
     var gust = clamp01(smooth(t * 0.13) * 0.65 + smooth(t * 0.41 + 50) * 0.45 - 0.1);
     gust *= gust;
     var high = S.Z ? 0 : clamp01((S.y - 14) / 40); // auf den Himmelsinseln weht es stärker
-    var base = { "": 0.3, wald: 0.22, kueste: 0.42, frost: 0.6, tal: 0.42, mine: 0 }[z];
+    var base = { "": 0.3, wald: 0.22, kueste: 0.42, frost: 0.6, vulkan: 0.24, tal: 0.42, mine: 0 }[z];
     var wind = Math.min(1, (base + high * 0.4 + sky.wind * 0.6) * (0.3 + 1.1 * gust));
     bed("wind", wind * out, Math.sin(t * 0.21) * 0.35, 0.7 + gust * 1.3);
     bed("pfeif", (z === "frost" ? 0.16 + 0.5 * gust : (sky.wind + high) * 0.25 * gust) * out, Math.sin(t * 0.17) * 0.5, 0.8 + gust * 0.8);
-    bed("laub", ({ "": 0.16, wald: 0.42, kueste: 0.1, frost: 0, tal: 0.2, mine: 0 }[z] * (0.35 + 1.3 * gust) + sky.wind * 0.12) * out, -Math.sin(t * 0.21) * 0.3, 1);
+    bed("laub", ({ "": 0.16, wald: 0.42, kueste: 0.1, frost: 0, vulkan: 0.24, tal: 0.2, mine: 0 }[z] * (0.35 + 1.3 * gust) + sky.wind * 0.12) * out, -Math.sin(t * 0.21) * 0.3, 1);
     bed("regen", sky.rain * (S.on && !S.fight ? 1 : 0), 0, un > 0.5 ? 0.35 : 1);
     bed("tief", un * (S.on ? 0.5 + 0.25 * smooth(t * 0.3) : 0), 0);
     bed("menge", S.fight ? 0.3 + 0.25 * smooth(t * 0.7) : 0, 0, 0.85 + 0.4 * smooth(t * 0.9));
