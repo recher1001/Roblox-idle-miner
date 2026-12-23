@@ -456,8 +456,9 @@
       /* voll oder gesperrt: dann eben ohne Geist */
     }
   }
+  var noGhost = false;
   function mkGhost() {
-    var g = ghostLoad();
+    var g = noGhost ? null : ghostLoad();
     if (!g) return null;
     var def = E.MOUNTS.filter(function (m) {
       return m.Id === g.m;
@@ -1396,6 +1397,14 @@
       if (what === "rennenitem") race.me.item = "turbo";
       else race.auto = true;
       return [true, what === "rennenitem" ? "⚡ Turbo bekommen" : "🚀 Dauer-Turbo"];
+    }
+    if (what === "rennengeist") {
+      noGhost = !noGhost;
+      if (race) {
+        ghostShow(false);
+        race.ghost = noGhost ? null : mkGhost();
+      }
+      return [true, noGhost ? "👻 Geist aus" : data().Best ? "👻 Geist an" : "👻 Geist an – er kommt nach deiner ersten Bestzeit"];
     }
     if (what === "rennenreset") {
       E.data().Rennen = Rc.clean(null);
