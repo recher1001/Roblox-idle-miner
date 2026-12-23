@@ -135,3 +135,4 @@
 - ✅ 🎁 Verschenken geht auch, vorher kommt eine deutliche Warnung
 - ✅ Tausch-Tina am Marktplatz: drei gleiche Manager oder Pets gegen etwas Besseres, dazu jeden Tag ein Angebot
 - ✅ Erfolg „Tauschmeister“ und Aufgaben dazu, Anfragen lassen sich ausschalten
+- ✅ Neue Szene im Anleitungsfilm: drei Manager springen in Tinas Wagen, ein goldener kommt heraus

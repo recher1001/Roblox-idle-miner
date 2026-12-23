@@ -694,16 +694,22 @@
         });
       }
     }
-    tk.g.visible = on && tk.ok && d < 230 && P.y > -9;
+    if (Tr.film) d = 12;
+    tk.g.visible = on && tk.ok && d < 230 && (P.y > -9 || Tr.film);
     if (!tk.g.visible) return;
     tk.fig.visible = d < 90;
     if (d > 60) return;
     tk.joy = Math.max(0, tk.joy - dt);
     IM.Models.animHuman(tk.fig, clock, tk.joy ? "victory" : d < 16 && clock % 7 < 2.2 ? "gWave" : "idle", 0);
     var a = Math.atan2(P.x - AT[0], P.z - AT[1]) - Math.PI / 2;
+    if (Tr.film) a = 0;
     a = Math.max(-0.7, Math.min(0.7, Math.atan2(Math.sin(a), Math.cos(a))));
     tk.fig.rotation.y += ((d < 26 ? a : 0) - tk.fig.rotation.y) * Math.min(1, dt * 4);
   }
+  /** Wagen und Tina (für den Film) */
+  Tr.wagon = function () {
+    return tk && tk.ok ? tk : null;
+  };
   function near(P) {
     if (IM.Progress.inTutorial() || s || ask) return null;
     if (!(IM.Zones && IM.Zones.cur) && P.y < 6 && tk && tk.ok) {

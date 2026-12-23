@@ -2205,6 +2205,106 @@
     }
 
     // ==================================================================
+    // TAUSCH-TINA - drei hinein, ein Besserer kommt heraus
+    // ==================================================================
+    if (IM.Tausch) {
+      var TT = [-34, 133];
+      shots.push({
+        ch: "Tauschen",
+        when: function () {
+          return !!IM.Tausch.wagon();
+        },
+        dur: BAR * 3,
+        tr: "wipe",
+        level: 2,
+        cam: function (k, t, o, p, l) {
+          var e = EASE.io(k);
+          p.set(TT[0] + lerp(21, 18, e), lerp(7.8, 6, e), TT[1] + lerp(5, -4, e));
+          l.set(TT[0] + 2, lerp(4.8, 4.9, e), TT[1] + lerp(1.2, 1.4, e));
+          o.fov = lerp(50, 47, e);
+        },
+        cap: { t: "🔄 Tausch-Tina", s: "<b>Drei gleiche</b> gegen etwas <b>Besseres</b>! Mit Freunden kannst du auch tauschen." },
+        say: "Drei rein, ein Besserer raus? Das ist ja Zauberei!",
+        sayO: BRUNO,
+        enter: function (c) {
+          var w = IM.Tausch.wagon();
+          IM.Tausch.film = true;
+          c.w = w;
+          c.shake = 0;
+          c.in3 = [];
+          for (var i = 0; i < 3; i++) {
+            var m = c.human(Mdl.hash("tausch" + i), "Epic", {}, TT[0] + 6.4, 0.05, TT[1] - 4 + i * 4, -HP / 2);
+            Mdl.mood(m.g, "happy", "grin");
+            c.in3.push(m);
+          }
+          var h = c.hero(TT[0] + 5.6, 0.05, TT[1] + 8.6, -HP * 0.8);
+          h.mode = "idle";
+          Mdl.mood(h.g, "happy", "grin");
+          c.h = h;
+          [0.55, 0.8, 1.05].forEach(function (b, i) {
+            c.at(BAR * b, function () {
+              c.in3[i].hop = c.t || 0;
+              c.in3[i].go = true;
+              sfx("whoosh", 0.7);
+            });
+            c.at(BAR * b + 0.5, function () {
+              c.in3[i].g.visible = false;
+              c.shake = 1;
+              sfx("coins", 0.6);
+              Vx.sparks(TT[0] + 1, 5, TT[1], 26, [0xb06aff, 0xffffff, 0xffd23a], { speed: 7, up: 8, life: 0.7 });
+            });
+          });
+          c.at(BAR * 1.45, function () {
+            c.shake = 2;
+            sfx("riser", 0.7);
+          });
+          c.at(BAR * 1.95, function () {
+            c.shake = 0.8;
+            var g = c.human(Mdl.hash("tauschgold"), "Legendary", {}, TT[0] + 1, 1, TT[1], HP / 2);
+            Mdl.mood(g.g, "happy", "open");
+            c.gold = g;
+            c.goldT = -1;
+            h.mode = "victory";
+            w.joy = 3;
+            sfx("fanfare", 0.8);
+            Cn.slam("LEGENDÄR!", "gold big", 1500);
+            Vx.sparks(TT[0] + 3, 5, TT[1], 90, [0xffffff, 0xffd23a, 0xffb020], { speed: 14, up: 11, life: 1.2 });
+            Vx.shock(TT[0] + 6.5, TT[1], 10, 0xffd23a, 0.8);
+            Vx.shake(0.3);
+          });
+        },
+        upd: function (c, t, k, dt) {
+          c.in3.forEach(function (m, i) {
+            if (!m.go || !m.g.visible) return;
+            m.q = Math.min(1, (m.q || 0) + dt / 0.5);
+            m.g.position.set(TT[0] + lerp(6.4, 0.6, m.q), 0.05 + lerp(0, 1, m.q) + Math.sin(m.q * HP) * 4.6, TT[1] + lerp(-4 + i * 4, 0, m.q));
+            m.g.rotation.x = -m.q * HP * 2;
+            m.g.scale.setScalar(lerp(1, 0.55, m.q));
+          });
+          if (c.gold) {
+            c.gq = Math.min(1, (c.gq || 0) + dt / 0.75);
+            c.gold.g.position.set(TT[0] + lerp(0.6, 5.2, c.gq), 0.05 + lerp(1.4, 0, c.gq) + Math.sin(c.gq * HP) * 5, TT[1] + c.gq * 3.4);
+            c.gold.g.scale.setScalar(lerp(0.5, 1.12, EASE.out(c.gq)));
+            c.gold.g.rotation.y = HP / 2 + (1 - c.gq) * HP * 2;
+            c.gold.mode = c.gq < 1 ? "jump" : "victory";
+          }
+          c.shake = Math.max(0, c.shake - dt * (c.shake > 1 ? 0.4 : 1.8));
+          var s = Math.min(1, c.shake);
+          c.w.g.rotation.z = Math.sin(t * 38) * 0.035 * s;
+          c.w.g.scale.y = 1 + Math.sin(t * 26) * 0.05 * s;
+        },
+        exit: function () {
+          var w = IM.Tausch.wagon();
+          IM.Tausch.film = false;
+          if (w) {
+            w.g.rotation.z = 0;
+            w.g.scale.y = 1;
+          }
+        },
+      });
+    }
+
+    // ==================================================================
     // TANZEN - Abendparty auf der Tanzfläche, Noten im Takt
     // ==================================================================
     var DP = S.SPOTS.dance;
