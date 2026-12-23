@@ -1261,9 +1261,12 @@
     var mo = motion(gr);
     feel(gr, mo, dt);
     var s = gr.userData.blend;
-    if (!s) {
-      s = gr.userData.blend = new Float32Array(N);
-      s.set(o);
+    if (!s || !mo.last) {
+      // neue Figur (oder eine, die nur die alte Haltung geerbt hat, z. B. bei der Anprobe)
+      if (!s) {
+        s = gr.userData.blend = new Float32Array(N);
+        s.set(o);
+      }
       mo.last = new Float32Array(N);
       mo.vel = new Float32Array(N);
       mo.last.set(o);

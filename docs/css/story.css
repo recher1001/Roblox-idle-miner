@@ -31,7 +31,7 @@
 .st-skip { position: absolute; right: 12px; top: -44px; min-height: 36px; padding: 4px 14px; border: 0; border-radius: 14px; background: rgba(20, 14, 30, 0.6); color: #fff; font: 700 14px/1 inherit; font-family: inherit; cursor: pointer; }
 .st-ask { display: flex; flex-direction: column; gap: 6px; }
 
-.st-bub { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 24; display: flex; align-items: center; gap: 10px; max-width: min(430px, 44vw); padding: 7px 14px 7px 8px; border: 3px solid var(--ink, #3a1c08); border-radius: 18px; background: #fff7e2; color: #43210a; font: 700 15px/1.25 var(--font, inherit); text-align: left; cursor: pointer; animation: stIn 0.25s ease-out; touch-action: manipulation; }
+.st-bub { pointer-events: auto; position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 24; display: flex; align-items: center; gap: 10px; max-width: min(430px, 44vw); padding: 7px 14px 7px 8px; border: 3px solid var(--ink, #3a1c08); border-radius: 18px; background: #fff7e2; color: #43210a; font: 700 15px/1.25 var(--font, inherit); text-align: left; cursor: pointer; animation: stIn 0.25s ease-out; touch-action: manipulation; }
 @keyframes stIn { from { opacity: 0; transform: translate(-50%, 16px); } }
 .st-bub b { display: block; font: 400 14px/1.2 var(--disp, inherit); color: #a4530c; }
 .st-bub .st-face { width: 50px; height: 50px; font-size: 28px; border-width: 2px; }
@@ -55,7 +55,7 @@ body.infight .st-bub, body.riding .st-bub { display: none; }
   .st-tx p { font-size: 17px; margin-top: 4px; }
   .st-go { font-size: 13px; padding: 2px 9px; min-height: 26px; }
   .st-dots i { width: 6px; height: 6px; }
-  .st-bub { max-width: 40vw; font-size: 13px; }
+  .st-bub { max-width: 34vw; left: 45%; font-size: 13px; }
   .st-bub .st-face { width: 40px; height: 40px; font-size: 22px; }
   .st-sh { margin: 3px 0 6px; }
 }

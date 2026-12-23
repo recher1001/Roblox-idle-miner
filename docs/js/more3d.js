@@ -239,7 +239,7 @@
   // Fotomodus
   // ------------------------------------------------------------------
   var photo = null;
-  var POSES = [["victory", "🏆"], ["danceE", "🌊"], ["hero", "🦸"], ["sit", "🧘"], ["glide", "🪂"], ["danceA", "🕺"]];
+  var POSES = [["victory", "🏆"], ["danceE", "🌊"], ["hero", "🦸"], ["sit", "🧘"], ["glide", "🪂"], ["danceA", "🕺"], ["gFlex", "💪"], ["gWave", "👋"], ["danceC", "💃"]];
   Mo.photo = function () {
     if (!X || Pl.mode() || Pl.busy() || IM.World.mineView) {
       IM.UI.toast("📷 Fotos gehen nur, wenn du in der Welt herumläufst.", "warn");
@@ -251,7 +251,9 @@
       id: "photo",
       clean: true,
       pose: function () {
-        return { mode: POSES[photo.i][0], t: photo.t };
+        // Winken und Muskeln sind kurze Gesten: immer wieder von vorn
+        var q = POSES[photo.i][0];
+        return { mode: q, t: q.charAt(0) === "g" && q !== "glide" ? photo.t % 1.7 : photo.t };
       },
       abort: Mo.photoEnd,
       step: function (dt) {
@@ -262,9 +264,11 @@
     });
     X.cam.yaw = X.player.face; // Kamera nach vorn, damit man das Gesicht sieht
     X.cam.pitch = 0.12;
+    photo.dist = X.cam.dist;
+    X.cam.dist = 13; // näher ran, man will sich ja sehen
     doc.body.classList.add("photo");
     hudPhoto(true);
-    IM.UI.toast("📷 Wische, um die Kamera zu drehen, und such dir eine Pose aus!", "gold");
+    IM.UI.toast("📷 Wische, um die Kamera zu drehen, und such dir eine Pose aus! Filter und Rahmen kommen nach dem Foto.", "gold");
   };
   function hudPhoto(on) {
     var el = doc.getElementById("photoHud");
@@ -272,43 +276,201 @@
       el = doc.createElement("div");
       el.id = "photoHud";
       el.className = "fun-hud";
-      el.innerHTML = '<button class="btn btn-pink" data-action="photoPose">💃 Pose</button> <button class="btn btn-gold btn-big" data-action="photoShot">📸 Foto!</button> <button class="btn btn-red" data-action="photoEnd">✖ Fertig</button>';
+      el.innerHTML = '<div class="ph-poses">' + POSES.map(function (q, i) {
+        return '<button data-action="photoPose" data-arg="' + i + '" aria-label="Pose ' + (i + 1) + '">' + q[1] + "</button>";
+      }).join("") + '</div><button class="btn btn-gold btn-big" data-action="photoShot">📸 Foto!</button> <button class="btn btn-red" data-action="photoEnd">✖ Fertig</button>';
       doc.body.appendChild(el);
       el.addEventListener("click", function (e) {
         var b = e.target.closest("[data-action]");
         if (!b) return;
         e.stopPropagation();
-        Mo[b.getAttribute("data-action")]();
+        Mo[b.getAttribute("data-action")](b.getAttribute("data-arg"));
       });
     }
     el.hidden = !on;
+    if (on) markPose();
   }
-  Mo.photoPose = function () {
+  function markPose() {
+    var L = doc.querySelectorAll(".ph-poses button");
+    for (var i = 0; i < L.length; i++) L[i].className = i === photo.i ? "on" : "";
+  }
+  Mo.photoPose = function (i) {
     if (!photo) return;
-    photo.i = (photo.i + 1) % POSES.length;
+    i = parseInt(i, 10);
+    photo.i = i >= 0 && i < POSES.length ? i : (photo.i + 1) % POSES.length;
     photo.t = 0;
+    markPose();
     IM.Audio.sfx("tick", 0.5);
   };
   Mo.photoEnd = function () {
     if (!photo) return;
+    X.cam.dist = photo.dist || X.cam.dist;
     photo = null;
     doc.body.classList.remove("photo");
     hudPhoto(false);
     Pl.setMode(null);
   };
+  // ---- Nach dem Foto: Filter, Rahmen und Sticker ----
+  // sat = Farbe, sep = alt, con = Kontrast, add = Farbstich
+  var FILTER = [
+    { n: "Normal" },
+    { n: "Sonnig", sat: 1.2, sep: 0.18, con: 1.05, add: [14, 6, -8] },
+    { n: "Knallig", sat: 1.6, con: 1.12 },
+    { n: "Eisig", sat: 0.85, con: 1.05, add: [-14, 2, 22] },
+    { n: "Früher", sat: 0.7, sep: 0.75, con: 0.92, add: [10, 6, 0] },
+    { n: "Schwarz-Weiß", sat: 0, con: 1.12 },
+  ];
+  var RAHMEN = ["Ohne", "Sofortbild", "Gold", "Bunt"];
+  var STICKER = ["", "⛏️", "👑", "❤️", "⭐", "💎", "🔥", "😎"];
+  var pic = null; // { img, f, r, s, url }
+  function tint(c, w, h, f) {
+    if (!f.sat && f.sat !== 0) return;
+    var d = c.getImageData(0, 0, w, h);
+    var a = d.data;
+    var S = f.sat;
+    var K = f.sep || 0;
+    var C = f.con || 1;
+    var A = f.add || [0, 0, 0];
+    var off = 128 * (1 - C);
+    for (var i = 0; i < a.length; i += 4) {
+      var l = a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114;
+      var r0 = l + (a[i] - l) * S;
+      var g0 = l + (a[i + 1] - l) * S;
+      var b0 = l + (a[i + 2] - l) * S;
+      a[i] = (r0 + (l * 1.18 - r0) * K) * C + off + A[0];
+      a[i + 1] = (g0 + (l * 0.98 - g0) * K) * C + off + A[1];
+      a[i + 2] = (b0 + (l * 0.72 - b0) * K) * C + off + A[2];
+    }
+    c.putImageData(d, 0, 0);
+  }
+  function compose() {
+    var w0 = pic.img.naturalWidth;
+    var h0 = pic.img.naturalHeight;
+    var k = Math.min(1, 1920 / w0);
+    var w = Math.round(w0 * k);
+    var h = Math.round(h0 * k);
+    var m = Math.round(h * 0.045); // Randbreite
+    var R = pic.r;
+    var foot = R === 1 ? m * 3 : m;
+    var W0 = R ? w + m * 2 : w;
+    var H0 = R ? h + m + foot : h;
+    var cv = doc.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    var c = cv.getContext("2d");
+    c.drawImage(pic.img, 0, 0, w, h);
+    tint(c, w, h, FILTER[pic.f]);
+    var out = doc.createElement("canvas");
+    out.width = W0;
+    out.height = H0;
+    var o = out.getContext("2d");
+    if (R) {
+      var gr = o.createLinearGradient(0, 0, W0, H0);
+      (R === 1 ? ["#fffdf6", "#f3ecdc"] : R === 2 ? ["#fff0a0", "#e79a1c", "#ffe27a", "#c97a10"] : ["#ff5a7a", "#ffb52e", "#6ad84a", "#2ab8ff", "#a45aff"]).forEach(function (q, i, L) {
+        gr.addColorStop(i / (L.length - 1), q);
+      });
+      o.fillStyle = gr;
+      o.fillRect(0, 0, W0, H0);
+      o.fillStyle = "rgba(40, 20, 5, .35)";
+      o.fillRect(m - 3, m - 3, w + 6, h + 6);
+      o.drawImage(cv, m, m);
+      if (R === 1) {
+        o.fillStyle = "#4b2a10";
+        o.textBaseline = "middle";
+        o.font = "400 " + Math.round(m * 1.35) + "px 'Lilita One', 'Fredoka', sans-serif";
+        o.fillText((IM.Net && IM.Net.myName && IM.Net.myName()) || "Idle Miner", m * 1.2, h + m + foot / 2);
+        o.textAlign = "right";
+        o.font = "400 " + Math.round(m) + "px 'Fredoka', sans-serif";
+        o.fillText(new Date().toLocaleDateString("de-DE"), W0 - m * 1.2, h + m + foot / 2);
+      }
+    } else o.drawImage(cv, 0, 0);
+    var st = STICKER[pic.s];
+    if (st) {
+      var px = Math.round(h * 0.17);
+      o.textAlign = "center";
+      o.textBaseline = "middle";
+      o.font = px + "px sans-serif";
+      o.fillStyle = "#000"; // sonst wird der Sticker durchsichtig
+      [[0.1, 0.16, -0.25], [0.9, 0.16, 0.25], [0.1, 0.84, 0.2], [0.9, 0.84, -0.2]].forEach(function (q) {
+        o.save();
+        o.translate((R ? m : 0) + w * q[0], (R ? m : 0) + h * q[1]);
+        o.rotate(q[2]);
+        o.fillText(st, 0, 0);
+        o.restore();
+      });
+    }
+    pic.url = out.toDataURL("image/jpeg", 0.92);
+    Mo.last = pic.url;
+  }
+  function fileOf(url) {
+    var b = root.atob(url.split(",")[1]);
+    var a = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+    try {
+      return new root.File([a], "idle-miner.jpg", { type: "image/jpeg" });
+    } catch (e) {
+      return null;
+    }
+  }
+  function canShare() {
+    var n = root.navigator;
+    if (!n.share || !n.canShare || !IM.UI.touch) return false;
+    var f = pic && fileOf(pic.url);
+    try {
+      return !!f && n.canShare({ files: [f] });
+    } catch (e) {
+      return false;
+    }
+  }
+  function chips(key, list, on) {
+    return '<div class="ph-row">' + list.map(function (n, i) {
+      return '<button class="' + (i === on ? "on" : "") + '" data-action="photoEdit" data-arg="' + key + ":" + i + '">' + (n || "🚫") + "</button>";
+    }).join("") + "</div>";
+  }
+  function photoPop() {
+    IM.UI.popup('<div class="popup photo-pop"><h2>📸 Dein Foto</h2><div class="ph-two"><img id="phImg" alt="Foto" src="' + pic.url + '"><div id="phEdit">' + editHtml() + '</div></div><p class="note">' + (IM.UI.touch ? "Zum Sichern geht auch: Finger auf dem Bild gedrückt halten." : "Rechtsklick oder Knopf zum Speichern.") + '</p><div class="btns">' + (canShare() ? '<button class="btn btn-purple btn-big" data-action="photoShare">📤 Teilen</button>' : "") + '<a class="btn btn-green btn-big" id="phSave" download="idle-miner.jpg" href="' + pic.url + '">💾 Speichern</a><button class="btn btn-blue btn-big" data-action="popupClose">Fertig</button></div></div>');
+  }
+  function editHtml() {
+    return "<b>Filter</b>" + chips("f", FILTER.map(function (q) { return q.n; }), pic.f) + "<b>Rahmen</b>" + chips("r", RAHMEN, pic.r) + "<b>Sticker</b>" + chips("s", STICKER, pic.s);
+  }
+  Mo.photoEdit = function (arg) {
+    var q = String(arg).split(":");
+    var n = parseInt(q[1], 10);
+    var L = { f: FILTER, r: RAHMEN, s: STICKER }[q[0]];
+    if (!pic || !L || !(n >= 0 && n < L.length)) return;
+    pic[q[0]] = n;
+    compose();
+    IM.Audio.sfx("tick", 0.5);
+    var im = doc.getElementById("phImg");
+    if (!im) return;
+    im.src = pic.url;
+    doc.getElementById("phSave").href = pic.url;
+    doc.getElementById("phEdit").innerHTML = editHtml();
+  };
+  Mo.photoShare = function () {
+    var f = pic && fileOf(pic.url);
+    if (!f) return;
+    // Abbrechen im Teilen-Fenster ist kein Fehler
+    root.navigator.share({ files: [f], title: "Idle Miner" }).then(null, function () {});
+  };
   Mo.photoShot = function () {
     IM.World.shot = function (canvas) {
       var url = "";
       try {
-        url = canvas.toDataURL("image/jpeg", 0.92);
+        url = canvas.toDataURL("image/jpeg", 0.95);
       } catch (e) {
         /* egal */
       }
       IM.Audio.sfx("tick", 1);
       if (!url) return;
       Mo.photoEnd();
-      Mo.last = url;
-      IM.UI.popup('<div class="popup photo-pop"><h2>📸 Dein Foto</h2><img alt="Foto" src="' + url + '"><p class="note">' + (IM.UI.touch ? "Zum Sichern: Finger auf dem Bild gedrückt halten." : "Rechtsklick oder Knopf zum Speichern.") + '</p><div class="btns"><a class="btn btn-green btn-big" download="idle-miner.jpg" href="' + url + '">💾 Speichern</a><button class="btn btn-blue btn-big" data-action="popupClose">Fertig</button></div></div>');
+      var im = new root.Image();
+      im.onload = function () {
+        pic = { img: im, f: 0, r: 1, s: 0, url: url };
+        compose();
+        photoPop();
+      };
+      im.src = url;
     };
   };
 
@@ -335,6 +497,8 @@
         Mo.startHunt(false);
       };
       A.photoStart = Mo.photo;
+      A.photoEdit = Mo.photoEdit;
+      A.photoShare = Mo.photoShare;
     },
     tick: function (dt, clock) {
       tickStatue(dt, clock);

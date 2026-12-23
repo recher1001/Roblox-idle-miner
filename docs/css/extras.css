@@ -112,3 +112,16 @@ body.photo #app > *:not(canvas):not(#world3d):not(.toasts):not(#toasts) { visibi
 .photo-pop img { display: block; max-width: 100%; max-height: 48vh; margin: 6px auto; border: 6px solid #fff; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
 .photo-pop a.btn { text-decoration: none; }
 body.photo #labels { visibility: hidden; }
+
+.ph-poses { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
+.ph-poses button { pointer-events: auto; cursor: pointer; width: 50px; height: 50px; padding: 0; font-size: 26px; line-height: 1; border: 3px solid #3a1d0b; border-radius: 14px; background: #fff4d8; }
+.ph-poses button.on { background: linear-gradient(180deg, #fff3b0, #ffc83a); box-shadow: 0 0 0 3px #ffde6a; }
+.ph-two { display: flex; gap: 14px; align-items: center; } .ph-two img { flex: 0 1 58%; min-width: 0; max-width: 58%; } .ph-two #phEdit { flex: 1; min-width: 0; text-align: left; }
+.ph-two b { display: block; margin: 4px 0 4px; font-family: var(--disp); font-weight: 400; }
+.ph-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.ph-row button { min-width: 42px; min-height: 42px; padding: 4px 10px; border: 2px solid #3a1d0b; border-radius: 12px; background: #fff8e6; color: #4b2a10; font: 500 15px/1.1 var(--font); }
+.ph-row button.on { background: linear-gradient(180deg, #fff3b0, #ffc83a); }
+@media (max-height: 480px) { .ph-row button { min-height: 36px; min-width: 36px; font-size: 13px; padding: 2px 7px; } .ph-two b { margin: 1px 0 2px; font-size: 13px; } .ph-poses button { width: 42px; height: 42px; font-size: 22px; } .photo-pop .note { display: none; } }
+.popup.photo-pop { width: min(880px, 94vw); max-width: 94vw; }
+.ph-two img { max-height: 56vh; object-fit: contain; }
+@media (max-height: 480px) { .popup.photo-pop { padding-top: 8px; padding-bottom: 8px; } .photo-pop h2 { display: none; } .ph-two img { max-height: 58vh; border-width: 4px; } .ph-row { gap: 4px; margin-bottom: 3px; } }
