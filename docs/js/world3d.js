@@ -4326,9 +4326,13 @@
       guideGround.rotation.y = Math.atan2(dx, dz);
       var len = Math.min(30, Math.sqrt(dx * dx + dz * dz) - 5);
       var ph = (clock * 1.5) % 1;
+      var Zn = IM.Zones && IM.Zones.cur;
+      var dl = Math.max(0.1, Math.sqrt(dx * dx + dz * dz));
       guideGround.children.forEach(function (c, i) {
         var z = 3 + (i + ph) * 4;
         c.position.z = z;
+        // in den Gebieten geht es bergauf und bergab
+        c.position.y = Zn ? clamp(Zn.floor(player.p.x + dx * z / dl, player.p.z + dz * z / dl) - guideY, -6, 9) : 0;
         // vorn und hinten sanft ein- und ausblenden (über die Größe)
         c.scale.setScalar(Math.max(0.001, 1.6 * Math.min(1, (z - 3) / 2.4, (len - z) / 5)));
       });

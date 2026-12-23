@@ -125,11 +125,18 @@
     if (id === "clear" && nightOf(phase()) > 0.6 && rnd(slot, 2) < 0.7) return "aurora";
     return id;
   }
+  /** am Strand und beim Vulkan schneit es nie */
+  function warm() {
+    var z = IM.Zones && IM.Zones.cur;
+    return !!z && (z.id === "kueste" || z.id === "vulkan");
+  }
+  var wasWarm = false;
   /** Id des Wetters, das gerade gilt */
   Sk.current = function () {
     if (Sk.weather) return Sk.weather;
     if (fresh && !freshDone && now() - fresh.t0 < NEW) return "clear";
-    return natural();
+    var id = natural();
+    return id === "snow" && warm() ? "clear" : id;
   };
   Sk.isNight = function () {
     return nightOf(phase()) > 0.5;
@@ -617,7 +624,13 @@
     var uw = Sk.uWet;
     var fast = snap || Sk.weather ? 0.35 : 1;
     us.value = Math.max(0, Math.min(1, us.value + (tgt.snow ? dt / (45 * fast) : -dt / (70 * fast))));
-    var lie = IM.Winter ? IM.Winter.snow() : 0;
+    var hot = warm() && !Sk.weather;
+    var lie = IM.Winter && !hot ? IM.Winter.snow() : 0;
+    if (hot !== wasWarm) {
+      wasWarm = hot;
+      us.value = lie;
+      w.snow = 0;
+    }
     if (us.value < lie) us.value = snap ? lie : Math.min(lie, us.value + dt / 6);
     uw.value = Math.max(0, Math.min(1, uw.value + (tgt.rain ? dt / (14 * fast) : -dt / (50 * fast))));
     o.gray += (Math.max(tgt.storm * 1, tgt.rain * 0.8, tgt.snow * 0.85, tgt.fog * 0.95) - o.gray) * (hold ? 1 : Math.min(1, k * 0.8));
