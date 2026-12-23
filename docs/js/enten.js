@@ -251,7 +251,7 @@
       var dz = P.z - d.p[2];
       var dist = Math.hypot(dx, dz);
       var dy = Math.abs(P.y - d.p[1]);
-      d.g.visible = show && dist < 150 && dy < 90;
+      d.g.visible = show && !En.film && dist < 150 && dy < 90;
       if (!d.g.visible) continue;
       // Schwanz wackeln, beim Quaken hüpfen, den Spieler anschauen
       d.hop = Math.max(0, d.hop - dt * 2.4);

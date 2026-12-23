@@ -329,6 +329,20 @@
     }
     if (S.code !== code) build(i, code);
   };
+  /** Für den Film: die eigene Basis zeigt kurz diesen Code (null = wieder die echte) */
+  H.film = null;
+  H.show = function (code) {
+    H.film = code;
+    var i = IM.Street.mine();
+    if (!sites[i] || !ready()) return;
+    var c = code || H.code() || EMPTY;
+    IM.Street.paint(i, H.colorOf(c, i, null));
+    build(i, c);
+  };
+  H.site = function () {
+    var S = sites[IM.Street.mine()];
+    return S && S.g;
+  };
   function load(cb) {
     asked = true;
     IM.World.late(PACK, function (ok) {

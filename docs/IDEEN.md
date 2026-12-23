@@ -126,3 +126,5 @@
 - ✅ Gefundene Enten schwimmen im Brunnen am Marktplatz
 - ✅ Hauptpreis: auf der Riesen-Goldente reiten
 - ✅ Fotomodus: neun Posen, sechs Filter, vier Rahmen, Sticker, Teilen direkt vom iPad
+- ✅ Anleitungsfilm: neue Szenen „Deine Basis“ und „Finde die Goldenten“
+- ✅ Niedrigste Grafikstufe: Pflastersteine, Wiese mit Struktur und hellere Nächte

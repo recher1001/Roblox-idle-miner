@@ -669,6 +669,8 @@
     out.hemi = mix(mix(0.6, 0.5, n) * (1 + o.gray * 0.45), 0.6, under) + o.flash * 0.8;
     out.exp = mix(mix(0.95, 1.18, n) * (1 + o.gray * 0.05), 0.95, under);
     out.dim = 1;
+    // Niedrigste Stufe hat kein Umgebungslicht: nachts von oben aufhellen
+    if (X.Q < 1) out.hemi += 0.75 * n * (1 - under);
     Sk.env = mix(mix(1, 0.3, n) * (1 - o.gray * 0.2) * (1 - du * 0.15), 1, under);
     X.sun.color.copy(tmp.sun).lerp(D.sun, under);
     X.hemi.color.copy(tmp.hemi).lerp(D.hemi, under);

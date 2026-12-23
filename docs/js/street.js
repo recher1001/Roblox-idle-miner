@@ -315,9 +315,9 @@
       dome(i, s === 1);
       signText(i, o.k === "me" ? (IM.Net && IM.Net.myName ? IM.Net.myName() : "") || "Meine Basis" : o.k === "peer" ? o.p.name : bot(i).Name);
       if (IM.Haus && !(IM.Haus.isOpen() && o.k === "me")) {
-        var hc = o.k === "me" ? IM.Haus.code() : o.k === "peer" ? o.p.haus : IM.Haus.bot(i);
+        var hc = o.k === "me" ? IM.Haus.film || IM.Haus.code() : o.k === "peer" ? o.p.haus : IM.Haus.bot(i);
         St.paint(i, IM.Haus.colorOf(hc, i, null));
-        IM.Haus.apply(i, hc, inMain() ? Math.hypot(P.x - b.x, P.z - b.z) : 999);
+        IM.Haus.apply(i, hc, o.k === "me" && IM.Haus.film ? 0 : inMain() ? Math.hypot(P.x - b.x, P.z - b.z) : 999);
       }
     });
     var me = SLOTS[mine()];

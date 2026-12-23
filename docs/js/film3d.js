@@ -2084,6 +2084,127 @@
     });
 
     // ==================================================================
+    // DEINE BASIS - im Takt füllt sich der Hof
+    // ==================================================================
+    function haus() {
+      return !!IM.Haus && !!IM.Street && IM.World.lateOk("assets_haus");
+    }
+    if (IM.Haus && IM.Street) {
+      root.setTimeout(function () {
+        IM.World.late("assets_haus");
+      }, 9000);
+      var CODES = ["---------", "a--------", "a--4-----", "a--44----", "a--44b---", "a--44bl--", "a-544bl--", "a7544blmm"];
+      shots.push({
+        ch: "Basis",
+        when: haus,
+        dur: BAR * 3,
+        tr: "wipe",
+        level: 3,
+        cam: function (k, t, o, p, l) {
+          var b = S.BASES[IM.Street.mine()];
+          var e = EASE.io(k);
+          p.set(b.x + lerp(9, 3.5, e), lerp(10.6, 8.4, e), b.z + lerp(27, 31, e));
+          l.set(b.x + lerp(1, 0.4, e), lerp(3.4, 4.6, e), b.z + 2);
+          o.fov = lerp(52, 56, e);
+        },
+        cap: { t: "🏠 Deine Basis", s: "Such dir <b>Farbe, Dach und Deko</b> aus – deine Freunde geben dir Herzen!", mid: true },
+        say: "Mach es dir schön! Alle können deine Basis besuchen.",
+        sayO: BRUNO,
+        enter: function (c) {
+          var b = S.BASES[IM.Street.mine()];
+          IM.Haus.show(CODES[0]);
+          var h = c.hero(b.x + 0.6, 0.35, b.z + 9.4, 0.3);
+          h.mode = "idle";
+          Mdl.mood(h.g, "happy", "grin");
+          c.h = h;
+          c.pop = 0;
+          hammy(c, b.x - 3, 0.35, b.z + 10.4, 0.4).joy = true;
+          for (var i = 1; i < CODES.length; i++)
+            (function (i) {
+              c.at(BAR * (0.5 + (i - 1) * 0.25), function () {
+                var last = i === CODES.length - 1;
+                IM.Haus.show(CODES[i]);
+                c.pop = 1;
+                if (i % 2) h.play("castUp", 0.7);
+                sfx(last ? "fanfare" : "coins", 0.6);
+                sfx("whoosh", 0.4);
+                var q = [[0, 6, 0], [-8.5, 3, 10.5], [8.5, 3, 10.5], [-8.6, 3, 3.2], [8.6, 3, 3.2], [0, 10, 13], [0, 13, -8]][i - 1];
+                Vx.sparks(b.x + q[0], q[1], b.z + q[2], last ? 80 : 30, [0xffffff, 0xffd23a, ORE[i % 4]], { speed: last ? 15 : 8, up: 7, life: last ? 1.3 : 0.7 });
+                if (last) {
+                  h.mode = "victory";
+                  Vx.shake(0.3);
+                }
+              });
+            })(i);
+          c.at(BAR * 2.3, function () {
+            for (var i = 0; i < 3; i++) Vx.sparks(b.x - 6 + i * 6, 6, b.z + 8, 16, [0xff5a8a, 0xff8ab0], { speed: 4, up: 8, life: 1.4 });
+            c.say(h, "❤️ Danke!", 0, 1.6);
+            sfx("sparkle", 0.8);
+          });
+        },
+        upd: function (c, t, k, dt) {
+          c.pop = Math.max(0, c.pop - dt * 3.6);
+          var g = IM.Haus.site();
+          if (g) g.scale.y = 1 + Math.sin((1 - c.pop) * HP * 3) * 0.12 * c.pop;
+        },
+        exit: function () {
+          IM.Haus.show(null);
+        },
+      });
+      // ---- Goldente: Quak! Wer steckt denn da? ----
+      shots.push({
+        when: haus,
+        dur: BAR * 2.2,
+        tr: "wipe",
+        level: 2,
+        cam: function (k, t, o, p, l) {
+          var e = EASE.out(clamp(t / (BAR * 1.1), 0, 1));
+          p.set(WP[0] + lerp(15, 8.6, e), lerp(5.4, 3.7, e), WP[1] + lerp(-10, -9.4, e));
+          l.set(WP[0] + lerp(1, 1.7, e), lerp(3.4, 2.6, e), WP[1] + lerp(0, -0.6, e));
+          o.fov = lerp(56, 46, e);
+        },
+        cap: { t: "🦆 Quak! Finde die Goldenten", s: "<b>40 Stück</b> sind versteckt. Im Sammelbuch stehen Rätsel dazu!" },
+        say: "Quak? Hinter dem Schrank sitzt ja eine Goldente!",
+        sayO: BRUNO,
+        enter: function (c) {
+          if (IM.Enten) IM.Enten.film = true; // die echte Ente hier hinten wartet so lange
+          var g = c.add(IM.Play.model("hsGoldente"));
+          g.position.set(WP[0] + 2.8, 0.05, WP[1] - 0.4);
+          g.scale.setScalar(1.05);
+          c.duck = g;
+          var h = c.hero(WP[0] + 6.4, 0.05, WP[1] + 3.2, -2.5);
+          h.mode = "idle";
+          c.h = h;
+          sfx("quak", 0.9);
+          c.at(BAR * 0.5, function () {
+            sfx("quak", 0.9);
+            Mdl.mood(h.g, "big", "open");
+          });
+          c.at(BAR * 1.15, function () {
+            h.mode = "victory";
+            Mdl.mood(h.g, "happy", "grin");
+            c.found = true;
+            sfx("quak", 1);
+            sfx("fanfare", 0.7);
+            Cn.slam("GEFUNDEN!", "gold big", 1500);
+            Vx.sparks(WP[0] + 2.4, 3, WP[1] - 0.4, 70, [0xffffff, 0xffd23a, 0xffb020], { speed: 13, up: 10, life: 1.2 });
+            Vx.shock(WP[0] + 2.4, WP[1] - 0.4, 9, 0xffd23a, 0.7);
+          });
+        },
+        upd: function (c, t) {
+          var q = c.found ? clamp((t - BAR * 1.15) / 0.8, 0, 1) : 0;
+          var w = c.found ? 1 : Math.max(0, Math.sin(t * 3.2));
+          c.duck.position.y = 0.05 + (c.found ? Math.sin(q * HP) * 3.4 : Math.abs(Math.sin(t * 9)) * 0.16 * w);
+          c.duck.rotation.y = 1.9 + (c.found ? EASE.out(q) * HP * 2 : Math.sin(t * 2.4) * 0.35);
+          c.duck.rotation.z = Math.sin(t * 9) * 0.07 * w;
+        },
+        exit: function () {
+          if (IM.Enten) IM.Enten.film = false;
+        },
+      });
+    }
+
+    // ==================================================================
     // TANZEN - Abendparty auf der Tanzfläche, Noten im Takt
     // ==================================================================
     var DP = S.SPOTS.dance;

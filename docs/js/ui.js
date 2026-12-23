@@ -1644,10 +1644,10 @@ var rebirthPop = function () {
     if (G.saveFailed) html += '<p class="note" style="color:#ffb0b0">⚠️ Speichern ist in diesem Browser nicht möglich (privater Modus?). Dein Fortschritt geht beim Schließen verloren.</p>';
     if (t === "set") {
       if (w3m && IM.Cinema) {
-        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in knapp 3 Minuten, wie alles geht. <b class="fc-new">NEU:</b> Basen-Straße, Sonnenstein, vier riesige Gebiete und drei Riesen!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Abenteuer") + "</div></div>";
+        html += '<div class="film-card"><span class="fc-ic">🎬</span><div class="fc-tx"><b>Anleitung</b><span>Das Video zeigt dir in 3 Minuten, wie alles geht. <b class="fc-new">NEU:</b> Basis einrichten, Goldenten suchen und vier riesige Gebiete!</span></div><div class="fc-bt">' + btn("btn-gold btn-big", "▶ Video ansehen", "introFilm") + btn("btn-purple btn-small", "✨ Nur das Neue", "introFilm", "Abenteuer") + "</div></div>";
       }
       html += '<div class="set-list">';
-      html += setRow("🔊 Sound", "", btn(d.Settings.Sound ? "btn-green btn-small" : "btn-red btn-small", d.Settings.Sound ? "🔊 Sound: an" : "🔇 Sound: aus", "sound"));
+      html += setRow("🔊 Ton", "Alle Geräusche und die Musik", '<button class="tab' + (d.Settings.Sound ? " on" : "") + '"' + attr("soundOpt", "1") + '>An</button><button class="tab' + (d.Settings.Sound ? "" : " on") + '"' + attr("soundOpt", "0") + ">Aus</button>");
       if (IM.Audio && w3m) {
         var ao = IM.Audio.opts;
         html += setRow("🎵 Musik", "", setTab("music", 1, ao.music, "An") + setTab("music", 0, !ao.music, "Aus"));
@@ -2252,6 +2252,10 @@ var rebirthPop = function () {
           root.location.reload();
         }, 400);
       }
+    },
+    soundOpt: function (v) {
+      G.data.Settings.Sound = v === "1";
+      G.save();
     },
     sound: function () {
       G.data.Settings.Sound = !G.data.Settings.Sound;

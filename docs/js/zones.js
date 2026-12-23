@@ -100,6 +100,7 @@
     var m = Q <= 0 ? new T.MeshLambertMaterial({ vertexColors: true }) : new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
     m.onBeforeCompile = function (sh) {
       if (tx) sh.uniforms.uTx = IM.Tex.uTx;
+      else sh.uniforms.uNz = { value: IM.Scenery.noiseTex() };
       sh.uniforms.uSnow = IM.Sky.uSnow;
       sh.uniforms.uWet = IM.Sky.uWet;
       sh.vertexShader = sh.vertexShader
@@ -111,7 +112,7 @@
           : "base = mix(base, " + col + ", " + w + ");\n";
       };
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec4 vW;\nvarying vec3 vWP;\nvarying vec3 vWN;\nuniform float uSnow;\nuniform float uWet;\n" + (tx ? IM.Tex.GLSL : ""))
+        .replace("#include <common>", "#include <common>\nvarying vec4 vW;\nvarying vec3 vWP;\nvarying vec3 vWN;\nuniform float uSnow;\nuniform float uWet;\n" + (tx ? IM.Tex.GLSL : "uniform sampler2D uNz;\n"))
         .replace(
           "#include <color_fragment>",
           "#include <color_fragment>\nvec3 base = diffuseColor.rgb; vec2 bmp = vec2(0.0); vec3 tt;\n" +
@@ -128,6 +129,7 @@
               ? "if (vW.y > 0.01) { vec3 an = abs(normalize(vWN)); vec2 rp = (an.y > 0.75 ? vWP.xz : an.x > an.z ? vWP.zy : vWP.xy)*0.55; tt = txGet(" + L.fels + ", rp, dFdx(rp), dFdy(rp)); float k = smoothstep(0.0,1.0, vW.y + (tt.r-0.5)*2.4*vW.y*(1.0-vW.y)); base = mix(base, vec3(0.31,0.285,0.28)*mix(1.0,tt.r*2.0,0.95), k); bmp = mix(bmp, (tt.gb*2.0-1.0), k); }\n"
               : "base = mix(base, vec3(0.31,0.285,0.28), vW.y);\n") +
             layer("vW.w", "vec3(0.74,0.80,0.90)", L && L.sand, "0.35", "0.7") +
+            (tx ? "" : "base *= 0.56 + 0.3*texture2D(uNz, vWP.xz*0.021).g + 0.3*texture2D(uNz, vec2(vWP.x*0.17, vWP.z*0.11)).b + 0.26*texture2D(uNz, vec2(vWP.x*0.62, vWP.z*0.36)).b;\n") +
             "base *= 1.0 - 0.25*uWet; base = mix(base, vec3(0.52,0.58,0.68), uSnow*0.8*(1.0-vW.w)*smoothstep(0.5,0.8,vWN.y));\n" +
             "diffuseColor.rgb = base;\n"
         );

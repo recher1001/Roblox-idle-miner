@@ -434,16 +434,18 @@
     if (Q <= 0) {
       m.onBeforeCompile = function (sh) {
         sh.uniforms.uSplat = { value: splatTex };
+        sh.uniforms.uNz = { value: noiseTex() };
         sh.uniforms.uSP = { value: new THREE.Vector4(SP.x0, SP.z0, 1 / SP.w, 1 / SP.h) };
         sh.vertexShader = sh.vertexShader
-          .replace("#include <common>", "#include <common>\nvarying vec2 vSU;\nuniform vec4 uSP;")
-          .replace("#include <project_vertex>", "#include <project_vertex>\nvSU = ((modelMatrix * vec4(transformed, 1.0)).xz - uSP.xy) * uSP.zw;");
+          .replace("#include <common>", "#include <common>\nvarying vec2 vSU;\nvarying vec2 vGP;\nuniform vec4 uSP;")
+          .replace("#include <project_vertex>", "#include <project_vertex>\nvGP = (modelMatrix * vec4(transformed, 1.0)).xz;\nvSU = (vGP - uSP.xy) * uSP.zw;");
         sh.fragmentShader = sh.fragmentShader
-          .replace("#include <common>", "#include <common>\nvarying vec2 vSU;\nuniform sampler2D uSplat;")
-          .replace("#include <color_fragment>", "#include <color_fragment>\nvec3 sp = texture2D(uSplat, vSU).rgb * step(0.0, min(min(vSU.x, vSU.y), min(1.0 - vSU.x, 1.0 - vSU.y)));\ndiffuseColor.rgb = mix(mix(mix(diffuseColor.rgb, vec3(0.25,0.16,0.09), sp.r), vec3(0.34,0.32,0.29), sp.g), vec3(0.45,0.33,0.19), sp.b);");
+          .replace("#include <common>", "#include <common>\nvarying vec2 vSU;\nvarying vec2 vGP;\nuniform sampler2D uSplat;\nuniform sampler2D uNz;")
+          .replace("#include <color_fragment>", "#include <color_fragment>\nvec3 sp = texture2D(uSplat, vSU).rgb * step(0.0, min(min(vSU.x, vSU.y), min(1.0 - vSU.x, 1.0 - vSU.y)));\nfloat g1 = texture2D(uNz, vGP*0.021).g; vec3 g2 = texture2D(uNz, vec2(vGP.x*0.17, vGP.y*0.11)).rgb;\nfloat g3 = texture2D(uNz, vec2(vGP.x*0.62, vGP.y*0.36)).b; vec3 gr = diffuseColor.rgb * (0.56 + 0.32*g1 + 0.30*g2.b + 0.26*g3);\nvec2 cp = vGP / vec2(2.6, 2.0); cp.x += step(1.0, mod(floor(cp.y), 2.0))*0.5; vec2 cf = abs(fract(cp) - 0.5); vec2 ci = floor(cp);\nvec2 fw = fwidth(vGP)*0.45; float ff = clamp(1.0 - max(fw.x, fw.y)*2.5, 0.0, 1.0);\nfloat fu = mix(0.9, 1.0 - 0.45*smoothstep(0.43, 0.48, max(cf.x, cf.y)), ff) * (1.0 + 0.22*(fract(sin(dot(ci, vec2(12.99,78.23)))*437.58) - 0.5)*ff);\ndiffuseColor.rgb = mix(mix(mix(gr, vec3(0.25,0.16,0.09)*(0.75 + 0.5*g2.b), sp.r), vec3(0.34,0.32,0.29)*fu, sp.g), vec3(0.45,0.33,0.19)*(0.8 + 0.4*g2.b), sp.b);");
       };
+      m.extensions = { derivatives: true };
       m.customProgramCacheKey = function () {
-        return "terrain0";
+        return "terrain0b";
       };
       return m;
     }
