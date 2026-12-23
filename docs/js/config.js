@@ -336,6 +336,9 @@
     // Code zum Freischalten des Admin-Menüs (Einstellungen -> Admin).
     // Achtung: Auf einer statischen Webseite kann jeder den Quelltext lesen.
     Code: "314159",
+    // Öffentlicher Teil des Chef-Schlüssels (owner.js): nur damit unterschriebene Befehle
+    // wirken bei anderen Spielern. Der geheime Teil steht nirgends im Quelltext.
+    OwnerKey: "a13ebb5529413056d499f602cc6c80fd1c514e5688a50cc02d13a9e401fc8109",
     Powers: [
       { Id: "MineTurbo", Name: "Turbo-Mine", Icon: "🚀", Description: "Alle Arbeiter 3x schneller" },
       { Id: "GoldenTouch", Name: "Goldener Händler", Icon: "💰", Description: "3x Einkommen" },

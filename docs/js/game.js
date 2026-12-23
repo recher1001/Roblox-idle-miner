@@ -169,7 +169,11 @@
   /** Prüft einen geladenen Spielstand gegen das erwartete Format */
   G.sanitize = function (raw) {
     var d = G.newData();
-    if (!isObj(raw)) return d;
+    if (!isObj(raw)) {
+      // neuer Spielstand: auch Kampf, Extras, Geschichte … sofort anlegen
+      if (G.sanitizeExtra) G.sanitizeExtra({}, d);
+      return d;
+    }
     d.Cash = posBig(raw.Cash);
     d.RunCash = posBig(raw.RunCash);
     d.TotalCash = posBig(raw.TotalCash);

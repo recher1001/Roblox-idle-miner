@@ -174,3 +174,8 @@
 - ✅ Großes Feuerwerk (Kugeln, Ringe, Herzen, Goldregen) und die neue Jahreszahl aus Funken
 - ✅ Am 1. Januar einmal ein Neujahrs-Geschenk
 - ✅ Admin: Mitternacht proben, 5 Raketen, Neujahrs-Geschenk
+
+## Admin für andere
+- ✅ Geheimer Schlüssel: nur der Chef kann bei anderen etwas ändern, dann aber alles (auch wegnehmen)
+- ✅ Rückfrage vor dem Wegnehmen und ↩️ Rückgängig (bis zu 3 Schritte)
+- ✅ Menü zeigt Geld, Gems, Level und Manager des anderen Spielers

@@ -234,6 +234,8 @@
       if (m.to === selfId && p.name && IM.Tausch) IM.Tausch.onMsg(m.id, m, p);
     } else if (m.t === "adm") {
       if (m.to === selfId && p.name && IM.Admin) IM.Admin.onMsg(m.id, m, p);
+    } else if (m.t === "adk") {
+      if (m.to === selfId && p.name && IM.Admin) IM.Admin.onReply(m.id, m, p);
     } else if (m.t === "bye") {
       delete peers[m.id];
       N.changed = true;
@@ -368,6 +370,12 @@
   N.sendAdmin = function (to, msg) {
     if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
     msg.t = "adm";
+    msg.to = to;
+    send(msg);
+  };
+  N.sendAdminReply = function (to, msg) {
+    if (!started || !/^[a-z0-9]{12}$/.test(to) || !msg) return;
+    msg.t = "adk";
     msg.to = to;
     send(msg);
   };

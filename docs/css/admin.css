@@ -80,3 +80,9 @@ body.mode3d:not(.infight) .banner { top: calc(var(--hudb, 112px) + 26px); font-s
 body.mode3d:not(.infight) .banner small { font-size: 14px; }
 @media (max-height: 520px) { body.mode3d:not(.infight) .banner { font-size: 18px; padding: 3px 14px 5px; top: calc(var(--hudb, 74px) + 20px); } body.mode3d:not(.infight) .banner small { font-size: 12.5px; } }
 body.paneled:not(.infight) .toasts { top: auto !important; bottom: calc(14px + env(safe-area-inset-bottom)); }
+
+/* Admin: geheimen Schlüssel eingeben */
+.ad-key { max-width: 620px; margin: 14px auto; padding: 18px; text-align: center; }
+.ad-key .ad-num { justify-content: center; margin-top: 14px; }
+.ad-key #adKey { flex: 1 1 280px; width: auto; max-width: 380px; min-height: 48px; padding: 8px 14px; box-sizing: border-box; border: 3px solid #4a2a12; border-radius: 12px; background: #fffaf0; color: #4a2a12; font: 700 20px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 1px; text-align: center; text-transform: uppercase; }
+.ad-key .btn { min-height: 48px; }

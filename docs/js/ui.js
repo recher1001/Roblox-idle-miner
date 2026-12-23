@@ -1676,9 +1676,6 @@ var rebirthPop = function () {
         var tp = IM.Tausch.open;
         html += setRow("🤝 Tausch-Anfragen", "Dürfen andere dich fragen, ob du tauschen willst?", '<button class="tab' + (tp ? " on" : "") + '"' + attr("trOpt", "1") + '>An</button><button class="tab' + (tp ? "" : " on") + '"' + attr("trOpt", "0") + ">Aus</button>");
       }
-      if (IM.Admin) {
-        html += setRow("🎁 Admin-Geschenke", "Andere Admins dürfen dir etwas schenken oder dich verzaubern", '<button class="tab' + (IM.Admin.gifts ? " on" : "") + '"' + attr("adGifts", "1") + '>An</button><button class="tab' + (IM.Admin.gifts ? "" : " on") + '"' + attr("adGifts", "0") + ">Aus</button>");
-      }
       if (IM.Full && IM.Full.ipad) {
         if (!IM.Full.standalone()) {
           html += setRow("🖥️ Vollbild", "Am besten über das Symbol auf dem Home-Bildschirm", btn("btn-green btn-small", "So geht’s", "fullGuide"));
@@ -1736,7 +1733,7 @@ var rebirthPop = function () {
       if (U.adminUnlocked) {
         html += '<p class="note">✅ Admin-Befehle sind freigeschaltet.</p><div class="grid-actions">' + btn("btn-red", "🛠️ Admin-Menü öffnen", "panel", "admin") + btn("btn-blue", "🔒 Admin sperren", "adminLock") + "</div>";
       } else {
-        html += '<div class="field"><input id="adminCode" type="password" inputmode="numeric" autocomplete="off" placeholder="Code" />' + btn("btn-red", "Freischalten", "adminUnlock") + "</div>";
+        html += '<div class="field"><input id="adminCode" type="password" autocomplete="off" autocapitalize="characters" placeholder="Code oder Schlüssel" />' + btn("btn-red", "Freischalten", "adminUnlock") + "</div>";
       }
       html += "<h3>♻️ Neu anfangen</h3>" + btn("btn-red", "♻️ Spielstand löschen", "resetSave");
       html += "<h3>ℹ️ Über das Spiel</h3>";
@@ -1824,6 +1821,10 @@ var rebirthPop = function () {
       case "managergive": r = A.giveManager(val("adMgrArea"), val("adMgrRarity"), val("adMgrMut") === "None" ? null : val("adMgrMut")); break;
       case "managers": r = A.managersEverywhere(val("adMgrRarity") || "Common"); break;
       case "firemanagers":
+        if (remote) {
+          r = A.fireManagers();
+          break;
+        }
         U.confirm("Wirklich ALLE Manager entlassen?", function () {
           result(A.fireManagers());
         });
@@ -1839,6 +1840,10 @@ var rebirthPop = function () {
       case "allpets": r = A.allPets(); break;
       case "petslots": r = A.petSlots(); break;
       case "pettake":
+        if (remote) {
+          r = A.clearPets();
+          break;
+        }
         U.confirm("Wirklich ALLE Pets löschen?", function () {
           result(A.clearPets());
         });
@@ -2338,25 +2343,24 @@ var rebirthPop = function () {
         setAdmin(true);
         U.toast("🛠️ Admin-Befehle freigeschaltet!", "gold");
         U.openPanel("admin");
+      } else if (IM.Owner.looksLike(code)) {
+        IM.Admin.enterKey(code).then(function (ok) {
+          if (!ok) return;
+          setAdmin(true);
+          U.openPanel("admin");
+        });
       } else {
         U.toast("Falscher Code", "warn");
       }
     },
     adminLock: function () {
       setAdmin(false);
+      IM.Owner.forget();
       U.toast("🔒 Admin gesperrt", "info");
     },
     ad: function (cmd, arg) {
       if (!U.adminUnlocked) return;
       adminCommand(cmd, arg);
-    },
-    adPower: function (id, on) {
-      if (!U.adminUnlocked) return;
-      result(G.admin.setPower(id, on === "1"));
-    },
-    adPass: function (id, on) {
-      if (!U.adminUnlocked) return;
-      result(G.admin.setPass(id, on === "1"));
     },
     popupClose: function () {
       U.closePopup();
